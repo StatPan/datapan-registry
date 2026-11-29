@@ -1,44 +1,44 @@
 {
-  "generated_at": "2026-10-18T23:12:32.540022Z",
+  "generated_at": "2026-11-29T02:07:28.622591Z",
   "source": "reports/latest-verification.json",
   "provider": "data.go.kr",
   "registry": "data/data-go-kr.registry.json",
   "limit": 0,
   "truncated": false,
   "summary": {
-    "total": 8781,
-    "verified": 3662,
-    "failed": 984,
-    "skipped": 4135,
+    "total": 9581,
+    "verified": 3705,
+    "failed": 1020,
+    "skipped": 4856,
     "unknown": 0
   },
   "groups": {
     "by_status": [
       {
         "key": "skipped",
-        "count": 4135,
+        "count": 4856,
         "status": "skipped"
       },
       {
         "key": "verified",
-        "count": 3662,
+        "count": 3705,
         "status": "verified"
       },
       {
         "key": "failed",
-        "count": 984,
+        "count": 1020,
         "status": "failed"
       }
     ],
     "by_reason": [
       {
         "key": "missing_required_params",
-        "count": 2057,
+        "count": 2616,
         "reason": "missing_required_params"
       },
       {
         "key": "approval_required",
-        "count": 965,
+        "count": 1119,
         "reason": "approval_required"
       },
       {
@@ -88,7 +88,7 @@
       },
       {
         "key": "epost_wadl_metadata_only",
-        "count": 34,
+        "count": 35,
         "reason": "epost_wadl_metadata_only"
       },
       {
@@ -102,6 +102,11 @@
         "reason": "hug_request_timeout"
       },
       {
+        "key": "external_provider_adapter_missing",
+        "count": 30,
+        "reason": "external_provider_adapter_missing"
+      },
+      {
         "key": "open-assembly_http_400",
         "count": 30,
         "reason": "open-assembly_http_400"
@@ -110,6 +115,11 @@
         "key": "ulsan_missing_required_params",
         "count": 29,
         "reason": "ulsan_missing_required_params"
+      },
+      {
+        "key": "HTTP 403",
+        "count": 28,
+        "reason": "HTTP 403"
       },
       {
         "key": "qnet_separate_service_key_required",
@@ -125,11 +135,6 @@
         "key": "anyang_request_failed",
         "count": 26,
         "reason": "anyang_request_failed"
-      },
-      {
-        "key": "external_provider_adapter_missing",
-        "count": 26,
-        "reason": "external_provider_adapter_missing"
       },
       {
         "key": "kipris-plus_http_404",
@@ -192,6 +197,11 @@
         "reason": "lofin365_http_400"
       },
       {
+        "key": "epost_unsupported_protocol",
+        "count": 12,
+        "reason": "epost_unsupported_protocol"
+      },
+      {
         "key": "incheon_http_400",
         "count": 12,
         "reason": "incheon_http_400"
@@ -210,11 +220,6 @@
         "key": "oneclick_connection_refused",
         "count": 11,
         "reason": "oneclick_connection_refused"
-      },
-      {
-        "key": "epost_unsupported_protocol",
-        "count": 10,
-        "reason": "epost_unsupported_protocol"
       },
       {
         "key": "mnd-open-data_request_failed",
@@ -245,6 +250,11 @@
         "key": "humetro_service_access_denied",
         "count": 7,
         "reason": "humetro_service_access_denied"
+      },
+      {
+        "key": "oneclick_request_timeout",
+        "count": 7,
+        "reason": "oneclick_request_timeout"
       },
       {
         "key": "tour_service_key_not_registered",
@@ -292,11 +302,6 @@
         "reason": "lh_ebid_service_key_not_registered"
       },
       {
-        "key": "HTTP 403",
-        "count": 4,
-        "reason": "HTTP 403"
-      },
-      {
         "key": "ekape_service_key_not_registered",
         "count": 4,
         "reason": "ekape_service_key_not_registered"
@@ -312,9 +317,19 @@
         "reason": "nongsaro_request_timeout"
       },
       {
+        "key": "oneclick_request_failed",
+        "count": 4,
+        "reason": "oneclick_request_failed"
+      },
+      {
         "key": "seoul_bus_service_key_not_registered",
         "count": 4,
         "reason": "seoul_bus_service_key_not_registered"
+      },
+      {
+        "key": "HTTP 400",
+        "count": 3,
+        "reason": "HTTP 400"
       },
       {
         "key": "HTTP 에러",
@@ -362,11 +377,6 @@
         "reason": "ulsan_service_key_not_registered"
       },
       {
-        "key": "HTTP 400",
-        "count": 2,
-        "reason": "HTTP 400"
-      },
-      {
         "key": "daejeon_http_404",
         "count": 2,
         "reason": "daejeon_http_404"
@@ -390,6 +400,11 @@
         "key": "jeju_missing_required_params",
         "count": 2,
         "reason": "jeju_missing_required_params"
+      },
+      {
+        "key": "oneclick_missing_required_params",
+        "count": 2,
+        "reason": "oneclick_missing_required_params"
       },
       {
         "key": "seoul_bus_missing_required_params",
@@ -687,11 +702,6 @@
         "reason": "naa_http_404"
       },
       {
-        "key": "oneclick_missing_required_params",
-        "count": 1,
-        "reason": "oneclick_missing_required_params"
-      },
-      {
         "key": "psis_request_timeout",
         "count": 1,
         "reason": "psis_request_timeout"
@@ -705,7 +715,7 @@
     "by_provider": [
       {
         "key": "data.go.kr",
-        "count": 3398,
+        "count": 4176,
         "provider": "data.go.kr"
       },
       {
@@ -834,6 +844,11 @@
         "provider": "seogwipo"
       },
       {
+        "key": "epost",
+        "count": 59,
+        "provider": "epost"
+      },
+      {
         "key": "lofin365",
         "count": 59,
         "provider": "lofin365"
@@ -842,11 +857,6 @@
         "key": "geoje",
         "count": 57,
         "provider": "geoje"
-      },
-      {
-        "key": "epost",
-        "count": 56,
-        "provider": "epost"
       },
       {
         "key": "nfqs",
@@ -867,6 +877,11 @@
         "key": "ekape",
         "count": 49,
         "provider": "ekape"
+      },
+      {
+        "key": "oneclick-law",
+        "count": 49,
+        "provider": "oneclick-law"
       },
       {
         "key": "keit",
@@ -912,11 +927,6 @@
         "key": "ulsan",
         "count": 34,
         "provider": "ulsan"
-      },
-      {
-        "key": "oneclick-law",
-        "count": 30,
-        "provider": "oneclick-law"
       },
       {
         "key": "open-assembly",
@@ -1372,7 +1382,7 @@
     "by_endpoint_host": [
       {
         "key": "apis.data.go.kr",
-        "count": 3274,
+        "count": 4048,
         "host": "apis.data.go.kr"
       },
       {
@@ -1526,6 +1536,16 @@
         "host": "data.ekape.or.kr"
       },
       {
+        "key": "openapi.epost.go.kr:80",
+        "count": 47,
+        "host": "openapi.epost.go.kr:80"
+      },
+      {
+        "key": "oneclick.law.go.kr:80",
+        "count": 46,
+        "host": "oneclick.law.go.kr:80"
+      },
+      {
         "key": "www.foodsafetykorea.go.kr",
         "count": 46,
         "host": "www.foodsafetykorea.go.kr"
@@ -1539,11 +1559,6 @@
         "key": "data.uiryeong.go.kr",
         "count": 44,
         "host": "data.uiryeong.go.kr"
-      },
-      {
-        "key": "openapi.epost.go.kr:80",
-        "count": 44,
-        "host": "openapi.epost.go.kr:80"
       },
       {
         "key": "c.q-net.or.kr",
@@ -1609,11 +1624,6 @@
         "key": "www.khoa.go.kr",
         "count": 29,
         "host": "www.khoa.go.kr"
-      },
-      {
-        "key": "oneclick.law.go.kr:80",
-        "count": 27,
-        "host": "oneclick.law.go.kr:80"
       },
       {
         "key": "openapi.seoul.go.kr:8088",
@@ -1919,6 +1929,11 @@
         "key": "data.jeju.go.kr",
         "count": 4,
         "host": "data.jeju.go.kr"
+      },
+      {
+        "key": "openapi.price.go.kr",
+        "count": 4,
+        "host": "openapi.price.go.kr"
       },
       {
         "key": "openapi.work.go.kr",
@@ -2239,12 +2254,12 @@
     "by_kind": [
       {
         "key": "external_endpoint",
-        "count": 5390,
+        "count": 5416,
         "kind": "external_endpoint"
       },
       {
         "key": "data_go_kr_gateway",
-        "count": 3277,
+        "count": 4051,
         "kind": "data_go_kr_gateway"
       },
       {
