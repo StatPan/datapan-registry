@@ -1,50 +1,55 @@
 {
-  "generated_at": "2026-10-18T23:12:32.540022Z",
+  "generated_at": "2026-12-07T02:38:23.278793Z",
   "source": "reports/latest-verification.json",
   "provider": "data.go.kr",
   "registry": "data/data-go-kr.registry.json",
   "limit": 0,
   "truncated": false,
   "summary": {
-    "total": 8781,
-    "verified": 3662,
-    "failed": 984,
-    "skipped": 4135,
+    "total": 9581,
+    "verified": 3696,
+    "failed": 1270,
+    "skipped": 4615,
     "unknown": 0
   },
   "groups": {
     "by_status": [
       {
         "key": "skipped",
-        "count": 4135,
+        "count": 4615,
         "status": "skipped"
       },
       {
         "key": "verified",
-        "count": 3662,
+        "count": 3696,
         "status": "verified"
       },
       {
         "key": "failed",
-        "count": 984,
+        "count": 1270,
         "status": "failed"
       }
     ],
     "by_reason": [
       {
         "key": "missing_required_params",
-        "count": 2057,
+        "count": 2329,
         "reason": "missing_required_params"
       },
       {
         "key": "approval_required",
-        "count": 965,
+        "count": 1173,
         "reason": "approval_required"
       },
       {
         "key": "missing_auth",
         "count": 583,
         "reason": "missing_auth"
+      },
+      {
+        "key": "HTTP 에러",
+        "count": 277,
+        "reason": "HTTP 에러"
       },
       {
         "key": "data_gg_request_timeout",
@@ -277,6 +282,11 @@
         "reason": "uiryeong_service_key_not_registered"
       },
       {
+        "key": "HTTP 400",
+        "count": 5,
+        "reason": "HTTP 400"
+      },
+      {
         "key": "airport_service_key_not_registered",
         "count": 5,
         "reason": "airport_service_key_not_registered"
@@ -317,9 +327,9 @@
         "reason": "seoul_bus_service_key_not_registered"
       },
       {
-        "key": "HTTP 에러",
+        "key": "OK",
         "count": 3,
-        "reason": "HTTP 에러"
+        "reason": "OK"
       },
       {
         "key": "airport_missing_required_params",
@@ -362,9 +372,9 @@
         "reason": "ulsan_service_key_not_registered"
       },
       {
-        "key": "HTTP 400",
+        "key": "HTTP 503",
         "count": 2,
-        "reason": "HTTP 400"
+        "reason": "HTTP 503"
       },
       {
         "key": "daejeon_http_404",
@@ -517,6 +527,11 @@
         "reason": "Get \"http://apis.data.go.kr/6310000/ulsanair/getUlsanairList?numOfRows=1&pageNo=1&[redacted credential assignment] context deadline exceeded"
       },
       {
+        "key": "Get \"http://apis.data.go.kr/B551182/cv19OrusTretMdsChrgDgsList/getCv19OrusTretMdsChrgDgsList?numOfRows=1&pageNo=1&[redacted credential assignment] context deadline exceeded",
+        "count": 1,
+        "reason": "Get \"http://apis.data.go.kr/B551182/cv19OrusTretMdsChrgDgsList/getCv19OrusTretMdsChrgDgsList?numOfRows=1&pageNo=1&[redacted credential assignment] context deadline exceeded"
+      },
+      {
         "key": "Get \"http://apis.data.go.kr/B552474/EduInfoService/getEduCode?[redacted credential assignment] context deadline exceeded",
         "count": 1,
         "reason": "Get \"http://apis.data.go.kr/B552474/EduInfoService/getEduCode?[redacted credential assignment] context deadline exceeded"
@@ -585,6 +600,16 @@
         "key": "Get \"https://apis.data.go.kr/1383000/mogefNew/nwRpdSelectList?numOfRows=1&pageNo=1&type=json&[redacted credential assignment] context deadline exceeded",
         "count": 1,
         "reason": "Get \"https://apis.data.go.kr/1383000/mogefNew/nwRpdSelectList?numOfRows=1&pageNo=1&type=json&[redacted credential assignment] context deadline exceeded"
+      },
+      {
+        "key": "Get \"https://apis.data.go.kr/3190000/CrossWalkService/getCrossWalkList?numOfRows=1&pageNo=1&[redacted credential assignment] context deadline exceeded",
+        "count": 1,
+        "reason": "Get \"https://apis.data.go.kr/3190000/CrossWalkService/getCrossWalkList?numOfRows=1&pageNo=1&[redacted credential assignment] context deadline exceeded"
+      },
+      {
+        "key": "Get \"https://apis.data.go.kr/3190000/TrafficLightService/getTrafficLightList?numOfRows=1&pageNo=1&[redacted credential assignment] context deadline exceeded",
+        "count": 1,
+        "reason": "Get \"https://apis.data.go.kr/3190000/TrafficLightService/getTrafficLightList?numOfRows=1&pageNo=1&[redacted credential assignment] context deadline exceeded"
       },
       {
         "key": "Get \"https://apis.data.go.kr/6260000/BusanWtrtrFcltsInfoService/getWtrtrFcltsInfo?numOfRows=1&pageNo=1&resultType=json&[redacted credential assignment] context deadline exceeded",
@@ -692,6 +717,11 @@
         "reason": "oneclick_missing_required_params"
       },
       {
+        "key": "provider returned resultCode 200",
+        "count": 1,
+        "reason": "provider returned resultCode 200"
+      },
+      {
         "key": "psis_request_timeout",
         "count": 1,
         "reason": "psis_request_timeout"
@@ -705,7 +735,7 @@
     "by_provider": [
       {
         "key": "data.go.kr",
-        "count": 3398,
+        "count": 4198,
         "provider": "data.go.kr"
       },
       {
@@ -1372,7 +1402,7 @@
     "by_endpoint_host": [
       {
         "key": "apis.data.go.kr",
-        "count": 3274,
+        "count": 4074,
         "host": "apis.data.go.kr"
       },
       {
@@ -2244,7 +2274,7 @@
       },
       {
         "key": "data_go_kr_gateway",
-        "count": 3277,
+        "count": 4077,
         "kind": "data_go_kr_gateway"
       },
       {
