@@ -2,7 +2,7 @@
   "schema_version": "datapan.schema-index.v1",
   "generated_at": "2026-10-07T00:00:00Z",
   "datapan_version": "0.1.0-dev",
-  "count": 129,
+  "count": 130,
   "schemas": [
     {
       "path": "schemas/datapan.adapter-targets.v1.schema.json",
@@ -1164,6 +1164,15 @@
       "version": "v1",
       "bytes": 3015,
       "sha256": "682c9e3f5833e718a25609bb126d5a564e84eb338eb33582f7618e9243be6029"
+    },
+    {
+      "path": "schemas/datapan.source-rights.v1.schema.json",
+      "id": "https://schemas.datapan.dev/datapan.source-rights.v1.schema.json",
+      "title": "Datapan Source Rights Catalog v1",
+      "contract": "source-rights",
+      "version": "v1",
+      "bytes": 4127,
+      "sha256": "20f4f38a41497ebec1ab7999eb01864ad8a4c36b628f51e7795e61c08f787227"
     }
   ]
 }
