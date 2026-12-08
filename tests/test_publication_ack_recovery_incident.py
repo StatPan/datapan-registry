@@ -23,6 +23,7 @@ from unittest import mock
 ROOT = pathlib.Path(__file__).parents[1].resolve()
 FIXTURE = ROOT / "tests/fixtures/canonical-publication-ack/incident-37199628001-1"
 REPOSITORY = "StatPan/datapan-registry"
+INCIDENT_NOW = dt.datetime(2026, 10, 10, 0, 0, tzinfo=dt.timezone.utc)
 
 
 def load_module(path: pathlib.Path, name: str):
@@ -408,7 +409,7 @@ class PublicationAckRecoveryIncidentTests(unittest.TestCase):
             self.github.remote_main_sha = remote_main_sha
         if event is None:
             event = {"workflow_run": copy.deepcopy(self.fixture["publisher"])}
-        recovery = RECOVERY.PublicationAckRecovery(recovery_root, REPOSITORY, self.api, RUNNER)
+        recovery = RECOVERY.PublicationAckRecovery(recovery_root, REPOSITORY, self.api, RUNNER, now=lambda: INCIDENT_NOW)
         env = {
             "GITHUB_REPOSITORY": REPOSITORY,
             "GITHUB_RUN_ID": "37199709258",
@@ -729,7 +730,7 @@ class PublicationAckRecoveryIncidentTests(unittest.TestCase):
             self.state_sha = initial_state_sha
             self.api = RECOVERY.GitHubApi("offline-test-token", transport=self.github)
             self.github.api = self.api
-            recovery = RECOVERY.PublicationAckRecovery(controller, REPOSITORY, self.api, RUNNER)
+            recovery = RECOVERY.PublicationAckRecovery(controller, REPOSITORY, self.api, RUNNER, now=lambda: INCIDENT_NOW)
             env = {
                 "GITHUB_REPOSITORY": REPOSITORY,
                 "GITHUB_RUN_ID": "37199709258",
@@ -828,7 +829,7 @@ class PublicationAckRecoveryIncidentTests(unittest.TestCase):
             self.state_sha = initial_state_sha
             self.api = RECOVERY.GitHubApi("offline-test-token", transport=self.github)
             self.github.api = self.api
-            recovery = RECOVERY.PublicationAckRecovery(controller, REPOSITORY, self.api, RUNNER)
+            recovery = RECOVERY.PublicationAckRecovery(controller, REPOSITORY, self.api, RUNNER, now=lambda: INCIDENT_NOW)
             before_write_counts: list[int] = []
             after_write_guard_counts: list[int] = []
             original_assert_idle = recovery.assert_idle
@@ -1000,7 +1001,7 @@ class PublicationAckRecoveryIncidentTests(unittest.TestCase):
             outside_source,
             [self.github.outside_association(outside_source)],
         )
-        recovery = RECOVERY.PublicationAckRecovery(ROOT, REPOSITORY, self.api, RUNNER)
+        recovery = RECOVERY.PublicationAckRecovery(ROOT, REPOSITORY, self.api, RUNNER, now=lambda: INCIDENT_NOW)
         recovery.initialize()
 
         disposition, association = recovery.classify_publication(

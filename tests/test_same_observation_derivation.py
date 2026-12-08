@@ -929,8 +929,8 @@ class SameObservationProcessorFlowTests(unittest.TestCase):
         self.observation_run = "99000000001"
         self.observation_artifact = "99000000002"
         self.observation_head = "a" * 40
-        self.artifact_expiry = "2026-11-04T00:00:00Z"
-        self.output_expiry = "2026-11-05T00:00:00Z"
+        self.artifact_expiry = (self.now + dt.timedelta(days=30)).isoformat().replace("+00:00", "Z")
+        self.output_expiry = (self.now + dt.timedelta(days=31)).isoformat().replace("+00:00", "Z")
         self.output_by_generation: dict[str, pathlib.Path] = {}
         self.checkpoints: dict[str, dict[str, Any]] = {}
         self.state_snapshots: dict[str, dict[str, bytes]] = {}

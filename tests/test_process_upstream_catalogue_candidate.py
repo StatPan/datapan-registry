@@ -258,6 +258,9 @@ receipt={"status":status,"inputs":{"baseline_sha256":digest(pathlib.Path(a.basel
         archive = self.root / "authenticated-producer-archive.zip"
         archive.write_bytes(b"authenticated fixture archive bytes")
         archive_sha = MODULE.file_sha256(archive)
+        future_expiry = (
+            max(MODULE.parse_timestamp(self.now), MODULE.utc_now()) + MODULE.dt.timedelta(days=30)
+        ).isoformat().replace("+00:00", "Z")
         envelope = {
             "schema_version": "datapan.upstream-catalogue-admission-envelope.v1",
             "repository": "StatPan/datapan-registry",
@@ -270,7 +273,7 @@ receipt={"status":status,"inputs":{"baseline_sha256":digest(pathlib.Path(a.basel
             "observe_job_completed_at": "2026-10-01T09:59:00Z",
             "artifact_id": "654321",
             "artifact_name": f"upstream-catalog-refresh-{producer_run_id}",
-            "artifact_expires_at": "2026-11-01T00:00:00Z",
+            "artifact_expires_at": future_expiry,
             "artifact_created_at": "2026-10-01T09:58:00Z",
             "artifact_digest_sha256": archive_sha,
             "artifact_size_bytes": archive.stat().st_size,
@@ -293,7 +296,7 @@ receipt={"status":status,"inputs":{"baseline_sha256":digest(pathlib.Path(a.basel
             "--artifact-name": envelope["artifact_name"],
             "--input-artifact-id": envelope["artifact_id"],
             "--artifact-expires-at": envelope["artifact_expires_at"],
-            "--output-artifact-expires-at": "2026-11-01T00:00:00Z",
+            "--output-artifact-expires-at": future_expiry,
             "--producer-head-sha": envelope["head_sha"],
             "--producer-run-attempt": envelope["run_attempt"],
             "--producer-run-started-at": envelope["run_started_at"],
