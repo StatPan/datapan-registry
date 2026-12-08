@@ -1,0 +1,175 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.datapan.dev/datapan.source-rights.v1.schema.json",
+  "title": "Datapan Source Rights Catalog v1",
+  "description": "Per-spec observed upstream license and source-rights metadata. Preserving observed metadata does not relicense upstream datasets under Apache-2.0 or grant a sublicense; upstream provider terms remain controlling.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "provider",
+    "generated_at",
+    "observation_source",
+    "rights_boundary_note",
+    "entry_count",
+    "summary",
+    "entries"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "datapan.source-rights.v1"
+    },
+    "provider": {
+      "type": "string",
+      "minLength": 1
+    },
+    "generated_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "observation_source": {
+      "type": "string",
+      "minLength": 1
+    },
+    "rights_boundary_note": {
+      "type": "string",
+      "minLength": 1
+    },
+    "entry_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "summary": {
+      "$ref": "#/$defs/summary"
+    },
+    "entries": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/entry"
+      }
+    }
+  },
+  "$defs": {
+    "count_map": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 0
+      }
+    },
+    "summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "fetch_status_counts",
+        "license_code_counts",
+        "commercial_ok_counts",
+        "derivative_ok_counts",
+        "third_party_rights_counts"
+      ],
+      "properties": {
+        "fetch_status_counts": {
+          "$ref": "#/$defs/count_map"
+        },
+        "license_code_counts": {
+          "$ref": "#/$defs/count_map"
+        },
+        "commercial_ok_counts": {
+          "$ref": "#/$defs/count_map"
+        },
+        "derivative_ok_counts": {
+          "$ref": "#/$defs/count_map"
+        },
+        "third_party_rights_counts": {
+          "$ref": "#/$defs/count_map"
+        }
+      }
+    },
+    "entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "spec_id",
+        "provider",
+        "source_url",
+        "fetch_status",
+        "license_code",
+        "license_raw",
+        "license_url",
+        "third_party_rights",
+        "commercial_ok",
+        "derivative_ok",
+        "observed_at"
+      ],
+      "properties": {
+        "spec_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "provider": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_url": {
+          "type": "string"
+        },
+        "fetch_status": {
+          "enum": ["ok", "not_found", "error"]
+        },
+        "api_type": {
+          "type": ["string", "null"]
+        },
+        "title": {
+          "type": ["string", "null"]
+        },
+        "organization": {
+          "type": ["string", "null"]
+        },
+        "license_code": {
+          "enum": [
+            "unrestricted",
+            "kogl_0",
+            "kogl_1",
+            "kogl_2",
+            "kogl_3",
+            "kogl_4",
+            "cc_by_nc_sa",
+            "other",
+            "missing"
+          ]
+        },
+        "license_raw": {
+          "type": "string"
+        },
+        "license_url": {
+          "type": "string"
+        },
+        "third_party_rights": {
+          "type": ["boolean", "null"]
+        },
+        "commercial_ok": {
+          "type": ["boolean", "null"]
+        },
+        "derivative_ok": {
+          "type": ["boolean", "null"]
+        },
+        "is_free": {
+          "type": ["boolean", "null"]
+        },
+        "update_cycle": {
+          "type": ["string", "null"]
+        },
+        "modified_at": {
+          "type": ["string", "null"]
+        },
+        "external_link_url": {
+          "type": ["string", "null"]
+        },
+        "observed_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    }
+  }
+}
