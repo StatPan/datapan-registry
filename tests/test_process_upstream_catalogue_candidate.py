@@ -259,7 +259,9 @@ receipt={"status":status,"inputs":{"baseline_sha256":digest(pathlib.Path(a.basel
         archive.write_bytes(b"authenticated fixture archive bytes")
         archive_sha = MODULE.file_sha256(archive)
         future_expiry = (
-            max(MODULE.parse_timestamp(self.now), MODULE.utc_now()) + MODULE.dt.timedelta(days=30)
+            max(MODULE.parse_timestamp(self.now), MODULE.utc_now())
+            .replace(hour=0, minute=0, second=0, microsecond=0)
+            + MODULE.dt.timedelta(days=30)
         ).isoformat().replace("+00:00", "Z")
         envelope = {
             "schema_version": "datapan.upstream-catalogue-admission-envelope.v1",
