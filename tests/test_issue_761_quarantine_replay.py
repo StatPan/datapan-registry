@@ -52,6 +52,11 @@ class Issue761QuarantineReplayTest(unittest.TestCase):
     def setUp(self) -> None:
         self.fixture = fixtures.UpstreamCatalogueProcessorTest()
         self.fixture.setUp()
+        self.fixture.now = (
+            fixtures.MODULE.utc_now()
+            .replace(second=0, microsecond=0)
+            - fixtures.MODULE.dt.timedelta(minutes=5)
+        ).isoformat().replace("+00:00", "Z")
         self.addCleanup(self.fixture.tearDown)
 
     def init_state_repo(self, state_repo: pathlib.Path, bare_repo: pathlib.Path) -> None:
