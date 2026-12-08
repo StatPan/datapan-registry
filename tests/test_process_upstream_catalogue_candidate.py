@@ -258,25 +258,27 @@ receipt={"status":status,"inputs":{"baseline_sha256":digest(pathlib.Path(a.basel
         archive = self.root / "authenticated-producer-archive.zip"
         archive.write_bytes(b"authenticated fixture archive bytes")
         archive_sha = MODULE.file_sha256(archive)
-        future_expiry = (
-            max(MODULE.parse_timestamp(self.now), MODULE.utc_now())
+        observed_dt = MODULE.parse_timestamp(evidence["observed_at"])
+        iso = lambda ts: ts.isoformat().replace("+00:00", "Z")
+        future_expiry = iso(
+            max(observed_dt, MODULE.utc_now())
             .replace(hour=0, minute=0, second=0, microsecond=0)
             + MODULE.dt.timedelta(days=30)
-        ).isoformat().replace("+00:00", "Z")
+        )
         envelope = {
             "schema_version": "datapan.upstream-catalogue-admission-envelope.v1",
             "repository": "StatPan/datapan-registry",
             "producer_run_id": producer_run_id,
             "run_attempt": 1,
             "head_sha": "a" * 40,
-            "run_started_at": "2026-10-01T09:55:00Z",
-            "run_completed_at": "2026-10-01T10:00:00Z",
-            "observe_job_started_at": "2026-10-01T09:56:00Z",
-            "observe_job_completed_at": "2026-10-01T09:59:00Z",
+            "run_started_at": iso(observed_dt - MODULE.dt.timedelta(minutes=5)),
+            "run_completed_at": iso(observed_dt),
+            "observe_job_started_at": iso(observed_dt - MODULE.dt.timedelta(minutes=4)),
+            "observe_job_completed_at": iso(observed_dt - MODULE.dt.timedelta(minutes=1)),
             "artifact_id": "654321",
             "artifact_name": f"upstream-catalog-refresh-{producer_run_id}",
             "artifact_expires_at": future_expiry,
-            "artifact_created_at": "2026-10-01T09:58:00Z",
+            "artifact_created_at": iso(observed_dt - MODULE.dt.timedelta(minutes=2)),
             "artifact_digest_sha256": archive_sha,
             "artifact_size_bytes": archive.stat().st_size,
             "archive_sha256": archive_sha,
