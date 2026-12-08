@@ -2057,6 +2057,7 @@ class DurableProcessorRecoveryTests(unittest.TestCase):
         canonical_identity: dict[str, object] | None = None,
         already_canonical_out: list[dict[str, object]] | None = None,
         journal: dict | None = None,
+        now: object | None = None,
     ) -> tuple[dict | None, list[dict[str, str]]]:
         run_by_id = {cp["output_artifact"]["run_id"]: cp for cp in checkpoints}
         artifact_by_id = {cp["output_artifact"]["artifact_id"]: cp for cp in checkpoints}
@@ -2098,7 +2099,9 @@ class DurableProcessorRecoveryTests(unittest.TestCase):
             mock.patch.object(RUNNER, "verify_processor_input_compatibility", side_effect=compatibility_side_effect),
             mock.patch.object(RUNNER, "authenticated_current_canonical_context", return_value=current_context),
         ):
-            selection_options = {}
+            selection_options = {
+                "now": now if now is not None else RUNNER.parse_utc_timestamp("2026-10-03T00:00:00Z", "test"),
+            }
             if already_canonical_out is not None:
                 selection_options["already_canonical"] = already_canonical_out
             return RUNNER.select_first_eligible_processor_bundle(
@@ -2108,6 +2111,25 @@ class DurableProcessorRecoveryTests(unittest.TestCase):
                 composition_schema={},
                 composition_helper=object(),
                 **selection_options,
+            )
+
+    def test_expired_artifact_is_blocked_when_clock_reaches_expiry(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            root = pathlib.Path(raw)
+            checkpoint = self.checkpoint(artifact_id="111111")
+            selected, blocked = self.screen_candidates(
+                root,
+                [checkpoint],
+                lambda *_args, **_kwargs: None,
+                now=RUNNER.parse_utc_timestamp(self.expiry, "test"),
+            )
+            self.assertIsNone(selected)
+            self.assertEqual(
+                blocked,
+                [{
+                    "generation_id": checkpoint["generation_id"],
+                    "reason": "processor_artifact_metadata_invalid_or_expired",
+                }],
             )
 
     def test_current_canonical_is_materialized_from_pinned_lfs_and_manifest_checked(self) -> None:
@@ -2948,6 +2970,7 @@ class DurableProcessorRecoveryTests(unittest.TestCase):
                     current_head_sha=self.source_sha,
                     composition_schema={},
                     composition_helper=object(),
+                    now=RUNNER.parse_utc_timestamp("2026-10-03T00:00:00Z", "test"),
                 )
             self.assertEqual(screened["generation_id"], new["generation_id"])
             self.assertEqual(blocked, [{"generation_id": old["generation_id"], "reason": "processor_run_unavailable"}])
@@ -4746,6 +4769,11 @@ class TrustedSourceRefreshEntryPointTests(unittest.TestCase):
             state_root=pathlib.Path("state"), datapan_cli=pathlib.Path("cli"),
             prepare_only=False,
         )
+        utc_now_patch = mock.patch.object(
+            RUNNER, "utc_now", return_value=RUNNER.parse_utc_timestamp("2026-10-20T00:00:00Z", "test"),
+        )
+        utc_now_patch.start()
+        self.addCleanup(utc_now_patch.stop)
 
     def run_with_read_only_stubs(self, *, command_sha: str | None = None) -> tuple[mock._patch, mock._patch, mock._patch]:
         environment = mock.patch.dict(os.environ, {

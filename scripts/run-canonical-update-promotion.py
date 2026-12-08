@@ -512,6 +512,11 @@ def validate_trusted_processor_run(
     return dict(value)
 
 
+def utc_now() -> dt.datetime:
+    """Return the current UTC timestamp (centralized so tests can inject a deterministic clock)."""
+    return dt.datetime.now(dt.timezone.utc)
+
+
 def validate_processor_artifact_metadata(
     artifact: Mapping[str, Any],
     checkpoint: Mapping[str, Any],
@@ -545,7 +550,7 @@ def validate_processor_artifact_metadata(
         raise PromotionError("processor artifact archive size is invalid or outside the bounded download limit")
     locator_expiry = parse_utc_timestamp(locator.get("expires_at"), "durable processor artifact expiry")
     actual_expiry = parse_utc_timestamp(artifact.get("expires_at"), "processor artifact expiry")
-    current = now or dt.datetime.now(dt.timezone.utc)
+    current = now or utc_now()
     if actual_expiry != locator_expiry or actual_expiry <= current:
         raise PromotionError("processor artifact is expired or its expiry differs from the durable locator")
     digest = artifact.get("digest")
@@ -571,7 +576,7 @@ def list_recoverable_processor_checkpoints(
     rows = index.get("generations")
     if index.get("schema_version") != PROCESSOR_SCHEMA or not isinstance(rows, list):
         raise PromotionError("durable processor generation index is malformed or unsupported")
-    current = now or dt.datetime.now(dt.timezone.utc)
+    current = now or utc_now()
     candidates: list[dict[str, Any]] = []
     blocked: list[dict[str, str]] = []
     seen: set[str] = set()
@@ -2029,6 +2034,7 @@ def screen_processor_recovery_candidate(
     state_root: pathlib.Path | None = None,
     journal: Mapping[str, Any] | None = None,
     journal_ref_sha: str | None = None,
+    now: dt.datetime | None = None,
 ) -> tuple[dict[str, Any] | None, str | None]:
     """Validate one durable generation completely before it can occupy this C run."""
     generation_id = str(checkpoint.get("generation_id", ""))
@@ -2054,7 +2060,7 @@ def screen_processor_recovery_candidate(
         return None, "processor_artifact_unavailable"
     try:
         artifact = validate_processor_artifact_metadata(
-            artifact, checkpoint, run, repository=repository,
+            artifact, checkpoint, run, repository=repository, now=now,
         )
     except PromotionError:
         return None, "processor_artifact_metadata_invalid_or_expired"
@@ -2528,6 +2534,7 @@ def select_first_eligible_processor_bundle(
     already_canonical: list[dict[str, Any]] | None = None,
     terminal_generations: list[dict[str, Any]] | None = None,
     terminal_context: dict[str, Any] | None = None,
+    now: dt.datetime | None = None,
 ) -> tuple[dict[str, Any] | None, list[dict[str, str]]]:
     """Screen generations in observation order and stop at the first valid bundle."""
     already_canonical_rows = already_canonical if already_canonical is not None else []
@@ -2557,6 +2564,7 @@ def select_first_eligible_processor_bundle(
             state_root=state_root,
             journal=journal,
             journal_ref_sha=journal_ref_sha,
+            now=now,
         )
         if screened is None:
             blocked.append({"generation_id": generation_id, "reason": str(reason)})
