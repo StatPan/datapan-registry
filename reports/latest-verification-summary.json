@@ -1,44 +1,44 @@
 {
-  "generated_at": "2026-10-18T23:12:32.540022Z",
+  "generated_at": "2026-12-08T07:09:42.110212Z",
   "source": "reports/latest-verification.json",
   "provider": "data.go.kr",
   "registry": "data/data-go-kr.registry.json",
   "limit": 0,
   "truncated": false,
   "summary": {
-    "total": 8781,
-    "verified": 3662,
-    "failed": 984,
-    "skipped": 4135,
+    "total": 9581,
+    "verified": 3688,
+    "failed": 1005,
+    "skipped": 4888,
     "unknown": 0
   },
   "groups": {
     "by_status": [
       {
         "key": "skipped",
-        "count": 4135,
+        "count": 4888,
         "status": "skipped"
       },
       {
         "key": "verified",
-        "count": 3662,
+        "count": 3688,
         "status": "verified"
       },
       {
         "key": "failed",
-        "count": 984,
+        "count": 1005,
         "status": "failed"
       }
     ],
     "by_reason": [
       {
         "key": "missing_required_params",
-        "count": 2057,
+        "count": 2444,
         "reason": "missing_required_params"
       },
       {
         "key": "approval_required",
-        "count": 965,
+        "count": 1331,
         "reason": "approval_required"
       },
       {
@@ -62,14 +62,14 @@
         "reason": "jeonju_missing_required_params"
       },
       {
+        "key": "NORMAL SERVICE",
+        "count": 87,
+        "reason": "NORMAL SERVICE"
+      },
+      {
         "key": "missing_endpoint",
         "count": 81,
         "reason": "missing_endpoint"
-      },
-      {
-        "key": "NORMAL SERVICE",
-        "count": 74,
-        "reason": "NORMAL SERVICE"
       },
       {
         "key": "chungnam_http_404",
@@ -252,6 +252,11 @@
         "reason": "tour_service_key_not_registered"
       },
       {
+        "key": "HTTP 400",
+        "count": 6,
+        "reason": "HTTP 400"
+      },
+      {
         "key": "context deadline exceeded",
         "count": 6,
         "reason": "context deadline exceeded"
@@ -317,6 +322,11 @@
         "reason": "seoul_bus_service_key_not_registered"
       },
       {
+        "key": "HTTP 503",
+        "count": 3,
+        "reason": "HTTP 503"
+      },
+      {
         "key": "HTTP 에러",
         "count": 3,
         "reason": "HTTP 에러"
@@ -360,11 +370,6 @@
         "key": "ulsan_service_key_not_registered",
         "count": 3,
         "reason": "ulsan_service_key_not_registered"
-      },
-      {
-        "key": "HTTP 400",
-        "count": 2,
-        "reason": "HTTP 400"
       },
       {
         "key": "daejeon_http_404",
@@ -632,6 +637,11 @@
         "reason": "Get \"https://apis.data.go.kr/B551971/openlist/tbcl/tbcl1?numOfRows=1&pageNo=1&[redacted credential assignment] context deadline exceeded"
       },
       {
+        "key": "SUCCESS",
+        "count": 1,
+        "reason": "SUCCESS"
+      },
+      {
         "key": "car365_http_400",
         "count": 1,
         "reason": "car365_http_400"
@@ -705,7 +715,7 @@
     "by_provider": [
       {
         "key": "data.go.kr",
-        "count": 3398,
+        "count": 4198,
         "provider": "data.go.kr"
       },
       {
@@ -1372,7 +1382,7 @@
     "by_endpoint_host": [
       {
         "key": "apis.data.go.kr",
-        "count": 3274,
+        "count": 4074,
         "host": "apis.data.go.kr"
       },
       {
@@ -2244,7 +2254,7 @@
       },
       {
         "key": "data_go_kr_gateway",
-        "count": 3277,
+        "count": 4077,
         "kind": "data_go_kr_gateway"
       },
       {
