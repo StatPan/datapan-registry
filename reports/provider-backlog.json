@@ -1,24 +1,24 @@
 {
-  "generated_at": "2000-01-01T00:00:00Z",
+  "generated_at": "2026-12-09T04:49:10Z",
   "provider": "data.go.kr",
-  "registry": "/tmp/datapan-registry-878/data/data-go-kr.registry.json",
+  "registry": "/tmp/datapan-registry-895-hosted-candidate/data/data-go-kr.registry.json",
   "limit": 0,
   "truncated": false,
-  "filtered_count": 328,
+  "filtered_count": 331,
   "summary": {
-    "hosts": 328,
+    "hosts": 331,
     "data_go_kr_gateway_hosts": 2,
     "external_endpoint_hosts": 179,
-    "external_guide_hosts": 235,
+    "external_guide_hosts": 238,
     "registered_adapter_hosts": 168,
     "operation_hosts": 181,
-    "guide_only_hosts": 147,
+    "guide_only_hosts": 150,
     "missing_adapter_hosts": 11,
     "needs_adapter_operations": 29,
     "service_root_operations": 19,
     "unsupported_protocol_operations": 158,
-    "approval_required_operations": 8185,
-    "malformed_source_url_count": 725
+    "approval_required_operations": 8299,
+    "malformed_source_url_count": 726
   },
   "providers": [
     {
@@ -3028,6 +3028,21 @@
       ]
     },
     {
+      "host": "open.easylaw.go.kr",
+      "kinds": [
+        "external_guide"
+      ],
+      "adapter_status": "guide_only",
+      "specs": 30,
+      "operations": 0,
+      "external_guide_specs": 30,
+      "sample_ids": [
+        "15170826",
+        "15170838",
+        "15170852"
+      ]
+    },
+    {
       "host": "www.gwangyang.go.kr",
       "kinds": [
         "external_guide"
@@ -3737,6 +3752,21 @@
       ]
     },
     {
+      "host": "portal.kosha.or.kr",
+      "kinds": [
+        "external_guide"
+      ],
+      "adapter_status": "guide_only",
+      "specs": 4,
+      "operations": 0,
+      "external_guide_specs": 4,
+      "sample_ids": [
+        "15150176",
+        "15178896",
+        "15179000"
+      ]
+    },
+    {
       "host": "taas.koroad.or.kr",
       "kinds": [
         "external_guide"
@@ -4282,6 +4312,19 @@
       ]
     },
     {
+      "host": "api2.kicj.re.kr",
+      "kinds": [
+        "external_guide"
+      ],
+      "adapter_status": "guide_only",
+      "specs": 1,
+      "operations": 0,
+      "external_guide_specs": 1,
+      "sample_ids": [
+        "15163648"
+      ]
+    },
+    {
       "host": "archive.chungbuk.re.kr",
       "kinds": [
         "external_guide"
@@ -4371,6 +4414,19 @@
       "external_guide_specs": 1,
       "sample_ids": [
         "3070842"
+      ]
+    },
+    {
+      "host": "data.i815.or.kr",
+      "kinds": [
+        "external_guide"
+      ],
+      "adapter_status": "guide_only",
+      "specs": 1,
+      "operations": 0,
+      "external_guide_specs": 1,
+      "sample_ids": [
+        "15178980"
       ]
     },
     {
@@ -4594,19 +4650,6 @@
       "external_guide_specs": 1,
       "sample_ids": [
         "15144520"
-      ]
-    },
-    {
-      "host": "portal.kosha.or.kr",
-      "kinds": [
-        "external_guide"
-      ],
-      "adapter_status": "guide_only",
-      "specs": 1,
-      "operations": 0,
-      "external_guide_specs": 1,
-      "sample_ids": [
-        "15150176"
       ]
     },
     {
@@ -5045,10 +5088,10 @@
         "data_go_kr_gateway"
       ],
       "adapter_status": "builtin",
-      "specs": 7000,
-      "operations": 11700,
+      "specs": 7150,
+      "operations": 11925,
       "wms_operations": 7,
-      "approval_required_operations": 4006,
+      "approval_required_operations": 4120,
       "sample_ids": [
         "15000115",
         "15000415",
