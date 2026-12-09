@@ -1,0 +1,115 @@
+name: Source rights refresh
+
+on:
+  schedule:
+    # Weekly data.go.kr catalog JSON-LD source-rights observation, Wednesday 06:17 KST.
+    - cron: "17 21 * * 2"
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: "Optional spec limit for bounded smoke runs (blank for full catalog)"
+        required: false
+        default: ""
+      workers:
+        description: "Concurrent JSON-LD observation workers"
+        required: false
+        default: "16"
+
+permissions:
+  contents: read
+
+jobs:
+  observe-source-rights:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout registry without LFS
+        uses: actions/checkout@v7
+        with:
+          lfs: false
+
+      - name: Materialize manifest-bound canonical registry
+        run: python3 scripts/materialize-canonical-registry.py
+
+      - name: Setup validation environment
+        run: |
+          python3 -m venv .datapan/ci/source-rights-venv
+          . .datapan/ci/source-rights-venv/bin/activate
+          python -m pip install --upgrade pip
+          python -m pip install jsonschema
+
+      - name: Run source-rights unit tests
+        run: |
+          . .datapan/ci/source-rights-venv/bin/activate
+          python -m unittest tests/test_source_rights_catalog.py tests/test_source_rights_refresh.py
+
+      - name: Observe data.go.kr catalog JSON-LD source-rights without auto-publishing
+        id: observe
+        env:
+          INPUT_LIMIT: ${{ github.event.inputs.limit }}
+          INPUT_WORKERS: ${{ github.event.inputs.workers || '16' }}
+        run: |
+          . .datapan/ci/source-rights-venv/bin/activate
+          mkdir -p .datapan/ci/source-rights-refresh
+          EXTRA_ARGS=()
+          if [ -n "${INPUT_LIMIT}" ]; then
+            EXTRA_ARGS+=(--limit "${INPUT_LIMIT}")
+          fi
+          set +e
+          python scripts/collect-data-go-kr-source-rights.py \
+            --registry data/data-go-kr.registry.json \
+            --output-catalog .datapan/ci/source-rights-refresh/data-go-kr.source-rights.v1.json \
+            --output-diff .datapan/ci/source-rights-refresh/source-rights-diff.v1.json \
+            --schema schemas/datapan.source-rights.v1.schema.json \
+            --validate \
+            --workers "${INPUT_WORKERS}" \
+            "${EXTRA_ARGS[@]}"
+          status="$?"
+          set -e
+          echo "exit_code=${status}" >> "${GITHUB_OUTPUT}"
+
+      - name: Build multi-provider public catalog index and top-1000 SEO slice
+        if: steps.observe.outputs.exit_code == '0'
+        run: |
+          . .datapan/ci/source-rights-venv/bin/activate
+          python scripts/build-public-catalog-index.py \
+            --registry data/data-go-kr.registry.json \
+            --source-rights .datapan/ci/source-rights-refresh/data-go-kr.source-rights.v1.json \
+            --output .datapan/ci/source-rights-refresh/public-catalog-index.v1.json \
+            --top-seo-output .datapan/ci/source-rights-refresh/public-catalog-top1000-seo.v1.json \
+            --top-seo-limit 1000 \
+            --compact
+
+      - name: Upload source-rights, diff, and public catalog index artifacts
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: source-rights-refresh-${{ github.run_id }}
+          path: .datapan/ci/source-rights-refresh/
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Summarize source-rights observation and regressions
+        if: always()
+        run: |
+          diff_file=.datapan/ci/source-rights-refresh/source-rights-diff.v1.json
+          if [ -f "${diff_file}" ]; then
+            {
+              echo "## Source rights refresh"
+              echo
+              echo "- status: \`$(jq -r .status "${diff_file}")\`"
+              echo "- observed_entries: \`$(jq -r .observation_stats.observed_entries "${diff_file}")\`"
+              echo "- fetch_error_count: \`$(jq -r .observation_stats.fetch_error_count "${diff_file}")\`"
+              echo "- removed_404: \`$(jq -r .change_counts.removed_404 "${diff_file}")\`"
+              echo "- commercial_eligibility_regressed: \`$(jq -r .change_counts.commercial_eligibility_regressed "${diff_file}")\`"
+              echo "- license_changed: \`$(jq -r .change_counts.license_changed "${diff_file}")\`"
+              echo "- last_good_preserved: \`$(jq -r .last_good_preserved "${diff_file}")\`"
+              echo "- automatic_publication: \`false\`"
+            } >> "${GITHUB_STEP_SUMMARY}"
+          fi
+
+      - name: Preserve collection failure as a failed observation
+        if: always()
+        run: |
+          status="${{ steps.observe.outputs.exit_code }}"
+          test -n "${status}"
+          exit "${status}"
