@@ -1,20 +1,20 @@
 {
-  "generated_at": "2000-01-01T00:00:00Z",
+  "generated_at": "2026-12-09T04:49:10Z",
   "provider": "data.go.kr",
-  "registry": "/tmp/datapan-registry-878/data/data-go-kr.registry.json",
+  "registry": "/tmp/datapan-registry-895-review-candidate/data/data-go-kr.registry.json",
   "limit": 0,
   "truncated": false,
   "summary": {
-    "specs_total": 12282,
-    "operations_total": 21533,
-    "operations_with_status_fields": 5014,
-    "operations_with_result_code": 4955,
-    "operations_with_result_message": 4885,
+    "specs_total": 12428,
+    "operations_total": 21750,
+    "operations_with_status_fields": 5016,
+    "operations_with_result_code": 4957,
+    "operations_with_result_message": 4887,
     "operations_with_reason_code": 2,
     "operations_with_auth_message": 2,
     "operations_with_error_message": 55,
     "distinct_status_field_names": 16,
-    "distinct_status_field_name_roles": 174
+    "distinct_status_field_name_roles": 175
   },
   "status_fields": [
     {
@@ -22,8 +22,8 @@
       "label": "결과코드",
       "role": "result_code",
       "source": "response_params",
-      "specs": 2562,
-      "operations": 4131,
+      "specs": 2563,
+      "operations": 4132,
       "sample_ids": [
         "15000017",
         "15000063",
@@ -37,8 +37,8 @@
       "label": "결과메시지",
       "role": "result_message",
       "source": "response_params",
-      "specs": 2301,
-      "operations": 3743,
+      "specs": 2302,
+      "operations": 3744,
       "sample_ids": [
         "15000017",
         "15000063",
@@ -1062,6 +1062,18 @@
     },
     {
       "name": "resultMsg",
+      "label": "응답 메시지",
+      "role": "result_message",
+      "source": "response_params",
+      "specs": 2,
+      "operations": 2,
+      "sample_ids": [
+        "15098003",
+        "15162042"
+      ]
+    },
+    {
+      "name": "resultMsg",
       "label": "전체 결과 수",
       "role": "result_message",
       "source": "response_params",
@@ -1670,6 +1682,17 @@
     },
     {
       "name": "resultCode",
+      "label": "응답 처리 결과 코드",
+      "role": "result_code",
+      "source": "response_params",
+      "specs": 1,
+      "operations": 1,
+      "sample_ids": [
+        "15162042"
+      ]
+    },
+    {
+      "name": "resultCode",
       "label": "응답 코드",
       "role": "result_code",
       "source": "response_params",
@@ -1941,17 +1964,6 @@
       "operations": 1,
       "sample_ids": [
         "15048846"
-      ]
-    },
-    {
-      "name": "resultMsg",
-      "label": "응답 메시지",
-      "role": "result_message",
-      "source": "response_params",
-      "specs": 1,
-      "operations": 1,
-      "sample_ids": [
-        "15098003"
       ]
     },
     {
@@ -37960,7 +37972,7 @@
     },
     {
       "dataset_id": "15062926",
-      "title": "경상남도_학교 총개항",
+      "title": "경상남도_학교 총개황",
       "operation": "경상남도 학교 총개항 정보",
       "provider": "data.go.kr",
       "endpoint_host": "apis.data.go.kr",
@@ -72456,7 +72468,7 @@
     },
     {
       "dataset_id": "15094322",
-      "title": "국가유산청 국립무형유산원_무형문화재 체험교육 정보 목록 조회 서비스",
+      "title": "국가유산청 국립무형유산원_무형유산 체험교육 정보 목록 조회 서비스",
       "operation": "무형문화재 체험교육 정보 목록 조회",
       "provider": "data.go.kr",
       "endpoint_host": "apis.data.go.kr",
@@ -111592,6 +111604,50 @@
       "dataset_id": "15165094",
       "title": "공정거래위원회_(AI친화)가맹정보_브랜드 가맹사업자 통합정보 외식업종 현황 제공 서비스",
       "operation": "브랜드 가맹사업자 통합정보 외식업종 조회",
+      "provider": "data.go.kr",
+      "endpoint_host": "apis.data.go.kr",
+      "dependency_class": "data_go_kr_gateway",
+      "fields": [
+        {
+          "name": "resultCode",
+          "label": "결과코드",
+          "role": "result_code",
+          "source": "response_params"
+        },
+        {
+          "name": "resultMsg",
+          "label": "결과메시지",
+          "role": "result_message",
+          "source": "response_params"
+        }
+      ]
+    },
+    {
+      "dataset_id": "15162042",
+      "title": "재정경제부_보도자료",
+      "operation": "보도·참고·설명·반박",
+      "provider": "data.go.kr",
+      "endpoint_host": "apis.data.go.kr",
+      "dependency_class": "data_go_kr_gateway",
+      "fields": [
+        {
+          "name": "resultCode",
+          "label": "응답 처리 결과 코드",
+          "role": "result_code",
+          "source": "response_params"
+        },
+        {
+          "name": "resultMsg",
+          "label": "응답 메시지",
+          "role": "result_message",
+          "source": "response_params"
+        }
+      ]
+    },
+    {
+      "dataset_id": "15168488",
+      "title": "(주)강원랜드_광장주차장 실시간 주차현황",
+      "operation": "광장주차장관제현황",
       "provider": "data.go.kr",
       "endpoint_host": "apis.data.go.kr",
       "dependency_class": "data_go_kr_gateway",

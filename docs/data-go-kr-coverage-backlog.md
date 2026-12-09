@@ -2,12 +2,12 @@
 
 This backlog is generated from the checked-in registry, dependency report, and current-contract runtime evidence projection. Historical verification rows without immutable operation bindings are excluded. It separates APIs with no operation mapping from APIs that have operations but still need runtime evidence collection.
 
-- Generated at: `2000-01-01T00:00:00Z`
-- Institutions: `416`
-- APIs: `12282`
-- APIs with operation mapping: `11809` (`96.1%`)
+- Generated at: `2026-12-09T04:49:10Z`
+- Institutions: `417`
+- APIs: `12428`
+- APIs with operation mapping: `11955` (`96.2%`)
 - APIs without operation mapping: `473`
-- Operations: `21533`
+- Operations: `21750`
 - Runtime evidence operations: `0` (`0.0%`)
 - Runtime verified operations: `0`
 - Runtime failed operations: `0`
@@ -17,7 +17,7 @@ This backlog is generated from the checked-in registry, dependency report, and c
 - Ambiguous historical rows: `3`
 - Historical rows with no current operation: `0`
 - APIs with runtime evidence: `0`
-- Runtime reactivation APIs: `11809`
+- Runtime reactivation APIs: `11955`
 - Runtime repair APIs: `0`
 
 ## Highest Priority Institutions
@@ -28,14 +28,14 @@ This backlog is generated from the checked-in registry, dependency report, and c
 | 경기도 | 840 | 840 | 0 | 100.0% | 2241 | 0 | 840 | 0 | 840 |
 | 국토교통부 | 395 | 395 | 0 | 100.0% | 1065 | 0 | 395 | 0 | 395 |
 | 식품의약품안전처 | 393 | 393 | 0 | 100.0% | 649 | 0 | 393 | 0 | 393 |
-| 부산광역시 | 320 | 320 | 0 | 100.0% | 397 | 0 | 320 | 0 | 320 |
-| 성평등가족부 | 287 | 287 | 0 | 100.0% | 362 | 0 | 287 | 0 | 287 |
+| 부산광역시 | 338 | 338 | 0 | 100.0% | 415 | 0 | 338 | 0 | 338 |
+| 성평등가족부 | 293 | 293 | 0 | 100.0% | 368 | 0 | 293 | 0 | 293 |
 | 국회 국회사무처 | 277 | 277 | 0 | 100.0% | 277 | 0 | 277 | 0 | 277 |
 | 공정거래위원회 | 257 | 257 | 0 | 100.0% | 360 | 0 | 257 | 0 | 257 |
+| 한국마사회 | 236 | 236 | 0 | 100.0% | 236 | 0 | 236 | 0 | 236 |
 | 한국산업인력공단 | 234 | 234 | 0 | 100.0% | 321 | 0 | 234 | 0 | 234 |
-| 한국마사회 | 229 | 229 | 0 | 100.0% | 229 | 0 | 229 | 0 | 229 |
+| 법제처 | 233 | 233 | 0 | 100.0% | 433 | 0 | 233 | 0 | 233 |
 | 국립암센터 | 212 | 212 | 0 | 100.0% | 375 | 0 | 212 | 0 | 212 |
-| 법제처 | 203 | 203 | 0 | 100.0% | 403 | 0 | 203 | 0 | 203 |
 | 경기도 광명시 | 197 | 197 | 0 | 100.0% | 578 | 0 | 197 | 0 | 197 |
 | 해양수산부 | 173 | 173 | 0 | 100.0% | 277 | 0 | 173 | 0 | 173 |
 | 제주특별자치도 | 171 | 171 | 0 | 100.0% | 391 | 0 | 171 | 0 | 171 |
@@ -43,8 +43,8 @@ This backlog is generated from the checked-in registry, dependency report, and c
 | 경상남도 | 129 | 129 | 0 | 100.0% | 134 | 0 | 129 | 0 | 129 |
 | 대전광역시 서구 | 125 | 125 | 0 | 100.0% | 171 | 0 | 125 | 0 | 125 |
 | 세종특별자치시 | 122 | 122 | 0 | 100.0% | 122 | 0 | 122 | 0 | 122 |
-| 전남광주통합특별시 | 111 | 111 | 0 | 100.0% | 185 | 0 | 111 | 0 | 111 |
-| 금융위원회 | 110 | 110 | 0 | 100.0% | 349 | 0 | 110 | 0 | 110 |
+| 금융위원회 | 115 | 115 | 0 | 100.0% | 354 | 0 | 115 | 0 | 115 |
+| 전남광주통합특별시 | 112 | 112 | 0 | 100.0% | 186 | 0 | 112 | 0 | 112 |
 | 식품의약품안전처 식품의약품안전평가원 | 106 | 106 | 0 | 100.0% | 154 | 0 | 106 | 0 | 106 |
 | 울산항만공사 | 98 | 6 | 92 | 6.1% | 9 | 0 | 6 | 0 | 98 |
 | 충청남도 | 96 | 96 | 0 | 100.0% | 142 | 0 | 96 | 0 | 96 |
@@ -103,6 +103,7 @@ This backlog is generated from the checked-in registry, dependency report, and c
 | (주)강원랜드 | 15159800 | (주)강원랜드_카지노발행대비출입현황 | 1 | 1 | 0 | 0 |
 | (주)강원랜드 | 15159801 | (주)강원랜드_ARS모바일입장권당첨자현황 | 1 | 1 | 0 | 1 |
 | (주)강원랜드 | 15159802 | (주)강원랜드_고객성별연령분석현황 | 1 | 1 | 0 | 0 |
+| (주)강원랜드 | 15168488 | (주)강원랜드_광장주차장 실시간 주차현황 | 1 | 1 | 0 | 1 |
 | (주)에스알 | 15108353 | (주)에스알_SRT 승객이동유형 | 5 | 5 | 0 | 5 |
 | (주)에스알 | 15125566 | (주)에스알_열차운행실적 | 5 | 5 | 0 | 5 |
 | (주)에스알 | 15108354 | (주)에스알_SRT 승차권 발권 | 4 | 4 | 0 | 4 |
@@ -123,6 +124,5 @@ This backlog is generated from the checked-in registry, dependency report, and c
 | 강원특별자치도 원주시 | 15108605 | 강원도 원주시_격자 단위 매쉬업 교통지수 조회 서비스 | 1 | 1 | 0 | 0 |
 | 강원특별자치도 원주시 | 15108631 | 강원도 원주시_원주시 교통약자 보호구역 및 취약지역 현황 조회 서비스 | 1 | 1 | 0 | 0 |
 | 강원특별자치도 원주시 | 15108645 | 강원도 원주시_원주시 어린이·고령자 보행 교통사고 통계 조회 서비스 | 1 | 1 | 0 | 0 |
-| 강원특별자치도 원주시 | 15108712 | 강원도 원주시_원주시 횡단보도별 무단횡단 교통사고 정보 조회 서비스 | 1 | 1 | 0 | 0 |
 
 The full machine-readable backlog is `reports/data-go-kr/coverage-backlog.json`.
