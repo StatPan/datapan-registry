@@ -59,6 +59,25 @@ class RefreshSelectorTests(unittest.TestCase):
             refresh.converge(max_iterations=2, refresh_once=lambda _iteration: True, checks_pass=lambda _iteration: False)
         self.assertNotEqual(other, refresh.COMPLETENESS_REGRESSION_COMMAND)
 
+    def test_parallel_workers_uses_parallel_runner_and_propagates_failure(self) -> None:
+        calls: list[tuple[str, ...]] = []
+
+        def fake_run(argv, check=False):
+            tup = tuple(argv)
+            calls.append(tup)
+            rc = 5 if "scripts/run-parallel-unittest.py" in tup else 0
+            return type("Result", (), {"returncode": rc})()
+
+        with mock.patch.dict(os.environ, {refresh.PARALLEL_WORKERS_ENV: "4"}, clear=True), mock.patch.object(
+            refresh.subprocess, "run", side_effect=fake_run
+        ):
+            self.assertFalse(refresh.run_check_commands(refresh.selected_check_commands()))
+
+        parallel_calls = [c for c in calls if "scripts/run-parallel-unittest.py" in c]
+        self.assertEqual(len(parallel_calls), 1)
+        self.assertEqual(parallel_calls[0][1:4], ("scripts/run-parallel-unittest.py", "--workers", "4"))
+        self.assertEqual(parallel_calls[0][4:], refresh.COMPLETENESS_REGRESSION_COMMAND.argv[3:])
+
 
 if __name__ == "__main__":
     unittest.main()
