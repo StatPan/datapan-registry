@@ -1,21 +1,21 @@
 {
-  "generated_at": "2000-01-01T00:00:00Z",
+  "generated_at": "2026-12-09T04:49:10Z",
   "provider": "data.go.kr",
-  "registry": "/tmp/datapan-registry-878/data/data-go-kr.registry.json",
+  "registry": "/tmp/datapan-registry-895-review-candidate/data/data-go-kr.registry.json",
   "source": "flag",
-  "verification": "/tmp/datapan-registry-878/reports/latest-verification.json",
-  "route_disposition": "/tmp/datapan-registry-878/reports/route-disposition.json",
+  "verification": "/tmp/datapan-registry-895-review-candidate/reports/latest-verification.json",
+  "route_disposition": "/tmp/datapan-registry-895-review-candidate/reports/route-disposition.json",
   "summary": {
-    "specs": 12282,
-    "operations": 21533,
-    "callable_operations": 21391,
+    "specs": 12428,
+    "operations": 21750,
+    "callable_operations": 21608,
     "callable_operation_percent": 99.3,
-    "data_go_kr_gateway_operations": 11696,
+    "data_go_kr_gateway_operations": 11913,
     "external_endpoint_operations": 9646,
     "registered_adapter_operations": 9636,
     "missing_adapter_operations": 29,
     "external_adapter_coverage_percent": 99.7,
-    "approval_required_operations": 8185,
+    "approval_required_operations": 8295,
     "no_endpoint_operations": 123,
     "service_root_operations": 19,
     "unsupported_protocol_operations": 158,
@@ -48,11 +48,11 @@
     "skipped": 4135,
     "unknown": 0,
     "verified_percent": 41.7,
-    "evidence_operation_percent": 40.8
+    "evidence_operation_percent": 40.4
   },
   "route_evidence": {
     "present": true,
-    "report": "/tmp/datapan-registry-878/reports/route-disposition.json",
+    "report": "/tmp/datapan-registry-895-review-candidate/reports/route-disposition.json",
     "routes_total": 29,
     "with_probe_evidence": 29,
     "dead_route_candidates": 14,
@@ -3014,7 +3014,7 @@
     ]
   },
   "adapters": {
-    "generated_at": "2026-12-11T04:53:47Z",
+    "generated_at": "2026-12-11T17:26:05Z",
     "datapan_version": "0.1.0-dev",
     "adapter_count": 138,
     "host_count": 173,
@@ -4474,19 +4474,19 @@
   "next": [
     {
       "label": "missing adapters",
-      "command": "datapan providers --registry /tmp/datapan-registry-878/data/data-go-kr.registry.json --gaps --limit 20 --json"
+      "command": "datapan providers --registry /tmp/datapan-registry-895-review-candidate/data/data-go-kr.registry.json --gaps --limit 20 --json"
     },
     {
       "label": "adapter targets",
-      "command": "datapan targets --registry /tmp/datapan-registry-878/data/data-go-kr.registry.json --limit 20 --json"
+      "command": "datapan targets --registry /tmp/datapan-registry-895-review-candidate/data/data-go-kr.registry.json --limit 20 --json"
     },
     {
       "label": "coverage report",
-      "command": "datapan coverage --registry /tmp/datapan-registry-878/data/data-go-kr.registry.json --verification /tmp/datapan-registry-878/reports/latest-verification.json --route-disposition /tmp/datapan-registry-878/reports/route-disposition.json --json"
+      "command": "datapan coverage --registry /tmp/datapan-registry-895-review-candidate/data/data-go-kr.registry.json --verification /tmp/datapan-registry-895-review-candidate/reports/latest-verification.json --route-disposition /tmp/datapan-registry-895-review-candidate/reports/route-disposition.json --json"
     },
     {
       "label": "verify forest",
-      "command": "datapan verify --registry /tmp/datapan-registry-878/data/data-go-kr.registry.json --provider forest --kind external_endpoint --limit 4 --timeout 10s --json"
+      "command": "datapan verify --registry /tmp/datapan-registry-895-review-candidate/data/data-go-kr.registry.json --provider forest --kind external_endpoint --limit 4 --timeout 10s --json"
     }
   ]
 }

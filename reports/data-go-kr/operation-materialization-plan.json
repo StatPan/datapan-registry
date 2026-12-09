@@ -1,6 +1,6 @@
 {
   "schema_version": "datapan.operation-materialization-plan.v1",
-  "generated_at": "2000-01-01T00:00:00Z",
+  "generated_at": "2026-12-09T04:49:10Z",
   "provider": "data.go.kr",
   "source_id": "data_go_kr",
   "generation_inputs": {
@@ -13,11 +13,11 @@
     "sample_limit": 10
   },
   "summary": {
-    "institutions": 416,
-    "api_total": 12282,
-    "covered_api_count": 11809,
+    "institutions": 417,
+    "api_total": 12428,
+    "covered_api_count": 11955,
     "uncovered_api_count": 473,
-    "api_operation_coverage_percent": 96.1,
+    "api_operation_coverage_percent": 96.2,
     "planned_institutions": 10,
     "planned_api_count": 164,
     "first_queue": "울산항만공사"
