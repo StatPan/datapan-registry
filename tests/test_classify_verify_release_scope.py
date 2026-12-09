@@ -60,6 +60,17 @@ class TestClassifyVerifyReleaseScope(unittest.TestCase):
         self.assertEqual(res["full_trigger_files"], [])
         self.assertEqual(res["changed_tests"], ["tests/test_source_rights_refresh.py"])
 
+    def test_koreaconnect_catalog_pr_uses_fast_lane_and_push_runs_full(self) -> None:
+        files = [
+            "scripts/collect-koreaconnect-catalog.py",
+            "tests/test_koreaconnect_catalog.py",
+        ]
+        pr_res = CLASSIFIER.classify_scope(event_name="pull_request", changed_files=files)
+        self.assertEqual(pr_res["mode"], "fast")
+        self.assertEqual(pr_res["changed_tests"], ["tests/test_koreaconnect_catalog.py"])
+        push_res = CLASSIFIER.classify_scope(event_name="push", changed_files=files)
+        self.assertEqual(push_res["mode"], "full")
+
     def test_canonical_artifact_or_workflow_change_forces_full(self) -> None:
         canonical_cases = [
             ["manifest.json"],
