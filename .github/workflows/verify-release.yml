@@ -76,7 +76,67 @@ jobs:
           path: datapan-registry
           lfs: false
 
+      - name: Classify verification scope (fast-lane vs full)
+        id: scope
+        working-directory: datapan-registry
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HAS_FULL_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'ci:full') }}
+        run: |
+          CHANGED_FILE="${RUNNER_TEMP}/verify-changed-files.txt"
+          : > "${CHANGED_FILE}"
+          if [ "${EVENT_NAME}" = "pull_request" ] && [ -n "${PR_BASE_SHA}" ]; then
+            git fetch --no-tags --depth=1 origin "${PR_BASE_SHA}" || true
+            git diff --name-only "${PR_BASE_SHA}"...HEAD > "${CHANGED_FILE}" 2>/dev/null \
+              || git diff --name-only "${PR_BASE_SHA}" HEAD > "${CHANGED_FILE}" || true
+          fi
+          FORCE_ARGS=()
+          if [ "${HAS_FULL_LABEL}" = "true" ]; then
+            FORCE_ARGS+=(--force-full)
+          fi
+          python3 scripts/classify-verify-release-scope.py \
+            --event-name "${EVENT_NAME}" \
+            --changed-files-file "${CHANGED_FILE}" \
+            --github-output "${GITHUB_OUTPUT}" \
+            "${FORCE_ARGS[@]}"
+          {
+            echo "## Verify release scope"
+            echo
+            echo "- event: \`${EVENT_NAME}\`"
+            echo "- changed_files: \`$(wc -l < "${CHANGED_FILE}" | tr -d ' ')\`"
+          } >> "${GITHUB_STEP_SUMMARY}"
+
+      - name: Run bounded fast-lane verification
+        if: steps.scope.outputs.mode == 'fast'
+        working-directory: datapan-registry
+        env:
+          CHANGED_PY: ${{ steps.scope.outputs.changed_py }}
+          CHANGED_TESTS: ${{ steps.scope.outputs.changed_tests }}
+        run: |
+          python3 -m venv .datapan/ci/fast-lane-venv
+          . .datapan/ci/fast-lane-venv/bin/activate
+          python -m pip install --upgrade pip
+          python -m pip install jsonschema 'PyYAML==6.0.2'
+          python scripts/validate-oss-governance.py
+          python -m unittest tests/test_validate_oss_governance.py
+          python scripts/sync-release-schema-artifacts.py --check
+          python scripts/sync-release-manifest-artifacts.py --check
+          python scripts/validate-external-checkout-refs.py --check
+          python -m unittest tests/test_validate_external_checkout_refs.py
+          if [ -n "${CHANGED_PY}" ]; then
+            python -m py_compile ${CHANGED_PY}
+          fi
+          python -m unittest \
+            tests/test_classify_verify_release_scope.py \
+            tests/test_source_rights_catalog.py \
+            tests/test_source_rights_refresh.py \
+            ${CHANGED_TESTS}
+          echo "- verify_mode: \`fast\` (full verification still runs on main, tags, schedules, and canonical artifact PRs)" >> "${GITHUB_STEP_SUMMARY}"
+
+
       - name: Fetch pinned operation-plan source revision and bounded release ancestry
+        if: steps.scope.outputs.mode == 'full'
         working-directory: datapan-registry
         env:
           RELEASE_HEAD_SHA: ${{ github.sha }}
@@ -96,14 +156,17 @@ jobs:
           git merge-base --is-ancestor "${source_revision}" HEAD
 
       - name: Fetch pinned historical diagnostic source object
+        if: steps.scope.outputs.mode == 'full'
         working-directory: datapan-registry
         run: git fetch --no-tags --depth=1 origin b49d66b97d8155c34649f4dd2040b884c4212d64
 
       - name: Fetch pinned Seoul historical subject source commit
+        if: steps.scope.outputs.mode == 'full'
         working-directory: datapan-registry
         run: git fetch --no-tags --depth=1 origin 0085b357289755d6b3fb60a7259bd85da42d2962
 
       - name: Fetch pinned publication receipt fixture history
+        if: steps.scope.outputs.mode == 'full'
         working-directory: datapan-registry
         run: |
           # Archived receipts are verified against exact historical source and
@@ -113,6 +176,7 @@ jobs:
           git fetch --no-tags --depth=1 origin 1a3088f64c0ff00fbf31e0e28cb37e3fc3d7dc07
 
       - name: Fetch complete trusted main history for retained evidence checks
+        if: steps.scope.outputs.mode == 'full'
         working-directory: datapan-registry
         run: |
           if [ "$(git rev-parse --is-shallow-repository)" = true ]; then
@@ -122,12 +186,14 @@ jobs:
           fi
 
       - name: Fetch historical observation-plan schema test fixture
+        if: steps.scope.outputs.mode == 'full'
         working-directory: datapan-registry
         run: |
           # Test-fixture history only; this commit is not a source-revision candidate.
           git fetch --no-tags --depth=1 origin b0ff9e7cb3ec5cdcecb35a8fc416123a525b286d
 
       - name: Validate external CLI checkout identity
+        if: steps.scope.outputs.mode == 'full'
         working-directory: datapan-registry
         run: |
           python3 -m pip install --disable-pip-version-check 'PyYAML==6.0.2'
@@ -135,12 +201,14 @@ jobs:
           python3 -m unittest tests/test_validate_external_checkout_refs.py
 
       - name: Materialize manifest-bound canonical registry
+        if: steps.scope.outputs.mode == 'full'
         working-directory: datapan-registry
         run: |
           python3 -m unittest tests/test_materialize_canonical_registry.py
           python3 scripts/materialize-canonical-registry.py
 
       - name: Check README current snapshot
+        if: steps.scope.outputs.mode == 'full'
         run: |
           readme="datapan-registry/README.md"
           coverage="datapan-registry/reports/coverage.json"
@@ -176,6 +244,7 @@ jobs:
           grep -F -- "\`${evidence_verified}\` verified, \`${evidence_failed}\` failed, \`${evidence_skipped}\`" "${readme}"
 
       - name: Checkout CLI
+        if: steps.scope.outputs.mode == 'full'
         uses: actions/checkout@v7
         with:
           repository: StatPan/datapan-cli
@@ -183,13 +252,20 @@ jobs:
           path: datapan-cli
 
       - name: Setup Go
+        if: steps.scope.outputs.mode == 'full'
         uses: actions/setup-go@v6
         with:
           go-version-file: datapan-cli/go.mod
           check-latest: true
           cache-dependency-path: datapan-cli/go.sum
 
+      - name: Build Datapan CLI binary once
+        if: steps.scope.outputs.mode == 'full'
+        working-directory: datapan-cli
+        run: go build -o "${RUNNER_TEMP}/datapan-ci-bin" ./cmd/datapan
+
       - name: Confirm registry LFS file is materialized
+        if: steps.scope.outputs.mode == 'full'
         run: |
           bytes="$(wc -c < datapan-registry/data/data-go-kr.registry.json)"
           echo "data-go-kr.registry.json bytes=${bytes}"
@@ -204,6 +280,7 @@ jobs:
           PY
 
       - name: Validate registry policy artifacts
+        if: steps.scope.outputs.mode == 'full'
         working-directory: datapan-registry
         run: |
           python3 -m venv .datapan/ci/source-profile-venv
@@ -436,38 +513,42 @@ jobs:
           python -m py_compile scripts/canonical_update_ci.py
 
       - name: Validate provider verification evidence
+        if: steps.scope.outputs.mode == 'full'
         working-directory: datapan-cli
         run: |
           mkdir -p ../datapan-registry/.datapan/ci/provider-summaries
           for provider in qnet epost ekape emuseum forest folk garak gblib airport andong culture data-gg happysd i815 jeonju geoje gwanak humetro itfind korad kpx lh-ebid mafra myhome naqs ncpms nfqs nongsaro oneclick-law pqis seoul-bus seoul-open-data sisul tour uiryeong ulsan work24; do
-            go run ./cmd/datapan catalog verify summary \
+            "${RUNNER_TEMP}/datapan-ci-bin" catalog verify summary \
               --input "../datapan-registry/reports/${provider}-verification.json" \
               --output "../datapan-registry/.datapan/ci/provider-summaries/${provider}-verification-summary.json" \
               --json
           done
-          go run ./cmd/datapan catalog verify summary \
+          "${RUNNER_TEMP}/datapan-ci-bin" catalog verify summary \
             --input ../datapan-registry/reports/latest-verification.json \
             --output ../datapan-registry/.datapan/ci/latest-verification-summary.json \
             --json
 
       - name: Verify release manifest
+        if: steps.scope.outputs.mode == 'full'
         working-directory: datapan-cli
         run: |
           mkdir -p ../datapan-registry/.datapan/ci
-          go run ./cmd/datapan catalog release verify \
+          "${RUNNER_TEMP}/datapan-ci-bin" catalog release verify \
             --manifest ../datapan-registry/manifest.json \
             --output ../datapan-registry/.datapan/ci/latest-release-verification.json \
             --json
 
       - name: Check release readiness
+        if: steps.scope.outputs.mode == 'full'
         working-directory: datapan-cli
         run: |
-          go run ./cmd/datapan catalog release readiness \
+          "${RUNNER_TEMP}/datapan-ci-bin" catalog release readiness \
             --manifest ../datapan-registry/manifest.json \
             --output ../datapan-registry/.datapan/ci/latest-release-readiness.json \
             --json
 
       - name: Validate full registry shard release evidence
+        if: steps.scope.outputs.mode == 'full'
         working-directory: datapan-registry
         run: |
           . .datapan/ci/source-profile-venv/bin/activate
@@ -488,6 +569,7 @@ jobs:
             | tee .datapan/ci/full-shard-archive-check.txt
 
       - name: Package current release zip
+        if: steps.scope.outputs.mode == 'full'
         working-directory: datapan-registry
         run: |
           mkdir -p .datapan/ci .datapan/release-assets
@@ -503,6 +585,7 @@ jobs:
             | tee .datapan/ci/current-release-shard-consistency-check.txt
 
       - name: Check current release zip is installable
+        if: steps.scope.outputs.mode == 'full'
         working-directory: datapan-cli
         run: |
           mkdir -p ../datapan-registry/.datapan/ci
@@ -528,7 +611,7 @@ jobs:
             sleep 1
           done
 
-          go run ./cmd/datapan catalog install datapan-registry \
+          "${RUNNER_TEMP}/datapan-ci-bin" catalog install datapan-registry \
             --registry "${RUNNER_TEMP}/datapan-installed-current.registry.json" \
             --url "${url}" \
             --json \
@@ -542,7 +625,7 @@ jobs:
             --schema ../datapan-registry/schemas/datapan.install-smoke-summary.v1.schema.json \
             ../datapan-registry/.datapan/ci/current-release-install-smoke.json
           DATAPAN_REGISTRY_PATH="${RUNNER_TEMP}/datapan-installed-current.registry.json" \
-            go run ./cmd/datapan doctor --json \
+            "${RUNNER_TEMP}/datapan-ci-bin" doctor --json \
             > ../datapan-registry/.datapan/ci/current-release-doctor.json
           python3 ../datapan-registry/scripts/check-release-doctor-smoke.py \
             --install-json ../datapan-registry/.datapan/ci/current-release-install.json \
@@ -554,12 +637,13 @@ jobs:
             ../datapan-registry/.datapan/ci/current-release-doctor-smoke.json
 
       - name: Check latest GitHub release is installable
+        if: steps.scope.outputs.mode == 'full'
         working-directory: datapan-cli
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           mkdir -p ../datapan-registry/.datapan/ci
-          go run ./cmd/datapan catalog install datapan-registry \
+          "${RUNNER_TEMP}/datapan-ci-bin" catalog install datapan-registry \
             --registry "${RUNNER_TEMP}/datapan-installed-latest.registry.json" \
             --json \
             > ../datapan-registry/.datapan/ci/latest-release-install.json
@@ -571,7 +655,7 @@ jobs:
             --schema ../datapan-registry/schemas/datapan.install-smoke-summary.v1.schema.json \
             ../datapan-registry/.datapan/ci/latest-release-install-smoke.json
           DATAPAN_REGISTRY_PATH="${RUNNER_TEMP}/datapan-installed-latest.registry.json" \
-            go run ./cmd/datapan doctor --json \
+            "${RUNNER_TEMP}/datapan-ci-bin" doctor --json \
             > ../datapan-registry/.datapan/ci/latest-release-doctor.json
           python3 ../datapan-registry/scripts/check-release-doctor-smoke.py \
             --install-json ../datapan-registry/.datapan/ci/latest-release-install.json \
@@ -593,6 +677,7 @@ jobs:
             ../datapan-registry/.datapan/ci/release-health-rollup.json
 
       - name: Upload release health reports
+        if: steps.scope.outputs.mode == 'full'
         uses: actions/upload-artifact@v7
         with:
           name: datapan-registry-release-health
