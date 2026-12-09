@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import concurrent.futures
 import os
 import shlex
 import subprocess
@@ -96,6 +97,7 @@ COMPLETENESS_REGRESSION_COMMAND = Command((
     "tests/test_completeness_future_observation_chain.py",
 ))
 COMPLETENESS_REGRESSION_SKIP_ENV = "REGISTRY_TEST_SKIP_COMPLETENESS_REGRESSION"
+PARALLEL_WORKERS_ENV = "REFRESH_LEDGER_PARALLEL_WORKERS"
 
 
 CHECK_COMMANDS: tuple[Command, ...] = (
@@ -189,12 +191,64 @@ def selected_check_commands() -> tuple[Command, ...]:
     return CHECK_COMMANDS
 
 
+def _parallel_workers() -> int:
+    raw = os.environ.get(PARALLEL_WORKERS_ENV, "").strip()
+    if not raw:
+        return 1
+    try:
+        value = int(raw)
+    except ValueError:
+        return 1
+    return max(1, value)
+
+
+def _check_argv(command: Command, workers: int) -> tuple[str, ...]:
+    if workers > 1 and command == COMPLETENESS_REGRESSION_COMMAND:
+        return (
+            sys.executable,
+            "scripts/run-parallel-unittest.py",
+            "--workers",
+            str(workers),
+            *command.argv[3:],
+        )
+    return command.argv
+
+
 def run_check_commands(commands: Sequence[Command]) -> bool:
-    for command in commands:
-        result = subprocess.run(command.argv, check=False)
+    workers = _parallel_workers()
+    if workers <= 1:
+        for command in commands:
+            result = subprocess.run(command.argv, check=False)
+            if result.returncode != 0:
+                print(f"check not yet converged: {command.label}", file=sys.stderr)
+                return False
+        return True
+
+    completeness_cmds = [c for c in commands if c == COMPLETENESS_REGRESSION_COMMAND]
+    other_cmds = [c for c in commands if c != COMPLETENESS_REGRESSION_COMMAND]
+
+    failed: list[str] = []
+    if other_cmds:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=min(workers, len(other_cmds))) as pool:
+            future_map = {
+                pool.submit(subprocess.run, c.argv, check=False): c
+                for c in other_cmds
+            }
+            for fut in concurrent.futures.as_completed(future_map):
+                cmd = future_map[fut]
+                result = fut.result()
+                if result.returncode != 0:
+                    failed.append(cmd.label)
+
+    for cmd in completeness_cmds:
+        result = subprocess.run(_check_argv(cmd, workers), check=False)
         if result.returncode != 0:
-            print(f"check not yet converged: {command.label}", file=sys.stderr)
-            return False
+            failed.append(cmd.label)
+
+    if failed:
+        for label in failed:
+            print(f"check not yet converged: {label}", file=sys.stderr)
+        return False
     return True
 
 

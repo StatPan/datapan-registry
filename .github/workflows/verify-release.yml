@@ -332,7 +332,11 @@ jobs:
           python scripts/run-release-goal-continuation-ticket-packet.py --self-test
           python scripts/generate-release-goal-operating-contract.py --check
           python scripts/guard-release-goal-finish.py --self-test
+          export REFRESH_LEDGER_PARALLEL_WORKERS="${REFRESH_LEDGER_PARALLEL_WORKERS:-4}"
           python scripts/refresh-release-ledger-evidence.py --self-test
+          # Overlap the isolated /tmp-cloned integration test with read-only ledger checks.
+          (python -m unittest tests/test_apply_runtime_freshness_import_integration.py > .datapan/ci/freshness-integration.log 2>&1) &
+          FRESHNESS_INTEGRATION_PID=$!
           python scripts/refresh-release-ledger-evidence.py --check
           python scripts/generate-release-assembly-receipt.py --check
           python scripts/validate-external-adapter-backlog.py
@@ -370,7 +374,14 @@ jobs:
           python -m unittest tests/test_import_runtime_freshness_run.py
           python -m unittest tests/test_project_runtime_freshness_recovery.py
           python -m unittest tests/test_apply_runtime_freshness_import.py
-          python -m unittest tests/test_apply_runtime_freshness_import_integration.py
+          set +e
+          wait "${FRESHNESS_INTEGRATION_PID}"
+          FRESHNESS_INTEGRATION_RC=$?
+          set -e
+          cat .datapan/ci/freshness-integration.log
+          if [ "${FRESHNESS_INTEGRATION_RC}" -ne 0 ]; then
+            exit "${FRESHNESS_INTEGRATION_RC}"
+          fi
           python -m unittest tests/test_generate_runtime_freshness_import_admission.py
           python -m unittest tests/test_attest_runtime_freshness_import.py
           python -m unittest tests/test_runtime_freshness_pr_handoff.py
