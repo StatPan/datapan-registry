@@ -94,7 +94,15 @@ class VerifyReleaseGateStructureTests(unittest.TestCase):
         for step in verify["steps"]:
             self.assertFalse(step.get("continue-on-error", False))
         refresh_step = next(step for step in verify["steps"] if "scripts/refresh-release-ledger-evidence.py --check" in step.get("run", ""))
-        self.assertNotIn("if", refresh_step)
+        if "if" in refresh_step:
+            self.assertEqual(refresh_step["if"], "steps.scope.outputs.mode == 'full'")
+            scope_steps = [
+                step for step in verify["steps"]
+                if step.get("id") == "scope"
+                and "scripts/classify-verify-release-scope.py" in step.get("run", "")
+            ]
+            self.assertEqual(len(scope_steps), 1)
+            self.assertNotIn("if", scope_steps[0])
 
     def test_completeness_contract_and_selector_difference_are_exact(self) -> None:
         command = refresh.COMPLETENESS_REGRESSION_COMMAND.argv

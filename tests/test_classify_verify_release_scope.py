@@ -1,0 +1,80 @@
+"""Unit tests for fail-closed verify-release.yml scope classification."""
+
+from __future__ import annotations
+
+import importlib.util
+import pathlib
+import unittest
+from typing import Any
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+
+
+def _load_classifier() -> Any:
+    path = ROOT / "scripts" / "classify-verify-release-scope.py"
+    spec = importlib.util.spec_from_file_location("classify_verify_release_scope", path)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+CLASSIFIER = _load_classifier()
+
+
+class TestClassifyVerifyReleaseScope(unittest.TestCase):
+    def test_non_pr_events_always_run_full(self) -> None:
+        for event in ("push", "schedule", "workflow_dispatch"):
+            res = CLASSIFIER.classify_scope(
+                event_name=event,
+                changed_files=["docs/source-rights.md"],
+            )
+            self.assertEqual(res["mode"], "full", event)
+
+    def test_empty_changed_files_fails_closed_to_full(self) -> None:
+        res = CLASSIFIER.classify_scope(event_name="pull_request", changed_files=[])
+        self.assertEqual(res["mode"], "full")
+        self.assertEqual(res["reason"], "empty_changed_files_fail_closed")
+
+    def test_force_full_overrides_allowlisted_pr(self) -> None:
+        res = CLASSIFIER.classify_scope(
+            event_name="pull_request",
+            changed_files=["scripts/collect-data-go-kr-source-rights.py"],
+            force_full=True,
+        )
+        self.assertEqual(res["mode"], "full")
+        self.assertEqual(res["reason"], "force_full_requested")
+
+    def test_standalone_source_rights_and_docs_pr_uses_fast_lane(self) -> None:
+        res = CLASSIFIER.classify_scope(
+            event_name="pull_request",
+            changed_files=[
+                "scripts/collect-data-go-kr-source-rights.py",
+                "scripts/build-public-catalog-index.py",
+                "tests/test_source_rights_refresh.py",
+                ".github/workflows/source-rights-refresh.yml",
+                "docs/source-rights.md",
+            ],
+        )
+        self.assertEqual(res["mode"], "fast")
+        self.assertEqual(res["full_trigger_files"], [])
+        self.assertEqual(res["changed_tests"], ["tests/test_source_rights_refresh.py"])
+
+    def test_canonical_artifact_or_workflow_change_forces_full(self) -> None:
+        canonical_cases = [
+            ["manifest.json"],
+            ["schemas/datapan.source-rights.v1.schema.json"],
+            ["data/provider-index.json"],
+            ["reports/latest-verification.json"],
+            [".github/workflows/verify-release.yml"],
+            ["scripts/collect-data-go-kr-source-rights.py", "README.md"],
+            ["scripts/materialize-canonical-registry.py"],
+        ]
+        for files in canonical_cases:
+            res = CLASSIFIER.classify_scope(event_name="pull_request", changed_files=files)
+            self.assertEqual(res["mode"], "full", files)
+            self.assertTrue(res["full_trigger_files"], files)
+
+
+if __name__ == "__main__":
+    unittest.main()
