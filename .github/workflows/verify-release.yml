@@ -533,7 +533,7 @@ jobs:
         working-directory: datapan-cli
         run: |
           mkdir -p ../datapan-registry/.datapan/ci
-          "${RUNNER_TEMP}/datapan-ci-bin" catalog release verify \
+          go run ./cmd/datapan catalog release verify \
             --manifest ../datapan-registry/manifest.json \
             --output ../datapan-registry/.datapan/ci/latest-release-verification.json \
             --json
@@ -542,7 +542,7 @@ jobs:
         if: steps.scope.outputs.mode == 'full'
         working-directory: datapan-cli
         run: |
-          "${RUNNER_TEMP}/datapan-ci-bin" catalog release readiness \
+          go run ./cmd/datapan catalog release readiness \
             --manifest ../datapan-registry/manifest.json \
             --output ../datapan-registry/.datapan/ci/latest-release-readiness.json \
             --json
@@ -625,7 +625,7 @@ jobs:
             --schema ../datapan-registry/schemas/datapan.install-smoke-summary.v1.schema.json \
             ../datapan-registry/.datapan/ci/current-release-install-smoke.json
           DATAPAN_REGISTRY_PATH="${RUNNER_TEMP}/datapan-installed-current.registry.json" \
-            "${RUNNER_TEMP}/datapan-ci-bin" doctor --json \
+            go run ./cmd/datapan doctor --json \
             > ../datapan-registry/.datapan/ci/current-release-doctor.json
           python3 ../datapan-registry/scripts/check-release-doctor-smoke.py \
             --install-json ../datapan-registry/.datapan/ci/current-release-install.json \
@@ -655,7 +655,7 @@ jobs:
             --schema ../datapan-registry/schemas/datapan.install-smoke-summary.v1.schema.json \
             ../datapan-registry/.datapan/ci/latest-release-install-smoke.json
           DATAPAN_REGISTRY_PATH="${RUNNER_TEMP}/datapan-installed-latest.registry.json" \
-            "${RUNNER_TEMP}/datapan-ci-bin" doctor --json \
+            go run ./cmd/datapan doctor --json \
             > ../datapan-registry/.datapan/ci/latest-release-doctor.json
           python3 ../datapan-registry/scripts/check-release-doctor-smoke.py \
             --install-json ../datapan-registry/.datapan/ci/latest-release-install.json \
