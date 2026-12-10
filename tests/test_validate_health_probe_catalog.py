@@ -56,10 +56,17 @@ class HealthProbeCatalogTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "endpoint transport or correction drift"):
             self.validate(value)
 
-    def test_korad_method_regression_rejected(self):
+    def test_ssis_v2_correction_regression_rejected(self):
         value = copy.deepcopy(self.catalog)
-        next(e for e in value["entries"] if e["operation_id"] == "dpr-op-00000007")["endpoint"]["path"] = "/openapi/service/weatherMoniterSvc"
+        next(e for e in value["entries"] if e["operation_id"] == "dpr-op-00000004")["endpoint"]["path"] = "/B554287/resrceInfoInqireService/getPrvateResrcByProvdServiceInfoInqire"
         with self.assertRaisesRegex(ValueError, "endpoint transport or correction drift"):
+            self.validate(value)
+
+    def test_old_korad_selector_cannot_replace_current_gateway(self):
+        value = copy.deepcopy(self.catalog)
+        entry = next(e for e in value["entries"] if e["operation_id"] == "dpr-op-00000007")
+        entry["aliases"]["dataset_id"] = "15004206"
+        with self.assertRaisesRegex(ValueError, "selected operation selector drift"):
             self.validate(value)
 
     def test_old_sisul_selector_cannot_replace_current_gateway(self):

@@ -101,8 +101,22 @@
         "scheme": {"enum": ["http", "https"]},
         "host": {"type": "string", "minLength": 1},
         "path": {"type": "string", "pattern": "^/"},
-        "source_path": {"type": "string", "enum": ["/openapi/service/weatherMoniterSvc", "/openapi/service/weatherMoniterSvc/getWeatherMoniterDataList"]},
-        "correction_source": {"const": "https://www.data.go.kr/data/15004206/openapi.do"},
+        "source_path": {
+          "type": "string",
+          "enum": [
+            "/openapi/service/weatherMoniterSvc",
+            "/openapi/service/weatherMoniterSvc/getWeatherMoniterDataList",
+            "/B554287/resrceInfoInqireService/getPrvateResrcByProvdServiceInfoInqire",
+            "/B554287/resrceInfoInqireService2/getPrvateResrcByProvdServiceInfoInqire2"
+          ]
+        },
+        "correction_source": {
+          "type": "string",
+          "enum": [
+            "https://www.data.go.kr/data/15004206/openapi.do",
+            "https://www.data.go.kr/data/15001839/openapi.do"
+          ]
+        },
         "dependency_class": {"enum": ["data_go_kr_gateway", "external_endpoint"]}
       },
       "dependentRequired": {"source_path": ["correction_source"], "correction_source": ["source_path"]}

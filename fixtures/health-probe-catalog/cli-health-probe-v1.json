@@ -58,7 +58,7 @@
         "operation": "민간 자원별 제공서비스 정보 조회"
       },
       "expected": {
-        "operation_key": "7bf9c6e3212e1efe3de0d042860ea33c3b756348d93a2f9e632a9c3fd75ad754",
+        "operation_key": "756005c3dc48abf59c4a2dc98717004ec584db567811fa6f5f52117e40f2dedb",
         "dependency_class": "data_go_kr_gateway",
         "safe_parameter_names": [
           "numOfRows",
@@ -101,12 +101,12 @@
     {
       "operation_id": "dpr-op-00000007",
       "selector": {
-        "ref": "15004206",
+        "ref": "15158782",
         "operation": "주변지역 기상정보 실시간 데이터 조회"
       },
       "expected": {
-        "operation_key": "c7d137aa1fce136a0ee2b455f41c1b699b8f51be691edb7d54db5ae1e589fc4a",
-        "dependency_class": "external_endpoint",
+        "operation_key": "f50762c43769175b27f392de72ab1d45492c52ab72dee4c46d484393f1e3b91e",
+        "dependency_class": "data_go_kr_gateway",
         "safe_parameter_names": [
           "numOfRows",
           "pageNo"
