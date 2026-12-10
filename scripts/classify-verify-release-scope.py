@@ -33,11 +33,14 @@ FAST_LANE_EXACT_PATHS: frozenset[str] = frozenset(
         "scripts/build-public-catalog-index.py",
         "scripts/generate-source-rights-catalog.py",
         "scripts/run-parallel-unittest.py",
+        "scripts/verify-health-canary-specs.py",
         "tests/test_classify_verify_release_scope.py",
         "tests/test_koreaconnect_catalog.py",
         "tests/test_run_parallel_unittest.py",
         "tests/test_source_rights_catalog.py",
         "tests/test_source_rights_refresh.py",
+        "tests/test_verify_health_canary_specs.py",
+        ".github/workflows/health-canary-spec-gate.yml",
         ".github/workflows/source-rights-refresh.yml",
     }
 )
