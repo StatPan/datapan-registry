@@ -12,6 +12,17 @@ KORAD_CORRECTION = {
     "upstream_operation_seq": "6836",
 }
 
+SSIS_RESOURCE_SOURCE = "https://www.data.go.kr/data/15001839/openapi.do"
+SSIS_RESOURCE_V1_PATH = "/B554287/resrceInfoInqireService/getPrvateResrcByProvdServiceInfoInqire"
+SSIS_RESOURCE_V2_PATH = "/B554287/resrceInfoInqireService2/getPrvateResrcByProvdServiceInfoInqire2"
+SSIS_RESOURCE_V2_CORRECTION = {
+    "source_path": SSIS_RESOURCE_V1_PATH,
+    "request_path": SSIS_RESOURCE_V2_PATH,
+    "scheme": "https",
+    "source": SSIS_RESOURCE_SOURCE,
+    "upstream_operation_seq": "26193",
+}
+
 
 def resolve_endpoint(selection: dict, dataset: dict, operation: dict) -> dict:
     parsed = urlsplit(operation["endpoint"])
@@ -32,15 +43,28 @@ def resolve_endpoint(selection: dict, dataset: dict, operation: dict) -> dict:
     endpoint = {"scheme": parsed.scheme, "host": parsed.hostname, "path": parsed.path}
     if selection.get("operation_id") == "dpr-op-00000007" and dataset["id"] == "15004206" and parsed.hostname == "www.korad.or.kr" and parsed.path == KORAD_ROOT and correction is None:
         raise ValueError("KORAD service-root selection requires its reviewed operation correction")
+    if selection.get("operation_id") == "dpr-op-00000004" and dataset["id"] == "15001839" and parsed.hostname == "apis.data.go.kr" and parsed.path == SSIS_RESOURCE_V1_PATH and correction is None:
+        raise ValueError("SSIS resource v1 selection requires its reviewed v2 operation correction")
     if correction is not None:
         if (
-            correction != KORAD_CORRECTION
-            or selection.get("operation_id") != "dpr-op-00000007"
-            or dataset["id"] != "15004206"
-            or str(operation["source"]["raw"]["operation_seq"]) != "6836"
-            or parsed.hostname != "www.korad.or.kr"
-            or parsed.path not in {KORAD_ROOT, KORAD_METHOD}
+            correction == KORAD_CORRECTION
+            and selection.get("operation_id") == "dpr-op-00000007"
+            and dataset["id"] == "15004206"
+            and str(operation["source"]["raw"]["operation_seq"]) == "6836"
+            and parsed.hostname == "www.korad.or.kr"
+            and parsed.path in {KORAD_ROOT, KORAD_METHOD}
         ):
-            raise ValueError("Health endpoint correction differs from the reviewed KORAD identity")
-        endpoint.update(path=KORAD_METHOD, source_path=parsed.path, correction_source=KORAD_SOURCE)
+            endpoint.update(path=KORAD_METHOD, source_path=parsed.path, correction_source=KORAD_SOURCE)
+            return endpoint
+        if (
+            correction == SSIS_RESOURCE_V2_CORRECTION
+            and selection.get("operation_id") == "dpr-op-00000004"
+            and dataset["id"] == "15001839"
+            and str(operation["source"]["raw"]["operation_seq"]) == "26193"
+            and parsed.hostname == "apis.data.go.kr"
+            and parsed.path in {SSIS_RESOURCE_V1_PATH, SSIS_RESOURCE_V2_PATH}
+        ):
+            endpoint.update(scheme="https", path=SSIS_RESOURCE_V2_PATH, source_path=parsed.path, correction_source=SSIS_RESOURCE_SOURCE)
+            return endpoint
+        raise ValueError("Health endpoint correction differs from the reviewed identity")
     return endpoint

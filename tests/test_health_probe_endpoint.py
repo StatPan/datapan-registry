@@ -53,3 +53,19 @@ class HealthEndpointTest(unittest.TestCase):
         for endpoint in ("ftp://www.korad.or.kr/x", "http://user@www.korad.or.kr/x", "http://www.korad.or.kr:80/x", "http://www.korad.or.kr//x", "http://www.korad.or.kr/x#fragment", "http://www.korad.or.kr/x\n"):
             with self.subTest(endpoint=endpoint):
                 with self.assertRaises(ValueError): MODULE.resolve_endpoint(*self.inputs(endpoint))
+
+    def test_ssis_v2_correction_upgrades_retired_v1_path_and_scheme(self):
+        selection = {"operation_id": "dpr-op-00000004", "endpoint_correction": copy.deepcopy(MODULE.SSIS_RESOURCE_V2_CORRECTION)}
+        dataset = {"id": "15001839"}
+        operation = {"endpoint": "http://apis.data.go.kr" + MODULE.SSIS_RESOURCE_V1_PATH, "source": {"raw": {"operation_seq": "26193"}}}
+        result = MODULE.resolve_endpoint(selection, dataset, operation)
+        self.assertEqual(result, {
+            "scheme": "https",
+            "host": "apis.data.go.kr",
+            "path": MODULE.SSIS_RESOURCE_V2_PATH,
+            "source_path": MODULE.SSIS_RESOURCE_V1_PATH,
+            "correction_source": MODULE.SSIS_RESOURCE_SOURCE,
+        })
+        selection.pop("endpoint_correction")
+        with self.assertRaisesRegex(ValueError, "requires its reviewed v2 operation correction"):
+            MODULE.resolve_endpoint(selection, dataset, operation)

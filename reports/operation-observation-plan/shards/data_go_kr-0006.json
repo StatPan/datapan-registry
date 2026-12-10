@@ -4969,12 +4969,18 @@
       },
       "artifact_kind": "operation_plan",
       "legacy_policy": {
+        "endpoint_correction": {
+          "request_path": "/B554287/resrceInfoInqireService2/getPrvateResrcByProvdServiceInfoInqire2",
+          "source_path": "/B554287/resrceInfoInqireService/getPrvateResrcByProvdServiceInfoInqire",
+          "upstream_operation_seq": "26193"
+        },
         "policy_ref": {
           "artifact_path": "policy/health-probe-canaries.json",
           "evidence_kind": "reviewed_policy",
           "json_pointer": "#/canaries/3",
-          "sha256": "ed8d115074cf7f465a2eb45ed62868dd3b7e6ec41d062aacb248adcffa68c50c"
+          "sha256": "7dddf867796cb72824db04c7d25b578ee65f6a73b4c3d15f01bdefdc041a1d62"
         },
+        "policy_version": 2,
         "safe_parameters": [
           {
             "maximum": 1,
