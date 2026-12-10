@@ -5532,7 +5532,7 @@
           "artifact_path": "policy/health-probe-canaries.json",
           "evidence_kind": "reviewed_policy",
           "json_pointer": "#/canaries/2",
-          "sha256": "ed8d115074cf7f465a2eb45ed62868dd3b7e6ec41d062aacb248adcffa68c50c"
+          "sha256": "7dddf867796cb72824db04c7d25b578ee65f6a73b4c3d15f01bdefdc041a1d62"
         },
         "safe_parameters": [
           {
@@ -13180,8 +13180,34 @@
         "status": "not_admitted"
       },
       "artifact_kind": "operation_plan",
+      "legacy_policy": {
+        "policy_ref": {
+          "artifact_path": "policy/health-probe-canaries.json",
+          "evidence_kind": "reviewed_policy",
+          "json_pointer": "#/canaries/6",
+          "sha256": "7dddf867796cb72824db04c7d25b578ee65f6a73b4c3d15f01bdefdc041a1d62"
+        },
+        "policy_version": 2,
+        "safe_parameters": [
+          {
+            "maximum": 1,
+            "minimum": 1,
+            "name": "pageNo",
+            "strategy": "bounded_integer"
+          },
+          {
+            "maximum": 1,
+            "minimum": 1,
+            "name": "numOfRows",
+            "strategy": "bounded_integer"
+          }
+        ]
+      },
       "operation_identity": {
         "dataset_id": "15158782",
+        "legacy_selectors": [
+          "dpr-op-00000007"
+        ],
         "operation_id": "58928d4b502a4e005dd59a500e25c7f4d1d438b8ae3beccac7342a04b28ba972",
         "operation_name": "주변지역 기상정보 실시간 데이터 조회",
         "protocol": "REST",

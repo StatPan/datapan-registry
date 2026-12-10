@@ -4224,38 +4224,8 @@
         "status": "not_admitted"
       },
       "artifact_kind": "operation_plan",
-      "legacy_policy": {
-        "endpoint_correction": {
-          "request_path": "/openapi/service/weatherMoniterSvc/getWeatherMoniterDataList",
-          "source_path": "/openapi/service/weatherMoniterSvc",
-          "upstream_operation_seq": "6836"
-        },
-        "policy_ref": {
-          "artifact_path": "policy/health-probe-canaries.json",
-          "evidence_kind": "reviewed_policy",
-          "json_pointer": "#/canaries/6",
-          "sha256": "ed8d115074cf7f465a2eb45ed62868dd3b7e6ec41d062aacb248adcffa68c50c"
-        },
-        "safe_parameters": [
-          {
-            "maximum": 1,
-            "minimum": 1,
-            "name": "pageNo",
-            "strategy": "bounded_integer"
-          },
-          {
-            "maximum": 1,
-            "minimum": 1,
-            "name": "numOfRows",
-            "strategy": "bounded_integer"
-          }
-        ]
-      },
       "operation_identity": {
         "dataset_id": "15004206",
-        "legacy_selectors": [
-          "dpr-op-00000007"
-        ],
         "operation_id": "651daf6aec61c684a5f660d202d290fd4aa0440eed06026210d1e316718de621",
         "operation_name": "주변지역 기상정보 실시간 데이터 조회",
         "protocol": "REST",
