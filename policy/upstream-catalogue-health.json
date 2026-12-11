@@ -35,9 +35,9 @@
     {
       "source_id": "data_go_kr",
       "owner_ticket": 659,
-      "expected_interval_seconds": 604800,
+      "expected_interval_seconds": 86400,
       "observation_grace_seconds": 86400,
-      "max_observation_age_seconds": 691200,
+      "max_observation_age_seconds": 172800,
       "max_attempts": 24,
       "retries_per_detail": 2,
       "heartbeat_timeout_seconds": 2700,
