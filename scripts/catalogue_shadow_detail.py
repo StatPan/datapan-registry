@@ -5,6 +5,10 @@ import hashlib
 import http.client
 import json
 import time
+from collections import deque
+import datetime as dt
+import re
+import signal
 from email.utils import parsedate_to_datetime
 from html.parser import HTMLParser
 import urllib.error
@@ -38,16 +42,20 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
-OPENER = urllib.request.build_opener(NoRedirect())
+OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
 
 
 def read_once(url, limit):
-    request = urllib.request.Request(url, headers={"User-Agent": "CatalogueShadow/1.0"})
+    request = urllib.request.Request(url, headers={"User-Agent": "CatalogueReconcile/1.0", "Accept-Encoding": "identity"})
     try:
         response = OPENER.open(request, timeout=8)
     except urllib.error.HTTPError as exc:
         response = exc
     with response:
+        if response.code == 200 and "/tcs/dss/selectApiLinkUrl.do?" in url:
+            if (response.headers.get_content_type() != "application/json"
+                    or response.headers.get("Content-Encoding", "identity").lower() not in {"", "identity"}):
+                raise Unverified("link_invalid_response_headers")
         body = response.read(limit + 1)
         if len(body) > limit and limit != 1024:
             raise Unverified("detail_response_too_large")
@@ -65,36 +73,75 @@ def retry_after_seconds(value):
 
 
 class Budget:
-    def __init__(self, maximum, debit, read=read_once, *, clock=time.monotonic, sleep=time.sleep):
+    def __init__(self, maximum, debit, read=read_once, *, clock=time.monotonic, sleep=time.sleep, deadline=None):
         self.maximum, self.debit, self.read = maximum, debit, read
         self.clock, self.sleep = clock, sleep
         self.next_request = {}
         self.throttled = False
         self.used = 0
+        self.deadline = deadline
+        self.throttles = 0
+        self.stop_reason = None
+        self.failures = deque(maxlen=20)
+
+    def check_time(self, delay=0):
+        if self.deadline is not None and self.clock() + delay >= self.deadline:
+            self.stop_reason = "wall_time"
+            raise OutOfBudget
+
+    def send(self, url, limit):
+        if self.deadline is None or self.read is not read_once:
+            return self.read(url, limit)
+
+        def expire(_signum, _frame):
+            self.stop_reason = "wall_time"
+            raise OutOfBudget
+
+        handler = signal.signal(signal.SIGALRM, expire)
+        try:
+            signal.setitimer(signal.ITIMER_REAL, max(0.001, min(20, self.deadline - self.clock())))
+            return self.read(url, limit)
+        except OutOfBudget:
+            if self.clock() < self.deadline - 0.01:
+                self.stop_reason = None
+                raise TimeoutError from None
+            raise
+        finally:
+            signal.setitimer(signal.ITIMER_REAL, 0)
+            signal.signal(signal.SIGALRM, handler)
 
     def get(self, url, limit):
         host = urllib.parse.urlsplit(url).hostname
         for attempt in range(2):
             if self.throttled:
                 raise Throttled
-            if self.used >= self.maximum:
+            if self.maximum is not None and self.used >= self.maximum:
                 raise OutOfBudget
             delay = self.next_request.get(host, 0) - self.clock()
+            self.check_time(max(delay, 0))
             if delay > 0:
                 self.sleep(delay)
             self.debit()  # Persist the accounting before the transport can send.
+            self.check_time()
             self.used += 1
             self.next_request[host] = self.clock() + 1
             try:
-                code, body, retry_after = self.read(url, limit)
+                code, body, retry_after = self.send(url, limit)
             except (OSError, http.client.HTTPException):
                 code, retry_after = 0, None
-            if code and code not in {408, 425, 429} and code < 500:
-                return code, body
+            failed = not code or code in {408, 425, 429} or code >= 500
+            self.failures.append(failed)
+            self.throttles += code == 429
             wait = max(2, retry_after_seconds(retry_after))
-            if (attempt and code == 429) or wait > 15:
+            if (attempt and code == 429) or (retry_after and wait > 15):
+                self.stop_reason = "upstream_throttled"
+            elif len(self.failures) == 20 and sum(self.failures) >= 15:
+                self.stop_reason = "high_failure_rate"
+            if self.stop_reason:
                 self.throttled = True
                 raise Throttled
+            if not failed:
+                return code, body
             if attempt:
                 raise Transient(f"detail_http_{code}" if code else "detail_transport_failed")
             self.next_request[host] = max(self.next_request[host], self.clock() + wait)
@@ -167,7 +214,37 @@ def displayed_operation(page):
     return [{"method": "GET", "url": url, "evidence_type": "portal_request_address"}]
 
 
-def fetch_detail(identity, kind, absence, budget):
+def fetch_link(identity, page, budget, hosts):
+    helper = importlib.import_module("generate-batch-link-detail-registry-patches")
+    try:
+        template = helper.extract_current_template_dataset_id(page, identity)
+        if template is None:
+            # Legacy controls are extracted only from this exact dataset page, after
+            # the independent catalogue response has confirmed the requested ID.
+            urls = [helper._validated_resolved_url(url) for url in helper.extract_link_detail_operation_urls(page)]
+            evidence = {}
+        else:
+            status, body = budget.get(helper.CURRENT_LINK_RESOLVER_URL.format(dataset_id=identity),
+                                      helper.MAX_LINK_RESOLVER_RESPONSE_BYTES)
+            if status != 200:
+                raise Unverified(f"link_resolver_http_{status}")
+            evidence = helper.validate_link_resolver_response(
+                body.encode(), identity, dt.datetime.now(dt.timezone.utc).isoformat(),
+                expected_public_data_detail_pk=template.get("public_data_detail_pk"),
+            )
+            urls = [evidence["link_url"]]
+        if not urls:
+            raise Unverified("link_operation_missing")
+        if any(urllib.parse.urlsplit(url).hostname not in hosts for url in urls):
+            raise Unverified("link_host_not_registered")
+    except (helper.LinkDetailContractError, ValueError):
+        raise Unverified("link_identity_or_url_invalid") from None
+    return {"kind": "link", "urls": urls, "resolver_sha256": evidence.get("response_sha256")}
+
+
+def fetch_detail(identity, kind, absence, budget, *, link_hosts=frozenset()):
+    if not re.fullmatch(r"[0-9]+", identity):
+        raise Unverified("catalog_identity_invalid")
     code, text = budget.get(f"{PORTAL}/catalog/{identity}/openapi.json", 1024 * 1024)
     catalog_digest = hashlib.sha256(text.encode()).hexdigest()
     if code == 200 and not text.lstrip().startswith("{") and reconciler.DELETED_MARKER in text:
@@ -189,11 +266,14 @@ def fetch_detail(identity, kind, absence, budget):
         raise Unverified("catalog_identity_conflicting")
     if absence:
         return {"kind": "upstream_present", "catalog_sha256": catalog_digest}
-    if kind != "REST":
+    if kind not in {"REST", "LINK"}:
         raise Unverified("unsupported_detail_kind")
     code, page = budget.get(f"{PORTAL}/data/{identity}/openapi.do", 8 * 1024 * 1024)
     if code != 200:
         raise Unverified(f"detail_http_{code}")
+    if kind == "LINK":
+        return {**fetch_link(identity, page, budget, link_hosts), "catalog_sha256": catalog_digest,
+                "page_sha256": hashlib.sha256(page.encode()).hexdigest()}
     try:
         service, candidates = reconciler.extract_candidate_operations(page)
     except (TypeError, ValueError, AttributeError, KeyError):

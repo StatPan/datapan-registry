@@ -286,6 +286,67 @@ class ShadowTests(unittest.TestCase):
                 with self.assertRaisesRegex(detail.Unverified, "unsupported_displayed"):
                     detail.displayed_operation(page.replace(url, "https://invalid.example/route"))
 
+    def test_category_name_only_selects_and_preserves_curated_labels(self):
+        original = row("1")
+        original["source_category"] = "Curated"
+        shadow.raw(original)["new_category_nm"] = "Old"
+        updated = deepcopy(original)
+        shadow.raw(updated)["new_category_nm"] = "New"
+        self.assertEqual(self.run_shadow([original], [updated])["counts"], {"changed": 1})
+        built, = self.read("candidate.registry.json")
+        self.assertEqual(built["source_category"], "Curated")
+        self.assertEqual(shadow.raw(built)["new_category_nm"], "New")
+
+    def test_rights_change_cannot_modify_canonical_row(self):
+        original = row("1")
+        updated = deepcopy(original)
+        shadow.raw(updated)["share_scope_nm"] = "restricted"
+        report = self.run_shadow([original], [updated])
+        self.assertEqual(report["per_id"]["1"]["reason"], "license_or_rights_change")
+        self.assertEqual(self.read("candidate.registry.json"), [original])
+        shadow.promotion_report(self.root, report, {"1": original})
+        self.assertEqual(report["holds_by_class"], {"License / rights": 1})
+        self.assertEqual(self.read("promotion-diff.json"), {})
+        self.assertIn("Retain last-good", (self.root / "holds.md").read_text())
+
+    def test_link_verification_binds_page_resolver_and_canonical_operation(self):
+        destination = "https://agency.example/dataset?view=public"
+        current = '<button onclick="fn_goUrlLink(\'42\')">Open</button><input type="hidden" id="publicDataPk" value="42">'
+
+        def fetch(echo, hosts):
+            answers = iter(((200, '{"@type":"Dataset","identifier":"42"}', None),
+                            (200, current, None),
+                            (200, json.dumps({"status": True, "publicDataPk": echo, "linkUrl": destination}), None)))
+            budget = detail.Budget(None, lambda: None, lambda *_: next(answers), sleep=lambda _: None)
+            return detail.fetch_detail("42", "LINK", False, budget, link_hosts=hosts)
+
+        evidence = fetch("42", {"agency.example"})
+        self.assertEqual(evidence["urls"], [destination])
+        original = row("42")
+        shadow.raw(original)["api_type"] = "LINK"
+        original["operations"][0]["endpoint"] = destination
+        updated = deepcopy(original)
+        shadow.raw(updated)["list_title"] = "New title"
+        candidate = shadow.apply_detail(original, updated, evidence)
+        self.assertEqual(candidate["title"], "New title")
+        self.assertEqual(candidate["operations"], original["operations"])
+        updated["operations"][0]["name"] = "other"
+        with self.assertRaisesRegex(detail.Unverified, "contract"):
+            shadow.apply_detail(original, updated, evidence)
+        with self.assertRaisesRegex(detail.Unverified, "identity"):
+            fetch("43", {"agency.example"})
+        with self.assertRaisesRegex(detail.Unverified, "host"):
+            fetch("42", {"other.example"})
+
+    def test_deadline_refuses_request_before_accounting_or_send(self):
+        calls = []
+        budget = detail.Budget(None, lambda: calls.append("debit"),
+                               lambda *_: calls.append("send"), clock=lambda: 10, deadline=10)
+        with self.assertRaises(detail.OutOfBudget):
+            budget.get(URL, 1024)
+        self.assertEqual(calls, [])
+        self.assertEqual(budget.stop_reason, "wall_time")
+
     def test_duplicate_identity_fails_closed(self):
         with self.assertRaisesRegex(ValueError, "duplicate"):
             shadow.rows_by_id([row("1"), row("1")])

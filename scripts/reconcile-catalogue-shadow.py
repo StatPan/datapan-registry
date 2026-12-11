@@ -6,25 +6,32 @@ import csv
 import datetime as dt
 from collections import Counter
 from copy import deepcopy
+from functools import partial
 import hashlib
+import importlib
 import json
 import os
 from pathlib import Path
 import re
 import subprocess
+import time
 import unicodedata
 from urllib.parse import urlsplit
 import zipfile
 
 from catalogue_shadow_detail import Budget, OutOfBudget, Throttled, Transient, Unverified, fetch_detail, probe_url_allowed
 from catalogue_shadow_input import latest_observation
+from catalogue_request_ledger import RequestLedger
 
-POLICY = "catalogue-shadow-v3"
+POLICY = "catalogue-reconcile-v4"
+RIGHTS_FIELDS = ("ownership_grounds", "share_scope_nm", "license", "lic", "third_party_rights",
+                 "license_type", "rights", "is_charged")
+FRESH = dt.timedelta(hours=24)
 CACHE_TTL = dt.timedelta(days=14)
 CANONICAL = Path("data/data-go-kr.registry.json")
 LIST_FIELDS = ("list_title", "desc", "org_cd", "org_nm", "api_type", "data_format",
-               "keywords", "new_category_cd", "is_charged", "is_confirmed_for_dev_nm",
-               "is_confirmed_for_prod_nm", "is_deleted", "is_list_deleted")
+               "keywords", "new_category_cd", "new_category_nm", "category_nm", "is_confirmed_for_dev_nm",
+               "is_confirmed_for_prod_nm", "is_deleted", "is_list_deleted", *RIGHTS_FIELDS)
 PUBLIC_FIELDS = {"title": "list_title", "description": "desc", "organization": "org_nm"}
 
 
@@ -90,17 +97,24 @@ def list_diff(base, observed):
             | {key: "possibly_removed" for key in base.keys() - observed.keys()})
 
 
-def checkpoint(root, key):
+def checkpoint(root, key, *, carry_attempts=False):
+    attempts = {}
     path = root / "checkpoint.json"
     if path.exists():
         old = json.loads(path.read_bytes())
         if old["key"] == key:
             return old
+        if carry_attempts and old["key"].get("policy") == key["policy"]:
+            # Prefer previously unattempted delta rows on a new daily observation;
+            # do not reuse old dispositions or freshness evidence.
+            attempts = old["attempts"]
         path.replace(root / "previous-checkpoint.json")
-    return {"key": key, "requests": 0, "attempts": {}, "review": {}}
+    return {"key": key, "requests": 0, "attempts": attempts, "review": {}}
 
 
-def detail_fingerprint(incoming, action, observation):
+def detail_fingerprint(incoming, action, observation, *, fresh=False):
+    if fresh:
+        return digest(encode([POLICY, observation, action, incoming]))
     # The list timestamp hints at revisions, but does not prove detail freshness.
     # TTL and observation-scoped periodic sampling bound cross-week reuse.
     if action in {"added", "changed"} and re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(raw(incoming).get("updated_at"))):
@@ -111,7 +125,7 @@ def detail_fingerprint(incoming, action, observation):
     return digest(encode([POLICY, observation, action == "possibly_removed", incoming]))
 
 
-def load_details(directory, now):
+def load_details(directory, now, *, ttl=CACHE_TTL, link_hosts=frozenset()):
     details = {}
     for path in sorted(directory.glob("*.json")):
         try:
@@ -120,10 +134,13 @@ def load_details(directory, now):
                 raise ValueError("cache_address_mismatch")
             record = json.loads(data)
             checked = dt.datetime.fromisoformat(record["verified_at"])
-            if not now - CACHE_TTL <= checked <= now:
+            if not now - ttl <= checked <= now:
                 raise ValueError("cache_expired")
             detail = record["detail"]
-            if detail["kind"] not in {"upstream_missing", "upstream_present"} and not (
+            if detail["kind"] == "link":
+                if not detail["urls"] or any(urlsplit(url).hostname not in link_hosts for url in detail["urls"]):
+                    raise ValueError("cache_invalid_link")
+            elif detail["kind"] not in {"upstream_missing", "upstream_present"} and not (
                 detail["kind"] == "rest" and detail["operations"] and all(
                     op["method"] in {"GET", "POST"} and probe_url_allowed(op["url"])
                     and probe_url_allowed(op["verified_url"]) for op in detail["operations"]
@@ -144,14 +161,20 @@ def route(url):
 
 
 def apply_detail(previous, observed, detail):
-    if detail["kind"] != "rest" or any(raw(observed).get(k) == "Y" for k in ("is_deleted", "is_list_deleted")):
-        raise Unverified("list_detail_conflict")
+    if any(raw(observed).get(k) == "Y" for k in ("is_deleted", "is_list_deleted")):
+        raise Unverified("upstream_tombstone_requires_review")
+    if previous and any(list_field(previous, k) != list_field(observed, k)
+                        or previous.get(k) != observed.get(k) for k in RIGHTS_FIELDS):
+        raise Unverified("license_or_rights_change")
+    if previous and list_field(previous, "api_type") != list_field(observed, "api_type"):
+        raise Unverified("operation_kind_change")
     if previous and any(raw(previous).get(k) == "Y" for k in ("is_deleted", "is_list_deleted")):
         raise Unverified("existing_tombstone_requires_review")
     row = deepcopy(previous or observed)
-    field_updates = {key: raw(observed).get(key) for key in (*LIST_FIELDS, "new_category_nm", "category_nm")
+    field_updates = {key: raw(observed).get(key) for key in LIST_FIELDS
                      if list_field(row, key) != list_field(observed, key)}
-    if any(value in (None, "") for value in field_updates.values()):
+    if any(value in (None, "") for key, value in field_updates.items()
+           if key not in {"new_category_nm", "category_nm"}):
         raise Unverified("list_field_clear_requires_review")
     before_raw = dict(raw(row))
     raw(row).update(field_updates)
@@ -163,12 +186,35 @@ def apply_detail(previous, observed, detail):
     if {"new_category_nm", "category_nm"} & field_updates.keys():
         old_category = before_raw.get("new_category_nm") or before_raw.get("category_nm")
         if not row.get("source_category") or normalized(row["source_category"]) == normalized(old_category):
-            row["source_category"] = normalized(raw(row).get("new_category_nm") or raw(row).get("category_nm"))
+            category = normalized(raw(row).get("new_category_nm") or raw(row).get("category_nm"))
+            if category:
+                row["source_category"] = category
+            else:
+                row.pop("source_category", None)
     if "keywords" in field_updates:
         old_keywords = set(keywords(before_raw.get("keywords")))
         curated = [term for term in row.get("source_keywords", []) if normalized(term) not in old_keywords]
         updated = keywords(raw(row)["keywords"])
         row["source_keywords"] = updated + [term for term in curated if normalized(term) not in updated]
+
+    if detail["kind"] == "link":
+        def link_urls(item):
+            return [op.get("endpoint") for op in item.get("operations", [])]
+
+        expected = set(detail["urls"])
+        for item in [observed, *([previous] if previous else [])]:
+            urls = link_urls(item)
+            if set(urls) != expected or len(urls) != len(expected):
+                raise Unverified("link_operation_identity_unmatched")
+        if previous:
+            prior = {op["endpoint"]: op for op in previous["operations"]}
+            for op in observed["operations"]:
+                old = prior[op["endpoint"]]
+                if any(old.get(key) != op.get(key) for key in ("name", "http_method", "method", "request_params", "response_params")):
+                    raise Unverified("link_operation_contract_requires_review")
+        return row
+    if detail["kind"] != "rest":
+        raise Unverified("list_detail_conflict")
 
     def indexed(group):
         operations = {}
@@ -226,24 +272,28 @@ def impact(before, after):
     return kinds
 
 
-def reconcile(root, base, observed, evidence, proof, base_digest, maximum, fetch=fetch_detail):
+def reconcile(root, base, observed, evidence, proof, base_digest, maximum, fetch=fetch_detail, *,
+              fresh=False, link_hosts=frozenset(), ledger=None, deadline=None):
+    started = time.monotonic()
     root.mkdir(parents=True, exist_ok=True)
     (root / "details").mkdir(exist_ok=True)
     key = {"observation_id": proof["observation_id"], "canonical_sha256": base_digest, "policy": POLICY}
-    state = checkpoint(root, key)
+    state = checkpoint(root, key, carry_attempts=fresh)
 
     def save():
         write(root / "checkpoint.json", state)
 
     def debit():
+        if ledger is not None:
+            ledger.debit()
         state["requests"] += 1
         save()
 
     save()
     now = dt.datetime.now(dt.timezone.utc)
-    details = load_details(root / "details", now)
+    details = load_details(root / "details", now, ttl=FRESH if fresh else CACHE_TTL, link_hosts=link_hosts)
     cache_hits = 0
-    budget = Budget(maximum, debit)
+    budget = Budget(maximum, debit, deadline=deadline) if deadline else Budget(maximum, debit)
     collection = evidence["collection"]
     count_matched = bool(observed) and evidence["snapshot"]["records"] == len(observed)
     usable_list = count_matched and collection.get("complete") is not False
@@ -252,7 +302,7 @@ def reconcile(root, base, observed, evidence, proof, base_digest, maximum, fetch
     # A rotating small sample covers some detail-only changes without trusting list timestamps.
     stable = sorted(key for key in (observed.keys() & base.keys()) - changes.keys()
                     if raw(observed[key]).get("api_type") == "REST")
-    if usable_list and stable:
+    if not fresh and usable_list and stable:
         day = int(proof["observed_at"][:10].replace("-", ""))  # deterministic across retries
         ranked = sorted(stable, key=lambda key: (raw(base[key]).get("updated_at") == raw(observed[key]).get("updated_at"),
                                                 digest(f"{day}:{key}".encode())))
@@ -268,20 +318,23 @@ def reconcile(root, base, observed, evidence, proof, base_digest, maximum, fetch
             result["reason"] = "incomplete_list"
             continue
         kind = raw(incoming or {}).get("api_type")
-        if not absent and kind != "REST":
+        if not absent and kind not in ({"REST", "LINK"} if fresh else {"REST"}):
             result.update(disposition="unsupported_coverage" if kind == "LINK" else "needs_review",
                           reason="unsupported_detail_kind")
             continue
         if identity in state["review"]:
             result.update(disposition="needs_review", reason=state["review"][identity], error=True)
             continue
-        fingerprint = detail_fingerprint(incoming, action, key["observation_id"])
+        fingerprint = detail_fingerprint(incoming, action, key["observation_id"], fresh=fresh)
         try:
             cache_key = (identity, fingerprint)
             record = details.get(cache_key)
             if record is None:
-                if budget.used >= maximum:
+                if maximum is not None and budget.used >= maximum:
                     raise OutOfBudget
+                budget.check_time()
+                if budget.throttled:
+                    raise Throttled
                 state["attempts"][identity] = state["attempts"].get(identity, 0) + 1
                 detail = fetch(identity, kind, absent, budget)
                 checked = dt.datetime.now(dt.timezone.utc)
@@ -291,23 +344,30 @@ def reconcile(root, base, observed, evidence, proof, base_digest, maximum, fetch
                 write(root / "details" / f"{address}.json", record_value)
                 details[cache_key] = (detail, address, checked)
             else:
-                detail, address, _ = record
+                detail, address, checked = record
                 cache_hits += 1
-            result["detail_sha256"] = address
+            result.update(detail_sha256=address, verified_at=checked.isoformat(), detail_kind=detail["kind"])
             if absent:
                 # Direct presence is conclusive for retention, never an absence-based inference.
                 result.update(disposition="checked_retained" if detail["kind"] == "upstream_present" else "needs_review",
                               reason=detail["kind"])
                 continue
-            updated = apply_detail(base.get(identity), incoming, detail)
+            previous = base.get(identity)
+            updated = apply_detail(previous, incoming, detail)
+            if fresh and previous and detail["kind"] == "rest":
+                # Verified aliases are useful shadow evidence, but rewriting any
+                # existing endpoint changes a consumer contract.
+                if any(old.get("endpoint") != new.get("endpoint") or old.get("name") != new.get("name")
+                       for old, new in zip(previous["operations"], updated["operations"])):
+                    raise Unverified("operation_route_or_identity_change")
             candidate[identity] = updated
             result["consumer_impact"] = impact(base.get(identity), updated)
             impacts.update(result["consumer_impact"])
             result["disposition"] = "verified_unchanged" if updated == base.get(identity) else "verified_update"
         except Throttled:
-            result["reason"] = "upstream_throttled"
+            result["reason"] = budget.stop_reason or "upstream_throttled"
         except OutOfBudget:
-            result["reason"] = "request_budget"
+            result["reason"] = budget.stop_reason or "request_budget"
         except Transient as exc:
             result.update(reason=str(exc), error=True)
         except Unverified as exc:
@@ -321,7 +381,18 @@ def reconcile(root, base, observed, evidence, proof, base_digest, maximum, fetch
     for path in (root / "details").glob("*.json"):
         if path.stem not in addresses:
             path.unlink()
-    write(root / "candidate.registry.json", [candidate[key] for key in sorted(candidate)])
+    # Preserve canonical row ordering; new rows follow in deterministic ID order.
+    order = [*base, *sorted(candidate.keys() - base.keys())] if fresh else sorted(candidate)
+    rows = [candidate[key] for key in order]
+    if fresh:
+        # Match the tracked canonical format so the LFS candidate does not
+        # obtain a new object ID solely from a whitespace rewrite.
+        with (root / "candidate.registry.json.tmp").open("w", encoding="utf-8") as output:
+            json.dump(rows, output, ensure_ascii=False, indent=2, sort_keys=True)
+            output.write("\n")
+        (root / "candidate.registry.json.tmp").replace(root / "candidate.registry.json")
+    else:
+        write(root / "candidate.registry.json", rows)
     dispositions = Counter(item["disposition"] for item in results.values())
     pending = dispositions["retry_pending"]
     observed_at = dt.datetime.fromisoformat(proof["observed_at"])
@@ -335,11 +406,58 @@ def reconcile(root, base, observed, evidence, proof, base_digest, maximum, fetch
               "counts": dict(Counter(changes.values())), "pending": pending,
               "errors": sum(item.get("error", False) for item in results.values()),
               "errors_by_class": dict(Counter(item["reason"] for item in results.values() if item.get("error"))),
-              "cache_hits": cache_hits,
+              "cache_hits": cache_hits, "wall_seconds": round(time.monotonic() - started, 2),
+              "http_429": budget.throttles, "stop_reason": budget.stop_reason,
+              "link_verified": sum(item.get("detail_kind") == "link" and item["disposition"].startswith("verified_")
+                                   for item in results.values()),
               "requests_used": budget.used, "requests_total": state["requests"], "request_budget": maximum,
               "consumer_impact": dict(impacts), "per_id": results}
     write(root / "evidence.json", report)
     return report
+
+
+def hold_class(reason):
+    if reason.startswith("catalog_identity_"):
+        return "Identifier"
+    if "tombstone" in reason or reason in {"upstream_missing", "listed_dataset_detail_missing"}:
+        return "Deletion signal"
+    if reason == "license_or_rights_change":
+        return "License / rights"
+    if reason.startswith("operation_") or reason.startswith("verified_operation_") or reason.startswith("link_operation_"):
+        return "Operation contract"
+    return "Unproven detail"
+
+
+def promotion_report(root, report, baseline, previous_report=None):
+    holds = {}
+    changed = set()
+    for identity, item in report["per_id"].items():
+        if item["disposition"] == "needs_review":
+            holds.setdefault((hold_class(item["reason"]), item["reason"]), []).append(identity)
+        elif item["disposition"] == "verified_update":
+            changed.add(identity)
+    candidate = rows_by_id(json.loads((root / "candidate.registry.json").read_bytes()))
+    actual = {key for key, row in candidate.items() if row != baseline.get(key)}
+    if baseline.keys() - candidate.keys() or actual != changed:
+        raise ValueError("promotion_changed_unverified_rows")
+    diff = {identity: {"before": digest(encode(baseline[identity])) if identity in baseline else None,
+                       "after": digest(encode(candidate[identity])),
+                       "detail": report["per_id"][identity]["detail_sha256"],
+                       "verified_at": report["per_id"][identity]["verified_at"]} for identity in sorted(changed)}
+    write(root / "promotion-diff.json", diff)
+    prior = {key for key, item in (previous_report or {}).get("per_id", {}).items()
+             if item["disposition"] == "retry_pending"}
+    still_pending = {key for key, item in report["per_id"].items() if item["disposition"] == "retry_pending"}
+    report.update(promotion_rows=len(diff), promotion_diff_bytes=(root / "promotion-diff.json").stat().st_size,
+                  previous_pending=len(prior), drained_previous_pending=len((prior & report["per_id"].keys()) - still_pending),
+                  holds_by_class=dict(Counter(hold_class(item["reason"]) for item in report["per_id"].values()
+                                              if item["disposition"] == "needs_review")))
+    table = ["| Class | Reason | Count | Example dataset IDs | Action |",
+             "|---|---|---:|---|---|"]
+    for (group, reason), ids in sorted(holds.items()):
+        table.append(f"| {group} | `{reason}` | {len(ids)} | {', '.join(sorted(ids)[:5])} | Retain last-good |")
+    (root / "holds.md").write_text("\n".join(table) + "\n", encoding="utf-8")
+    write(root / "evidence.json", report)
 
 
 def main():
@@ -348,8 +466,13 @@ def main():
     parser.add_argument("--default-branch", required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--budget", type=int, default=180, choices=range(0, 361), metavar="0..360")
+    parser.add_argument("--dry-promotion", action="store_true")
+    parser.add_argument("--ledger-ref")
+    parser.add_argument("--previous-report", type=Path)
     args = parser.parse_args()
     # Outputs must never be placed in the canonical data directory.
+    if args.dry_promotion and not args.ledger_ref:
+        parser.error("--dry-promotion requires --ledger-ref")
     if args.output.resolve().is_relative_to(CANONICAL.parent.resolve()):
         parser.error("output cannot be inside the data directory")
     args.output.mkdir(parents=True, exist_ok=True)
@@ -363,7 +486,21 @@ def main():
         baseline = rows_by_id(json.loads(base))
         del base
         observed, evidence, proof = latest_observation(args.repository, args.default_branch)
-        report = reconcile(args.output, baseline, rows_by_id(observed), evidence, proof, base_digest, args.budget)
+        if args.dry_promotion:
+            deadline = time.monotonic() + 3600
+            hosts = importlib.import_module("generate-batch-link-detail-registry-patches").registered_hosts(
+                json.loads(Path("data/provider-index.json").read_bytes()))
+            ledger = RequestLedger(args.ledger_ref, os.environ["GITHUB_RUN_ID"], os.environ["GITHUB_RUN_ATTEMPT"], deadline)
+            if os.environ.get("COLLECTOR_RUN_ID") and str(proof["producer_run_id"]) != os.environ["COLLECTOR_RUN_ID"]:
+                raise ValueError("collector_event_does_not_match_observation")
+            report = reconcile(args.output, baseline, rows_by_id(observed), evidence, proof, base_digest, None,
+                               partial(fetch_detail, link_hosts=hosts), fresh=True, link_hosts=hosts,
+                               ledger=ledger, deadline=deadline)
+            report["requests_reserved"] = ledger.sequence * ledger.BLOCK
+            previous = json.loads(args.previous_report.read_bytes()) if args.previous_report else None
+            promotion_report(args.output, report, baseline, previous)
+        else:
+            report = reconcile(args.output, baseline, rows_by_id(observed), evidence, proof, base_digest, args.budget)
     except (ValueError, OSError, KeyError, subprocess.SubprocessError, zipfile.BadZipFile) as exc:
         # Exception texts may contain upstream response data or untrusted paths.
         report = {"status": "pending", "reason": "input_or_state_unavailable", "error_type": type(exc).__name__}
@@ -377,13 +514,15 @@ def main():
             f"unsupported_coverage={report.get('dispositions', {}).get('unsupported_coverage', zero)} "
             f"checked_retained={report.get('dispositions', {}).get('checked_retained', zero)} "
             f"oldest_pending_age_s={report.get('oldest_retry_pending_age_seconds', '-')} errors={report.get('errors', 'unknown')} "
-            f"requests={report.get('requests_used', 0)}/{args.budget}")
+            f"requests={report.get('requests_used', 0)}")
     print(line)
     if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
         summary_fields = {key: value for key, value in report.items() if key != "per_id"}
         with Path(summary).open("a", encoding="utf-8") as output:
             output.write(f"## Shadow catalogue (no promotion)\n\n`{line}`\n\n```json\n"
                          f"{json.dumps(summary_fields, indent=2, sort_keys=True)}\n```\n")
+            if (args.output / "holds.md").exists():
+                output.write("\n" + (args.output / "holds.md").read_text(encoding="utf-8"))
     return int("reason" in report)
 
 
