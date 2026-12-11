@@ -415,6 +415,9 @@ jobs:
                   if generation_id in ancestors:
                       raise SystemExit("FAIL upstream catalogue checkpoint shadows itself")
                   shadowed.update(ancestors)
+          on_disk = {path.stem for path in (source / "generations").glob("*.json")}
+          if on_disk != checkpoints.keys():
+              raise SystemExit("FAIL upstream catalogue index and checkpoints disagree")
 
           evaluation_now = dt.datetime.now(dt.timezone.utc)
           candidates = []
@@ -434,7 +437,23 @@ jobs:
               )
               if not active:
                   continue
-              candidate_sha = checkpoint["generation_inputs"].get("candidate_sha256")
+              inputs = checkpoint["generation_inputs"]
+              candidate_sha = inputs.get("candidate_sha256")
+              if (
+                  "candidate_sha256" in inputs and candidate_sha is None
+                  and status == "retry" and outcome.get("reason") == "collection_failure"
+                  and checkpoint.get("last_observation", {}).get("collection_status") == "failure"
+                  and checkpoint.get("lease") is None and checkpoint.get("request_reservation") is None
+              ):
+                  failure_sha = inputs.get("observation_failure_sha256")
+                  if isinstance(failure_sha, str) and re.fullmatch(r"[a-f0-9]{64}", failure_sha):
+                      input_refs = checkpoint.get("input_artifacts")
+                      if (
+                          isinstance(input_refs, list) and input_refs
+                          and all(isinstance(ref, dict) and "candidate_sha256" in ref and ref["candidate_sha256"] is None for ref in input_refs)
+                          and any(ref.get("evidence_sha256") == failure_sha for ref in input_refs)
+                      ):
+                          continue  # A collection-failure receipt is not a detail continuation.
               if not isinstance(candidate_sha, str) or not re.fullmatch(r"[a-f0-9]{64}", candidate_sha):
                   raise SystemExit("FAIL active generation lacks its candidate digest")
               input_refs = checkpoint.get("input_artifacts")
@@ -464,7 +483,8 @@ jobs:
                       "reason": "no_live_lease_all_inputs_expired_no_live_bound_output",
                   }))
               else:
-                  candidates.append((progress, generation_id, refs[-1]))
+                  live_ref = next((ref for ref in reversed(refs) if parse_expiry(ref["expires_at"]) > evaluation_now), None)
+                  candidates.append((progress, generation_id, live_ref))
           if skipped:
               evidence = {
                   "evaluated_at": evaluation_now.isoformat().replace("+00:00", "Z"),
@@ -479,6 +499,8 @@ jobs:
                   print("idle_reason=no_active_generation")
               raise SystemExit(0)
           _, generation_id, ref = min(candidates)
+          if ref is None:
+              raise SystemExit(f"FAIL active generation {generation_id} has no live matching input artifact")
           print("decision=process")
           print(f"producer_run_id={ref['run_id']}")
           print(f"generation_id={generation_id}")

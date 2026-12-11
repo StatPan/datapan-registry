@@ -1458,7 +1458,7 @@ else:
         })
         expired["lease"]["expires_at"] = "2026-12-04T00:42:17Z"
         self.write_selection_state(root, next_cp, expired)
-        self.assertEqual(self.run_selection_step(root, "select")["generation_id"], generation)
+        self.assertEqual(self.run_selection_step(root, "select", succeed=False), {})
         expired["input_artifacts"][0]["expires_at"] = "2026-02-30T00:42:16Z"
         self.write_selection_state(root, next_cp, expired)
         self.assertEqual(self.run_selection_step(root, "select", succeed=False), {})
@@ -1469,6 +1469,58 @@ else:
         path = root / f"state/sources/data_go_kr/generations/{generation}.json"
         path.write_text(path.read_text().replace("enriching", "composing"))
         self.assertEqual(self.run_selection_step(root, "select", succeed=False), {})
+
+    def test_selects_live_matching_input_not_latest_expired_input(self) -> None:
+        root = self.selection_fixture()
+        cp = self.expiry_checkpoint("a" * 64, "100", "2026-12-10T00:00:00Z")
+        cp["input_artifacts"].append(dict(
+            cp["input_artifacts"][0], run_id="200", name="upstream-catalog-refresh-200",
+            artifact_id="2000", expires_at="2026-12-01T00:00:00Z",
+        ))
+        self.write_selection_state(root, cp)
+        selected = self.run_selection_step(root, "select")
+        self.assertEqual(selected["producer_run_id"], "100")
+        self.assertEqual(selected["expected_input_artifact_id"], "13284662583")
+        self.assertNotIn("expiry_selection", selected)
+        cp["input_artifacts"].pop(0)
+        for live_evidence in (
+            {"lease": {"expires_at": "2026-12-10T00:00:00Z"}},
+            {"output_artifact": {"artifact_id": "77", "expires_at": "2026-12-10T00:00:00Z"}},
+        ):
+            self.write_selection_state(root, dict(cp, **live_evidence))
+            self.assertEqual(self.run_selection_step(root, "select", succeed=False), {})
+
+    def test_collection_failure_receipt_does_not_block_later_runnable_generation(self) -> None:
+        root = self.selection_fixture()
+        failure = self.expiry_checkpoint(
+            "a" * 64, "100", "2026-12-10T00:00:00Z", status="retry",
+            generation_inputs={"candidate_sha256": None, "observation_failure_sha256": "c" * 64},
+            last_observation={"producer_run_id": "100", "collection_status": "failure"},
+            outcome={"reason": "collection_failure"}, request_reservation=None,
+        )
+        failure["input_artifacts"][0].update(candidate_sha256=None, evidence_sha256="c" * 64)
+        runnable = self.expiry_checkpoint("e" * 64, "200", "2026-12-10T00:00:00Z")
+        self.write_selection_state(root, failure, runnable)
+        self.assertEqual(self.run_selection_step(root, "select")["generation_id"], runnable["generation_id"])
+        failure["input_artifacts"][0]["candidate_sha256"] = "b" * 64
+        self.write_selection_state(root, failure, runnable)
+        self.assertEqual(self.run_selection_step(root, "select", succeed=False), {})
+
+    def test_empty_index_with_orphaned_active_checkpoint_is_not_idle(self) -> None:
+        root = self.selection_fixture()
+        self.write_selection_state(root, self.expiry_checkpoint("a" * 64, "100", "2026-12-10T00:00:00Z"))
+        self.write_selection_state(root)
+        self.assertEqual(self.run_selection_step(root, "select", succeed=False), {})
+
+    def failure_gate_runs(self, selected, bundle, publish):
+        step = next(step for step in self.workflow["jobs"]["process"]["steps"]
+                    if step["name"] == "Fail non-ready or interrupted processing runs after receipts are uploaded")
+        context = {"select": selected, "bundle_check": bundle, "publish_result": publish}
+        expr = step["if"].replace("always()", "True").replace("&&", " and ").replace("||", " or ")
+        expr = re.sub(r"!(?!=)", " not ", expr)
+        expr = re.sub(r"steps\.(\w+)\.outputs\.(\w+)", lambda m: repr(context[m[1]].get(m[2], "")), expr)
+        expr = re.sub(r"steps\.(upload|upload_expiry_selection)\.outcome", "'success'", expr)
+        return eval(expr, {"__builtins__": {}})
 
     def selection_receipt(self, root, selected):
         decision = selected["decision"]
@@ -1507,7 +1559,7 @@ else:
         self.assertIn("all_active_generations_expired", (root / "summary").read_text())
         self.assertIn(PROCESSOR.seal_checkpoint(self.expiry_checkpoint(generation, "100", "2026-12-04T00:42:16Z"))["checkpoint_sha256"], (root / "summary").read_text())
         self.assertEqual(state_files(), before)
-        self.run_selection_step(root, "Fail non-ready or interrupted processing runs after receipts are uploaded", succeed=False)
+        self.assertTrue(self.failure_gate_runs(selected, bundle, publish))
 
     def test_empty_queue_still_reports_verified_idle(self) -> None:
         root = self.selection_fixture()
@@ -1522,6 +1574,7 @@ else:
             "status": "idle", "reason": "no_active_generation",
         })
         self.assertFalse(expiry_receipt.exists())
+        self.assertFalse(self.failure_gate_runs(selected, bundle, publish))
 
     def test_valid_marker_result_digest_survives_bundle_and_actionable_receipt_steps(self) -> None:
         steps = self.workflow["jobs"]["process"]["steps"]

@@ -239,6 +239,40 @@ def _materialize_exact_fixture_file(
     return {"method": "hardlink", "source": identity, "destination": dict(identity)}
 
 
+class ProcessorExpiryFingerprintTest(unittest.TestCase):
+    def test_exact_source_binds_expiry_helper_without_current_head_dependency(self) -> None:
+        promotion = MODULE.import_module("expiry_promotion_fixture", _REPO_ROOT / "scripts/run-canonical-update-promotion.py")
+        processor = MODULE.import_module("expiry_processor_fixture", _REPO_ROOT / "scripts/process-upstream-catalogue-candidate.py")
+        head = "a" * 40
+        expiry = "scripts/upstream_catalogue_expiry.py"
+        provenance = {
+            key: hashlib.sha256((_REPO_ROOT / path).read_bytes()).hexdigest()
+            for key, path in promotion.PROCESSOR_INPUT_PROVENANCE.items()
+        }
+        provenance["generator_revision"] = processor.generator_revision()
+        checkpoint = {"generation_inputs": provenance}
+        changed_expiry = False
+
+        def git_at_head(root, args):
+            self.assertEqual(args[0], "show")
+            revision, path = args[1].split(":", 1)
+            self.assertEqual(revision, head)
+            raw = (root / path).read_bytes()
+            return raw + b"\n# changed historical expiry bytes\n" if changed_expiry and path == expiry else raw
+
+        with mock.patch.object(MODULE, "git_read_only", side_effect=git_at_head):
+            self.assertEqual(MODULE.validate_processor_generation_inputs(
+                root=_REPO_ROOT, promotion=promotion, checkpoint=checkpoint,
+                processor_head_sha=head, composition_receipt=None,
+            ), (True, []))
+            changed_expiry = True
+            with self.assertRaisesRegex(ValueError, "generator revision does not match"):
+                MODULE.validate_processor_generation_inputs(
+                    root=_REPO_ROOT, promotion=promotion, checkpoint=checkpoint,
+                    processor_head_sha=head, composition_receipt=None,
+                )
+
+
 class CompletenessProofRollupTest(unittest.TestCase):
     @staticmethod
     def _git_output(root: pathlib.Path, *args: str) -> str:

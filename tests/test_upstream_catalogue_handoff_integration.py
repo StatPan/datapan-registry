@@ -1384,6 +1384,7 @@ class UpstreamCatalogueHandoffIntegrationTests(unittest.TestCase):
             scripts.mkdir()
             copied_processor = scripts / original_processor.name
             copied_handoff = scripts / original_handoff.name
+            copied_expiry = scripts / "upstream_catalogue_expiry.py"
             copied_snapshot_generator = scripts / original_snapshot_generator.name
             copied_declaration_helper = scripts / original_declaration_helper.name
             copied_declaration = temporary_root / "contracts/provider-operation-declarations" / original_declaration.name
@@ -1391,6 +1392,7 @@ class UpstreamCatalogueHandoffIntegrationTests(unittest.TestCase):
             copied_declaration.parent.mkdir(parents=True)
             shutil.copyfile(original_processor, copied_processor)
             shutil.copyfile(original_handoff, copied_handoff)
+            shutil.copyfile(ROOT / "scripts/upstream_catalogue_expiry.py", copied_expiry)
             shutil.copyfile(original_snapshot_generator, copied_snapshot_generator)
             shutil.copyfile(original_declaration_helper, copied_declaration_helper)
             shutil.copyfile(original_declaration, copied_declaration)
@@ -1416,6 +1418,7 @@ class UpstreamCatalogueHandoffIntegrationTests(unittest.TestCase):
                 payload = module.canonical_json({
                     "processor_script_sha256": hashlib.sha256(copied_processor.read_bytes()).hexdigest(),
                     "collector_handoff_helper_sha256": hashlib.sha256(copied_handoff.read_bytes()).hexdigest(),
+                    "catalogue_expiry_helper_sha256": hashlib.sha256(copied_expiry.read_bytes()).hexdigest(),
                     "seoul_operation_declaration_helper_sha256": hashlib.sha256(copied_declaration_helper.read_bytes()).hexdigest(),
                     "seoul_historical_subject_snapshot_generator_sha256": hashlib.sha256(copied_snapshot_generator.read_bytes()).hexdigest(),
                     "seoul_operation_declaration_sha256": hashlib.sha256(copied_declaration.read_bytes()).hexdigest(),

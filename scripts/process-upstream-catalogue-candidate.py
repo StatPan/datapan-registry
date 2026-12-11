@@ -292,6 +292,7 @@ def generator_revision() -> str:
     return sha256_bytes(canonical_json({
         "processor_script_sha256": file_sha256(source),
         "collector_handoff_helper_sha256": file_sha256(handoff),
+        "catalogue_expiry_helper_sha256": file_sha256(source.with_name("upstream_catalogue_expiry.py")),
         "seoul_operation_declaration_helper_sha256": file_sha256(declaration_helper),
         "seoul_historical_subject_snapshot_generator_sha256": file_sha256(snapshot_generator),
         "seoul_operation_declaration_sha256": file_sha256(declaration),
@@ -306,6 +307,7 @@ def derivation_processor_revision() -> str:
     return sha256_bytes(canonical_json({
         "processor_script_sha256": file_sha256(source),
         "collector_handoff_helper_sha256": file_sha256(handoff),
+        "catalogue_expiry_helper_sha256": file_sha256(source.with_name("upstream_catalogue_expiry.py")),
         "same_observation_derivation_helper_sha256": file_sha256(derivation),
     }))
 
@@ -3028,11 +3030,13 @@ def plan_generation_retention(
         shadowed_ready_ancestor = (
             ready_retry and generation_id in shadowed_ready_ancestors and lease is None
         )
-        permanently_expired_prior = (
-            generation_id != current_id
-            and evaluation_now is not None
-            and checkpoint_artifacts_and_lease_expired(checkpoint, evaluation_now)
-        )
+        permanently_expired_prior = False
+        if generation_id != current_id and evaluation_now is not None:
+            try:
+                permanently_expired_prior = checkpoint_artifacts_and_lease_expired(checkpoint, evaluation_now)
+            except ValueError:
+                # Unknown expiry cannot free a retention slot. Selection still rejects it.
+                pass
         if not shadowed_ready_ancestor and not permanently_expired_prior and (
             checkpoint.get("status") in active_statuses
             or ready_retry

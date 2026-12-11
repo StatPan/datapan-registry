@@ -10,12 +10,18 @@ from typing import Any
 
 def parse_expiry(value: Any) -> dt.datetime:
     if not isinstance(value, str) or not re.fullmatch(
-        r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,6})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])",
+        r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]+)?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])",
         value,
     ):
         raise ValueError("invalid_expiry_timestamp")
     try:
-        return dt.datetime.fromisoformat(value.replace("Z", "+00:00")).astimezone(dt.timezone.utc)
+        parsed = dt.datetime.fromisoformat(value.replace("Z", "+00:00")).astimezone(dt.timezone.utc)
+        fraction = re.search(r"\.([0-9]+)", value)
+        # datetime truncates after six places; round the cutoff up so that
+        # truncation cannot make evidence appear expired a microsecond early.
+        if fraction and any(digit != "0" for digit in fraction[1][6:]):
+            parsed += dt.timedelta(microseconds=1)
+        return parsed
     except (OverflowError, ValueError) as exc:
         raise ValueError("invalid_expiry_timestamp") from exc
 

@@ -2244,9 +2244,8 @@ def validate_processor_generation_inputs(
         except ValueError as exc:
             raise ValueError(f"processor source commit lacks required generation input {path}") from exc
         if field == "generator_revision":
-            # The producer evolved from hashing its own file to hashing the
-            # script plus its handoff helper. Accept only those two recorded
-            # implementations and bind either to bytes at the exact run head.
+            # Reconstruct the historical generator fingerprint from bytes at
+            # the exact run head, including the current retention dependency.
             direct = sha256_bytes(source_bytes[path])
             expected = direct
             try:
@@ -2260,6 +2259,19 @@ def validate_processor_generation_inputs(
                     "processor_script_sha256": direct,
                     "collector_handoff_helper_sha256": sha256_bytes(handoff),
                 }
+                if b'"catalogue_expiry_helper_sha256"' in source_bytes[path]:
+                    expiry = git_read_only(root, [
+                        "show", f"{processor_head_sha}:scripts/upstream_catalogue_expiry.py"
+                    ])
+                    combined["catalogue_expiry_helper_sha256"] = sha256_bytes(expiry)
+                    declaration_root = "contracts/provider-operation-declarations"
+                    for key, material in (
+                        ("seoul_operation_declaration_helper_sha256", "scripts/seoul_oa109_operation_declaration.py"),
+                        ("seoul_historical_subject_snapshot_generator_sha256", "scripts/generate-seoul-oa109-subject-snapshot.py"),
+                        ("seoul_operation_declaration_sha256", f"{declaration_root}/data-go-kr-15056854-oa-109-search-last-train-time.v1.json"),
+                        ("seoul_historical_subject_snapshot_sha256", f"{declaration_root}/data-go-kr-15056854-historical-subject-0085.v1.json"),
+                    ):
+                        combined[key] = sha256_bytes(git_read_only(root, ["show", f"{processor_head_sha}:{material}"]))
                 expected = sha256_bytes(json.dumps(
                     combined, ensure_ascii=False, sort_keys=True, separators=(",", ":")
                 ).encode("utf-8"))
