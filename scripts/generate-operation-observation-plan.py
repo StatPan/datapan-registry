@@ -9,7 +9,6 @@ import hashlib
 import json
 from pathlib import Path
 import re
-import subprocess
 import sys
 from typing import Any
 from urllib.parse import parse_qsl, urlsplit
@@ -21,6 +20,10 @@ ROOT = Path(__file__).resolve().parents[1]
 SCHEMA_PATH = ROOT / "schemas/datapan.operation-observation-plan.v1.schema.json"
 OUTPUT_DIR = ROOT / "reports/operation-observation-plan"
 INDEX_PATH = OUTPUT_DIR / "index.json"
+SOURCE_PIN = "reports/operation-observation-plan/source-inputs.sha256"
+# Keep the v1 consumer field a real, permanently landed Git SHA. This is the
+# last commit with the legacy source inputs, not the authority for new inputs.
+LEGACY_REGISTRY_REVISION = "3b5611b0b9f1333ea03a0218ad20ebe12e0b7a7d"
 MANIFEST_PATH = ROOT / "reports/data-go-kr/operation-manifest.json"
 LEGACY_POLICY_PATH = ROOT / "policy/health-probe-canaries.json"
 PROVIDER_INDEX_PATH = ROOT / "data/provider-index.json"
@@ -114,18 +117,6 @@ def artifact_ref(path: Path, root: Path = ROOT) -> dict[str, Any]:
     relative = path.resolve().relative_to(root.resolve()).as_posix()
     byte_count, checksum = file_digest(path)
     return {"path": relative, "sha256": checksum, "bytes": byte_count}
-
-
-def current_revision(root: Path = ROOT) -> str:
-    result = subprocess.run(
-        ["git", "-C", str(root), "rev-parse", "HEAD"],
-        capture_output=True,
-        check=True,
-        text=True,
-    )
-    revision = result.stdout.strip()
-    fail(len(revision) == 40 and all(char in "0123456789abcdef" for char in revision), "git HEAD is not a full commit SHA")
-    return revision
 
 
 def evidence_ref(ref: dict[str, Any], pointer: str, kind: str) -> dict[str, str]:
@@ -2714,8 +2705,7 @@ def make_incomplete_plan(
     return plan
 
 
-def build(root: Path = ROOT, revision: str | None = None) -> tuple[dict[str, Any], dict[str, bytes]]:
-    revision = revision or current_revision(root)
+def build(root: Path = ROOT) -> tuple[dict[str, Any], dict[str, bytes]]:
     manifest_path = root / "reports/data-go-kr/operation-manifest.json"
     source_snapshot_path = root / "data/data-go-kr.registry.json"
     source_profile_path = root / "sources/data_go_kr.json"
@@ -3091,7 +3081,7 @@ def build(root: Path = ROOT, revision: str | None = None) -> tuple[dict[str, Any
     index = {
         "schema_version": "datapan.operation-observation-plan.v1",
         "artifact_kind": "index",
-        "registry_revision": revision,
+        "registry_revision": LEGACY_REGISTRY_REVISION,
         "generation_inputs": {
             "generator_path": "scripts/generate-operation-observation-plan.py",
             "generator_sha256": sha256((root / "scripts/generate-operation-observation-plan.py").read_bytes()),
@@ -3127,6 +3117,7 @@ def build(root: Path = ROOT, revision: str | None = None) -> tuple[dict[str, Any
         **generated_assertion_outputs,
         **shards_by_path,
         "reports/operation-observation-plan/index.json": pretty_json(index),
+        SOURCE_PIN: source_pin_bytes(index),
     }
 
 
@@ -3637,69 +3628,20 @@ def validate_quota_consistency(records: list[dict[str, Any]]) -> None:
             fail(digest_owner == key, "quota scope digest collision across different scope keys")
 
 
-def verify_source_revision(index: dict[str, Any], root: Path) -> None:
-    revision = index["registry_revision"]
-    fail(re.fullmatch(r"[0-9a-f]{40}", revision) is not None, "invalid pinned Registry source revision")
-    exists = subprocess.run(
-        ["git", "-C", str(root), "cat-file", "-e", f"{revision}^{{commit}}"],
-        capture_output=True,
-    )
-    fail(exists.returncode == 0, "pinned Registry source revision is not available as a commit")
-    ancestor = subprocess.run(
-        ["git", "-C", str(root), "merge-base", "--is-ancestor", revision, "HEAD"],
-        capture_output=True,
-    )
-    fail(ancestor.returncode == 0, "pinned Registry source revision is not an ancestor of the release tree")
-
-    generation_inputs = index["generation_inputs"]
-    pinned_paths = {
-        generation_inputs["generator_path"],
-        "schemas/datapan.operation-observation-plan.v1.schema.json",
+def source_pin_bytes(index: dict[str, Any]) -> bytes:
+    """Hash the compiler's exact path/digest inputs, not its output or Git history."""
+    closure = {
+        "generation_inputs": index["generation_inputs"],
+        "source_scopes": {
+            scope["source_id"]: scope["source_artifacts"] for scope in index["source_scopes"]
+        },
     }
-    for field in ("operation_manifest", "legacy_policy", "provider_index"):
-        pinned_paths.add(generation_inputs[field]["path"])
-    for ref in generation_inputs["operation_denominators"]:
-        pinned_paths.add(ref["path"])
-    pinned_paths.update(ref["path"] for ref in generation_inputs["document_evidence"])
-    if generation_inputs["document_evidence"]:
-        pinned_paths.add("schemas/datapan.operation-document-evidence.v1.schema.json")
-        pinned_paths.add("scripts/operation_document_evidence.py")
-    for scope in index["source_scopes"]:
-        pinned_paths.update(ref["path"] for ref in scope["source_artifacts"])
-    for relative in sorted(pinned_paths):
-        relative_path = Path(relative)
-        fail(not relative_path.is_absolute() and ".." not in relative_path.parts, f"unsafe pinned source path: {relative}")
-        current_path = root / relative
-        fail(current_path.is_file(), f"pinned source input is missing: {relative}")
-        verify_committed_input(root, revision, relative)
+    return (sha256(b"datapan.operation-observation-plan.source-inputs.v1\0" + compact_json(closure)) + "\n").encode("ascii")
 
 
-def verify_committed_input(root: Path, revision: str, relative: str) -> None:
-    """Require an input byte-for-byte identical to the pinned source commit."""
-    current_path = root / relative
-    committed_content = subprocess.run(
-        ["git", "-C", str(root), "show", f"{revision}:{relative}"],
-        capture_output=True,
-    )
-    fail(committed_content.returncode == 0, f"pinned source commit does not contain {relative}")
-    if committed_content.stdout.startswith(b"version https://git-lfs.github.com/spec/v1\n"):
-        match = re.search(rb"(?m)^oid sha256:([0-9a-f]{64})$\n^size ([0-9]+)$", committed_content.stdout)
-        fail(match is not None, f"invalid committed Git LFS pointer: {relative}")
-        byte_count, checksum = file_digest(current_path)
-        fail(checksum == match.group(1).decode("ascii") and byte_count == int(match.group(2)), f"release tree differs from pinned Git LFS source: {relative}")
-        return
-    committed_oid = subprocess.run(
-        ["git", "-C", str(root), "rev-parse", f"{revision}:{relative}"],
-        capture_output=True,
-        text=True,
-    )
-    working_oid = subprocess.run(
-        ["git", "-C", str(root), "hash-object", "--", str(current_path)],
-        capture_output=True,
-        text=True,
-    )
-    fail(committed_oid.returncode == 0 and working_oid.returncode == 0, f"cannot hash pinned source input: {relative}")
-    fail(committed_oid.stdout.strip() == working_oid.stdout.strip(), f"release tree differs from pinned source commit input: {relative}")
+def validate_source_pin(root: Path, expected: bytes) -> None:
+    pin = root / SOURCE_PIN
+    fail(pin.is_file() and pin.read_bytes() == expected, "operation observation plan source-input digest mismatch")
 
 
 def validate_artifacts(index_path: Path = INDEX_PATH, root: Path = ROOT) -> dict[str, Any]:
@@ -3708,10 +3650,9 @@ def validate_artifacts(index_path: Path = INDEX_PATH, root: Path = ROOT) -> dict
     validator = jsonschema.Draft202012Validator(schema, format_checker=jsonschema.FormatChecker())
     index = load_json(index_path)
     validator.validate(index)
-    verify_source_revision(index, root)
-    generator_ref = index["generation_inputs"]["generator_path"]
-    generator_path = root / generator_ref
-    fail(sha256(generator_path.read_bytes()) == index["generation_inputs"]["generator_sha256"], "generator digest mismatch")
+    expected_index, expected_files = build(root)
+    validate_source_pin(root, expected_files[SOURCE_PIN])
+    fail(index == expected_index, "operation observation plan index does not match content-bound source inventories")
 
     all_records: list[dict[str, Any]] = []
     ids_by_scope: dict[str, list[str]] = {}
@@ -3775,10 +3716,10 @@ def validate_artifacts(index_path: Path = INDEX_PATH, root: Path = ROOT) -> dict
     }
     fail(summary == counts, "index summary does not match derived operation-plan counts")
 
-    expected_index, expected_files = build(root, index["registry_revision"])
-    fail(index == expected_index, "operation observation plan index does not match pinned source inventories")
     output_root = root / "reports/operation-observation-plan"
     for relative, expected_bytes in expected_files.items():
+        if relative == SOURCE_PIN:  # Already validated before reading shards.
+            continue
         path = root / relative
         fail(path.is_file() and path.read_bytes() == expected_bytes, f"generated observation-plan artifact drift: {relative}")
     actual_shards = {path.relative_to(root).as_posix() for path in (output_root / "shards").glob("*.json")}
@@ -3790,19 +3731,12 @@ def validate_artifacts(index_path: Path = INDEX_PATH, root: Path = ROOT) -> dict
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", help="validate checked-in deterministic index and shards")
-    parser.add_argument("--source-revision", help="commit that contains the compiler, schema, and evidence inputs")
     args = parser.parse_args()
     try:
         if args.check:
-            existing_index = load_json(INDEX_PATH)
-            revision = existing_index.get("registry_revision")
-            fail(isinstance(revision, str), "checked-in index has no source revision")
+            index = validate_artifacts()
         else:
-            revision = args.source_revision or current_revision()
-        index, outputs = build(revision=revision)
-        if args.check:
-            validate_artifacts()
-        else:
+            index, outputs = build()
             for relative, data in outputs.items():
                 destination = ROOT / relative
                 destination.parent.mkdir(parents=True, exist_ok=True)

@@ -135,7 +135,7 @@
         "python scripts/operation_document_evidence.py --build-queue",
         "python scripts/operation_document_evidence.py --parse-captures --capture-root <private-capture-directory> --evidence-dir reports/operation-document-evidence",
         "python scripts/operation_document_evidence.py --reconcile",
-        "python scripts/generate-operation-observation-plan.py --source-revision <compiler-source-commit-sha>",
+        "python scripts/generate-operation-observation-plan.py",
         "python scripts/register-operation-observation-plan-artifacts.py --write",
         "python scripts/sync-release-schema-artifacts.py --write",
         "python scripts/update-data-go-kr-operation-denominator-expectation.py",

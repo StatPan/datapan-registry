@@ -594,7 +594,7 @@ class CanonicalUpdateCITests(unittest.TestCase):
             )
             self.assertIn("${{ github.sha }}", steps[guard_index]["env"]["ACTUAL_HEAD_SHA"])
 
-    def test_operation_plan_source_revision_fetches_bounded_release_ancestry(self) -> None:
+    def test_operation_plan_checks_content_without_fetching_the_legacy_source_revision(self) -> None:
         import yaml
 
         repository = pathlib.Path(__file__).parents[1]
@@ -606,11 +606,10 @@ class CanonicalUpdateCITests(unittest.TestCase):
             workflow = yaml.load((repository / ".github/workflows" / filename).read_text(), Loader=yaml.BaseLoader)
             for job_name in jobs:
                 steps = workflow["jobs"][job_name]["steps"]
-                source_step = next(step for step in steps if step.get("name") == "Fetch pinned operation-plan source revision and bounded release ancestry")
+                source_step = next(step for step in steps if step.get("name") == "Verify the checked-out release commit")
                 self.assertIn("${{ github.sha }}", source_step["env"]["RELEASE_HEAD_SHA"])
-                self.assertIn("--depth=1 origin \"${source_revision}\"", source_step["run"])
-                self.assertIn("--depth=128 origin \"${RELEASE_HEAD_SHA}\"", source_step["run"])
-                self.assertIn("git merge-base --is-ancestor \"${source_revision}\" HEAD", source_step["run"])
+                self.assertIn("git rev-parse HEAD", source_step["run"])
+                self.assertNotIn("source_revision", source_step["run"])
                 fixture_step = next(
                     step for step in steps
                     if step.get("name") == "Fetch historical observation-plan schema test fixture"
@@ -626,6 +625,7 @@ class CanonicalUpdateCITests(unittest.TestCase):
                     if step.get("name") == "Validate registry policy artifacts"
                 )
                 self.assertLess(steps.index(fixture_step), policy_index)
+                self.assertIn("python scripts/generate-operation-observation-plan.py --check", steps[policy_index]["run"])
 
     def test_verify_release_runs_terminal_evidence_intake_tests_and_compiles_sources(self) -> None:
         import yaml
