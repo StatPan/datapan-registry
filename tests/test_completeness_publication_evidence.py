@@ -55,7 +55,16 @@ def actual_inputs() -> dict[str, object]:
     snapshot_rows = [row for row in index["inputs"] if row.get("role") == "source_catalog_snapshot"]
     if len(snapshot_rows) != 1:
         raise AssertionError("expected one local source snapshot identity")
-    snapshot = snapshot_rows[0]
+    snapshot = copy.deepcopy(snapshot_rows[0])
+    # Historical publication evidence is bound to the retained baseline snapshot
+    # (issue-659 / SOURCE_SHA). When the working tree is a candidate registry PR,
+    # resolve the baseline snapshot identity from evaluation_context.baseline_registry.
+    eval_ctx = index.get("evaluation_context")
+    if isinstance(eval_ctx, dict) and eval_ctx.get("mode") == "candidate":
+        baseline = eval_ctx.get("baseline_registry")
+        if isinstance(baseline, dict):
+            snapshot["bytes"] = baseline["bytes"]
+            snapshot["sha256"] = baseline["sha256"]
     return {
         "publisher_run": read_json(EVIDENCE / "publisher-run.json"),
         "publisher_jobs": read_json(EVIDENCE / "publisher-jobs.json"),

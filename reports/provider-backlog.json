@@ -1,7 +1,7 @@
 {
-  "generated_at": "2026-09-29T23:44:39Z",
+  "generated_at": "2000-01-01T00:00:00Z",
   "provider": "data.go.kr",
-  "registry": "/home/runner/work/datapan-registry/datapan-registry/data/data-go-kr.registry.json",
+  "registry": "/tmp/datapan-registry-878/data/data-go-kr.registry.json",
   "limit": 0,
   "truncated": false,
   "filtered_count": 328,
@@ -1187,23 +1187,6 @@
       ]
     },
     {
-      "host": "openapi.epost.go.kr:80",
-      "provider": "epost",
-      "kinds": [
-        "external_endpoint"
-      ],
-      "adapter_status": "adapter",
-      "specs": 7,
-      "operations": 22,
-      "external_endpoint_operations": 22,
-      "soap_operations": 5,
-      "sample_ids": [
-        "15000032",
-        "15000124",
-        "15000268"
-      ]
-    },
-    {
       "host": "t-data.seoul.go.kr",
       "kinds": [
         "external_endpoint"
@@ -1379,6 +1362,24 @@
       ]
     },
     {
+      "host": "openapi.epost.go.kr",
+      "provider": "epost",
+      "kinds": [
+        "external_endpoint",
+        "external_guide"
+      ],
+      "adapter_status": "adapter",
+      "specs": 17,
+      "operations": 15,
+      "external_endpoint_operations": 15,
+      "external_guide_specs": 13,
+      "sample_ids": [
+        "15000032",
+        "15000124",
+        "15000241"
+      ]
+    },
+    {
       "host": "nongsaro.go.kr",
       "kinds": [
         "external_endpoint",
@@ -1445,6 +1446,23 @@
         "15036874",
         "15036875",
         "15036876"
+      ]
+    },
+    {
+      "host": "openapi.epost.go.kr:80",
+      "provider": "epost",
+      "kinds": [
+        "external_endpoint"
+      ],
+      "adapter_status": "adapter",
+      "specs": 3,
+      "operations": 13,
+      "external_endpoint_operations": 13,
+      "soap_operations": 5,
+      "sample_ids": [
+        "15000032",
+        "15000741",
+        "15059038"
       ]
     },
     {
@@ -1735,24 +1753,6 @@
         "15021448",
         "15021450",
         "15021451"
-      ]
-    },
-    {
-      "host": "openapi.epost.go.kr",
-      "provider": "epost",
-      "kinds": [
-        "external_endpoint",
-        "external_guide"
-      ],
-      "adapter_status": "adapter",
-      "specs": 17,
-      "operations": 6,
-      "external_endpoint_operations": 6,
-      "external_guide_specs": 13,
-      "sample_ids": [
-        "15000032",
-        "15000124",
-        "15000241"
       ]
     },
     {

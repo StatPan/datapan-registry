@@ -167,12 +167,25 @@ def _safe_operation_identity(operation: dict[str, Any]) -> dict[str, Any]:
     return identity
 
 
+def _canonical_registry_snapshot() -> tuple[str, int]:
+    """Return the canonical (sha256, bytes) for data/data-go-kr.registry.json from manifest.json."""
+    release_manifest = _strict_read_json(ROOT / "manifest.json")
+    for artifact in release_manifest.get("artifacts", []):
+        if isinstance(artifact, dict) and artifact.get("path") == "data/data-go-kr.registry.json":
+            sha = artifact.get("sha256")
+            size = artifact.get("bytes")
+            if isinstance(sha, str) and re.fullmatch(r"[a-f0-9]{64}", sha) and isinstance(size, int) and size > 0:
+                return sha, size
+    raise EvidenceError("canonical_registry_artifact_missing")
+
+
 def build_queue(manifest: dict[str, Any]) -> list[dict[str, Any]]:
     """Return a stable queue over the exact registered REST+SOAP denominator."""
     source = manifest.get("source_snapshot", {})
     if source.get("path") != "data/data-go-kr.registry.json":
         raise EvidenceError("manifest_source_path_mismatch")
-    if source.get("sha256") != "0520d0db0d9ee07b7cbccce0c08439d0b02be901bf10e8491187d96e59d7a0d0" or source.get("bytes") != 139155499:
+    canonical_sha, canonical_bytes = _canonical_registry_snapshot()
+    if source.get("sha256") != canonical_sha or source.get("bytes") != canonical_bytes:
         raise EvidenceError("manifest_snapshot_not_canonical")
     records = manifest.get("operations")
     summary = manifest.get("summary", {})
@@ -3098,6 +3111,8 @@ def reconcile(
     queue: list[dict[str, Any]],
     evidence_dir: pathlib.Path,
     capture_root: pathlib.Path | list[pathlib.Path] | tuple[pathlib.Path, ...] | None = None,
+    *,
+    prior_work_items: list[dict[str, Any]] | None = None,
 ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     statuses = ("pending", "retryable", "acquired", "parsed_with_unknowns", "parsed_complete", "missing", "ambiguous", "unsupported", "invalid")
     counts = {status: 0 for status in statuses}
@@ -3131,6 +3146,12 @@ def reconcile(
                 invalid_ids.add(matched_id)
             else:
                 unmatched_invalid += 1
+    prior_by_id: dict[str, dict[str, Any]] = {}
+    if prior_work_items:
+        for prior in prior_work_items:
+            prior_id = prior.get("operation_identity", {}).get("operation_id")
+            if isinstance(prior_id, str) and prior.get("status") in {"acquired", "ambiguous", "missing", "retryable", "unsupported"}:
+                prior_by_id[prior_id] = prior
     work_items: list[dict[str, Any]] = []
     for original in queue:
         item = dict(original)
@@ -3151,8 +3172,14 @@ def reconcile(
                 item["evidence_ref"] = {"path": relative, "sha256": _sha256(raw), "bytes": len(raw)}
         else:
             capture = _capture_work_status(identity, capture_root) if capture_root else None
+            prior = prior_by_id.get(operation_id)
             if capture:
                 item.update(capture)
+            elif prior is not None:
+                item["status"] = prior["status"]
+                item["next_action"] = prior["next_action"]
+                if "reason_code" in prior:
+                    item["reason_code"] = prior["reason_code"]
             elif item["source_profile_id"] == "safetydata_v1":
                 item.update(status="pending", next_action="implement_safetydata_document_profile")
             else:
@@ -3163,9 +3190,21 @@ def reconcile(
             status = "invalid"
         counts[status] += 1
         work_items.append(item)
+    source_snapshot_sha256 = _canonical_registry_snapshot()[0]
+    manifest_sha256 = None
+    if MANIFEST.exists():
+        manifest_raw = MANIFEST.read_bytes()
+        manifest_sha256 = _sha256(manifest_raw)
+        try:
+            manifest_doc = json.loads(manifest_raw.decode("utf-8"))
+            manifest_source_sha = manifest_doc.get("source_snapshot", {}).get("sha256")
+            if isinstance(manifest_source_sha, str) and re.fullmatch(r"[a-f0-9]{64}", manifest_source_sha):
+                source_snapshot_sha256 = manifest_source_sha
+        except (UnicodeError, json.JSONDecodeError, AttributeError):
+            pass
     report = {
         "schema_version": "datapan.operation-document-reconciliation.v2",
-        "manifest_binding": {"path": "reports/data-go-kr/operation-manifest.json", "sha256": _sha256(MANIFEST.read_bytes()) if MANIFEST.exists() else None, "source_snapshot_sha256": "0520d0db0d9ee07b7cbccce0c08439d0b02be901bf10e8491187d96e59d7a0d0"},
+        "manifest_binding": {"path": "reports/data-go-kr/operation-manifest.json", "sha256": manifest_sha256, "source_snapshot_sha256": source_snapshot_sha256},
         "summary": {"registered_api_operations": len(queue), "statuses": counts, "invalid_artifacts_not_bound_to_registered_identity": unmatched_invalid, "coverage_complete": counts["parsed_complete"] == len(queue) and unmatched_invalid == 0},
         "scope": {"provider": "data.go.kr", "inventory": "registered_rest_and_soap_operations_only", "registered_protocols": {"REST": 12627, "SOAP": 35}, "link_operations_excluded": 8871, "operationless_catalog_entries_excluded": 473, "worldwide_provider_apis_included": False},
         "source_policy": {
@@ -3439,6 +3478,11 @@ def _main() -> int:
     parser.add_argument("--evidence-dir", type=pathlib.Path, default=EVIDENCE_V2_DIR)
     parser.add_argument("--queue", type=pathlib.Path, default=QUEUE)
     parser.add_argument("--reconciliation", type=pathlib.Path, default=RECONCILIATION)
+    parser.add_argument(
+        "--preserve-prior-queue",
+        action="store_true",
+        help="Preserve prior non-pending capture statuses from --queue for unchanged operation IDs when private capture roots are absent",
+    )
     args = parser.parse_args()
     try:
         manifest = _strict_read_json(args.manifest)
@@ -3489,7 +3533,8 @@ def _main() -> int:
             print(f"parsed evidence artifacts: {count}")
         if args.build_queue or args.reconcile:
             reconciliation_roots = [*args.prior_capture_root, *capture_roots]
-            value, work_items = reconcile(queue, args.evidence_dir, reconciliation_roots or None)
+            prior_items = _strict_read_jsonl(args.queue) if args.preserve_prior_queue and args.queue.exists() else None
+            value, work_items = reconcile(queue, args.evidence_dir, reconciliation_roots or None, prior_work_items=prior_items)
             args.queue.parent.mkdir(parents=True, exist_ok=True)
             args.queue.write_bytes(b"".join(_json_line(item) for item in work_items))
         if args.reconcile:

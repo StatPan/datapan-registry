@@ -1,6 +1,6 @@
 {
   "schema_version": "datapan.institution-api-overview.v1",
-  "generated_at": "2026-09-29T23:44:39Z",
+  "generated_at": "2000-01-01T00:00:00Z",
   "provider": "data.go.kr",
   "source_id": "data_go_kr",
   "generation_inputs": {
@@ -5266,8 +5266,12 @@
       ],
       "top_hosts": [
         {
-          "host": "openapi.epost.go.kr:80",
-          "operation_count": 22,
+          "host": "apis.data.go.kr",
+          "operation_count": 16
+        },
+        {
+          "host": "openapi.epost.go.kr",
+          "operation_count": 15,
           "adapter": "epost",
           "adapter_status": "registered",
           "capabilities": [
@@ -5276,12 +5280,8 @@
           ]
         },
         {
-          "host": "apis.data.go.kr",
-          "operation_count": 16
-        },
-        {
-          "host": "openapi.epost.go.kr",
-          "operation_count": 6,
+          "host": "openapi.epost.go.kr:80",
+          "operation_count": 13,
           "adapter": "epost",
           "adapter_status": "registered",
           "capabilities": [

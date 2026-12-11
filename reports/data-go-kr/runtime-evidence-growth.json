@@ -46,7 +46,7 @@
   "verification_plan": {
     "planned_batches": 38,
     "planned_operations": 240,
-    "uncovered_gateway_candidates": 9948,
+    "uncovered_gateway_candidates": 8428,
     "uncovered_adapter_candidates": 4543,
     "missing_adapter_hosts": 11,
     "planned_by_kind": [
@@ -64,7 +64,7 @@
         "label": "gateway",
         "kind": "data_go_kr_gateway",
         "candidates": 11696,
-        "uncovered_candidates": 9948,
+        "uncovered_candidates": 8428,
         "planned_operations": 10,
         "output": ".datapan/verification/gateway-next.json"
       },

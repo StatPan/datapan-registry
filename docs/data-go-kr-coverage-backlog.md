@@ -2,7 +2,7 @@
 
 This backlog is generated from the checked-in registry, dependency report, and current-contract runtime evidence projection. Historical verification rows without immutable operation bindings are excluded. It separates APIs with no operation mapping from APIs that have operations but still need runtime evidence collection.
 
-- Generated at: `2026-09-29T23:44:39Z`
+- Generated at: `2000-01-01T00:00:00Z`
 - Institutions: `416`
 - APIs: `12282`
 - APIs with operation mapping: `11809` (`96.1%`)

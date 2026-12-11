@@ -14,19 +14,18 @@ import unittest
 import zipfile
 
 
-ROOT = pathlib.Path(__file__).parents[1]
-GENERATOR_PATH = ROOT / "scripts/generate-completeness-proof-rollup.py"
-SPEC = importlib.util.spec_from_file_location("future_observation_rollup", GENERATOR_PATH)
-assert SPEC and SPEC.loader
-ROLLUP = importlib.util.module_from_spec(SPEC)
-SPEC.loader.exec_module(ROLLUP)
-
-PRIMARY_TEST_PATH = ROOT / "tests/test_generate_completeness_proof_rollup.py"
+PRIMARY_TEST_PATH = pathlib.Path(__file__).parents[1] / "tests/test_generate_completeness_proof_rollup.py"
 PRIMARY_SPEC = importlib.util.spec_from_file_location("primary_rollup_test_helpers", PRIMARY_TEST_PATH)
 assert PRIMARY_SPEC and PRIMARY_SPEC.loader
 PRIMARY = importlib.util.module_from_spec(PRIMARY_SPEC)
 PRIMARY_SPEC.loader.exec_module(PRIMARY)
 HELPERS = PRIMARY.CompletenessProofRollupTest()
+ROOT = PRIMARY.ROOT
+GENERATOR_PATH = pathlib.Path(__file__).parents[1] / "scripts/generate-completeness-proof-rollup.py"
+SPEC = importlib.util.spec_from_file_location("future_observation_rollup", GENERATOR_PATH)
+assert SPEC and SPEC.loader
+ROLLUP = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(ROLLUP)
 
 OPERATION_SCOPE_ID = "data-go-kr.api-operations"
 NEW_A_RUN_ID = "99972210001"

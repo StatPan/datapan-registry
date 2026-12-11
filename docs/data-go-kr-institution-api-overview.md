@@ -1,6 +1,6 @@
 # data.go.kr Institution API Overview
 
-- Generated at: `2026-09-29T23:44:39Z`
+- Generated at: `2000-01-01T00:00:00Z`
 - Institutions: `416`
 - APIs: `12282`
 - Operations: `21533`

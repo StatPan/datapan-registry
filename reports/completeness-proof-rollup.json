@@ -1,25 +1,66 @@
 {
   "evaluation_context": {
+    "baseline_input_index": {
+      "bytes": 59940,
+      "path": "git:8d3a30b2487f45074b7058006c7b28a7319f24c9:reports/completeness-proof-inputs.json",
+      "sha256": "9edf0f7cf1a02a97c37197a91138855ab789b4bbd77624e8c0ec3ea0ea81c2db"
+    },
+    "baseline_main_sha": "8d3a30b2487f45074b7058006c7b28a7319f24c9",
+    "baseline_operation_manifest": {
+      "bytes": 24366827,
+      "path": "git:8d3a30b2487f45074b7058006c7b28a7319f24c9:reports/data-go-kr/operation-manifest.json",
+      "sha256": "b68601aee31acdb90b0a655dcb079c185af2c7fdd107333712c9b84e6a2700be"
+    },
+    "baseline_policy": {
+      "bytes": 4114,
+      "path": "git:8d3a30b2487f45074b7058006c7b28a7319f24c9:policy/completeness-proof.json",
+      "sha256": "f1199f36335bf0eb16a59279c30d03b819acfa8e1f833431d9a0c674adf896b6"
+    },
+    "baseline_registry": {
+      "bytes": 139155499,
+      "path": "git-lfs-payload:8d3a30b2487f45074b7058006c7b28a7319f24c9:data/data-go-kr.registry.json",
+      "sha256": "0520d0db0d9ee07b7cbccce0c08439d0b02be901bf10e8491187d96e59d7a0d0"
+    },
+    "baseline_release_manifest": {
+      "bytes": 201671,
+      "path": "git:8d3a30b2487f45074b7058006c7b28a7319f24c9:manifest.json",
+      "sha256": "b5d118a1a8b7c0c0dbce3455289b76b993bb2c2d4170bb27f6d3b278dca1e183"
+    },
+    "baseline_scope_registry": {
+      "bytes": 8035,
+      "path": "git:8d3a30b2487f45074b7058006c7b28a7319f24c9:policy/completeness-proof-scopes.json",
+      "sha256": "74c0e48ea9cb240049fe4aa04b367f4b9c26e3d96928ed57fc0aa884a155dc36"
+    },
+    "candidate_operation_manifest": {
+      "bytes": 24367337,
+      "path": "reports/data-go-kr/operation-manifest.json",
+      "sha256": "d3ff52548d0c5821f8a62ad296ba218efdce57a2834b1f68c1895b653510ff3e"
+    },
+    "candidate_registry": {
+      "bytes": 139164039,
+      "path": "data/data-go-kr.registry.json",
+      "sha256": "a32cb67c28d81bea075af5d98fe4b5c90bdbc7d3b93f794b081a2c305c1e3672"
+    },
     "claim_scope": "evaluated_inputs_only",
     "inventory_subject": {
       "catalog": {
-        "bytes": 139155499,
+        "bytes": 139164039,
         "path": "data/data-go-kr.registry.json",
-        "sha256": "0520d0db0d9ee07b7cbccce0c08439d0b02be901bf10e8491187d96e59d7a0d0"
+        "sha256": "a32cb67c28d81bea075af5d98fe4b5c90bdbc7d3b93f794b081a2c305c1e3672"
       },
       "operation_manifest": {
-        "bytes": 24366827,
+        "bytes": 24367337,
         "path": "reports/data-go-kr/operation-manifest.json",
-        "sha256": "b68601aee31acdb90b0a655dcb079c185af2c7fdd107333712c9b84e6a2700be"
+        "sha256": "d3ff52548d0c5821f8a62ad296ba218efdce57a2834b1f68c1895b653510ff3e"
       }
     },
-    "mode": "repository_evidence_snapshot"
+    "mode": "candidate_evidence_snapshot"
   },
   "evaluation_epoch": "2026-10-04T13:23:00Z",
   "input_index": {
-    "bytes": 59940,
-    "path": "canonical-semantic-json:reports/completeness-proof-inputs.json",
-    "sha256": "e0d5e413a4fe3e40856eec25e19703b11f27b6811152195802f93c3f2cf7ada0"
+    "bytes": 61824,
+    "path": "candidate-semantic-json:reports/completeness-proof-inputs.json",
+    "sha256": "cb5563073ff79507ba30d1e14910725e78cd3cedfc68aa67d5c4af7afc86642b"
   },
   "policy": {
     "bytes": 4114,
@@ -72,6 +113,21 @@
             }
           ],
           "state": "missing"
+        },
+        {
+          "details": {
+            "baseline_main_sha": "8d3a30b2487f45074b7058006c7b28a7319f24c9",
+            "candidate_operation_manifest_sha256": "d3ff52548d0c5821f8a62ad296ba218efdce57a2834b1f68c1895b653510ff3e",
+            "candidate_registry_sha256": "a32cb67c28d81bea075af5d98fe4b5c90bdbc7d3b93f794b081a2c305c1e3672",
+            "historical_claims_suppressed": false,
+            "historical_proof_validated": false,
+            "local_inventory_is_not_authority": true,
+            "scope_inventory_changed": false
+          },
+          "evidence": [],
+          "facet_id": "candidate_inventory",
+          "missing_evidence": [],
+          "state": "historical"
         }
       ],
       "identity_algorithm": "unknown-until-row-authority-is-admitted",
@@ -144,6 +200,21 @@
             }
           ],
           "state": "missing"
+        },
+        {
+          "details": {
+            "baseline_main_sha": "8d3a30b2487f45074b7058006c7b28a7319f24c9",
+            "candidate_operation_manifest_sha256": "d3ff52548d0c5821f8a62ad296ba218efdce57a2834b1f68c1895b653510ff3e",
+            "candidate_registry_sha256": "a32cb67c28d81bea075af5d98fe4b5c90bdbc7d3b93f794b081a2c305c1e3672",
+            "historical_claims_suppressed": false,
+            "historical_proof_validated": false,
+            "local_inventory_is_not_authority": true,
+            "scope_inventory_changed": false
+          },
+          "evidence": [],
+          "facet_id": "candidate_inventory",
+          "missing_evidence": [],
+          "state": "historical"
         }
       ],
       "identity_algorithm": "unknown-until-snapshot-portfolio-is-registered",
@@ -216,6 +287,33 @@
             }
           ],
           "state": "missing"
+        },
+        {
+          "details": {
+            "baseline_main_sha": "8d3a30b2487f45074b7058006c7b28a7319f24c9",
+            "candidate_operation_manifest_sha256": "d3ff52548d0c5821f8a62ad296ba218efdce57a2834b1f68c1895b653510ff3e",
+            "candidate_registry_sha256": "a32cb67c28d81bea075af5d98fe4b5c90bdbc7d3b93f794b081a2c305c1e3672",
+            "historical_claims_suppressed": false,
+            "historical_proof_validated": false,
+            "local_inventory_is_not_authority": true,
+            "scope_inventory_changed": true
+          },
+          "evidence": [
+            {
+              "bytes": 139164039,
+              "path": "data/data-go-kr.registry.json",
+              "sha256": "a32cb67c28d81bea075af5d98fe4b5c90bdbc7d3b93f794b081a2c305c1e3672"
+            }
+          ],
+          "facet_id": "candidate_inventory",
+          "missing_evidence": [
+            {
+              "code": "candidate_scope_proof_not_admitted",
+              "owner": "StatPan/datapan-registry",
+              "ticket": "#659"
+            }
+          ],
+          "state": "blocked"
         }
       ],
       "identity_algorithm": "source-profile-identity-fields-v1",
@@ -224,9 +322,9 @@
         "authoritative": false,
         "evidence": [
           {
-            "bytes": 139155499,
+            "bytes": 139164039,
             "path": "data/data-go-kr.registry.json",
-            "sha256": "0520d0db0d9ee07b7cbccce0c08439d0b02be901bf10e8491187d96e59d7a0d0"
+            "sha256": "a32cb67c28d81bea075af5d98fe4b5c90bdbc7d3b93f794b081a2c305c1e3672"
           },
           {
             "bytes": 2819,
@@ -243,6 +341,11 @@
           "code": "authoritative_catalog_snapshot_missing",
           "owner": "StatPan/datapan-data",
           "ticket": "StatPan/datapan-data#1190"
+        },
+        {
+          "code": "candidate_scope_proof_not_admitted",
+          "owner": "StatPan/datapan-registry",
+          "ticket": "#659"
         }
       ],
       "proof": null,
@@ -357,11 +460,7 @@
           "details": {
             "candidate_bytes": 139155499,
             "candidate_sha256": "0520d0db0d9ee07b7cbccce0c08439d0b02be901bf10e8491187d96e59d7a0d0",
-            "catalog_binding_witness": {
-              "main_ancestry_verified": true,
-              "release_manifest_sha256": "8b2a4ec07d102b268a7e2b76a1c9a94a743d8d7022124913641ad01e3f57bb81",
-              "source_revision": "2693e4de28e601555b998a457816f2ad18321699"
-            },
+            "catalog_binding_witness": null,
             "detail_retry_count": 908,
             "detail_unattempted_count": 884,
             "full_scope_fresh": null,
@@ -640,17 +739,13 @@
             "acknowledgement_log_result_at": "2026-10-04T12:35:14.892701Z",
             "acknowledgement_log_sha256": "11d9495f1a01e41a62145e0b2f90ab9396b377365c82b0be6a4535a2fcb70780",
             "anonymous_readback_observed_at": "2026-10-04T11:48:04.144691Z",
-            "candidate_release_publication_unproven": false,
-            "catalog_binding_witness": {
-              "main_ancestry_verified": true,
-              "release_manifest_sha256": "8b2a4ec07d102b268a7e2b76a1c9a94a743d8d7022124913641ad01e3f57bb81",
-              "source_revision": "2693e4de28e601555b998a457816f2ad18321699"
-            },
+            "candidate_release_publication_unproven": true,
+            "catalog_binding_witness": null,
             "classification": "historical_delivery_only",
             "consumer_read_back_required_for_updated": true,
             "cutover_established": false,
             "evaluation_epoch": "2026-10-04T13:23:00Z",
-            "payload_equivalent_to_registered_catalog_inventory": true,
+            "payload_equivalent_to_registered_catalog_inventory": false,
             "publisher_anonymous_verify_step_completed_at": "2026-10-04T11:43:34Z",
             "publisher_artifact_available_at_evaluation": true,
             "publisher_artifact_expires_at": "2026-11-03T11:43:34Z",
@@ -814,6 +909,33 @@
             }
           ],
           "state": "missing"
+        },
+        {
+          "details": {
+            "baseline_main_sha": "8d3a30b2487f45074b7058006c7b28a7319f24c9",
+            "candidate_operation_manifest_sha256": "d3ff52548d0c5821f8a62ad296ba218efdce57a2834b1f68c1895b653510ff3e",
+            "candidate_registry_sha256": "a32cb67c28d81bea075af5d98fe4b5c90bdbc7d3b93f794b081a2c305c1e3672",
+            "historical_claims_suppressed": false,
+            "historical_proof_validated": false,
+            "local_inventory_is_not_authority": true,
+            "scope_inventory_changed": true
+          },
+          "evidence": [
+            {
+              "bytes": 24367337,
+              "path": "reports/data-go-kr/operation-manifest.json",
+              "sha256": "d3ff52548d0c5821f8a62ad296ba218efdce57a2834b1f68c1895b653510ff3e"
+            }
+          ],
+          "facet_id": "candidate_inventory",
+          "missing_evidence": [
+            {
+              "code": "candidate_scope_proof_not_admitted",
+              "owner": "StatPan/datapan-registry",
+              "ticket": "#659"
+            }
+          ],
+          "state": "blocked"
         }
       ],
       "identity_algorithm": "sha256-length-prefixed-utf8-v1",
@@ -822,9 +944,9 @@
         "authoritative": false,
         "evidence": [
           {
-            "bytes": 24366827,
+            "bytes": 24367337,
             "path": "reports/data-go-kr/operation-manifest.json",
-            "sha256": "b68601aee31acdb90b0a655dcb079c185af2c7fdd107333712c9b84e6a2700be"
+            "sha256": "d3ff52548d0c5821f8a62ad296ba218efdce57a2834b1f68c1895b653510ff3e"
           },
           {
             "bytes": 2819,
@@ -841,6 +963,11 @@
           "code": "authoritative_catalog_observation_missing",
           "owner": "StatPan/datapan-data",
           "ticket": "StatPan/datapan-data#1190"
+        },
+        {
+          "code": "candidate_scope_proof_not_admitted",
+          "owner": "StatPan/datapan-registry",
+          "ticket": "#659"
         }
       ],
       "proof": null,
@@ -897,6 +1024,27 @@
             }
           ],
           "state": "missing"
+        },
+        {
+          "details": {
+            "baseline_main_sha": "8d3a30b2487f45074b7058006c7b28a7319f24c9",
+            "candidate_operation_manifest_sha256": "d3ff52548d0c5821f8a62ad296ba218efdce57a2834b1f68c1895b653510ff3e",
+            "candidate_registry_sha256": "a32cb67c28d81bea075af5d98fe4b5c90bdbc7d3b93f794b081a2c305c1e3672",
+            "historical_claims_suppressed": false,
+            "historical_proof_validated": false,
+            "local_inventory_is_not_authority": true,
+            "scope_inventory_changed": true
+          },
+          "evidence": [],
+          "facet_id": "candidate_inventory",
+          "missing_evidence": [
+            {
+              "code": "candidate_scope_proof_not_admitted",
+              "owner": "StatPan/datapan-registry",
+              "ticket": "#659"
+            }
+          ],
+          "state": "blocked"
         }
       ],
       "identity_algorithm": "unknown-until-file-dataset-snapshot-admitted",
@@ -919,6 +1067,11 @@
           "code": "authoritative_file_dataset_snapshot_missing",
           "owner": "StatPan/datapan-registry",
           "ticket": "#609"
+        },
+        {
+          "code": "candidate_scope_proof_not_admitted",
+          "owner": "StatPan/datapan-registry",
+          "ticket": "#659"
         }
       ],
       "proof": null,
@@ -1052,6 +1205,27 @@
             }
           ],
           "state": "missing"
+        },
+        {
+          "details": {
+            "baseline_main_sha": "8d3a30b2487f45074b7058006c7b28a7319f24c9",
+            "candidate_operation_manifest_sha256": "d3ff52548d0c5821f8a62ad296ba218efdce57a2834b1f68c1895b653510ff3e",
+            "candidate_registry_sha256": "a32cb67c28d81bea075af5d98fe4b5c90bdbc7d3b93f794b081a2c305c1e3672",
+            "historical_claims_suppressed": false,
+            "historical_proof_validated": false,
+            "local_inventory_is_not_authority": true,
+            "scope_inventory_changed": false
+          },
+          "evidence": [
+            {
+              "bytes": 961,
+              "path": "reports/ecos/operation-denominator.json",
+              "sha256": "d8619c61c2a718547ad5867b0125b74c21cf46d8cc3b74f369062e087387c62b"
+            }
+          ],
+          "facet_id": "candidate_inventory",
+          "missing_evidence": [],
+          "state": "historical"
         }
       ],
       "identity_algorithm": "operation-id-exact-string-set-v1",
@@ -1212,6 +1386,27 @@
             }
           ],
           "state": "missing"
+        },
+        {
+          "details": {
+            "baseline_main_sha": "8d3a30b2487f45074b7058006c7b28a7319f24c9",
+            "candidate_operation_manifest_sha256": "d3ff52548d0c5821f8a62ad296ba218efdce57a2834b1f68c1895b653510ff3e",
+            "candidate_registry_sha256": "a32cb67c28d81bea075af5d98fe4b5c90bdbc7d3b93f794b081a2c305c1e3672",
+            "historical_claims_suppressed": false,
+            "historical_proof_validated": false,
+            "local_inventory_is_not_authority": true,
+            "scope_inventory_changed": false
+          },
+          "evidence": [
+            {
+              "bytes": 1712,
+              "path": "reports/kosis/operation-denominator.json",
+              "sha256": "03c57ba3715b713d3ecac7be0cd5147d5d4f19187a79fb810dfce8a031255e9b"
+            }
+          ],
+          "facet_id": "candidate_inventory",
+          "missing_evidence": [],
+          "state": "historical"
         }
       ],
       "identity_algorithm": "operation-id-exact-string-set-v1",
@@ -1372,6 +1567,27 @@
             }
           ],
           "state": "missing"
+        },
+        {
+          "details": {
+            "baseline_main_sha": "8d3a30b2487f45074b7058006c7b28a7319f24c9",
+            "candidate_operation_manifest_sha256": "d3ff52548d0c5821f8a62ad296ba218efdce57a2834b1f68c1895b653510ff3e",
+            "candidate_registry_sha256": "a32cb67c28d81bea075af5d98fe4b5c90bdbc7d3b93f794b081a2c305c1e3672",
+            "historical_claims_suppressed": false,
+            "historical_proof_validated": false,
+            "local_inventory_is_not_authority": true,
+            "scope_inventory_changed": false
+          },
+          "evidence": [
+            {
+              "bytes": 930,
+              "path": "reports/open-assembly/operation-denominator.json",
+              "sha256": "d14aab4e423b66f5bb7539c87d1ec34634ac85a06d10c2dcbc9369dba4df7e52"
+            }
+          ],
+          "facet_id": "candidate_inventory",
+          "missing_evidence": [],
+          "state": "historical"
         }
       ],
       "identity_algorithm": "operation-id-exact-string-set-v1",
@@ -1532,6 +1748,27 @@
             }
           ],
           "state": "missing"
+        },
+        {
+          "details": {
+            "baseline_main_sha": "8d3a30b2487f45074b7058006c7b28a7319f24c9",
+            "candidate_operation_manifest_sha256": "d3ff52548d0c5821f8a62ad296ba218efdce57a2834b1f68c1895b653510ff3e",
+            "candidate_registry_sha256": "a32cb67c28d81bea075af5d98fe4b5c90bdbc7d3b93f794b081a2c305c1e3672",
+            "historical_claims_suppressed": false,
+            "historical_proof_validated": false,
+            "local_inventory_is_not_authority": true,
+            "scope_inventory_changed": false
+          },
+          "evidence": [
+            {
+              "bytes": 970,
+              "path": "reports/seoul-open-data/operation-denominator.json",
+              "sha256": "7c44a8357903f223df195e6e48165b5fe058e4372bdcfe7c3022af80b5266b54"
+            }
+          ],
+          "facet_id": "candidate_inventory",
+          "missing_evidence": [],
+          "state": "historical"
         }
       ],
       "identity_algorithm": "operation-id-exact-string-set-v1",

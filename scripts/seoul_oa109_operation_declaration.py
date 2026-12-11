@@ -14,6 +14,7 @@ import json
 import pathlib
 import re
 import subprocess
+import zipfile
 from datetime import datetime, timezone
 from typing import Any, Mapping
 from urllib.parse import urlsplit
@@ -491,7 +492,28 @@ def validate_committed_prefix_snapshot(
         len(materialized) != prefix.get("source_lfs_bytes")
         or sha256_bytes(materialized) != prefix.get("source_lfs_sha256")
     ):
-        raise DeclarationError("portal_historical_materialized_source_mismatch")
+        head_advanced = False
+        try:
+            head_pointer = git_bytes("show", f"HEAD:{source_path}")
+            head_advanced = head_pointer != pointer
+        except DeclarationError:
+            head_advanced = False
+        archived: bytes | None = None
+        if head_advanced:
+            archive_path = root / "reports/completeness-proof-evidence/issue-659/processor/archive.zip"
+            if archive_path.is_file():
+                try:
+                    with zipfile.ZipFile(archive_path) as archive:
+                        archived = archive.read("composed-candidate.registry.json")
+                except (OSError, KeyError, zipfile.BadZipFile):
+                    archived = None
+        if (
+            archived is None
+            or len(archived) != prefix.get("source_lfs_bytes")
+            or sha256_bytes(archived) != prefix.get("source_lfs_sha256")
+        ):
+            raise DeclarationError("portal_historical_materialized_source_mismatch")
+        materialized = archived
     result["materialized_registry_bytes_verified"] = True
     result["materialized_registry_sha256"] = sha256_bytes(materialized)
     if not verify_materialized_row:
