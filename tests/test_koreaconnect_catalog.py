@@ -3,13 +3,16 @@
 from __future__ import annotations
 
 import importlib.util
+import io
 import json
 import pathlib
 import subprocess
 import sys
 import tempfile
 import unittest
-from unittest.mock import patch
+import urllib.error
+from contextlib import redirect_stdout
+from unittest.mock import Mock, patch
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 COLLECTOR_PATH = ROOT / "scripts" / "collect-koreaconnect-catalog.py"
@@ -124,7 +127,7 @@ class TestKoreaconnectCatalog(unittest.TestCase):
             },
             # 5) External private API: BC Card (lic=05 -> commercial prohibited)
             {
-                "drsId": "KC-BC-01",
+                "drsno": "KC-BC-01",
                 "drsNm": "서울시 카드매출 상권지수",
                 "provdInsttNm": "비씨카드",
                 "detail_license": _detail_evidence("KC-BC-01", "05", "출처표시+상업적이용금지+변경금지"),
@@ -139,7 +142,7 @@ class TestKoreaconnectCatalog(unittest.TestCase):
             },
             # 7) External API: SME Big Data Platform YouTube free unrestricted
             {
-                "drsId": "KC-SME-YT",
+                "drsno": "KC-SME-YT",
                 "drsNm": "유튜브 수집 데이터",
                 "provdInsttNm": "중소기업 빅데이터 플랫폼",
                 "detail_license": _detail_evidence("KC-SME-YT", "01", "제한없음"),
@@ -202,7 +205,7 @@ class TestKoreaconnectCatalog(unittest.TestCase):
                 self.assertEqual(request.get_method(), "POST")
                 self.assertEqual(request.get_header("X-requested-with"), "XMLHttpRequest")
                 list_query = json.loads(request.data.decode().split("\r\n")[3])
-                self.assertEqual((list_query["pageNo"], list_query["pageSz"], list_query["drsTcd"]), (1, 100, "02"))
+                self.assertEqual((list_query["pageNo"], list_query["pageSz"], list_query["drsTcd"]), (1, 2, "02"))
                 return LIST_PAYLOAD
             if request.full_url == "https://portal.koreaconnect.kr/market/cm/getApiCall":
                 body = json.loads(request.data)
@@ -220,11 +223,12 @@ class TestKoreaconnectCatalog(unittest.TestCase):
         with (
             patch.object(collector, "_read_public_response", side_effect=public_response) as http,
             patch.object(collector, "_utc_now_iso", return_value=OBSERVED_AT),
+            patch.object(collector, "MIN_REQUEST_INTERVAL_SEC", 0),
         ):
-            items, meta = collector.fetch_live_koreaconnect_catalog()
+            items, meta = collector.fetch_live_koreaconnect_catalog(page_size=2, max_pages=1)
         self.assertEqual(http.call_count, 5)
         self.assertEqual(meta["fetched_count"], 2)
-        self.assertEqual(meta["total_reported"], json.loads(LIST_PAYLOAD)["total"])
+        self.assertEqual(meta["total_reported"], json.loads(LIST_PAYLOAD)["rsltNocs"]["02"])
         self.assertEqual([item["drsno"] for item in items], [OPENWEATHER_ID, BC_CARD_ID])
 
         # Force only the weather item down the matched-route path with an explicit test link.
@@ -289,15 +293,19 @@ class TestKoreaconnectCatalog(unittest.TestCase):
     def test_failed_detail_requests_and_wrong_resource_code_do_not_grant_rights(self) -> None:
         weather_html = (FIXTURES / "openweather.html").read_text(encoding="utf-8")
         weather_metadata = (FIXTURES / "openweather.json").read_text(encoding="utf-8")
-        for responses, expected_code, expected_text in (
-            ([TimeoutError(), weather_metadata], "02", None),
-            ([weather_html, TimeoutError()], None, "출처표시"),
-            ([weather_html, weather_metadata.replace(OPENWEATHER_ID, BC_CARD_ID)], None, "출처표시"),
-            ([weather_html + weather_html, weather_metadata], "02", None),
+        for responses, expected_code, expected_text, failed in (
+            ([TimeoutError(), weather_metadata], "02", None, True),
+            ([weather_html, TimeoutError()], None, "출처표시", True),
+            ([weather_html, weather_metadata.replace(OPENWEATHER_ID, BC_CARD_ID)], None, "출처표시", True),
+            ([weather_html + weather_html, weather_metadata], "02", None, False),
+            ([weather_html.replace(OPENWEATHER_ID, BC_CARD_ID), weather_metadata], "02", None, True),
+            ([f'<script>\nDATA.drsno = "{OPENWEATHER_ID}";\n</script>',
+              weather_metadata.replace('"02"', 'null')], None, None, False),
         ):
             with self.subTest(code=expected_code, text=expected_text):
-                with patch.object(collector, "_read_public_response", side_effect=responses):
-                    detail = collector.fetch_detail_license(OPENWEATHER_ID, 1)
+                transport = Mock(read=Mock(side_effect=responses))
+                detail, fetch_failed = collector.fetch_detail_license(OPENWEATHER_ID, transport)
+                self.assertIs(fetch_failed, failed)
                 self.assertEqual(detail["raw_code"], expected_code)
                 self.assertEqual(detail["raw_text"], expected_text)
                 _, catalog = collector.build_koreaconnect_outputs([
@@ -305,12 +313,159 @@ class TestKoreaconnectCatalog(unittest.TestCase):
                 ])
                 self.assertIsNone(catalog["datasets"][0]["observed_license"]["commercial_ok"])
 
+    def test_fallback_id_collision_never_fetches_or_reuses_other_resource_rights(self) -> None:
+        for fallback_key in ("id", "opId", "seq", "drsId"):
+            with self.subTest(fallback_key=fallback_key):
+                rows = [
+                    {fallback_key: OPENWEATHER_ID, "title": "Fallback row",
+                     "detail_license": _detail_evidence(OPENWEATHER_ID, "02", "출처표시")},
+                    {"drsno": OPENWEATHER_ID, "title": "Real resource"},
+                ]
+                with (
+                    patch.object(collector, "_read_public_response", return_value=json.dumps({"apiLst": rows, "total": 2})),
+                    patch.object(collector, "fetch_detail_license", return_value=(
+                        _detail_evidence(OPENWEATHER_ID, "02", "출처표시"), False,
+                    )) as fetch_detail,
+                ):
+                    items, fetch = collector.fetch_live_koreaconnect_catalog()
+                fetch_detail.assert_called_once()
+                self.assertEqual(fetch_detail.call_args.args[0], OPENWEATHER_ID)
+                self.assertIsNone(fetch["abort_reason"])
+                for built_from in (items, rows):  # live and offline replay entry points
+                    _, catalog = collector.build_koreaconnect_outputs(built_from)
+                    by_title = {row["title"]: row for row in catalog["datasets"]}
+                    fallback = by_title["Fallback row"]["observed_license"]
+                    self.assertIsNone(fallback["detail_url"])
+                    self.assertEqual(fallback["upstream_license_policy"], "manual_review")
+                    self.assertIsNone(fallback["commercial_ok"])
+                    self.assertIsNone(fallback["derivative_ok"])
+                    self.assertIs(by_title["Real resource"]["observed_license"]["commercial_ok"],
+                                  True if built_from is items else None)
+
+    def _assert_abort_preserves_outputs(self, expected_status, response, *live_args):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            routes = pathlib.Path(tmpdir) / "routes.json"
+            catalog = pathlib.Path(tmpdir) / "catalog.json"
+            routes.write_bytes(b'{"previous":[]}\r\n')
+            catalog.write_bytes(b'{"datasets":[]}\r\n')
+            stdout = io.StringIO()
+            with (
+                patch.object(collector, "_read_public_response", side_effect=response),
+                patch.object(collector.time, "sleep"),
+                redirect_stdout(stdout),
+            ):
+                result = collector.main([
+                    "--live", "--output-extra-routes", str(routes), "--output-external-catalog", str(catalog), *live_args,
+                ])
+            self.assertEqual(result, 2)
+            report = json.loads(stdout.getvalue())
+            self.assertEqual(report["status"], expected_status)
+            self.assertTrue(report["last_good_preserved"])
+            self.assertEqual(routes.read_bytes(), b'{"previous":[]}\r\n')
+            self.assertEqual(catalog.read_bytes(), b'{"datasets":[]}\r\n')
+            return report["fetch_metadata"]
+
+    def test_unrecovered_list_page_gap_aborts_at_exactly_five_percent(self) -> None:
+        requested_pages = []
+
+        def read(request, timeout):
+            self.assertEqual(request.full_url, collector.PORTAL_LIST_ENDPOINT)
+            page = json.loads(request.data.decode().split("\r\n")[3])["pageNo"]
+            requested_pages.append(page)
+            if page == 20:
+                raise urllib.error.HTTPError(request.full_url, 429, "throttled", {"Retry-After": "1"}, None)
+            return json.dumps({"apiLst": [{"drsno": str(page)}], "total": 20, "paging": {"pageNo": page}})
+
+        meta = self._assert_abort_preserves_outputs("aborted_list_page_gap", read, "--page-size", "1")
+        self.assertEqual(requested_pages, list(range(1, 20)) + [20, 20, 20])
+        self.assertEqual(meta["error_rate"], 0.05)
+        self.assertEqual(meta["fetched_count"], 19)
+        self.assertEqual(meta["detail_attempted"], 0)
+
+    def test_incomplete_successful_list_page_aborts(self) -> None:
+        response = json.dumps({"apiLst": [], "total": 2, "paging": {"pageNo": 1}})
+        meta = self._assert_abort_preserves_outputs("aborted_list_page_gap", [response])
+        self.assertEqual(meta["pages_failed"], 1)
+
+    def test_detail_outage_aborts_even_with_a_complete_list(self) -> None:
+        def read(request, timeout):
+            if request.full_url == collector.PORTAL_LIST_ENDPOINT:
+                return json.dumps({"apiLst": [{"drsno": str(i)} for i in range(5)], "total": 5})
+            raise TimeoutError()
+
+        meta = self._assert_abort_preserves_outputs("aborted_detail_outage", read)
+        self.assertEqual(meta["pages_failed"], 0)
+        self.assertEqual(meta["detail_eligible"], 5)
+        self.assertEqual((meta["detail_attempted"], meta["detail_failed"]), (2, 2))
+
+    def test_genuinely_missing_detail_terms_do_not_count_as_outage(self) -> None:
+        responses = [
+            json.dumps({"apiLst": [{"drsno": "resource"}], "total": 1}),
+            '<script>\nDATA.drsno = "resource";\n</script>',
+            json.dumps({"rslt": "SUCCESS", "data": {"drsBas": {"drsno": "resource"}}}),
+        ]
+        with (
+            patch.object(collector, "_read_public_response", side_effect=responses),
+            patch.object(collector, "MIN_REQUEST_INTERVAL_SEC", 0),
+        ):
+            items, meta = collector.fetch_live_koreaconnect_catalog()
+        self.assertIsNone(meta["abort_reason"])
+        self.assertEqual(meta["detail_failed"], 0)
+        self.assertEqual(collector.build_koreaconnect_outputs(items)[1]["datasets"][0]
+                         ["observed_license"]["upstream_license_policy"], "manual_review")
+
+    def test_transport_honors_retry_after_and_paces_requests(self) -> None:
+        now = 0.0
+        starts = []
+        request = collector.urllib.request.Request(collector.PORTAL_LIST_ENDPOINT)
+
+        def sleep(seconds):
+            nonlocal now
+            now += seconds
+
+        def read(req, timeout):
+            starts.append((now, timeout))
+            if len(starts) == 1:
+                raise urllib.error.HTTPError(req.full_url, 429, "throttled", {"Retry-After": "5"}, None)
+            if len(starts) == 2:
+                raise TimeoutError()
+            return "ok"
+
+        with (
+            patch.object(collector.time, "monotonic", side_effect=lambda: now),
+            patch.object(collector.time, "sleep", side_effect=sleep),
+            patch.object(collector, "_read_public_response", side_effect=read),
+        ):
+            transport = collector._PortalTransport(timeout_sec=20, run_deadline_sec=8)
+            self.assertEqual(transport.read(request), "ok")
+            self.assertEqual(transport.read(request), "ok")
+        self.assertEqual(starts, [(0, 8), (5, 3), (7, 1), (7.25, 0.75)])
+
+    @unittest.skipUnless(hasattr(collector.signal, "setitimer"), "requires POSIX timers")
+    def test_http_attempt_has_wall_clock_timeout(self) -> None:
+        opener = Mock()
+        opener.open.side_effect = lambda *args, **kwargs: collector.time.sleep(2)
+        request = collector.urllib.request.Request(collector.PORTAL_LIST_ENDPOINT)
+        with patch.object(collector.urllib.request, "build_opener", return_value=opener):
+            with self.assertRaisesRegex(TimeoutError, "wall-clock budget"):
+                collector._read_public_response(request, 0.05)
+
+    def test_retry_after_beyond_deadline_aborts_without_retry(self) -> None:
+        def read(request, timeout):
+            self.assertEqual(request.full_url, collector.PORTAL_LIST_ENDPOINT)
+            self.assertLessEqual(timeout, 2)
+            raise urllib.error.HTTPError(request.full_url, 429, "throttled", {"Retry-After": "60"}, None)
+
+        meta = self._assert_abort_preserves_outputs("aborted_run_deadline", read, "--run-deadline-sec", "2")
+        self.assertEqual(meta["pages_attempted"], 1)
+        self.assertEqual(meta["fetched_count"], 0)
+
     def test_integration_with_build_public_catalog_index_extra_routes(self) -> None:
         path_index = collector.build_registry_operation_path_index(self.registry_specs)
         extra_routes, _ = collector.build_koreaconnect_outputs(
             [
                 {
-                    "drsId": "KC-2001",
+                    "drsno": "KC-2001",
                     "detail_license": _detail_evidence("KC-2001", "02", "출처표시"),
                     "drsNm": "국세청 상태조회",
                     "srcUrl": "https://www.data.go.kr/data/15081808/openapi.do",
