@@ -80,9 +80,13 @@ jobs:
           jq -r '"old_sha=" + .old_sha' .datapan/ci/upstream-catalogue-state-context.json >> "${GITHUB_OUTPUT}"
           echo "state_dir=../state-repo/.datapan/upstream-catalogue-state" >> "${GITHUB_OUTPUT}"
 
-      - name: Discover missed trusted collector handoff before scheduled detail continuation
+      - name: Discover missed trusted collector handoff before detail continuation
         id: handoff
-        if: github.event_name == 'schedule'
+        if: >-
+          github.event_name == 'schedule' ||
+          (github.event_name == 'workflow_dispatch' &&
+           github.ref == format('refs/heads/{0}', github.event.repository.default_branch) &&
+           inputs.producer_run_id == '' && inputs.recover_failed_processor_run_id == '')
         working-directory: bootstrap
         env:
           GH_TOKEN: ${{ github.token }}
@@ -326,7 +330,12 @@ jobs:
             exit 0
           fi
 
-          if [ "${EVENT_NAME}" = "schedule" ] && [ "${HANDOFF_AVAILABLE}" = "true" ]; then
+          # Explicit dispatch and workflow_run have already returned; the job gates the dispatch ref.
+          if [[ "${EVENT_NAME}" != "schedule" && "${EVENT_NAME}" != "workflow_dispatch" ]]; then
+            echo "FAIL unexpected catalogue selection event" >&2
+            exit 1
+          fi
+          if [ "${HANDOFF_AVAILABLE}" = "true" ]; then
             [[ "${HANDOFF_PRODUCER_RUN_ID}" =~ ^[0-9]+$ ]]
             [[ "${HANDOFF_PRODUCER_HEAD_SHA}" =~ ^[a-f0-9]{40}$ ]]
             [[ "${HANDOFF_RUN_ATTEMPT}" =~ ^[1-9][0-9]*$ ]]
@@ -349,7 +358,13 @@ jobs:
             exit 0
           fi
 
+          if [ "${HANDOFF_AVAILABLE}" != "false" ]; then
+            echo "FAIL collector handoff discovery did not report availability" >&2
+            exit 1
+          fi
+
           python3 - <<'PY' >> "${GITHUB_OUTPUT}"
+          import datetime as dt
           import hashlib
           import json
           import os
@@ -359,103 +374,117 @@ jobs:
 
           sys.path.insert(0, str(pathlib.Path.cwd() / "scripts"))
           import upstream_catalogue_derivation as derivation
+          from upstream_catalogue_expiry import checkpoint_artifacts_and_lease_expired, parse_expiry
 
-          state = pathlib.Path(os.environ["STATE_DIR"])
-          index_path = state / "sources/data_go_kr/index.json"
-          if not index_path.is_file():
+          schema_version = "datapan.upstream-catalogue-checkpoint.v1"
+          source = pathlib.Path(os.environ["STATE_DIR"]) / "sources/data_go_kr"
+          index_path = source / "index.json"
+          if not index_path.exists():
+              if any((source / "generations").glob("*.json")):
+                  raise SystemExit("FAIL upstream catalogue checkpoints have no source index")
               print("decision=idle")
               print("idle_reason=no_active_generation")
               raise SystemExit(0)
           index = json.loads(index_path.read_text(encoding="utf-8"))
           rows = index.get("generations")
-          if index.get("schema_version") != "datapan.upstream-catalogue-checkpoint.v1" or not isinstance(rows, list):
+          if index.get("schema_version") != schema_version or not isinstance(rows, list):
               raise SystemExit("FAIL corrupt upstream catalogue state index")
-          schema_path = pathlib.Path("schemas/datapan.upstream-catalogue-checkpoint.v1.schema.json")
-          schema = json.loads(schema_path.read_text(encoding="utf-8"))
-          del schema  # The source processor revalidates the complete schema before use.
-          candidates = []
+          checkpoints = {}
           shadowed = set()
-          for indexed in rows:
-              if not isinstance(indexed, dict) or not isinstance(indexed.get("generation_id"), str):
-                  continue
-              parent_id = indexed["generation_id"]
-              if not re.fullmatch(r"[a-f0-9]{64}", parent_id):
-                  raise SystemExit("FAIL invalid generation id in derivation lineage")
-              parent_path = state / "sources/data_go_kr/generations" / f"{parent_id}.json"
-              if not parent_path.is_file():
-                  continue
-              parent = json.loads(parent_path.read_text(encoding="utf-8"))
-              unsigned = dict(parent)
+          for row in rows:
+              generation_id = row.get("generation_id") if isinstance(row, dict) else None
+              if not isinstance(generation_id, str) or not re.fullmatch(r"[a-f0-9]{64}", generation_id) or generation_id in checkpoints:
+                  raise SystemExit("FAIL invalid or duplicate upstream catalogue generation id")
+              path = source / "generations" / f"{generation_id}.json"
+              checkpoint = json.loads(path.read_text(encoding="utf-8"))
+              unsigned = dict(checkpoint)
               claimed = unsigned.pop("checkpoint_sha256", None)
               canonical = json.dumps(unsigned, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
-              if hashlib.sha256(canonical).hexdigest() != claimed or parent.get("generation_id") != parent_id:
-                  raise SystemExit("FAIL corrupt checkpoint in derivation lineage")
-              inputs = parent.get("generation_inputs") if isinstance(parent.get("generation_inputs"), dict) else {}
+              if (
+                  hashlib.sha256(canonical).hexdigest() != claimed
+                  or checkpoint.get("generation_id") != generation_id
+                  or checkpoint.get("schema_version") != schema_version
+                  or checkpoint.get("source_id") != "data_go_kr"
+              ):
+                  raise SystemExit("FAIL corrupt upstream catalogue checkpoint")
+              checkpoints[generation_id] = checkpoint
+              inputs = checkpoint["generation_inputs"]
               envelope = inputs.get("same_observation_derivation")
-              if envelope is None:
+              if envelope is not None:
+                  ancestors = derivation.validate_derivation_envelope(envelope)["ancestor_generation_ids"]
+                  if generation_id in ancestors:
+                      raise SystemExit("FAIL upstream catalogue checkpoint shadows itself")
+                  shadowed.update(ancestors)
+
+          evaluation_now = dt.datetime.now(dt.timezone.utc)
+          candidates = []
+          skipped = []
+          for generation_id, checkpoint in checkpoints.items():
+              if generation_id in shadowed:
                   continue
-              try:
-                  shadowed.update(derivation.validate_derivation_envelope(envelope)["ancestor_generation_ids"])
-              except (TypeError, ValueError) as exc:
-                  raise SystemExit("FAIL invalid derivation envelope in checkpoint") from exc
-          for row in rows:
-              if not isinstance(row, dict) or not isinstance(row.get("generation_id"), str):
-                  continue
-              if not re.fullmatch(r"[a-f0-9]{64}", row["generation_id"]):
-                  raise SystemExit("FAIL invalid generation id in upstream catalogue state index")
-              if row["generation_id"] in shadowed:
-                  continue
-              cp_path = state / "sources/data_go_kr/generations" / f"{row['generation_id']}.json"
-              if not cp_path.is_file():
-                  continue
-              checkpoint = json.loads(cp_path.read_text(encoding="utf-8"))
-              claimed = checkpoint.get("checkpoint_sha256")
-              unsigned = dict(checkpoint)
-              unsigned.pop("checkpoint_sha256", None)
-              canonical = json.dumps(unsigned, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
-              if hashlib.sha256(canonical).hexdigest() != claimed:
-                  raise SystemExit("FAIL corrupt upstream catalogue checkpoint digest")
-              if checkpoint.get("generation_id") != row["generation_id"]:
-                  raise SystemExit("FAIL upstream catalogue generation identity mismatch")
               status = checkpoint.get("status")
-              outcome = checkpoint.get("outcome") if isinstance(checkpoint.get("outcome"), dict) else {}
-              active = status in {"queued", "retry", "enriching", "composing"} or (
-                  status == "ready" and int(outcome.get("detail_retry_count", 0) or 0) > 0
+              if status not in {"queued", "validating", "retry", "enriching", "composing", "ready", "no-change", "quarantined"}:
+                  raise SystemExit("FAIL invalid upstream catalogue checkpoint status")
+              outcome = checkpoint.get("outcome", {})
+              retry_count = outcome.get("detail_retry_count", 0)
+              if status == "ready" and (type(retry_count) is not int or retry_count < 0):
+                  raise SystemExit("FAIL invalid upstream catalogue detail retry count")
+              active = status in {"queued", "validating", "retry", "enriching", "composing"} or (
+                  status == "ready" and retry_count > 0
               )
-              if not active or not checkpoint.get("generation_inputs", {}).get("candidate_sha256"):
+              if not active:
                   continue
+              candidate_sha = checkpoint["generation_inputs"].get("candidate_sha256")
+              if not isinstance(candidate_sha, str) or not re.fullmatch(r"[a-f0-9]{64}", candidate_sha):
+                  raise SystemExit("FAIL active generation lacks its candidate digest")
               input_refs = checkpoint.get("input_artifacts")
-              if not isinstance(input_refs, list):
-                  continue
-              candidate_sha = checkpoint["generation_inputs"]["candidate_sha256"]
-              refs = [item for item in input_refs if isinstance(item, dict) and item.get("candidate_sha256") == candidate_sha]
+              if not isinstance(input_refs, list) or any(not isinstance(ref, dict) for ref in input_refs):
+                  raise SystemExit("FAIL invalid active generation input artifacts")
+              refs = [ref for ref in input_refs if ref.get("candidate_sha256") == candidate_sha]
               if not refs:
-                  continue
-              ref = refs[-1]
-              observation = checkpoint.get("last_observation") if isinstance(checkpoint.get("last_observation"), dict) else {}
-              candidates.append((str(checkpoint.get("last_progress_at") or checkpoint.get("last_heartbeat_at") or ""), checkpoint, ref, observation))
+                  raise SystemExit("FAIL active generation lacks its candidate artifact")
+              locators = set()
+              for ref in input_refs:
+                  producer_id = ref.get("run_id")
+                  name = ref.get("name")
+                  artifact_id = ref.get("artifact_id")
+                  if (
+                      not isinstance(producer_id, str) or not re.fullmatch(r"[0-9]+", producer_id)
+                      or name != f"upstream-catalog-refresh-{producer_id}"
+                      or not isinstance(artifact_id, str) or not re.fullmatch(r"[0-9]+", artifact_id)
+                      or (producer_id, name) in locators
+                  ):
+                      raise SystemExit("FAIL active generation has invalid or ambiguous input artifact locator")
+                  locators.add((producer_id, name))
+              progress = parse_expiry(checkpoint.get("last_progress_at") or checkpoint.get("last_heartbeat_at"))
+              if checkpoint_artifacts_and_lease_expired(checkpoint, evaluation_now):
+                  skipped.append((progress, generation_id, {
+                      "generation_id": generation_id,
+                      "checkpoint_sha256": checkpoint["checkpoint_sha256"],
+                      "reason": "no_live_lease_all_inputs_expired_no_live_bound_output",
+                  }))
+              else:
+                  candidates.append((progress, generation_id, refs[-1]))
+          if skipped:
+              evidence = {
+                  "evaluated_at": evaluation_now.isoformat().replace("+00:00", "Z"),
+                  "skipped_generations": [entry for _, _, entry in sorted(skipped)],
+              }
+              print("expiry_selection=" + json.dumps(evidence, separators=(",", ":"), sort_keys=True))
           if not candidates:
-              print("decision=idle")
-              print("idle_reason=no_active_generation")
+              if skipped:
+                  print("decision=blocked_expired")
+              else:
+                  print("decision=idle")
+                  print("idle_reason=no_active_generation")
               raise SystemExit(0)
-          _, checkpoint, ref, observation = sorted(candidates, key=lambda item: item[0])[0]
-          producer_id = str(ref.get("run_id") or observation.get("producer_run_id") or "")
-          name = str(ref.get("name") or "")
-          artifact_id = str(ref.get("artifact_id") or "")
-          expires = str(ref.get("expires_at") or "")
-          if (
-              not producer_id.isdigit()
-              or name != f"upstream-catalog-refresh-{producer_id}"
-              or not artifact_id.isdigit()
-              or not re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)", expires)
-          ):
-              raise SystemExit("FAIL active generation has invalid input artifact locator")
+          _, generation_id, ref = min(candidates)
           print("decision=process")
-          print(f"producer_run_id={producer_id}")
-          print(f"generation_id={checkpoint['generation_id']}")
-          print(f"expected_input_artifact_id={artifact_id}")
-          print(f"expected_input_expires_at={expires}")
-          print(f"expected_input_name={name}")
+          print(f"producer_run_id={ref['run_id']}")
+          print(f"generation_id={generation_id}")
+          print(f"expected_input_artifact_id={ref['artifact_id']}")
+          print(f"expected_input_expires_at={ref['expires_at']}")
+          print(f"expected_input_name={ref['name']}")
           PY
 
       - name: Resolve producer workflow revision
@@ -1562,6 +1591,7 @@ jobs:
         id: bundle_check
         env:
           DECISION: ${{ steps.select.outputs.decision }}
+          EXPIRY_SELECTION: ${{ steps.select.outputs.expiry_selection }}
           PROCESSOR_RUN_ID: ${{ github.run_id }}-${{ github.run_attempt }}
           PROCESSOR_ARTIFACT_RUN_ID: ${{ github.run_id }}
           PRODUCER_RUN_ID: ${{ steps.select.outputs.producer_run_id }}
@@ -1589,8 +1619,21 @@ jobs:
           root = pathlib.Path("datapan-registry/.datapan/ci/upstream-catalogue-processing")
           root.mkdir(parents=True, exist_ok=True)
           result_path = root / "upstream-catalogue-processing-result.json"
-          if not result_path.is_file():
-              fallback = {"status": "idle", "reason": "no_active_generation"} if os.environ.get("DECISION") == "idle" else {"status": "retry", "reason": "processing_result_missing"}
+          decision = os.environ.get("DECISION")
+          evidence = os.environ.get("EXPIRY_SELECTION")
+          if evidence:
+              # Selection is run-level evidence, not part of the digest-bound processor result.
+              receipt = pathlib.Path("upstream-catalogue-expiry-selection-receipt.json")
+              receipt.write_text(json.dumps(json.loads(evidence), indent=2, sort_keys=True) + "\n", encoding="utf-8")
+          if decision == "blocked_expired":
+              if not evidence:
+                  raise SystemExit("FAIL missing expiry selection evidence")
+              fallback = {"status": "retry", "reason": "all_active_generations_expired"}
+          elif decision == "idle":
+              fallback = {"status": "idle", "reason": "no_active_generation"}
+          else:
+              fallback = {"status": "retry", "reason": "processing_result_missing"}
+          if decision == "blocked_expired" or not result_path.is_file():
               result_path.write_text(json.dumps(fallback, sort_keys=True) + "\n", encoding="utf-8")
           try:
               result = json.loads(result_path.read_text(encoding="utf-8"))
@@ -1864,6 +1907,7 @@ jobs:
       - name: Ensure the processor artifact contains an actionable result
         if: always()
         env:
+          DECISION: ${{ steps.select.outputs.decision }}
           BUNDLE_CHECK_OUTCOME: ${{ steps.bundle_check.outcome }}
           BUNDLE_CHECK_VERIFIED: ${{ steps.bundle_check.outputs.verified }}
         run: |
@@ -1884,7 +1928,10 @@ jobs:
           reason = None
           if os.environ.get("BUNDLE_CHECK_OUTCOME") != "success":
               reason = "processor_bundle_check_failed"
-          elif os.environ.get("BUNDLE_CHECK_VERIFIED") != "true":
+          elif os.environ.get("BUNDLE_CHECK_VERIFIED") != "true" and not (
+              os.environ.get("DECISION") == "blocked_expired"
+              and result == {"status": "retry", "reason": "all_active_generations_expired"}
+          ):
               reason = "processor_bundle_not_verified"
           if reason:
               result = {"status": "retry", "reason": reason, "generation_id": result.get("generation_id")}
@@ -1898,6 +1945,16 @@ jobs:
         with:
           name: upstream-catalogue-processing-${{ github.run_id }}-${{ github.run_attempt }}
           path: datapan-registry/.datapan/ci/upstream-catalogue-processing/
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload run-level expiry selection receipt
+        id: upload_expiry_selection
+        if: always() && steps.select.outputs.expiry_selection != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: upstream-catalogue-expiry-selection-${{ github.run_id }}-${{ github.run_attempt }}
+          path: upstream-catalogue-expiry-selection-receipt.json
           if-no-files-found: error
           retention-days: 30
 
@@ -2028,7 +2085,7 @@ jobs:
           generation="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("generation_id", ""))' "${result}")"
           artifact_name="upstream-catalogue-processing-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           state_publication_status=interrupted
-          if [ "${DECISION}" = "idle" ]; then
+          if [ "${DECISION}" = "idle" ] || [ "${DECISION}" = "blocked_expired" ]; then
             state_publication_status=not_required
           elif [ "${{ steps.bundle_check.outputs.replay }}" = "true" ] && [ "${{ steps.bundle_check.outputs.verified }}" = "true" ] && [ "${{ steps.claim_push.outcome }}" = "success" ] && [ "${{ steps.claim_push.outputs.changed }}" = "true" ]; then
             state_publication_status=replay_recorded
@@ -2056,6 +2113,21 @@ jobs:
             echo "- producer input source commit: \`${PRODUCER_HEAD_SHA:-unavailable}\`"
             echo "- catalogue publication: \`false\`"
           } >> "${GITHUB_STEP_SUMMARY}"
+          expiry_receipt=upstream-catalogue-expiry-selection-receipt.json
+          if [ -f "${expiry_receipt}" ]; then
+            python3 - "${result}" "${expiry_receipt}" >> "${GITHUB_STEP_SUMMARY}" <<'PY'
+          import json
+          import pathlib
+          import sys
+
+          result, receipt = (json.loads(pathlib.Path(path).read_text(encoding="utf-8")) for path in sys.argv[1:])
+          if result.get("reason") == "all_active_generations_expired":
+              print("- blocked: `all_active_generations_expired`")
+          print(f"- expiry evaluated at: `{receipt['evaluated_at']}`")
+          for skipped in receipt["skipped_generations"]:
+              print(f"  - skipped `{skipped['generation_id']}` (checkpoint `{skipped['checkpoint_sha256']}`): `{skipped['reason']}`")
+          PY
+          fi
           checkpoint=datapan-registry/.datapan/ci/upstream-catalogue-processing/upstream-catalogue-checkpoint-receipt.json
           if [ -f "${checkpoint}" ]; then
             python3 - "${checkpoint}" >> "${GITHUB_STEP_SUMMARY}" <<'PY'
@@ -2081,5 +2153,5 @@ jobs:
           fi
 
       - name: Fail non-ready or interrupted processing runs after receipts are uploaded
-        if: always() && (steps.upload.outcome != 'success' || (steps.publish_result.outputs.status != 'ready' && steps.publish_result.outputs.status != 'no-change' && steps.publish_result.outputs.status != 'idle' && !(steps.publish_result.outputs.status == 'quarantined' && steps.publish_result.outputs.candidate_available == 'false' && steps.bundle_check.outputs.verified == 'true' && steps.publish_result.outputs.state_publication_status == 'published')) || (steps.publish_result.outputs.state_publication_status != 'published' && steps.publish_result.outputs.state_publication_status != 'not_required' && !(steps.publish_result.outputs.status == 'idle' && steps.publish_result.outputs.processing_replay == 'true' && (steps.publish_result.outputs.state_publication_status == 'replay_recorded' || steps.publish_result.outputs.state_publication_status == 'replay_unmodified'))))
+        if: always() && (steps.upload.outcome != 'success' || (steps.select.outputs.expiry_selection != '' && steps.upload_expiry_selection.outcome != 'success') || (steps.publish_result.outputs.status != 'ready' && steps.publish_result.outputs.status != 'no-change' && steps.publish_result.outputs.status != 'idle' && !(steps.publish_result.outputs.status == 'quarantined' && steps.publish_result.outputs.candidate_available == 'false' && steps.bundle_check.outputs.verified == 'true' && steps.publish_result.outputs.state_publication_status == 'published')) || (steps.publish_result.outputs.state_publication_status != 'published' && steps.publish_result.outputs.state_publication_status != 'not_required' && !(steps.publish_result.outputs.status == 'idle' && steps.publish_result.outputs.processing_replay == 'true' && (steps.publish_result.outputs.state_publication_status == 'replay_recorded' || steps.publish_result.outputs.state_publication_status == 'replay_unmodified'))))
         run: exit 1

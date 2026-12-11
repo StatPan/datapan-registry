@@ -29,6 +29,7 @@ from typing import Any, Callable
 SCRIPT_DIR = pathlib.Path(__file__).resolve().parent
 if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
+from upstream_catalogue_expiry import checkpoint_artifacts_and_lease_expired  # noqa: E402
 from upstream_catalogue_handoff import (  # noqa: E402
     HandoffError,
     admission_id,
@@ -2842,47 +2843,6 @@ def append_generation_index(
     return retained_ids
 
 
-def _checkpoint_artifacts_and_lease_expired(
-    checkpoint: Mapping[str, Any], evaluation_now: dt.datetime,
-) -> bool:
-    """Return True when a prior checkpoint has no active lease and no unexpired artifacts."""
-    lease = checkpoint.get("lease")
-    if isinstance(lease, Mapping):
-        lease_exp = lease.get("expires_at")
-        if not isinstance(lease_exp, str):
-            return False
-        try:
-            if parse_timestamp(lease_exp) > evaluation_now:
-                return False
-        except ValueError:
-            return False
-    input_artifacts = checkpoint.get("input_artifacts")
-    if not isinstance(input_artifacts, list) or not input_artifacts:
-        return False
-    for artifact in input_artifacts:
-        if not isinstance(artifact, Mapping):
-            return False
-        exp = artifact.get("expires_at")
-        if not isinstance(exp, str):
-            return False
-        try:
-            if parse_timestamp(exp) > evaluation_now:
-                return False
-        except ValueError:
-            return False
-    output_artifact = checkpoint.get("output_artifact")
-    if isinstance(output_artifact, Mapping) and output_artifact.get("artifact_id") is not None:
-        exp = output_artifact.get("expires_at")
-        if not isinstance(exp, str):
-            return False
-        try:
-            if parse_timestamp(exp) > evaluation_now:
-                return False
-        except ValueError:
-            return False
-    return True
-
-
 def plan_generation_retention(
     index: Mapping[str, Any], generation_dir: pathlib.Path,
     prospective_checkpoint: Mapping[str, Any], *, max_generations: int = DEFAULT_MAX_GENERATIONS,
@@ -3071,7 +3031,7 @@ def plan_generation_retention(
         permanently_expired_prior = (
             generation_id != current_id
             and evaluation_now is not None
-            and _checkpoint_artifacts_and_lease_expired(checkpoint, evaluation_now)
+            and checkpoint_artifacts_and_lease_expired(checkpoint, evaluation_now)
         )
         if not shadowed_ready_ancestor and not permanently_expired_prior and (
             checkpoint.get("status") in active_statuses

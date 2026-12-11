@@ -137,6 +137,7 @@ class UpstreamCatalogueProcessorTest(unittest.TestCase):
             declaration_path.parent.mkdir(parents=True)
             shutil.copy2(SCRIPT, processor_path)
             shutil.copy2(ROOT / "scripts/upstream_catalogue_handoff.py", helper_path)
+            shutil.copy2(ROOT / "scripts/upstream_catalogue_expiry.py", scripts / "upstream_catalogue_expiry.py")
             shutil.copy2(ROOT / "scripts/seoul_oa109_operation_declaration.py", declaration_helper_path)
             shutil.copy2(ROOT / "scripts/generate-seoul-oa109-subject-snapshot.py", snapshot_generator_path)
             shutil.copy2(ROOT / "contracts/provider-operation-declarations/data-go-kr-15056854-oa-109-search-last-train-time.v1.json", declaration_path)
@@ -4457,6 +4458,36 @@ receipt={"status":status,"inputs":{"baseline_sha256":digest(pathlib.Path(a.basel
             row for row in enrichment["worker_outcomes"] if row["api_key"]["id"] == "3"
         )
         self.assertNotIn("failure_diagnostic", outcome_two)
+
+    def test_shared_expiry_requires_all_inputs_and_bound_output_expired_and_no_live_lease(self) -> None:
+        cutoff = "2026-12-04T00:42:16Z"
+        live = "2026-12-04T00:42:17Z"
+        now = MODULE.parse_timestamp(cutoff)
+        checkpoint = {
+            "lease": {"expires_at": cutoff},
+            "input_artifacts": [{"expires_at": cutoff}, {"expires_at": cutoff}],
+            "output_artifact": {"artifact_id": "42", "expires_at": cutoff},
+        }
+        expired = MODULE.checkpoint_artifacts_and_lease_expired
+        self.assertTrue(expired(checkpoint, now))
+        for location in ("lease", "input_artifacts", "output_artifact"):
+            with self.subTest(location=location):
+                updated = copy.deepcopy(checkpoint)
+                entry = updated[location] if location != "input_artifacts" else updated[location][1]
+                entry["expires_at"] = live
+                self.assertFalse(expired(updated, now))
+                for bad in (None, "unknown", "2026-02-30T00:00:00Z", "2026-12-04T00:42:16"):
+                    entry["expires_at"] = bad
+                    with self.assertRaises(ValueError):
+                        expired(updated, now)
+        checkpoint["output_artifact"] = {"artifact_id": None, "expires_at": live}
+        self.assertTrue(expired(checkpoint, now))
+        del checkpoint["output_artifact"]
+        self.assertTrue(expired(checkpoint, now))
+        checkpoint["lease"]["expires_at"] = live
+        checkpoint["input_artifacts"][1].pop("expires_at")
+        with self.assertRaises(ValueError):
+            expired(checkpoint, now)
 
     def test_plan_generation_retention_excludes_permanently_expired_active_slots(self) -> None:
         """Expired enriching/ready_retry checkpoints must not wedge active_generation_queue_full."""
