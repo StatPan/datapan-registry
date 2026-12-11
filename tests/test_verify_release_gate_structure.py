@@ -4,8 +4,10 @@ import importlib.util
 import os
 import pathlib
 import re
+import shlex
 import sys
 import unittest
+from copy import deepcopy
 from unittest import mock
 
 import yaml
@@ -29,6 +31,38 @@ COMPLETENESS_MODULES = (
     "tests/test_completeness_proof_rollup_cli.py",
     "tests/test_completeness_future_observation_chain.py",
 )
+
+
+# These commands check archives built under ignored runner-local paths; they
+# do not compare committed artifacts and still run in the full workflow.
+RUNNER_LOCAL_ARCHIVE_CHECKS = {
+    "package-registry-shards.py": ".datapan/ci/full-data-go-kr-shards.tar.gz",
+    "package-registry-release.py": ".datapan/release-assets/datapan-registry-snapshot.zip",
+}
+
+
+def _workflow_checks(workflow: dict) -> list[tuple[str, str | None]]:
+    checks = []
+    for job in workflow["jobs"].values():
+        for step in job["steps"]:
+            run = step.get("run", "").replace("\\\n", "")
+            for line in run.splitlines():
+                match = re.match(r"^\s*python(?:3(?:\.\d+)?)?\s+(?:\.\.?/)?scripts/([^\s]+)(.*)$", line)
+                if not match:
+                    continue
+                name, arguments = match.groups()
+                argv = shlex.shlex(arguments, posix=True, punctuation_chars="|;&")
+                argv.whitespace_split = True
+                for arg in argv:
+                    if arg and all(char in "|;&" for char in arg):
+                        break
+                    if arg == "--check":
+                        checks.append((name, next(argv, None)))
+                        break
+                    if arg.startswith("--check="):
+                        checks.append((name, arg.partition("=")[2]))
+                        break
+    return checks
 
 
 def _run_steps(workflow: dict) -> list[str]:
@@ -120,6 +154,19 @@ class VerifyReleaseGateStructureTests(unittest.TestCase):
         self.assertIn("exit 1", barrier["run"])
 
     def test_committed_output_checks_have_fast_generators(self) -> None:
+        self.assert_committed_output_checks_have_fast_generators(self.workflow)
+
+    def test_unmapped_multiline_check_fails_coverage(self) -> None:
+        workflow = deepcopy(self.workflow)
+        workflow["jobs"]["verify"]["steps"].append({"run": r"""
+          python3 scripts/generate-unmapped-example.py \
+            --output reports/example.json \
+            --check | tee .datapan/ci/example.log
+        """})
+        with self.assertRaisesRegex(AssertionError, r"generate-unmapped-example\.py"):
+            self.assert_committed_output_checks_have_fast_generators(workflow)
+
+    def assert_committed_output_checks_have_fast_generators(self, workflow: dict) -> None:
         # These --check commands prove semantics or validate a plan in memory;
         # they do not compare a generated committed file. Package checks use
         # only runner-local paths. Keep all those existing proof steps intact.
@@ -132,12 +179,13 @@ class VerifyReleaseGateStructureTests(unittest.TestCase):
             "promote-credential-runtime-session-review.py",
             "refresh-release-ledger-evidence.py",  # expanded below
         }
-        checks = {
-            name
-            for job in self.workflow["jobs"].values()
-            for step in job["steps"]
-            for name in re.findall(r"^\s*python3? scripts/([^\s]+) --check\b", step.get("run", ""), re.M)
-        }
+        workflow_checks = _workflow_checks(workflow)
+        found_archives = {name for name, _ in workflow_checks if name in RUNNER_LOCAL_ARCHIVE_CHECKS}
+        self.assertEqual(found_archives, set(RUNNER_LOCAL_ARCHIVE_CHECKS))
+        for name, target in workflow_checks:
+            if name in RUNNER_LOCAL_ARCHIVE_CHECKS:
+                self.assertEqual(target, RUNNER_LOCAL_ARCHIVE_CHECKS[name], f"{name} must check a runner-local archive")
+        checks = {name for name, _ in workflow_checks if name not in RUNNER_LOCAL_ARCHIVE_CHECKS}
         checks.update(
             pathlib.PurePosixPath(command.argv[1]).name
             for command in refresh.CHECK_COMMANDS
