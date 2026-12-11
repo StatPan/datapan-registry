@@ -2,7 +2,7 @@
 
 This plan is generated from `reports/data-go-kr/coverage-backlog.json` and turns APIs without operation mappings into bounded institution work queues. It is separate from runtime evidence reactivation: these APIs need operation metadata materialized before they can enter verification batches.
 
-- Generated at: `2026-09-29T23:44:39Z`
+- Generated at: `2000-01-01T00:00:00Z`
 - Institutions: `416`
 - APIs: `12282`
 - APIs with operation mapping: `11809` (`96.1%`)

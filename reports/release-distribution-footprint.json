@@ -11,9 +11,9 @@
   "summary": {
     "artifact_count": 649,
     "schema_artifacts": 130,
-    "manifest_bound_bytes_excluding_self": 313258137,
+    "manifest_bound_bytes_excluding_self": 310043019,
     "canonical_registry_path": "data/data-go-kr.registry.json",
-    "canonical_registry_bytes": 139155499,
+    "canonical_registry_bytes": 139164039,
     "large_monolith_threshold_bytes": 100000000,
     "registry_footprint_status": "large_monolith_shard_additive",
     "canonical_registry_required": true,
@@ -31,26 +31,26 @@
     {
       "path": "data/data-go-kr.registry.json",
       "kind": "registry",
-      "bytes": 139155499,
-      "sha256": "0520d0db0d9ee07b7cbccce0c08439d0b02be901bf10e8491187d96e59d7a0d0"
+      "bytes": 139164039,
+      "sha256": "a32cb67c28d81bea075af5d98fe4b5c90bdbc7d3b93f794b081a2c305c1e3672"
     },
     {
       "path": "reports/current-runtime-evidence-projection.json",
       "kind": "current_runtime_evidence_projection",
-      "bytes": 30202966,
-      "sha256": "519cd0c2d7b14e7fcbf522168d01789fe3a5a7bf661eed0ae0a7f51c38c29e7b"
+      "bytes": 30203611,
+      "sha256": "d658db1c2a9f26095decfed6997327fb01c4541df5b60cf69e90b10909fcc76a"
     },
     {
       "path": "reports/data-go-kr/operation-manifest.json",
       "kind": "data_go_kr_operation_manifest",
-      "bytes": 24366827,
-      "sha256": "b68601aee31acdb90b0a655dcb079c185af2c7fdd107333712c9b84e6a2700be"
+      "bytes": 24367337,
+      "sha256": "d3ff52548d0c5821f8a62ad296ba218efdce57a2834b1f68c1895b653510ff3e"
     },
     {
       "path": "reports/dependencies.json",
       "kind": "dependencies",
-      "bytes": 19140444,
-      "sha256": "ec2b7091462a70ae87332cd4ffde281082dd2ee3249a455d9be871ad6e69a298"
+      "bytes": 19144554,
+      "sha256": "f66640ec85bf185b41622fc36beebf7475008214819f17bb1056eaae7b34831a"
     },
     {
       "path": "reports/runtime-freshness-queue.json",

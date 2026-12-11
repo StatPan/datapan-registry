@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import atexit
 import contextlib
 import copy
 import errno
@@ -19,14 +20,65 @@ import zipfile
 from unittest import mock
 
 
-ROOT = pathlib.Path(__file__).parents[1]
-CHECKED_OUT_ROOT = ROOT
-SCRIPT = ROOT / "scripts" / "generate-completeness-proof-rollup.py"
+_REPO_ROOT = pathlib.Path(__file__).parents[1]
+SCRIPT = _REPO_ROOT / "scripts" / "generate-completeness-proof-rollup.py"
 SPEC = importlib.util.spec_from_file_location("generate_completeness_proof_rollup", SCRIPT)
 assert SPEC and SPEC.loader
 MODULE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(MODULE)
 _PRESERVE_REPLAY_PR_NUMBER = object()
+
+
+def _init_baseline_fixture_root() -> pathlib.Path:
+    """Return a standalone baseline repository checkout when running in candidate mode.
+
+    When the checked-out branch updates data/data-go-kr.registry.json (switching
+    reports/completeness-proof-inputs.json into candidate mode), the retained
+    issue-659 regression fixtures remain cryptographically bound to
+    evaluation_context.baseline_main_sha and its 0520d0db... baseline registry
+    payload (already preserved in reports/completeness-proof-evidence/issue-659/
+    processor/archive.zip). Materializing a local hardlinked clone at
+    baseline_main_sha lets all 89 regression tests run unmodified against a real
+    non-shallow Git repository while candidate-mode checks validate the live
+    checked-out workspace directly.
+    """
+    raw_index = json.loads((_REPO_ROOT / MODULE.INPUT_INDEX_PATH).read_bytes())
+    eval_ctx = raw_index.get("evaluation_context")
+    if not (isinstance(eval_ctx, dict) and eval_ctx.get("mode") == "candidate"):
+        return _REPO_ROOT
+
+    baseline_sha = str(eval_ctx["baseline_main_sha"])
+    tmp_dir = tempfile.TemporaryDirectory(prefix="completeness-baseline-fixture-")
+    atexit.register(tmp_dir.cleanup)
+    repo = pathlib.Path(tmp_dir.name) / "repo"
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    env.update({
+        "GIT_LFS_SKIP_SMUDGE": "1",
+        "GIT_CONFIG_NOSYSTEM": "1",
+        "GIT_CONFIG_GLOBAL": os.devnull,
+        "GIT_TERMINAL_PROMPT": "0",
+    })
+    common_dir = pathlib.Path(subprocess.check_output(
+        ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
+        cwd=_REPO_ROOT, text=True, env=env,
+    ).strip()).resolve()
+    subprocess.run(
+        ["git", "clone", "--quiet", "--local", "--no-checkout", str(common_dir), str(repo)],
+        env=env, check=True,
+    )
+    subprocess.run(["git", "checkout", "--quiet", "--detach", baseline_sha], cwd=repo, env=env, check=True)
+    subprocess.run(["git", "update-ref", "refs/heads/main", baseline_sha], cwd=repo, env=env, check=True)
+    subprocess.run(["git", "update-ref", "refs/remotes/origin/main", baseline_sha], cwd=repo, env=env, check=True)
+    archive_path = repo / "reports/completeness-proof-evidence/issue-659/processor/archive.zip"
+    registry_dest = repo / "data/data-go-kr.registry.json"
+    with zipfile.ZipFile(archive_path) as archive, registry_dest.open("wb") as out:
+        with archive.open("composed-candidate.registry.json") as src:
+            shutil.copyfileobj(src, out, length=1024 * 1024)
+    return repo
+
+
+ROOT = _init_baseline_fixture_root()
+CHECKED_OUT_ROOT = ROOT
 
 # The completeness packet validators are dynamically imported into an old-main
 # fixture. Keep their source closure explicit so that the fixture executes the
@@ -657,7 +709,7 @@ class CompletenessProofRollupTest(unittest.TestCase):
             ["git", "rev-parse", "refs/remotes/origin/main"], cwd=ROOT, text=True,
         ).strip()
         common_dir = pathlib.Path(subprocess.check_output(
-            ["git", "rev-parse", "--git-common-dir"], cwd=ROOT, text=True,
+            ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], cwd=ROOT, text=True,
         ).strip()).resolve()
         subprocess.run(
             ["git", "init", "--quiet", "--initial-branch=main", str(repository)], check=True,

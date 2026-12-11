@@ -225,6 +225,16 @@ subprocess.Popen = _GuardedPopen
         self.assertEqual(first_outputs[2].read_bytes(), second_outputs[2].read_bytes())
         self.assertEqual(first_outputs[3].read_bytes(), second_outputs[3].read_bytes())
 
+    def _snapshot_template_index(self) -> dict:
+        template = copy.deepcopy(self.original_index)
+        eval_ctx = template.pop("evaluation_context", None)
+        if isinstance(eval_ctx, dict) and eval_ctx.get("mode") == "candidate":
+            baseline_sha = eval_ctx.get("baseline_main_sha")
+            for row in template.get("inputs", []):
+                if row.get("role") == "source_catalog_snapshot" and "subject" not in row and isinstance(baseline_sha, str):
+                    row["subject"] = {"source_revision": baseline_sha}
+        return template
+
     def test_invalid_hash_duplicate_stage_and_scope_reference_preserve_both_reports(self) -> None:
         valid_index = self._valid_index("baseline.json")
         outputs = self._output_pair("fail-closed")
@@ -233,21 +243,22 @@ subprocess.Popen = _GuardedPopen
         json_before = outputs[2].read_bytes()
         markdown_before = outputs[3].read_bytes()
 
+        template = self._snapshot_template_index()
         source_profile = next(
-            row for row in self.original_index["inputs"]
+            row for row in template["inputs"]
             if row["scope_id"] == "data-go-kr.api-catalog" and row["role"] == "source_profile"
         )
-        bad_hash = copy.deepcopy(self.original_index)
+        bad_hash = copy.deepcopy(template)
         item = next(row for row in bad_hash["inputs"] if row["input_id"] == source_profile["input_id"])
         item["sha256"] = "0" * 64
         bad_hash["inputs"].remove(item)
         bad_hash["inputs"].insert(0, item)
 
         pipeline_run = next(
-            row for row in self.original_index["inputs"]
+            row for row in template["inputs"]
             if row["role"] == "pipeline_run" and row.get("subject", {}).get("stage") == "source"
         )
-        duplicate_stage = copy.deepcopy(self.original_index)
+        duplicate_stage = copy.deepcopy(template)
         original_run = next(
             row for row in duplicate_stage["inputs"] if row["input_id"] == pipeline_run["input_id"]
         )
@@ -256,7 +267,7 @@ subprocess.Popen = _GuardedPopen
         duplicate_stage["inputs"].remove(original_run)
         duplicate_stage["inputs"][0:0] = [original_run, duplicate_run]
 
-        wrong_scope = copy.deepcopy(self.original_index)
+        wrong_scope = copy.deepcopy(template)
         mismatched_ref = next(
             row for row in wrong_scope["inputs"] if row["input_id"] == source_profile["input_id"]
         )
