@@ -1,0 +1,66 @@
+{
+  "attempts_by_id": {},
+  "attempts_consumed": 0,
+  "checkpoint_sha256": "2bc564f4cb98c102c682f2f46697a0f9f2bb7d531ab6b4c40ee8e28878d4c820",
+  "detail_queue_cursor": 320,
+  "detail_records": [],
+  "detail_retry_reset_ids": [],
+  "fencing_token": 1,
+  "generation_id": "4fd26167aade4ed4f5504d3ec0bdd3f21fd9fce34e74723cf0f5539c9d9f0b45",
+  "generation_inputs": {
+    "adapter_revision": "b235d6f053bd8ec1f87d6a889a07912dfde1a944353eb640da8713fdf640e4d6",
+    "baseline_sha256": "a32cb67c28d81bea075af5d98fe4b5c90bdbc7d3b93f794b081a2c305c1e3672",
+    "candidate_sha256": "7dc534bfe40a36ee3f5269c9e9eb72c623281dbacb4853dbc6004095b0c4fede",
+    "extractor_revision": "884815d693ed8de1b98d2fb3ec16f3be62a5f426a31da6797633517039cb52ef",
+    "generator_revision": "594d264d61389b35dcb5fdac1910a4ed2cb2f6d1f00ef580547fbfbaeec388cd",
+    "observation_failure_sha256": null,
+    "policy_sha256": "e674dee3093c268e4ff596ec940fd65fbcbb884b41a5c9a90d9e060bdcfe4e88",
+    "source_id": "data_go_kr",
+    "source_scope": "aggregate_supported_catalog"
+  },
+  "input_artifacts": [
+    {
+      "artifact_id": "16583145400",
+      "candidate_sha256": "7dc534bfe40a36ee3f5269c9e9eb72c623281dbacb4853dbc6004095b0c4fede",
+      "diff_sha256": "d3b6114f7c3e12fdce3cf0c081ed3943c33b2ced9b852fb302f9b868b6f26a4c",
+      "evidence_sha256": "9805d0ead576df3ae76a2f63ee6cb3aff2d6470be42319cb78c9f4e0060fb429",
+      "expires_at": "2027-01-10T23:38:25Z",
+      "name": "upstream-catalog-refresh-48898855567",
+      "run_id": "48898855567"
+    }
+  ],
+  "last_heartbeat_at": "2026-12-11T23:39:38Z",
+  "last_observation": {
+    "collection_status": "success",
+    "execution_mode": "live",
+    "observed_at": "2026-12-11T23:34:25Z",
+    "producer_run_id": "48898855567",
+    "refresh_evidence_sha256": "9805d0ead576df3ae76a2f63ee6cb3aff2d6470be42319cb78c9f4e0060fb429"
+  },
+  "last_progress_at": "2026-12-11T23:39:38Z",
+  "lease": null,
+  "observation_count": 1,
+  "observed_at": "2026-12-11T23:34:25Z",
+  "outcome": {
+    "reason": "valueerror",
+    "resume_validation_diagnostic": {
+      "code": "resume_worker_outcome_binding_mismatch",
+      "phase": "resume_parent_cache",
+      "version": 1
+    }
+  },
+  "output_artifact": {
+    "artifact_id": null,
+    "bundle_manifest_sha256": null,
+    "expires_at": "2027-01-10T23:39:35Z",
+    "name": "upstream-catalogue-processing-48899542181-1",
+    "repository": "StatPan/datapan-registry",
+    "run_id": "48899542181"
+  },
+  "output_digests": [],
+  "request_reservation": null,
+  "schema_version": "datapan.upstream-catalogue-checkpoint.v1",
+  "source_id": "data_go_kr",
+  "source_scope": "aggregate_supported_catalog",
+  "status": "quarantined"
+}
