@@ -56,15 +56,12 @@ def actual_inputs() -> dict[str, object]:
     if len(snapshot_rows) != 1:
         raise AssertionError("expected one local source snapshot identity")
     snapshot = copy.deepcopy(snapshot_rows[0])
-    # Historical publication evidence is bound to the retained baseline snapshot
-    # (issue-659 / SOURCE_SHA). When the working tree is a candidate registry PR,
-    # resolve the baseline snapshot identity from evaluation_context.baseline_registry.
-    eval_ctx = index.get("evaluation_context")
-    if isinstance(eval_ctx, dict) and eval_ctx.get("mode") == "candidate":
-        baseline = eval_ctx.get("baseline_registry")
-        if isinstance(baseline, dict):
-            snapshot["bytes"] = baseline["bytes"]
-            snapshot["sha256"] = baseline["sha256"]
+    # Historical publication evidence is bound to the publisher source,
+    # not the prospective release's moving comparison baseline.
+    source_manifest = read_manifest_at_source()
+    artifact, = (row for row in json.loads(source_manifest)["artifacts"]
+                 if row["path"] == snapshot["path"])
+    snapshot.update(bytes=artifact["bytes"], sha256=artifact["sha256"])
     return {
         "publisher_run": read_json(EVIDENCE / "publisher-run.json"),
         "publisher_jobs": read_json(EVIDENCE / "publisher-jobs.json"),
@@ -73,7 +70,7 @@ def actual_inputs() -> dict[str, object]:
         "publication_receipt": (EVIDENCE / "publisher-receipt.json").read_bytes(),
         "source_binding": (EVIDENCE / "publisher-source-binding.json").read_bytes(),
         "source_commit": read_json(EVIDENCE / "publisher-source-commit.json"),
-        "source_manifest": read_manifest_at_source(),
+        "source_manifest": source_manifest,
         "publisher_workflow": read_json(EVIDENCE / "publisher-workflow.json"),
         "pointer_before": {
             "repo_metadata": read_json(EVIDENCE / "publisher-repo-metadata-before.json"),
