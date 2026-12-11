@@ -249,9 +249,9 @@ def audit_pr(branch, output, identity, sha):
 def stage_generated():
     changed = git("diff", "HEAD", "--name-only", "-z").split("\0")[:-1]
     untracked = git("ls-files", "--others", "--exclude-standard", "-z").split("\0")[:-1]
-    require(all(path == REGISTRY or path in {"manifest.json", "README.md", "policy/data-go-kr-operation-denominator-expectation.json", "fixtures/source-provenance/regional-baseline-v0-pin.json"}
-                or path.startswith(("docs/", "reports/", "examples/", "drafts/operation-assertion-policies/", "fixtures/operation-assertion-policies/")) for path in changed + untracked),
-            "unexpected_generated_file")
+    unexpected = [path for path in changed + untracked if not (path == REGISTRY or path in {"manifest.json", "README.md", "policy/data-go-kr-operation-denominator-expectation.json", "fixtures/source-provenance/regional-baseline-v0-pin.json"}
+                or path.startswith(("docs/", "reports/", "examples/", "drafts/operation-assertion-policies/", "fixtures/operation-assertion-policies/")))]
+    require(not unexpected, f"unexpected_generated_file: {unexpected[:10]!r}")
     if changed or untracked:
         git("add", "-A", "--", *changed, *untracked)
 
