@@ -240,6 +240,31 @@ def _materialize_exact_fixture_file(
 
 
 class ProcessorExpiryFingerprintTest(unittest.TestCase):
+    def test_retained_fingerprints_before_expiry_helper(self) -> None:
+        promotion = MODULE.import_module("historical_promotion_fixture", _REPO_ROOT / "scripts/run-canonical-update-promotion.py")
+        issue659 = _REPO_ROOT / "reports/completeness-proof-evidence/issue-659/processor/archive.zip"
+        with zipfile.ZipFile(issue659) as archive:
+            older_checkpoint = json.loads(archive.read("upstream-catalogue-checkpoint-receipt.json"))
+        # Pin the provenance projection from retained checkpoint 95cad39a so
+        # this regression does not depend on the mutable state branch.
+        declaration_checkpoint = {"generation_inputs": {
+            "generator_revision": "52b7dd61e3a942436adb37f7a040622a01ee690c7dff3afccf49e6c553ed3366",
+            "policy_sha256": "61dfb817f743085918c9f613fcd4a2dcf0d2f3de9df31b005cae1cd0250d5cfc",
+            "adapter_revision": "b235d6f053bd8ec1f87d6a889a07912dfde1a944353eb640da8713fdf640e4d6",
+            "extractor_revision": "884815d693ed8de1b98d2fb3ec16f3be62a5f426a31da6797633517039cb52ef",
+        }}
+        for head, checkpoint in (
+            ("01148419bef5d7f212e92ab96d0ba1c3da6c298c", older_checkpoint),
+            ("07b748c85d553e2fb7c3262b9991045c4651c36a", declaration_checkpoint),
+        ):
+            with self.subTest(head=head):
+                compatible, changed = MODULE.validate_processor_generation_inputs(
+                    root=_REPO_ROOT, promotion=promotion, checkpoint=checkpoint,
+                    processor_head_sha=head, composition_receipt=None,
+                )
+                self.assertFalse(compatible)
+                self.assertIn("scripts/process-upstream-catalogue-candidate.py", changed)
+
     def test_exact_source_binds_expiry_helper_without_current_head_dependency(self) -> None:
         promotion = MODULE.import_module("expiry_promotion_fixture", _REPO_ROOT / "scripts/run-canonical-update-promotion.py")
         processor = MODULE.import_module("expiry_processor_fixture", _REPO_ROOT / "scripts/process-upstream-catalogue-candidate.py")
