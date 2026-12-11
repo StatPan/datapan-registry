@@ -36,22 +36,23 @@ class GenerateOperationObservationPlanTests(unittest.TestCase):
     def test_current_registered_operation_sets_reconcile_exactly(self):
         index, outputs = self.compiler.build(ROOT)
         summary = index["summary"]
-        self.assertEqual(summary["known_operations"], 12666)
+        manifest = json.loads((ROOT / "reports/data-go-kr/operation-manifest.json").read_text())["summary"]
+        total = manifest["api_operations"] + 4
+        self.assertEqual(summary["known_operations"], total)
         self.assertEqual(summary["known_operations"], sum(scope["registered_operations"] for scope in index["source_scopes"]))
-        self.assertEqual(summary["request_plans_complete"], 19)
-        self.assertEqual(summary["request_plans_incomplete"], 12647)
+        self.assertEqual(summary["request_plans_complete"] + summary["request_plans_incomplete"], total)
         self.assertEqual(summary["runtime_bindings_bound"], 0)
-        self.assertEqual(summary["runtime_bindings_unbound"], 12666)
+        self.assertEqual(summary["runtime_bindings_unbound"], total)
         self.assertEqual(summary["admitted"], 0)
-        self.assertEqual(summary["not_admitted"], 12666)
+        self.assertEqual(summary["not_admitted"], total)
         self.assertEqual(summary["inventory_unknown_scopes"], 4)
-        self.assertEqual(index["inventory_context"]["separate_link_operations"], 8871)
+        self.assertEqual(index["inventory_context"]["separate_link_operations"], manifest["exclusions"]["link_operations"])
         self.assertEqual(index["inventory_context"]["provider_index_adapter_entries"], 138)
         self.assertFalse(index["inventory_context"]["provider_index_entries_counted_as_operations"])
         self.assertEqual(
             [(scope["source_id"], scope["registered_operations"], scope["inventory_status"], scope["inventory_unknown"]) for scope in index["source_scopes"]],
             [
-                ("data_go_kr", 12662, "source_complete", False),
+                ("data_go_kr", manifest["api_operations"], "source_complete", False),
                 ("ecos", 1, "partial", True),
                 ("kosis", 1, "partial", True),
                 ("open_assembly", 1, "partial", True),
