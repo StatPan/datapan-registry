@@ -62,13 +62,20 @@ def _init_baseline_fixture_root() -> pathlib.Path:
         ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
         cwd=_REPO_ROOT, text=True, env=env,
     ).strip()).resolve()
+    repo.mkdir(parents=True)
     subprocess.run(
-        ["git", "clone", "--quiet", "--local", "--no-checkout", str(common_dir), str(repo)],
-        env=env, check=True,
+        ["git", "init", "--quiet", "--initial-branch=main"],
+        cwd=repo, env=env, check=True,
     )
-    subprocess.run(["git", "checkout", "--quiet", "--detach", baseline_sha], cwd=repo, env=env, check=True)
+    alternates = repo / ".git/objects/info/alternates"
+    alternates.parent.mkdir(parents=True, exist_ok=True)
+    alternates.write_text(str(common_dir / "objects") + "\n", encoding="ascii")
+    shallow_file = common_dir / "shallow"
+    if shallow_file.is_file():
+        shutil.copy2(shallow_file, repo / ".git/shallow")
     subprocess.run(["git", "update-ref", "refs/heads/main", baseline_sha], cwd=repo, env=env, check=True)
     subprocess.run(["git", "update-ref", "refs/remotes/origin/main", baseline_sha], cwd=repo, env=env, check=True)
+    subprocess.run(["git", "checkout", "--quiet", "--detach", baseline_sha], cwd=repo, env=env, check=True)
     archive_path = repo / "reports/completeness-proof-evidence/issue-659/processor/archive.zip"
     registry_dest = repo / "data/data-go-kr.registry.json"
     with zipfile.ZipFile(archive_path) as archive, registry_dest.open("wb") as out:
@@ -2410,7 +2417,7 @@ class CompletenessProofRollupTest(unittest.TestCase):
             ).hexdigest(),
         }
         execution_head = subprocess.check_output(
-            ["git", "rev-parse", "HEAD^{commit}"], cwd=execution_root, text=True,
+            ["git", "rev-parse", "HEAD^{commit}"], cwd=CHECKED_OUT_ROOT, text=True,
         ).strip()
         requested_contract_path = (repository / "scripts/run-canonical-update-promotion.py").resolve()
         requested_checkpoint_schema_path = (
