@@ -1,0 +1,724 @@
+{
+  "evaluated_at": "2026-12-11T20:59:21Z",
+  "execution_mode": "live",
+  "faults": [
+    {
+      "fault_key": "076f5ab34a79e76e13c05db93b463814a0891e57f708b577196bd33614cb96fa",
+      "owner_ticket": 659,
+      "reason": "checkpoint_policy_changed",
+      "recommended_action": "Inspect the fenced checkpoint and lease, then rerun only the recorded generation with the same digest-bound inputs.",
+      "severity": "warning",
+      "source_id": "data_go_kr",
+      "stage": "processor"
+    },
+    {
+      "execution_identity": {
+        "head_sha": "f4a637663f19922030c4bd59c3a77d1e4e138339",
+        "run_attempt": 1,
+        "run_id": "48777634700",
+        "run_started_at": "2026-12-11T11:56:00Z"
+      },
+      "fault_key": "0b3bf9530184bbe8dea81e37afec1622f6907d9139851fed97471f71bed98922",
+      "owner_ticket": 659,
+      "reason": "processor_run_failed",
+      "recommended_action": "Inspect the fenced checkpoint and lease, then rerun only the recorded generation with the same digest-bound inputs.",
+      "severity": "error",
+      "source_id": "data_go_kr",
+      "stage": "processor-execution"
+    },
+    {
+      "fault_key": "44fd92ce6823cfd75b94edb919971a4242445234a5aef0670b07ec7525150a9f",
+      "owner_ticket": 659,
+      "reason": "successful_collector_not_observed",
+      "recommended_action": "Inspect the fenced checkpoint and lease, then rerun only the recorded generation with the same digest-bound inputs.",
+      "severity": "error",
+      "source_id": "data_go_kr",
+      "stage": "processor"
+    },
+    {
+      "fault_key": "ad66a1271977199e0ec2bc90858865d90fe7e78f4db2c763bcea4ea5ba052f77",
+      "owner_ticket": 659,
+      "reason": "source_observation_stale",
+      "recommended_action": "Review the collector schedule and the independent health receipt; do not synthesize an observation.",
+      "severity": "error",
+      "source_id": "data_go_kr",
+      "stage": "observation"
+    },
+    {
+      "fault_key": "c73e09872f5c9b6e3f9e5526c8d163567a10cc78c7700797bc04e72afb380ddf",
+      "owner_ticket": 659,
+      "reason": "generation_quarantined",
+      "recommended_action": "Inspect the fenced checkpoint and lease, then rerun only the recorded generation with the same digest-bound inputs.",
+      "severity": "error",
+      "source_id": "data_go_kr",
+      "stage": "processor"
+    },
+    {
+      "execution_identity": {
+        "head_sha": "a232fe0d6eb66635d36b74e8f110d586935a3c34",
+        "run_attempt": 1,
+        "run_id": "48808057394",
+        "run_started_at": "2026-12-11T14:57:40Z"
+      },
+      "fault_key": "f063137942be7776f87a46d5150f023b644724f869d112b7d468bf569d990c3b",
+      "owner_ticket": 659,
+      "reason": "processor_run_failed",
+      "recommended_action": "Inspect the fenced checkpoint and lease, then rerun only the recorded generation with the same digest-bound inputs.",
+      "severity": "error",
+      "source_id": "data_go_kr",
+      "stage": "processor-execution"
+    },
+    {
+      "fault_key": "f10b3760d0fb051710f33944a1b127e11ce6482b793db08370b5e53daaa53fd4",
+      "owner_ticket": 659,
+      "reason": "scheduled_execution_missing",
+      "recommended_action": "Review the collector schedule and the independent health receipt; do not synthesize an observation.",
+      "severity": "error",
+      "source_id": "data_go_kr",
+      "stage": "collector"
+    }
+  ],
+  "health_workflow": {
+    "revision": "3b5611b0b9f1333ea03a0218ad20ebe12e0b7a7d",
+    "run_attempt": 1,
+    "run_id": "48874428646"
+  },
+  "policy_sha256": "e27e270ef9804c57e6750560a07b057ea7142de5ae899f824f1e54240e190d07",
+  "receipt_sha256": "dcf43ef46fff6f7361468ac9d49bf8284425943ebf0269c439abf160e576124f",
+  "repository": "StatPan/datapan-registry",
+  "schema_version": "datapan.upstream-catalogue-health.v1",
+  "source_policy_sha256": "e674dee3093c268e4ff596ec940fd65fbcbb884b41a5c9a90d9e060bdcfe4e88",
+  "sources": [
+    {
+      "canonical": {
+        "already_canonical_candidate": null,
+        "current_candidate_evaluation": {
+          "evaluated_main": {
+            "manifest_sha256": "55cc35c358c69f261708cc20cd57581620c0df22700fd642ae60cdcd31af525f",
+            "registry_bytes": 139164039,
+            "registry_path": "data/data-go-kr.registry.json",
+            "registry_sha256": "a32cb67c28d81bea075af5d98fe4b5c90bdbc7d3b93f794b081a2c305c1e3672",
+            "revision": "3b5611b0b9f1333ea03a0218ad20ebe12e0b7a7d"
+          },
+          "evaluation_mode": "live",
+          "evaluator_source_sha": "3b5611b0b9f1333ea03a0218ad20ebe12e0b7a7d",
+          "producer": {
+            "artifact_id": null,
+            "bundle_manifest_sha256": null,
+            "checkpoint_sha256": "e4e02894e129b529ecf5f6cb1c697dab516392c79a8affe53efe8871cf79c6c0",
+            "generation_id": "02ae239c71832d75069feebd59e12c11e58c9f63a6f68e9244a6e3d984f0dd9e",
+            "head_sha": null,
+            "run_attempt": 1,
+            "run_id": "48777634700"
+          },
+          "reason_code": "candidate_not_screenable",
+          "revalidation_required": false,
+          "stage": "eligibility",
+          "status": "not_applicable"
+        },
+        "last_good": {
+          "artifact_identity": {
+            "bytes": 139155499,
+            "path": "data/data-go-kr.registry.json",
+            "sha256": "0520d0db0d9ee07b7cbccce0c08439d0b02be901bf10e8491187d96e59d7a0d0"
+          },
+          "generation_id": "66a2ae130fce7463dfbdd47caa48d3b7013e47a365a9a2745fe22b5378cd77d4",
+          "manifest_sha256": "71a5ad4716ef5847210e2aeb8513ec136619e9521e757af106fdb3d048c33e50",
+          "observed_at": "2026-10-04T12:35:04.198997+00:00",
+          "publication_pointer_revision": "d53085285e1eaa5ab894a45514e4220eb8725be9",
+          "publication_revision": "5028b46f19b1730b0b9b56fa968825f7a7dcb90c",
+          "publication_run_attempt": 2,
+          "publication_run_completion_basis": "max_completed_at_all_jobs_exact_run_attempt",
+          "publication_run_id": 37199709258,
+          "publication_run_jobs_completed_at": "2026-10-04T12:35:16Z",
+          "publisher_run_verified": true,
+          "source_id": "data_go_kr",
+          "source_sha": "6a5138c792f4b7402da0c5ab439646bd752a307f",
+          "status": "read-back-confirmed",
+          "verified": true
+        },
+        "main": {
+          "manifest_sha256": "55cc35c358c69f261708cc20cd57581620c0df22700fd642ae60cdcd31af525f",
+          "registry_bytes": 139164039,
+          "registry_path": "data/data-go-kr.registry.json",
+          "registry_sha256": "a32cb67c28d81bea075af5d98fe4b5c90bdbc7d3b93f794b081a2c305c1e3672",
+          "revision": "3b5611b0b9f1333ea03a0218ad20ebe12e0b7a7d"
+        },
+        "promotion_execution": {
+          "execution_failure": null,
+          "latest_execution_run": {
+            "conclusion": "skipped",
+            "created_at": "2026-12-11T14:59:20Z",
+            "event": "workflow_run",
+            "head_branch": "main",
+            "head_repository": "StatPan/datapan-registry",
+            "head_sha": "a232fe0d6eb66635d36b74e8f110d586935a3c34",
+            "path": ".github/workflows/canonical-update-promotion.yml",
+            "repository": "StatPan/datapan-registry",
+            "run_attempt": 1,
+            "run_id": "48808357398",
+            "run_started_at": "2026-12-11T14:59:20Z",
+            "status": "completed",
+            "updated_at": "2026-12-11T14:59:21Z",
+            "workflow_id": 373708872
+          },
+          "latest_successful_execution_run": {
+            "conclusion": "success",
+            "created_at": "2026-12-11T09:34:00Z",
+            "event": "workflow_run",
+            "head_branch": "main",
+            "head_repository": "StatPan/datapan-registry",
+            "head_sha": "07b748c85d553e2fb7c3262b9991045c4651c36a",
+            "path": ".github/workflows/canonical-update-promotion.yml",
+            "repository": "StatPan/datapan-registry",
+            "run_attempt": 1,
+            "run_id": "48755283606",
+            "run_started_at": "2026-12-11T09:34:00Z",
+            "status": "completed",
+            "updated_at": "2026-12-11T09:35:32Z",
+            "workflow_id": 373708872
+          }
+        },
+        "promotion_stage": null,
+        "promotion_status": "unavailable",
+        "promotion_terminal_evidence": {
+          "attempts_considered": 1,
+          "reason_code": null,
+          "records": [
+            {
+              "mode": "reconcile-prs",
+              "result": {
+                "artifact": {
+                  "artifact_id": "16505746376",
+                  "bytes": 839,
+                  "expires_at": "2027-01-10T09:34:56Z",
+                  "name": "canonical-update-promotion-terminal-48755283606-1-reconcile-prs",
+                  "sha256": "03d54b7dc8abbd5c6fec9bbc7bf512d96466d954aa54cf0ca24a6d0a4a8656fc"
+                },
+                "completed_at": "2026-12-11T09:34:55Z",
+                "current_applicability": {
+                  "matching_generations": [],
+                  "reason_code": "no_recovery_outcome",
+                  "status": "not_applicable"
+                },
+                "execution_status": "completed",
+                "failure_code": null,
+                "invocation": {
+                  "event": "workflow_run",
+                  "head_sha": "07b748c85d553e2fb7c3262b9991045c4651c36a",
+                  "mode": "reconcile-prs",
+                  "repository": "StatPan/datapan-registry",
+                  "run_attempt": 1,
+                  "run_id": "48755283606",
+                  "workflow_path": ".github/workflows/canonical-update-promotion.yml"
+                },
+                "mode_step_conclusion": "success",
+                "outcome": {
+                  "candidate_available": false,
+                  "evaluated_main": null,
+                  "generation_count": 0,
+                  "generation_results_truncated": false,
+                  "generations": [],
+                  "kind": "reconcile-prs",
+                  "preparation_returned": false,
+                  "selected_generation_id": null,
+                  "status": "mode_completed_without_recovery_outcome"
+                },
+                "reason_code": null,
+                "run_conclusion": "success",
+                "run_status": "completed",
+                "started_at": "2026-12-11T09:34:49Z",
+                "status": "verified"
+              },
+              "run_attempt": 1,
+              "run_id": "48755283606"
+            },
+            {
+              "mode": "recover-ready",
+              "result": {
+                "artifact": {
+                  "artifact_id": "16506291090",
+                  "bytes": 1937,
+                  "expires_at": "2027-01-10T09:35:22Z",
+                  "name": "canonical-update-promotion-terminal-48755283606-1-recover-ready",
+                  "sha256": "32c5c5ab7e1980d1f4b72895d1d971706da9fcf711e91b07a4efbac77dd4126e"
+                },
+                "completed_at": "2026-12-11T09:35:22Z",
+                "current_applicability": {
+                  "matching_generations": [],
+                  "reason_code": "current_subject_not_supplied",
+                  "status": "not_checked"
+                },
+                "execution_status": "completed",
+                "failure_code": null,
+                "invocation": {
+                  "event": "workflow_run",
+                  "head_sha": "07b748c85d553e2fb7c3262b9991045c4651c36a",
+                  "mode": "recover-ready",
+                  "repository": "StatPan/datapan-registry",
+                  "run_attempt": 1,
+                  "run_id": "48755283606",
+                  "workflow_path": ".github/workflows/canonical-update-promotion.yml"
+                },
+                "mode_step_conclusion": "success",
+                "outcome": {
+                  "candidate_available": false,
+                  "evaluated_main": {
+                    "manifest_sha256": "a982c53784c12c648c2273ab50a115efbb316f16234b3efd11ddfc9629012669",
+                    "registry_bytes": 139164039,
+                    "registry_path": "data/data-go-kr.registry.json",
+                    "registry_sha256": "a32cb67c28d81bea075af5d98fe4b5c90bdbc7d3b93f794b081a2c305c1e3672",
+                    "revision": "07b748c85d553e2fb7c3262b9991045c4651c36a"
+                  },
+                  "generation_count": 6,
+                  "generation_results_truncated": false,
+                  "generations": [
+                    {
+                      "checkpoint_derivation_sha256": null,
+                      "checkpoint_observation": null,
+                      "checkpoint_observation_count": null,
+                      "checkpoint_sha256": null,
+                      "composition": null,
+                      "detail_retry_count": null,
+                      "detail_unattempted_count": null,
+                      "generation_baseline_sha256": null,
+                      "generation_id": "66a2ae130fce7463dfbdd47caa48d3b7013e47a365a9a2745fe22b5378cd77d4",
+                      "pending_count": null,
+                      "producer": {
+                        "artifact_expires_at": null,
+                        "artifact_id": null,
+                        "artifact_name": null,
+                        "bundle_manifest_sha256": null,
+                        "head_sha": null,
+                        "run_attempt": null,
+                        "run_id": null
+                      },
+                      "reason_code": "ready_artifact_expired",
+                      "source_id": "data_go_kr",
+                      "source_scope": "aggregate_supported_catalog",
+                      "status": "blocked"
+                    },
+                    {
+                      "checkpoint_derivation_sha256": null,
+                      "checkpoint_observation": null,
+                      "checkpoint_observation_count": null,
+                      "checkpoint_sha256": null,
+                      "composition": null,
+                      "detail_retry_count": null,
+                      "detail_unattempted_count": null,
+                      "generation_baseline_sha256": null,
+                      "generation_id": "8c56b9ad08719bcf99ed9a99d488c26e4bfdf517023a9ca01a548b5d2167e8f9",
+                      "pending_count": null,
+                      "producer": {
+                        "artifact_expires_at": null,
+                        "artifact_id": null,
+                        "artifact_name": null,
+                        "bundle_manifest_sha256": null,
+                        "head_sha": null,
+                        "run_attempt": null,
+                        "run_id": null
+                      },
+                      "reason_code": "ready_artifact_expired",
+                      "source_id": "data_go_kr",
+                      "source_scope": "aggregate_supported_catalog",
+                      "status": "blocked"
+                    },
+                    {
+                      "checkpoint_derivation_sha256": null,
+                      "checkpoint_observation": null,
+                      "checkpoint_observation_count": null,
+                      "checkpoint_sha256": null,
+                      "composition": null,
+                      "detail_retry_count": null,
+                      "detail_unattempted_count": null,
+                      "generation_baseline_sha256": null,
+                      "generation_id": "694cf97f842ef4beab214a8dbfb66bec061f2f153e2f8bb26ca2578e6f2ec5c7",
+                      "pending_count": null,
+                      "producer": {
+                        "artifact_expires_at": null,
+                        "artifact_id": null,
+                        "artifact_name": null,
+                        "bundle_manifest_sha256": null,
+                        "head_sha": null,
+                        "run_attempt": null,
+                        "run_id": null
+                      },
+                      "reason_code": "ready_artifact_expired",
+                      "source_id": "data_go_kr",
+                      "source_scope": "aggregate_supported_catalog",
+                      "status": "blocked"
+                    },
+                    {
+                      "checkpoint_derivation_sha256": null,
+                      "checkpoint_observation": null,
+                      "checkpoint_observation_count": null,
+                      "checkpoint_sha256": null,
+                      "composition": null,
+                      "detail_retry_count": null,
+                      "detail_unattempted_count": null,
+                      "generation_baseline_sha256": null,
+                      "generation_id": "9938e29ef963f799af3a15adf472e7a1fca119d5b075c578dfadbef2e11c7ead",
+                      "pending_count": null,
+                      "producer": {
+                        "artifact_expires_at": null,
+                        "artifact_id": null,
+                        "artifact_name": null,
+                        "bundle_manifest_sha256": null,
+                        "head_sha": null,
+                        "run_attempt": null,
+                        "run_id": null
+                      },
+                      "reason_code": "ready_artifact_expired",
+                      "source_id": "data_go_kr",
+                      "source_scope": "aggregate_supported_catalog",
+                      "status": "blocked"
+                    },
+                    {
+                      "checkpoint_derivation_sha256": null,
+                      "checkpoint_observation": null,
+                      "checkpoint_observation_count": null,
+                      "checkpoint_sha256": null,
+                      "composition": null,
+                      "detail_retry_count": null,
+                      "detail_unattempted_count": null,
+                      "generation_baseline_sha256": null,
+                      "generation_id": "7a4e4777d8ba86141e5d0a8f3f06184da94178aa0bcdfc170ec15e583ef0d0f5",
+                      "pending_count": null,
+                      "producer": {
+                        "artifact_expires_at": null,
+                        "artifact_id": null,
+                        "artifact_name": null,
+                        "bundle_manifest_sha256": null,
+                        "head_sha": null,
+                        "run_attempt": null,
+                        "run_id": null
+                      },
+                      "reason_code": "ready_artifact_expired",
+                      "source_id": "data_go_kr",
+                      "source_scope": "aggregate_supported_catalog",
+                      "status": "blocked"
+                    },
+                    {
+                      "checkpoint_derivation_sha256": null,
+                      "checkpoint_observation": {
+                        "claim": "checkpoint_reported_last_observation",
+                        "collection_status": "success",
+                        "execution_mode": "live",
+                        "observed_at": "2026-11-25T03:33:52Z",
+                        "producer_run_id": "45540750912",
+                        "refresh_evidence_sha256": "3bf6a33ad92634d83c91d37f7179d52c4012c6d8ec98c8d1ee8a1df16769ebb7"
+                      },
+                      "checkpoint_observation_count": 1,
+                      "checkpoint_sha256": "21ad68e27b06b21a2e6e831a23865c1aef5e4634f3be645b7fc0fb6bcfff83f0",
+                      "composition": {
+                        "baseline_sha256": "0520d0db0d9ee07b7cbccce0c08439d0b02be901bf10e8491187d96e59d7a0d0",
+                        "composition_receipt_sha256": "4cc78fedce4eeefe48cf70866303fd66fbde71d9d40c44497cfd091b8160f672",
+                        "registry_bytes": 140812409,
+                        "registry_path": "data/data-go-kr.registry.json",
+                        "registry_sha256": "809e81a3f716b51d3369edabaa2d56f00142498ad61371cb948095efb67b69d9"
+                      },
+                      "detail_retry_count": 961,
+                      "detail_unattempted_count": 989,
+                      "generation_baseline_sha256": "0520d0db0d9ee07b7cbccce0c08439d0b02be901bf10e8491187d96e59d7a0d0",
+                      "generation_id": "95cad39abaa7251a431c2ad0c4318375d8ad1a12e15aa592ea9f14c548789ef2",
+                      "pending_count": 4440,
+                      "producer": {
+                        "artifact_expires_at": "2027-01-10T09:33:47Z",
+                        "artifact_id": "16505290863",
+                        "artifact_name": "upstream-catalogue-processing-48754802969-1",
+                        "bundle_manifest_sha256": "0f39ee10a8d49d3d6a060c18b8860da320f60045214c33ea64976fed39547982",
+                        "head_sha": "07b748c85d553e2fb7c3262b9991045c4651c36a",
+                        "run_attempt": 1,
+                        "run_id": "48754802969"
+                      },
+                      "reason_code": "processor_baseline_stale_for_current_canonical",
+                      "source_id": "data_go_kr",
+                      "source_scope": "aggregate_supported_catalog",
+                      "status": "blocked"
+                    }
+                  ],
+                  "kind": "recover-ready",
+                  "preparation_returned": false,
+                  "selected_generation_id": null,
+                  "status": "no-eligible-ready-processor-bundle"
+                },
+                "reason_code": null,
+                "run_conclusion": "success",
+                "run_status": "completed",
+                "started_at": "2026-12-11T09:34:57Z",
+                "status": "verified"
+              },
+              "run_attempt": 1,
+              "run_id": "48755283606"
+            }
+          ],
+          "status": "verified"
+        },
+        "publication": null
+      },
+      "collector": {
+        "age_seconds": 231060,
+        "expected_interval_seconds": 86400,
+        "grace_seconds": 86400,
+        "latest_execution_run": {
+          "artifacts": [
+            {
+              "artifact_id": "16249093961",
+              "expired": false,
+              "expires_at": "2027-01-08T04:53:14Z",
+              "name": "upstream-catalog-refresh-48231231161"
+            }
+          ],
+          "conclusion": "success",
+          "created_at": "2026-12-09T04:48:21Z",
+          "event": "schedule",
+          "head_branch": "main",
+          "head_sha": "2c74a38514d703cc0ddb304010cb83a663b38ce9",
+          "latest_successful_execution_run": {
+            "attempt_evidence": {
+              "job_count": 1,
+              "jobs_api_endpoint": "repos/StatPan/datapan-registry/actions/runs/48231231161/attempts/1/jobs",
+              "jobs_sha256": "03883d6e487943c0ffee8fa0825eec619d64e01dab13b65562fc6d62609e1969"
+            },
+            "conclusion": "success",
+            "disposition": "success",
+            "event": "schedule",
+            "head_branch": "main",
+            "head_repository": "StatPan/datapan-registry",
+            "head_sha": "2c74a38514d703cc0ddb304010cb83a663b38ce9",
+            "path": ".github/workflows/upstream-catalog-refresh.yml",
+            "repository": "StatPan/datapan-registry",
+            "run_attempt": 1,
+            "run_id": "48231231161",
+            "run_started_at": "2026-12-09T04:48:21Z",
+            "status": "completed",
+            "workflow_id": 311036678
+          },
+          "run_attempt": 1,
+          "run_id": "48231231161",
+          "status": "completed",
+          "updated_at": "2026-12-09T04:53:19Z"
+        },
+        "latest_scheduled_run": {
+          "artifacts": [
+            {
+              "artifact_id": "16249093961",
+              "expired": false,
+              "expires_at": "2027-01-08T04:53:14Z",
+              "name": "upstream-catalog-refresh-48231231161"
+            }
+          ],
+          "conclusion": "success",
+          "created_at": "2026-12-09T04:48:21Z",
+          "event": "schedule",
+          "head_branch": "main",
+          "head_sha": "2c74a38514d703cc0ddb304010cb83a663b38ce9",
+          "run_attempt": 1,
+          "run_id": "48231231161",
+          "status": "completed",
+          "updated_at": "2026-12-09T04:53:19Z"
+        }
+      },
+      "faults": [
+        {
+          "fault_key": "076f5ab34a79e76e13c05db93b463814a0891e57f708b577196bd33614cb96fa",
+          "owner_ticket": 659,
+          "reason": "checkpoint_policy_changed",
+          "recommended_action": "Inspect the fenced checkpoint and lease, then rerun only the recorded generation with the same digest-bound inputs.",
+          "severity": "warning",
+          "source_id": "data_go_kr",
+          "stage": "processor"
+        },
+        {
+          "execution_identity": {
+            "head_sha": "f4a637663f19922030c4bd59c3a77d1e4e138339",
+            "run_attempt": 1,
+            "run_id": "48777634700",
+            "run_started_at": "2026-12-11T11:56:00Z"
+          },
+          "fault_key": "0b3bf9530184bbe8dea81e37afec1622f6907d9139851fed97471f71bed98922",
+          "owner_ticket": 659,
+          "reason": "processor_run_failed",
+          "recommended_action": "Inspect the fenced checkpoint and lease, then rerun only the recorded generation with the same digest-bound inputs.",
+          "severity": "error",
+          "source_id": "data_go_kr",
+          "stage": "processor-execution"
+        },
+        {
+          "fault_key": "44fd92ce6823cfd75b94edb919971a4242445234a5aef0670b07ec7525150a9f",
+          "owner_ticket": 659,
+          "reason": "successful_collector_not_observed",
+          "recommended_action": "Inspect the fenced checkpoint and lease, then rerun only the recorded generation with the same digest-bound inputs.",
+          "severity": "error",
+          "source_id": "data_go_kr",
+          "stage": "processor"
+        },
+        {
+          "fault_key": "ad66a1271977199e0ec2bc90858865d90fe7e78f4db2c763bcea4ea5ba052f77",
+          "owner_ticket": 659,
+          "reason": "source_observation_stale",
+          "recommended_action": "Review the collector schedule and the independent health receipt; do not synthesize an observation.",
+          "severity": "error",
+          "source_id": "data_go_kr",
+          "stage": "observation"
+        },
+        {
+          "fault_key": "c73e09872f5c9b6e3f9e5526c8d163567a10cc78c7700797bc04e72afb380ddf",
+          "owner_ticket": 659,
+          "reason": "generation_quarantined",
+          "recommended_action": "Inspect the fenced checkpoint and lease, then rerun only the recorded generation with the same digest-bound inputs.",
+          "severity": "error",
+          "source_id": "data_go_kr",
+          "stage": "processor"
+        },
+        {
+          "execution_identity": {
+            "head_sha": "a232fe0d6eb66635d36b74e8f110d586935a3c34",
+            "run_attempt": 1,
+            "run_id": "48808057394",
+            "run_started_at": "2026-12-11T14:57:40Z"
+          },
+          "fault_key": "f063137942be7776f87a46d5150f023b644724f869d112b7d468bf569d990c3b",
+          "owner_ticket": 659,
+          "reason": "processor_run_failed",
+          "recommended_action": "Inspect the fenced checkpoint and lease, then rerun only the recorded generation with the same digest-bound inputs.",
+          "severity": "error",
+          "source_id": "data_go_kr",
+          "stage": "processor-execution"
+        },
+        {
+          "fault_key": "f10b3760d0fb051710f33944a1b127e11ce6482b793db08370b5e53daaa53fd4",
+          "owner_ticket": 659,
+          "reason": "scheduled_execution_missing",
+          "recommended_action": "Review the collector schedule and the independent health receipt; do not synthesize an observation.",
+          "severity": "error",
+          "source_id": "data_go_kr",
+          "stage": "collector"
+        }
+      ],
+      "observation": {
+        "age_seconds": 794919,
+        "collection_status": "success",
+        "execution_mode": "live",
+        "max_age_seconds": 172800,
+        "observed_at": "2026-12-02T16:10:42Z",
+        "producer_run_id": "46923007028",
+        "refresh_evidence_sha256": "117875055e74d3e039c7ca58d9c115ff74c720f52a67f4c90add79e0d78c90d2",
+        "state": "stale"
+      },
+      "overall": "blocked",
+      "processor": {
+        "attempts_by_id": {},
+        "attempts_consumed": 0,
+        "candidate_sha256": "30548f8003bac3e4c638fd84aa2e7630f5e5bf4515bb98cad5ce5463e679d9bb",
+        "checkpoint_observed_at": "2026-12-02T16:10:42Z",
+        "checkpoint_sha256": "e4e02894e129b529ecf5f6cb1c697dab516392c79a8affe53efe8871cf79c6c0",
+        "detail_queue_cursor": 320,
+        "detail_records": [],
+        "execution_failure": {
+          "conclusion": "failure",
+          "created_at": "2026-12-11T14:57:40Z",
+          "event": "schedule",
+          "head_branch": "main",
+          "head_repository": "StatPan/datapan-registry",
+          "head_sha": "a232fe0d6eb66635d36b74e8f110d586935a3c34",
+          "path": ".github/workflows/upstream-catalogue-process.yml",
+          "repository": "StatPan/datapan-registry",
+          "run_attempt": 1,
+          "run_id": "48808057394",
+          "run_started_at": "2026-12-11T14:57:40Z",
+          "status": "completed",
+          "updated_at": "2026-12-11T14:59:17Z",
+          "workflow_id": 373610259
+        },
+        "generation_id": "02ae239c71832d75069feebd59e12c11e58c9f63a6f68e9244a6e3d984f0dd9e",
+        "last_heartbeat_at": "2026-12-11T14:59:07Z",
+        "last_observation": {
+          "collection_status": "success",
+          "execution_mode": "live",
+          "observed_at": "2026-12-02T16:10:42Z",
+          "producer_run_id": "46923007028",
+          "refresh_evidence_sha256": "117875055e74d3e039c7ca58d9c115ff74c720f52a67f4c90add79e0d78c90d2"
+        },
+        "last_progress_at": "2026-12-11T11:56:57Z",
+        "latest_execution_run": {
+          "conclusion": "failure",
+          "created_at": "2026-12-11T14:57:40Z",
+          "event": "schedule",
+          "head_branch": "main",
+          "head_repository": "StatPan/datapan-registry",
+          "head_sha": "a232fe0d6eb66635d36b74e8f110d586935a3c34",
+          "path": ".github/workflows/upstream-catalogue-process.yml",
+          "repository": "StatPan/datapan-registry",
+          "run_attempt": 1,
+          "run_id": "48808057394",
+          "run_started_at": "2026-12-11T14:57:40Z",
+          "status": "completed",
+          "updated_at": "2026-12-11T14:59:17Z",
+          "workflow_id": 373610259
+        },
+        "latest_successful_execution_run": {
+          "conclusion": "success",
+          "created_at": "2026-12-11T09:30:59Z",
+          "event": "workflow_dispatch",
+          "head_branch": "main",
+          "head_repository": "StatPan/datapan-registry",
+          "head_sha": "07b748c85d553e2fb7c3262b9991045c4651c36a",
+          "path": ".github/workflows/upstream-catalogue-process.yml",
+          "repository": "StatPan/datapan-registry",
+          "run_attempt": 1,
+          "run_id": "48754802969",
+          "run_started_at": "2026-12-11T09:30:59Z",
+          "status": "completed",
+          "updated_at": "2026-12-11T09:33:57Z",
+          "workflow_id": 373610259
+        },
+        "lease": null,
+        "link_contract_diagnostics": {
+          "applicability": "not_applicable",
+          "checkpoint_sha256": null,
+          "generation_id": null,
+          "producer": null,
+          "reason_code": "candidate_not_screenable",
+          "records": [],
+          "schema_version": "datapan.upstream-catalogue-link-contract-diagnostics.v1",
+          "status": "not_applicable"
+        },
+        "outcome": {
+          "reason": "valueerror",
+          "resume_validation_diagnostic": {
+            "code": "resume_worker_outcome_binding_mismatch",
+            "phase": "resume_parent_cache",
+            "version": 1
+          }
+        },
+        "output_artifact": {
+          "artifact_id": null,
+          "bundle_manifest_sha256": null,
+          "expires_at": "2027-01-10T11:56:55Z",
+          "name": "upstream-catalogue-processing-48777634700-1",
+          "repository": "StatPan/datapan-registry",
+          "run_id": "48777634700"
+        },
+        "output_digests": [],
+        "request_reservation": null,
+        "state": "quarantined"
+      },
+      "recommended_recovery": [
+        "Inspect the fenced checkpoint and lease, then rerun only the recorded generation with the same digest-bound inputs.",
+        "Review the collector schedule and the independent health receipt; do not synthesize an observation."
+      ],
+      "source_id": "data_go_kr"
+    }
+  ],
+  "summary": {
+    "blocked": 1,
+    "degraded": 0,
+    "fault_count": 7,
+    "fixture": 0,
+    "healthy": 0,
+    "last_good_count": 1,
+    "live_fresh_observation_count": 0,
+    "source_count": 1
+  }
+}
