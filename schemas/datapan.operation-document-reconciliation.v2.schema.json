@@ -33,7 +33,8 @@
           "pattern": "^[a-f0-9]{64}$"
         },
         "source_snapshot_sha256": {
-          "const": "0520d0db0d9ee07b7cbccce0c08439d0b02be901bf10e8491187d96e59d7a0d0"
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
         }
       }
     },

@@ -950,8 +950,9 @@ class OperationDocumentEvidenceTest(unittest.TestCase):
                 other["provenance"]["dataset_id"] = str(20000 + index)
                 other["provenance"]["upstream_operation_key"] = str(index)
                 records.append(other)
+            canonical_sha, canonical_bytes = DOCS._canonical_registry_snapshot()
             manifest = {
-                "source_snapshot": {"path": "data/data-go-kr.registry.json", "sha256": "0520d0db0d9ee07b7cbccce0c08439d0b02be901bf10e8491187d96e59d7a0d0", "bytes": 139155499},
+                "source_snapshot": {"path": "data/data-go-kr.registry.json", "sha256": canonical_sha, "bytes": canonical_bytes},
                 "summary": {"api_operations": 12662},
                 "operations": records,
             }
