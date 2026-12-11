@@ -12,11 +12,16 @@
       "producer_run_id": "45540750912",
       "reason": "candidate_ready_with_pending_scope",
       "recommended_action": "Inspect the fenced checkpoint and lease, then rerun only the recorded generation with the same digest-bound inputs.",
-      "recovery_evidence": null,
+      "recovery_evidence": {
+        "checked_at": "2026-12-11T11:57:30Z",
+        "health_receipt_sha256": "fbe993011029af0707a7bcfebde75b4d1f9c427e16bf23444217c98d9cc25023",
+        "reason": "fault_absent_but_stage_specific_evidence_not_yet_sufficient",
+        "verified": false
+      },
       "severity": "warning",
       "source_id": "data_go_kr",
       "stage": "candidate",
-      "status": "open"
+      "status": "recovery_pending_verification"
     },
     {
       "execution_identity": {
@@ -52,12 +57,12 @@
     {
       "fault_key": "ad66a1271977199e0ec2bc90858865d90fe7e78f4db2c763bcea4ea5ba052f77",
       "first_seen_at": "2026-11-26T02:50:39Z",
-      "generation_id": "95cad39abaa7251a431c2ad0c4318375d8ad1a12e15aa592ea9f14c548789ef2",
-      "last_receipt_sha256": "a74dfa54ca40783d3e3965e6409140acd1342e8fb372958bdfb8cd182bd6cdd2",
-      "last_seen_at": "2026-12-11T11:34:33Z",
-      "observation_count": 198,
+      "generation_id": "02ae239c71832d75069feebd59e12c11e58c9f63a6f68e9244a6e3d984f0dd9e",
+      "last_receipt_sha256": "fbe993011029af0707a7bcfebde75b4d1f9c427e16bf23444217c98d9cc25023",
+      "last_seen_at": "2026-12-11T11:57:30Z",
+      "observation_count": 199,
       "owner_ticket": 659,
-      "producer_run_id": "45540750912",
+      "producer_run_id": "46923007028",
       "reason": "source_observation_stale",
       "recommended_action": "Review the collector schedule and the independent health receipt; do not synthesize an observation.",
       "recovery_evidence": null,
@@ -69,12 +74,12 @@
     {
       "fault_key": "44fd92ce6823cfd75b94edb919971a4242445234a5aef0670b07ec7525150a9f",
       "first_seen_at": "2026-11-04T01:53:37Z",
-      "generation_id": "95cad39abaa7251a431c2ad0c4318375d8ad1a12e15aa592ea9f14c548789ef2",
-      "last_receipt_sha256": "a74dfa54ca40783d3e3965e6409140acd1342e8fb372958bdfb8cd182bd6cdd2",
-      "last_seen_at": "2026-12-11T11:34:33Z",
-      "observation_count": 209,
+      "generation_id": "02ae239c71832d75069feebd59e12c11e58c9f63a6f68e9244a6e3d984f0dd9e",
+      "last_receipt_sha256": "fbe993011029af0707a7bcfebde75b4d1f9c427e16bf23444217c98d9cc25023",
+      "last_seen_at": "2026-12-11T11:57:30Z",
+      "observation_count": 210,
       "owner_ticket": 659,
-      "producer_run_id": "45540750912",
+      "producer_run_id": "46923007028",
       "reason": "successful_collector_not_observed",
       "recommended_action": "Inspect the fenced checkpoint and lease, then rerun only the recorded generation with the same digest-bound inputs.",
       "recovery_evidence": null,
@@ -130,24 +135,19 @@
     {
       "fault_key": "c73e09872f5c9b6e3f9e5526c8d163567a10cc78c7700797bc04e72afb380ddf",
       "first_seen_at": "2026-10-03T05:21:26Z",
-      "generation_id": "6ef7eeb25cea3ba121107d23511becd887214bf99c28b3172866df6929d92c9d",
-      "last_receipt_sha256": "f88e58b1ccbc0a0a410e94a9e37db5773be19f4e1f635489ec573e1e18c5dcc4",
-      "last_seen_at": "2026-11-04T11:35:47Z",
-      "observation_count": 747,
+      "generation_id": "02ae239c71832d75069feebd59e12c11e58c9f63a6f68e9244a6e3d984f0dd9e",
+      "last_receipt_sha256": "fbe993011029af0707a7bcfebde75b4d1f9c427e16bf23444217c98d9cc25023",
+      "last_seen_at": "2026-12-11T11:57:30Z",
+      "observation_count": 748,
       "owner_ticket": 659,
-      "producer_run_id": "40604455377",
+      "producer_run_id": "46923007028",
       "reason": "generation_quarantined",
       "recommended_action": "Inspect the fenced checkpoint and lease, then rerun only the recorded generation with the same digest-bound inputs.",
-      "recovery_evidence": {
-        "checked_at": "2026-11-04T14:29:27Z",
-        "health_receipt_sha256": "4cb74cc33bf699cc2b0ecf0b0ded067b78a9b7a85474a64fb5878dd7a96c5eba",
-        "reason": "fault_absent_but_stage_specific_evidence_not_yet_sufficient",
-        "verified": false
-      },
+      "recovery_evidence": null,
       "severity": "error",
       "source_id": "data_go_kr",
       "stage": "processor",
-      "status": "recovery_pending_verification"
+      "status": "open"
     },
     {
       "fault_key": "d11e211c9f902cd0326ad31938069494abdb668d074a7bb41eee475dd77d0f02",
@@ -602,6 +602,29 @@
       "source_id": "data_go_kr",
       "stage": "processor-execution",
       "status": "recovered"
+    },
+    {
+      "execution_identity": {
+        "head_sha": "f4a637663f19922030c4bd59c3a77d1e4e138339",
+        "run_attempt": 1,
+        "run_id": "48777634700",
+        "run_started_at": "2026-12-11T11:56:00Z"
+      },
+      "fault_key": "0b3bf9530184bbe8dea81e37afec1622f6907d9139851fed97471f71bed98922",
+      "first_seen_at": "2026-12-11T11:57:30Z",
+      "generation_id": "02ae239c71832d75069feebd59e12c11e58c9f63a6f68e9244a6e3d984f0dd9e",
+      "last_receipt_sha256": "fbe993011029af0707a7bcfebde75b4d1f9c427e16bf23444217c98d9cc25023",
+      "last_seen_at": "2026-12-11T11:57:30Z",
+      "observation_count": 1,
+      "owner_ticket": 659,
+      "producer_run_id": "46923007028",
+      "reason": "processor_run_failed",
+      "recommended_action": "Inspect the fenced checkpoint and lease, then rerun only the recorded generation with the same digest-bound inputs.",
+      "recovery_evidence": null,
+      "severity": "error",
+      "source_id": "data_go_kr",
+      "stage": "processor-execution",
+      "status": "open"
     },
     {
       "execution_identity": {
@@ -9874,11 +9897,16 @@
       "producer_run_id": "45540750912",
       "reason": "promotion_record_for_different_generation",
       "recommended_action": "Review the linked candidate PR and existing publication gates; keep last-good canonical evidence available.",
-      "recovery_evidence": null,
+      "recovery_evidence": {
+        "checked_at": "2026-12-11T11:57:30Z",
+        "health_receipt_sha256": "fbe993011029af0707a7bcfebde75b4d1f9c427e16bf23444217c98d9cc25023",
+        "reason": "fault_absent_but_stage_specific_evidence_not_yet_sufficient",
+        "verified": false
+      },
       "severity": "warning",
       "source_id": "data_go_kr",
       "stage": "promotion",
-      "status": "open"
+      "status": "recovery_pending_verification"
     },
     {
       "fault_key": "ebddd9b075bcf42a0402d12f4d598885ac49e7c33706f3405a2010104a7b1cee",
@@ -9913,11 +9941,16 @@
       "producer_run_id": "45540750912",
       "reason": "promotion_ack_missing",
       "recommended_action": "Inspect the existing owned promotion reconciliation workflow `.github/workflows/canonical-update-promotion.yml` for the recorded candidate, then confirm its durable PR acknowledgement; preserve last-good canonical evidence and do not repeat provider requests. Review the linked candidate PR and existing publication gates; keep last-good canonical evidence available.",
-      "recovery_evidence": null,
+      "recovery_evidence": {
+        "checked_at": "2026-12-11T11:57:30Z",
+        "health_receipt_sha256": "fbe993011029af0707a7bcfebde75b4d1f9c427e16bf23444217c98d9cc25023",
+        "reason": "fault_absent_but_stage_specific_evidence_not_yet_sufficient",
+        "verified": false
+      },
       "severity": "warning",
       "source_id": "data_go_kr",
       "stage": "promotion",
-      "status": "open"
+      "status": "recovery_pending_verification"
     },
     {
       "execution_identity": {
@@ -10374,8 +10407,8 @@
     }
   },
   "latest_receipt": {
-    "path": "receipts/receipt-48774282712-1-a74dfa54ca40783d.json",
-    "sha256": "a74dfa54ca40783d3e3965e6409140acd1342e8fb372958bdfb8cd182bd6cdd2"
+    "path": "receipts/receipt-48777798859-1-fbe993011029af07.json",
+    "sha256": "fbe993011029af0707a7bcfebde75b4d1f9c427e16bf23444217c98d9cc25023"
   },
   "observations_by_source": {
     "data_go_kr": [
@@ -10472,7 +10505,7 @@
   "repository": "StatPan/datapan-registry",
   "root": "health/upstream-catalogue",
   "schema_version": "datapan.upstream-catalogue-health-state.v1",
-  "state_sha256": "489f5666dd65f84b258eceab5752773afdeb8711bd5d9d02b7d1436c0eb66b3b",
+  "state_sha256": "7940a3e80851c094a0425b8c755edd398d9cd44440c7780a7e88d72ef9afd48c",
   "state_status": "blocked",
-  "updated_at": "2026-12-11T11:34:33Z"
+  "updated_at": "2026-12-11T11:57:30Z"
 }
