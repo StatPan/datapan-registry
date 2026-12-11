@@ -34,6 +34,23 @@
         "refresh_evidence_sha256": "3bf6a33ad92634d83c91d37f7179d52c4012c6d8ec98c8d1ee8a1df16769ebb7",
         "run_attempt": 1,
         "run_started_at": "2026-11-25T03:33:02Z"
+      },
+      {
+        "admission_id": "7597d512fc3ad76562d09f2e999ad6fe1526685f285841346436deb2c27c6df1",
+        "admitted_at": "2026-12-11T14:59:07Z",
+        "artifact_digest_sha256": "cadc8edde0adb5950454a49b12fe4a395975bd3cfa87a237effb4fa771a8739f",
+        "artifact_expires_at": "2027-01-01T16:14:29Z",
+        "artifact_id": "15629806183",
+        "artifact_name": "upstream-catalog-refresh-46923007028",
+        "artifact_size_bytes": 9973162,
+        "candidate_sha256": "30548f8003bac3e4c638fd84aa2e7630f5e5bf4515bb98cad5ce5463e679d9bb",
+        "generation_id": "02ae239c71832d75069feebd59e12c11e58c9f63a6f68e9244a6e3d984f0dd9e",
+        "head_sha": "151da89679e34e3d7c034077c3a45a7c648b9de5",
+        "observed_at": "2026-12-02T16:10:42Z",
+        "producer_run_id": "46923007028",
+        "refresh_evidence_sha256": "117875055e74d3e039c7ca58d9c115ff74c720f52a67f4c90add79e0d78c90d2",
+        "run_attempt": 1,
+        "run_started_at": "2026-12-02T16:09:52Z"
       }
     ],
     "legacy_discovery_floor": {
@@ -2362,7 +2379,7 @@
       "checkpoint": "02ae239c71832d75069feebd59e12c11e58c9f63a6f68e9244a6e3d984f0dd9e.json",
       "generation_id": "02ae239c71832d75069feebd59e12c11e58c9f63a6f68e9244a6e3d984f0dd9e",
       "status": "quarantined",
-      "updated_at": "2026-12-11T11:56:57Z"
+      "updated_at": "2026-12-11T14:59:07Z"
     }
   ],
   "schema_version": "datapan.upstream-catalogue-checkpoint.v1"
