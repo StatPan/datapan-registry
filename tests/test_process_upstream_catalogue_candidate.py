@@ -130,6 +130,8 @@ class UpstreamCatalogueProcessorTest(unittest.TestCase):
             scripts.mkdir()
             processor_path = scripts / "process-upstream-catalogue-candidate.py"
             helper_path = scripts / "upstream_catalogue_handoff.py"
+            expiry_path = scripts / "upstream_catalogue_expiry.py"
+            shutil.copy2(ROOT / "scripts/upstream_catalogue_derivation.py", scripts / "upstream_catalogue_derivation.py")
             declaration_helper_path = scripts / "seoul_oa109_operation_declaration.py"
             snapshot_generator_path = scripts / "generate-seoul-oa109-subject-snapshot.py"
             declaration_path = root / "contracts/provider-operation-declarations/data-go-kr-15056854-oa-109-search-last-train-time.v1.json"
@@ -137,6 +139,7 @@ class UpstreamCatalogueProcessorTest(unittest.TestCase):
             declaration_path.parent.mkdir(parents=True)
             shutil.copy2(SCRIPT, processor_path)
             shutil.copy2(ROOT / "scripts/upstream_catalogue_handoff.py", helper_path)
+            shutil.copy2(ROOT / "scripts/upstream_catalogue_expiry.py", expiry_path)
             shutil.copy2(ROOT / "scripts/seoul_oa109_operation_declaration.py", declaration_helper_path)
             shutil.copy2(ROOT / "scripts/generate-seoul-oa109-subject-snapshot.py", snapshot_generator_path)
             shutil.copy2(ROOT / "contracts/provider-operation-declarations/data-go-kr-15056854-oa-109-search-last-train-time.v1.json", declaration_path)
@@ -152,6 +155,7 @@ class UpstreamCatalogueProcessorTest(unittest.TestCase):
                 contract = {
                     "processor_script_sha256": hashlib.sha256(processor_path.read_bytes()).hexdigest(),
                     "collector_handoff_helper_sha256": hashlib.sha256(helper_path.read_bytes()).hexdigest(),
+                    "catalogue_expiry_helper_sha256": hashlib.sha256(expiry_path.read_bytes()).hexdigest(),
                     "seoul_operation_declaration_helper_sha256": hashlib.sha256(declaration_helper_path.read_bytes()).hexdigest(),
                     "seoul_historical_subject_snapshot_generator_sha256": hashlib.sha256(snapshot_generator_path.read_bytes()).hexdigest(),
                     "seoul_operation_declaration_sha256": hashlib.sha256(declaration_path.read_bytes()).hexdigest(),
@@ -166,6 +170,12 @@ class UpstreamCatalogueProcessorTest(unittest.TestCase):
             changed = processor.generator_revision()
             self.assertNotEqual(changed, original)
             self.assertEqual(changed, independently_derive())
+            revisions = (processor.generator_revision(), processor.derivation_processor_revision())
+            expiry_path.write_bytes(expiry_path.read_bytes() + b"\n# expiry semantics changed\n")
+            self.assertNotEqual(processor.generator_revision(), revisions[0])
+            self.assertEqual(processor.generator_revision(), independently_derive())
+            self.assertNotEqual(processor.derivation_processor_revision(), revisions[1])
+
             for path in (declaration_helper_path, snapshot_generator_path, declaration_path, historical_snapshot_path):
                 previous = path.read_bytes()
                 path.write_bytes(previous + b"\n# pinned declaration revision change\n")
@@ -4458,6 +4468,44 @@ receipt={"status":status,"inputs":{"baseline_sha256":digest(pathlib.Path(a.basel
         )
         self.assertNotIn("failure_diagnostic", outcome_two)
 
+    def test_shared_expiry_requires_all_inputs_and_bound_output_expired_and_no_live_lease(self) -> None:
+        cutoff = "2026-12-04T00:42:16Z"
+        live = "2026-12-04T00:42:17Z"
+        now = MODULE.parse_timestamp(cutoff)
+        checkpoint = {
+            "lease": {"expires_at": cutoff},
+            "input_artifacts": [{"expires_at": cutoff}, {"expires_at": cutoff}],
+            "output_artifact": {"artifact_id": "42", "expires_at": cutoff},
+        }
+        expired = MODULE.checkpoint_artifacts_and_lease_expired
+        self.assertTrue(expired(checkpoint, now))
+        for location in ("lease", "input_artifacts", "output_artifact"):
+            with self.subTest(location=location):
+                updated = copy.deepcopy(checkpoint)
+                entry = updated[location] if location != "input_artifacts" else updated[location][1]
+                entry["expires_at"] = live
+                self.assertFalse(expired(updated, now))
+                for bad in (None, "unknown", "2026-02-30T00:00:00Z", "2026-12-04T00:42:16"):
+                    entry["expires_at"] = bad
+                    with self.assertRaises(ValueError):
+                        expired(updated, now)
+        checkpoint["output_artifact"] = {"artifact_id": None, "expires_at": live}
+        self.assertTrue(expired(checkpoint, now))
+        del checkpoint["output_artifact"]
+        self.assertTrue(expired(checkpoint, now))
+        checkpoint["lease"]["expires_at"] = live
+        checkpoint["input_artifacts"][1].pop("expires_at")
+        with self.assertRaises(ValueError):
+            expired(checkpoint, now)
+
+    def test_shared_expiry_accepts_long_fraction_without_premature_expiry(self) -> None:
+        checkpoint = {"input_artifacts": [{"expires_at": "2026-12-04T00:42:16.0000001Z"}]}
+        cutoff = MODULE.parse_timestamp("2026-12-04T00:42:16Z")
+        self.assertFalse(MODULE.checkpoint_artifacts_and_lease_expired(checkpoint, cutoff))
+        self.assertTrue(MODULE.checkpoint_artifacts_and_lease_expired(checkpoint, cutoff + timedelta(microseconds=1)))
+        checkpoint["input_artifacts"][0]["expires_at"] = "2026-12-04T00:42:16.000000000Z"
+        self.assertTrue(MODULE.checkpoint_artifacts_and_lease_expired(checkpoint, cutoff))
+
     def test_plan_generation_retention_excludes_permanently_expired_active_slots(self) -> None:
         """Expired enriching/ready_retry checkpoints must not wedge active_generation_queue_full."""
         code, expired_cp = self.invoke(**{"--claim-only": None})
@@ -4496,6 +4544,13 @@ receipt={"status":status,"inputs":{"baseline_sha256":digest(pathlib.Path(a.basel
                 MODULE.plan_generation_retention(
                     index, generation_dir, prospective, now=MODULE.parse_timestamp(self.now),
                 )
+
+        expired_cp["input_artifacts"][0]["expires_at"] = "unknown"
+        MODULE.atomic_write_json(self.checkpoint_path(expired_cp), MODULE.seal_checkpoint(expired_cp))
+        self.assertIn(expired_cp["generation_id"], MODULE.plan_generation_retention(index, generation_dir, prospective))
+        with mock.patch.object(MODULE, "DEFAULT_MAX_ACTIVE_GENERATIONS", 1):
+            with self.assertRaisesRegex(ValueError, "active_generation_queue_full"):
+                MODULE.plan_generation_retention(index, generation_dir, prospective)
 
     def test_main_stderr_surfaces_safe_value_error_code(self) -> None:
         """main() prints allowlisted safe ValueError codes on stderr while keeping result.reason safe."""

@@ -97,6 +97,7 @@ PROCESSOR_COMPATIBILITY_FILES = (
     ".github/workflows/upstream-catalog-refresh.yml",
     "scripts/upstream-catalogue-state-branch.py",
     "scripts/upstream_catalogue_handoff.py",
+    "scripts/upstream_catalogue_expiry.py",
     "scripts/seoul_oa109_operation_declaration.py",
     "scripts/generate-seoul-oa109-subject-snapshot.py",
     "scripts/compose-upstream-catalogue-candidate.py",
@@ -702,18 +703,20 @@ def verify_processor_input_compatibility(
     historical_snapshot_path = "contracts/provider-operation-declarations/data-go-kr-15056854-historical-subject-0085.v1.json"
     processor_bytes = historical_bytes.get(processor_path)
     handoff_bytes = historical_bytes.get(handoff_path)
+    expiry_bytes = historical_bytes.get("scripts/upstream_catalogue_expiry.py")
     declaration_helper_bytes = historical_bytes.get(declaration_helper_path)
     snapshot_generator_bytes = historical_bytes.get(snapshot_generator_path)
     declaration_bytes = historical_bytes.get(declaration_path)
     historical_snapshot_bytes = historical_bytes.get(historical_snapshot_path)
     if any(value is None for value in (
-        processor_bytes, handoff_bytes, declaration_helper_bytes, snapshot_generator_bytes,
+        processor_bytes, handoff_bytes, expiry_bytes, declaration_helper_bytes, snapshot_generator_bytes,
         declaration_bytes, historical_snapshot_bytes,
     )):
         raise PromotionError("processor source is missing a collector handoff or operation declaration compatibility input")
     generator_material = {
         "processor_script_sha256": hashlib.sha256(processor_bytes).hexdigest(),
         "collector_handoff_helper_sha256": hashlib.sha256(handoff_bytes).hexdigest(),
+        "catalogue_expiry_helper_sha256": hashlib.sha256(expiry_bytes).hexdigest(),
         "seoul_operation_declaration_helper_sha256": hashlib.sha256(declaration_helper_bytes).hexdigest(),
         "seoul_historical_subject_snapshot_generator_sha256": hashlib.sha256(snapshot_generator_bytes).hexdigest(),
         "seoul_operation_declaration_sha256": hashlib.sha256(declaration_bytes).hexdigest(),
@@ -726,6 +729,7 @@ def verify_processor_input_compatibility(
         derivation_material = {
             "processor_script_sha256": hashlib.sha256(processor_bytes).hexdigest(),
             "collector_handoff_helper_sha256": hashlib.sha256(handoff_bytes).hexdigest(),
+            "catalogue_expiry_helper_sha256": hashlib.sha256(expiry_bytes).hexdigest(),
             "same_observation_derivation_helper_sha256": hashlib.sha256(derivation_bytes).hexdigest(),
         }
         derivation_revision = hashlib.sha256(

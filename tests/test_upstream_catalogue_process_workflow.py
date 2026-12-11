@@ -5,6 +5,7 @@ import importlib.util
 import json
 import os
 import pathlib
+import re
 import shutil
 import shlex
 import subprocess
@@ -262,6 +263,7 @@ def write_exact_replay_fixture(
     shutil.copy2(PROCESSOR_SCRIPT, bootstrap_scripts / PROCESSOR_SCRIPT.name)
     for name in (
         "upstream_catalogue_handoff.py",
+        "upstream_catalogue_expiry.py",
         "upstream_catalogue_derivation.py",
         "generate-batch-link-detail-registry-patches.py",
         "seoul_oa109_operation_declaration.py",
@@ -664,7 +666,12 @@ class WorkflowContractTests(unittest.TestCase):
         selector = next(step for step in steps if step.get("id") == "select")
         producer_attempt = next(step for step in steps if step.get("id") == "producer_attempt")
         artifact = next(step for step in steps if step.get("id") == "input_artifact")
-        self.assertEqual(handoff["if"], "github.event_name == 'schedule'")
+        self.assertEqual(handoff["if"], (
+            "github.event_name == 'schedule' || "
+            "(github.event_name == 'workflow_dispatch' &&\n"
+            " github.ref == format('refs/heads/{0}', github.event.repository.default_branch) &&\n"
+            " inputs.producer_run_id == '' && inputs.recover_failed_processor_run_id == '')"
+        ))
         self.assertEqual(handoff["env"]["GH_TOKEN"], "${{ github.token }}")
         self.assertIn("--state-dir", handoff["run"])
         self.assertIn("--reserve-api-requests 3", producer_attempt["run"])
@@ -1262,7 +1269,7 @@ class WorkflowContractTests(unittest.TestCase):
             self.assertEqual(outputs["expected_producer_attempt"], "1")
             self.assertEqual(outputs["expected_input_name"], "upstream-catalog-refresh-12345")
 
-    def test_scheduled_handoff_precedes_an_older_active_generation(self) -> None:
+    def test_bare_dispatch_consumes_same_exact_handoff_as_schedule(self) -> None:
         select_step = next(step for step in self.workflow["jobs"]["process"]["steps"] if step.get("id") == "select")
         with tempfile.TemporaryDirectory(prefix="catalogue-scheduled-handoff-select-") as temp:
             root = pathlib.Path(temp)
@@ -1292,29 +1299,282 @@ class WorkflowContractTests(unittest.TestCase):
                 "generations": [{"generation_id": generation_id}],
             }), encoding="utf-8")
             output = root / "github-output"
-            result = subprocess.run(
-                ["bash", "-c", select_step["run"]], cwd=root,
-                env={
-                    **os.environ,
-                    "EVENT_NAME": "schedule", "EVENT_PRODUCER_RUN_ID": "", "EVENT_PRODUCER_HEAD_SHA": "",
-                    "INPUT_PRODUCER_RUN_ID": "", "INPUT_RECOVER_FAILED_PROCESSOR_RUN_ID": "",
-                    "HANDOFF_AVAILABLE": "true", "HANDOFF_PRODUCER_RUN_ID": "200",
-                    "HANDOFF_PRODUCER_HEAD_SHA": "c" * 40, "HANDOFF_RUN_ATTEMPT": "1",
-                    "HANDOFF_RUN_STARTED_AT": "2026-10-04T00:00:00Z",
-                    "HANDOFF_ARTIFACT_ID": "1200", "HANDOFF_ARTIFACT_NAME": "upstream-catalog-refresh-200",
-                    "HANDOFF_ARTIFACT_EXPIRES_AT": "2026-11-02T00:00:00Z",
-                    "HANDOFF_ARTIFACT_DIGEST": "d" * 64, "HANDOFF_ARTIFACT_SIZE": "1234",
-                    "REPOSITORY": REPOSITORY, "STATE_DIR": str(state), "GITHUB_OUTPUT": str(output),
-                },
-                text=True, capture_output=True,
-            )
-            self.assertEqual(result.returncode, 0, result.stderr or result.stdout)
-            outputs = dict(line.split("=", 1) for line in output.read_text(encoding="utf-8").splitlines())
-            self.assertEqual(outputs["decision"], "process")
-            self.assertEqual(outputs["producer_run_id"], "200")
-            self.assertEqual(outputs["expected_producer_attempt"], "1")
-            self.assertEqual(outputs["expected_input_artifact_id"], "1200")
-            self.assertEqual(outputs["generation_id"], "")
+            observed = []
+            for event in ("schedule", "workflow_dispatch"):
+                result = subprocess.run(
+                    ["bash", "-c", select_step["run"]], cwd=root,
+                    env={
+                        **os.environ,
+                        "EVENT_NAME": event, "EVENT_PRODUCER_RUN_ID": "", "EVENT_PRODUCER_HEAD_SHA": "",
+                        "INPUT_PRODUCER_RUN_ID": "", "INPUT_RECOVER_FAILED_PROCESSOR_RUN_ID": "",
+                        "HANDOFF_AVAILABLE": "true", "HANDOFF_PRODUCER_RUN_ID": "200",
+                        "HANDOFF_PRODUCER_HEAD_SHA": "c" * 40, "HANDOFF_RUN_ATTEMPT": "2",
+                        "HANDOFF_RUN_STARTED_AT": "2026-10-04T00:00:00Z",
+                        "HANDOFF_ARTIFACT_ID": "1200", "HANDOFF_ARTIFACT_NAME": "upstream-catalog-refresh-200",
+                        "HANDOFF_ARTIFACT_EXPIRES_AT": "2026-11-02T00:00:00Z",
+                        "HANDOFF_ARTIFACT_DIGEST": "d" * 64, "HANDOFF_ARTIFACT_SIZE": "1234",
+                        "REPOSITORY": REPOSITORY, "STATE_DIR": str(state), "GITHUB_OUTPUT": str(output),
+                    },
+                    text=True, capture_output=True,
+                )
+                self.assertEqual(result.returncode, 0, result.stderr or result.stdout)
+                outputs = dict(line.split("=", 1) for line in output.read_text(encoding="utf-8").splitlines())
+                self.assertEqual(outputs["decision"], "process")
+                self.assertEqual(outputs["producer_run_id"], "200")
+                self.assertEqual(outputs["expected_producer_attempt"], "2")
+                self.assertEqual(outputs["expected_input_artifact_id"], "1200")
+                self.assertEqual(outputs["generation_id"], "")
+                self.assertEqual(outputs["expected_input_digest"], "d" * 64)
+                self.assertEqual(outputs["expected_input_size"], "1234")
+                self.assertEqual(outputs["expected_producer_started_at"], "2026-10-04T00:00:00Z")
+                observed.append(outputs)
+            self.assertEqual(observed[0], observed[1])
+
+    def selection_fixture(self):
+        temp = tempfile.TemporaryDirectory(prefix="catalogue-expiry-select-")
+        self.addCleanup(temp.cleanup)
+        root = pathlib.Path(temp.name)
+        (root / "scripts").symlink_to(ROOT / "scripts", target_is_directory=True)
+        return root
+
+    def run_selection_step(self, root, step_name, *, succeed=True, **overrides):
+        steps = self.workflow["jobs"]["process"]["steps"]
+        step = next(step for step in steps if step.get("id") == step_name or step["name"] == step_name)
+        output = root / "step-outputs"
+        output.write_text("", encoding="utf-8")
+        env = {
+            **os.environ, "STATE_DIR": str(root / "state"), "EVENT_NAME": "workflow_dispatch",
+            "INPUT_PRODUCER_RUN_ID": "", "INPUT_RECOVER_FAILED_PROCESSOR_RUN_ID": "",
+            "HANDOFF_AVAILABLE": "false", "GITHUB_OUTPUT": str(output),
+            "GITHUB_STEP_SUMMARY": str(root / "summary"), "REPOSITORY": REPOSITORY,
+            "DEFAULT_BRANCH": "main", "GITHUB_RUN_ID": "1000", "GITHUB_RUN_ATTEMPT": "1",
+            "PRODUCER_RUN_ID": "", "PRODUCER_HEAD_SHA": "", "PROCESSOR_HEAD_SHA": "",
+            **overrides,
+        }
+        # Exercise the YAML's real shell and embedded Python with a fixed UTC clock.
+        clock = f'''python3() {{ {shlex.quote(sys.executable)} -c '
+import datetime, sys
+class Fixed(datetime.datetime):
+    @classmethod
+    def now(cls, tz=None):
+        return cls(2026, 12, 4, 0, 42, 16, tzinfo=datetime.timezone.utc).astimezone(tz)
+datetime.datetime = Fixed
+if sys.argv[1] == "-":
+    sys.argv = sys.argv[1:]
+    exec(compile(sys.stdin.read(), "<workflow>", "exec"))
+elif sys.argv[1] == "-c":
+    source = sys.argv[2]
+    sys.argv = sys.argv[1:2] + sys.argv[3:]
+    exec(source)
+else:
+    import runpy
+    sys.argv = sys.argv[1:]
+    sys.path.insert(0, "scripts")
+    runpy.run_path(sys.argv[0], run_name="__main__")
+' "$@"; }}\n'''
+        body = re.sub(r"\$\{\{[^}]+\}\}", "", step["run"])
+        result = subprocess.run(["bash", "-c", clock + body], cwd=root, env=env, text=True, capture_output=True)
+        self.assertEqual(result.returncode == 0, succeed, result.stderr or result.stdout)
+        return dict(line.split("=", 1) for line in output.read_text(encoding="utf-8").splitlines())
+
+    def expiry_checkpoint(self, generation_id, run_id, expiry, **overrides):
+        return {
+            "schema_version": "datapan.upstream-catalogue-checkpoint.v1",
+            "source_id": "data_go_kr", "generation_id": generation_id, "status": "enriching",
+            "generation_inputs": {"candidate_sha256": "b" * 64},
+            "last_progress_at": "2026-11-04T14:28:10Z",
+            "last_observation": {"producer_run_id": run_id},
+            "input_artifacts": [{
+                "run_id": run_id, "name": f"upstream-catalog-refresh-{run_id}",
+                "artifact_id": "13284662583", "expires_at": expiry, "candidate_sha256": "b" * 64,
+            }],
+            "lease": None, "output_artifact": None,
+            **overrides,
+        }
+
+    def write_selection_state(self, root, *checkpoints):
+        state = root / "state/sources/data_go_kr"
+        (state / "generations").mkdir(parents=True, exist_ok=True)
+        for checkpoint in checkpoints:
+            digest = PROCESSOR.seal_checkpoint(checkpoint)
+            (state / "generations" / f"{checkpoint['generation_id']}.json").write_text(json.dumps(digest))
+        (state / "index.json").write_text(json.dumps({
+            "schema_version": "datapan.upstream-catalogue-checkpoint.v1",
+            "generations": [{"generation_id": item["generation_id"]} for item in checkpoints],
+        }))
+
+    def test_explicit_producer_and_recovery_bypass_discovery(self) -> None:
+        root = self.selection_fixture()
+        generation = "a" * 64
+        self.write_selection_state(root, self.expiry_checkpoint(
+            generation, "12345", "2026-12-04T00:42:16Z",
+            fencing_token=1, lease={"owner_run_id": "23456-2", "fencing_token": 1, "expires_at": "2026-11-04T15:13:10Z"},
+            request_reservation={"owner_run_id": "23456-2", "generation_id": generation},
+            output_artifact={"run_id": "23456", "name": "upstream-catalogue-processing-23456-2"},
+        ))
+        explicit = self.run_selection_step(root, "select", HANDOFF_AVAILABLE="", INPUT_PRODUCER_RUN_ID="12345")
+        self.assertEqual((explicit["decision"], explicit["generation_id"]), ("process", generation))
+        recovery = self.run_selection_step(root, "select", HANDOFF_AVAILABLE="", INPUT_RECOVER_FAILED_PROCESSOR_RUN_ID="23456")
+        self.assertEqual((recovery["decision"], recovery["generation_id"], recovery["recover_failed_attempt"]), ("recover", generation, "2"))
+        self.assertEqual(self.run_selection_step(
+            root, "select", succeed=False, HANDOFF_AVAILABLE="",
+            INPUT_PRODUCER_RUN_ID="12345", INPUT_RECOVER_FAILED_PROCESSOR_RUN_ID="23456",
+        ), {})
+
+    def test_discovery_error_does_not_fall_back(self) -> None:
+        root = self.selection_fixture()
+        self.write_selection_state(root)
+        gh = root / "gh"
+        gh.write_text("#!/bin/sh\nexit 1\n")
+        gh.chmod(0o755)
+        self.assertEqual(self.run_selection_step(
+            root, "handoff", succeed=False, PATH=f"{root}:{os.environ['PATH']}",
+        ), {})
+        for event in ("schedule", "workflow_dispatch"):
+            self.assertEqual(self.run_selection_step(
+                root, "select", succeed=False, EVENT_NAME=event, HANDOFF_AVAILABLE="",
+            ), {})
+
+    def test_no_handoff_skips_expired_oldest_and_selects_next(self) -> None:
+        root = self.selection_fixture()
+        generation = "3c42a42c63f97128ca2e0c96564c788490915457417b9cbb2bd20ddd7e5688d2"
+        expired = self.expiry_checkpoint(
+            generation, "41748189702", "2026-12-04T00:42:16Z",
+            lease={"expires_at": "2026-11-04T15:13:10Z"},
+            output_artifact={"artifact_id": None, "expires_at": "2026-12-04T14:28:10Z"},
+        )
+        next_cp = self.expiry_checkpoint("e" * 64, "333", "2026-12-04T00:42:17Z", last_progress_at="2026-11-05T00:00:00Z")
+        tied_cp = self.expiry_checkpoint("f" * 64, "444", "2026-12-04T00:42:17Z", last_progress_at=next_cp["last_progress_at"])
+        self.write_selection_state(root, tied_cp, next_cp, expired)
+        selected = self.run_selection_step(root, "select")
+        self.assertEqual(selected, self.run_selection_step(root, "select", EVENT_NAME="schedule"))
+        self.assertEqual((selected["decision"], selected["generation_id"], selected["producer_run_id"]), ("process", "e" * 64, "333"))
+        self.assertEqual(json.loads(selected["expiry_selection"]), {
+            "evaluated_at": "2026-12-04T00:42:16Z",
+            "skipped_generations": [{
+                "generation_id": generation, "checkpoint_sha256": PROCESSOR.seal_checkpoint(expired)["checkpoint_sha256"],
+                "reason": "no_live_lease_all_inputs_expired_no_live_bound_output",
+            }],
+        })
+        expired["lease"]["expires_at"] = "2026-12-04T00:42:17Z"
+        self.write_selection_state(root, next_cp, expired)
+        self.assertEqual(self.run_selection_step(root, "select", succeed=False), {})
+        expired["input_artifacts"][0]["expires_at"] = "2026-02-30T00:42:16Z"
+        self.write_selection_state(root, next_cp, expired)
+        self.assertEqual(self.run_selection_step(root, "select", succeed=False), {})
+        expired["input_artifacts"][0]["expires_at"] = "2026-12-04T00:42:16Z"
+        expired["input_artifacts"].append(dict(expired["input_artifacts"][0], artifact_id="555"))
+        self.write_selection_state(root, next_cp, expired)
+        self.assertEqual(self.run_selection_step(root, "select", succeed=False), {})
+        path = root / f"state/sources/data_go_kr/generations/{generation}.json"
+        path.write_text(path.read_text().replace("enriching", "composing"))
+        self.assertEqual(self.run_selection_step(root, "select", succeed=False), {})
+
+    def test_selects_live_matching_input_not_latest_expired_input(self) -> None:
+        root = self.selection_fixture()
+        cp = self.expiry_checkpoint("a" * 64, "100", "2026-12-10T00:00:00Z")
+        cp["input_artifacts"].append(dict(
+            cp["input_artifacts"][0], run_id="200", name="upstream-catalog-refresh-200",
+            artifact_id="2000", expires_at="2026-12-01T00:00:00Z",
+        ))
+        self.write_selection_state(root, cp)
+        selected = self.run_selection_step(root, "select")
+        self.assertEqual(selected["producer_run_id"], "100")
+        self.assertEqual(selected["expected_input_artifact_id"], "13284662583")
+        self.assertNotIn("expiry_selection", selected)
+        cp["input_artifacts"].pop(0)
+        for live_evidence in (
+            {"lease": {"expires_at": "2026-12-10T00:00:00Z"}},
+            {"output_artifact": {"artifact_id": "77", "expires_at": "2026-12-10T00:00:00Z"}},
+        ):
+            self.write_selection_state(root, dict(cp, **live_evidence))
+            self.assertEqual(self.run_selection_step(root, "select", succeed=False), {})
+
+    def test_collection_failure_receipt_does_not_block_later_runnable_generation(self) -> None:
+        root = self.selection_fixture()
+        failure = self.expiry_checkpoint(
+            "a" * 64, "100", "2026-12-10T00:00:00Z", status="retry",
+            generation_inputs={"candidate_sha256": None, "observation_failure_sha256": "c" * 64},
+            last_observation={"producer_run_id": "100", "collection_status": "failure"},
+            outcome={"reason": "collection_failure"}, request_reservation=None,
+        )
+        failure["input_artifacts"][0].update(candidate_sha256=None, evidence_sha256="c" * 64)
+        runnable = self.expiry_checkpoint("e" * 64, "200", "2026-12-10T00:00:00Z")
+        self.write_selection_state(root, failure, runnable)
+        self.assertEqual(self.run_selection_step(root, "select")["generation_id"], runnable["generation_id"])
+        failure["input_artifacts"][0]["candidate_sha256"] = "b" * 64
+        self.write_selection_state(root, failure, runnable)
+        self.assertEqual(self.run_selection_step(root, "select", succeed=False), {})
+
+    def test_empty_index_with_orphaned_active_checkpoint_is_not_idle(self) -> None:
+        root = self.selection_fixture()
+        self.write_selection_state(root, self.expiry_checkpoint("a" * 64, "100", "2026-12-10T00:00:00Z"))
+        self.write_selection_state(root)
+        self.assertEqual(self.run_selection_step(root, "select", succeed=False), {})
+
+    def failure_gate_runs(self, selected, bundle, publish):
+        step = next(step for step in self.workflow["jobs"]["process"]["steps"]
+                    if step["name"] == "Fail non-ready or interrupted processing runs after receipts are uploaded")
+        context = {"select": selected, "bundle_check": bundle, "publish_result": publish}
+        expr = step["if"].replace("always()", "True").replace("&&", " and ").replace("||", " or ")
+        expr = re.sub(r"!(?!=)", " not ", expr)
+        expr = re.sub(r"steps\.(\w+)\.outputs\.(\w+)", lambda m: repr(context[m[1]].get(m[2], "")), expr)
+        expr = re.sub(r"steps\.(upload|upload_expiry_selection)\.outcome", "'success'", expr)
+        return eval(expr, {"__builtins__": {}})
+
+    def selection_receipt(self, root, selected):
+        decision = selected["decision"]
+        bundle = self.run_selection_step(root, "bundle_check", DECISION=decision, EXPIRY_SELECTION=selected.get("expiry_selection", ""))
+        self.run_selection_step(
+            root, "Ensure the processor artifact contains an actionable result", DECISION=decision,
+            BUNDLE_CHECK_OUTCOME="success", BUNDLE_CHECK_VERIFIED=bundle["verified"],
+        )
+        publish = self.run_selection_step(root, "publish_result", DECISION=decision)
+        steps = self.workflow["jobs"]["process"]["steps"]
+        upload = next(step for step in steps if step.get("id") == "upload")
+        artifact = root / upload["with"]["path"]
+        self.assertEqual(upload["if"], "always()")
+        expiry_upload = next(step for step in steps if step.get("id") == "upload_expiry_selection")
+        self.assertEqual(expiry_upload["if"], "always() && steps.select.outputs.expiry_selection != ''")
+        return bundle, publish, artifact, root / expiry_upload["with"]["path"]
+
+    def test_all_expired_uploads_blocked_receipt_without_state_write(self) -> None:
+        root = self.selection_fixture()
+        generation = "a" * 64
+        self.write_selection_state(root, self.expiry_checkpoint(generation, "100", "2026-12-04T00:42:16Z"))
+        def state_files():
+            return {path: path.read_bytes() for path in (root / "state").rglob("*.json")}
+        before = state_files()
+        selected = self.run_selection_step(root, "select")
+        self.assertEqual(selected["decision"], "blocked_expired")
+        self.assertNotIn("producer_run_id", selected)
+        bundle, publish, artifact, expiry_receipt = self.selection_receipt(root, selected)
+        self.assertEqual(bundle["verified"], "false")
+        self.assertEqual(publish["status"], "retry")
+        self.assertEqual(publish["state_publication_status"], "not_required")
+        self.assertEqual(json.loads((artifact / "upstream-catalogue-processing-result.json").read_text()), {
+            "status": "retry", "reason": "all_active_generations_expired",
+        })
+        self.assertEqual(json.loads(expiry_receipt.read_text()), json.loads(selected["expiry_selection"]))
+        self.assertIn("all_active_generations_expired", (root / "summary").read_text())
+        self.assertIn(PROCESSOR.seal_checkpoint(self.expiry_checkpoint(generation, "100", "2026-12-04T00:42:16Z"))["checkpoint_sha256"], (root / "summary").read_text())
+        self.assertEqual(state_files(), before)
+        self.assertTrue(self.failure_gate_runs(selected, bundle, publish))
+
+    def test_empty_queue_still_reports_verified_idle(self) -> None:
+        root = self.selection_fixture()
+        self.write_selection_state(root)
+        selected = self.run_selection_step(root, "select")
+        self.assertEqual(selected, {"decision": "idle", "idle_reason": "no_active_generation"})
+        bundle, publish, artifact, expiry_receipt = self.selection_receipt(root, selected)
+        self.assertEqual(bundle["verified"], "true")
+        self.assertEqual(publish["status"], "idle")
+        self.assertEqual(publish["state_publication_status"], "not_required")
+        self.assertEqual(json.loads((artifact / "upstream-catalogue-processing-result.json").read_text()), {
+            "status": "idle", "reason": "no_active_generation",
+        })
+        self.assertFalse(expiry_receipt.exists())
+        self.assertFalse(self.failure_gate_runs(selected, bundle, publish))
 
     def test_valid_marker_result_digest_survives_bundle_and_actionable_receipt_steps(self) -> None:
         steps = self.workflow["jobs"]["process"]["steps"]

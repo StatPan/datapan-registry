@@ -3107,6 +3107,7 @@ class DurableProcessorRecoveryTests(unittest.TestCase):
             generator_material = {
                 "processor_script_sha256": hashlib.sha256((root / "scripts/process-upstream-catalogue-candidate.py").read_bytes()).hexdigest(),
                 "collector_handoff_helper_sha256": hashlib.sha256((root / "scripts/upstream_catalogue_handoff.py").read_bytes()).hexdigest(),
+                "catalogue_expiry_helper_sha256": hashlib.sha256((root / "scripts/upstream_catalogue_expiry.py").read_bytes()).hexdigest(),
                 "seoul_operation_declaration_helper_sha256": hashlib.sha256((root / "scripts/seoul_oa109_operation_declaration.py").read_bytes()).hexdigest(),
                 "seoul_historical_subject_snapshot_generator_sha256": hashlib.sha256((root / "scripts/generate-seoul-oa109-subject-snapshot.py").read_bytes()).hexdigest(),
                 "seoul_operation_declaration_sha256": hashlib.sha256((root / "contracts/provider-operation-declarations/data-go-kr-15056854-oa-109-search-last-train-time.v1.json").read_bytes()).hexdigest(),
