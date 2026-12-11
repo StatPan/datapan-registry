@@ -586,7 +586,12 @@ class UpstreamCatalogueHealthTest(unittest.TestCase):
                    prior_collector_execution_faults: list[dict] | None = None,
                    workflow_ids_by_path: dict | None = None,
                    processor_candidate_screen: object | None = None,
-                   evaluator_source_sha: str | None = None) -> dict:
+                   evaluator_source_sha: str | None = None, historical_weekly: bool = False) -> dict:
+        health_policy, source_policy = POLICY, SOURCE_POLICY
+        if historical_weekly:
+            health_policy, source_policy = copy.deepcopy(POLICY), copy.deepcopy(SOURCE_POLICY)
+            health_policy["sources"][0].update(expected_interval_seconds=604800, max_observation_age_seconds=691200)
+            source_policy["sources"][0]["cadence"]["cron"] = "17 20 * * 2"
         checkpoints = cp if cp is not None else [checkpoint()]
         run_rows = runs if runs is not None else [collector_run()]
         collector_attempt_rows = dict(collector_execution_attempts or {})
@@ -637,8 +642,8 @@ class UpstreamCatalogueHealthTest(unittest.TestCase):
                 identity = f"{run.get('id')}/{run.get('run_attempt')}"
                 c_attempt_evidence.setdefault(identity, evidence)
         return HEALTH.evaluate(
-            as_of=as_of, repository="StatPan/datapan-registry", health_policy=POLICY,
-            source_policy=SOURCE_POLICY, workflow_runs=run_rows,
+            as_of=as_of, repository="StatPan/datapan-registry", health_policy=health_policy,
+            source_policy=source_policy, workflow_runs=run_rows,
             artifacts_by_run=artifact_rows,
             artifact_by_id=artifacts_by_id or {}, processor_state_dir=state_dir, promotion_ack=ack,
             main_revision=main_revision, manifest_sha256=manifest_sha256, registry_path=registry,
@@ -1420,7 +1425,7 @@ class UpstreamCatalogueHealthTest(unittest.TestCase):
             report = self.run_health(
                 pathlib.Path(directory), cp=[cp], runs=[producer],
                 artifacts_by_run={"36646768289": [producer_artifact]},
-                processor_runs=[run], as_of=evaluated_at,
+                processor_runs=[run], as_of=evaluated_at, historical_weekly=True,
             )
         HEALTH.validate_schema(report, ROOT / "schemas/datapan.upstream-catalogue-health.v1.schema.json", "receipt")
         source = report["sources"][0]
@@ -1440,7 +1445,7 @@ class UpstreamCatalogueHealthTest(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as directory:
             no_checkpoint = self.run_health(
-                pathlib.Path(directory), cp=[], runs=[], processor_runs=[run], as_of=evaluated_at,
+                pathlib.Path(directory), cp=[], runs=[], processor_runs=[run], as_of=evaluated_at, historical_weekly=True,
             )
         no_checkpoint_source = no_checkpoint["sources"][0]
         self.assertIn("processor_run_failed", {row["reason"] for row in no_checkpoint_source["faults"]})
@@ -2233,7 +2238,7 @@ class UpstreamCatalogueHealthTest(unittest.TestCase):
                 pathlib.Path(directory), cp=[checkpoint(status="ready", composer_status="ready")],
                 ack=prepared_promotion_receipt("2026-10-03T08:04:47.354255Z"),
                 promotion_workflow_runs=[c_run], last_good={}, as_of=as_of,
-                workflow_ids_by_path=workflow_ids,
+                workflow_ids_by_path=workflow_ids, historical_weekly=True,
             )
         source = report["sources"][0]
         canonical = source["canonical"]
