@@ -9,10 +9,17 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 COLLECTOR_PATH = ROOT / "scripts" / "collect-koreaconnect-catalog.py"
 INDEX_BUILDER_PATH = ROOT / "scripts" / "build-public-catalog-index.py"
+FIXTURES = ROOT / "tests" / "fixtures" / "koreaconnect"
+OBSERVED_AT = "2026-12-11T09:00:00Z"
+LIST_PAYLOAD = (FIXTURES / "list.json").read_text(encoding="utf-8")
+CAPTURED_IDS = {row["drsPvsnInstNm"]: row["drsno"] for row in json.loads(LIST_PAYLOAD)["apiLst"]}
+OPENWEATHER_ID = CAPTURED_IDS["OpenWeather"]
+BC_CARD_ID = CAPTURED_IDS["비씨카드"]
 
 
 def _load_module(path: pathlib.Path, name: str):
@@ -25,6 +32,15 @@ def _load_module(path: pathlib.Path, name: str):
 
 collector = _load_module(COLLECTOR_PATH, "collect_koreaconnect_catalog")
 index_builder = _load_module(INDEX_BUILDER_PATH, "build_public_catalog_index")
+
+
+def _detail_evidence(resource_id: str, code: str, text: str) -> dict[str, str]:
+    return {
+        "raw_code": code,
+        "raw_text": text,
+        "detail_url": collector._detail_url(resource_id),
+        "observed_at": OBSERVED_AT,
+    }
 
 
 class TestKoreaconnectCatalog(unittest.TestCase):
@@ -111,8 +127,7 @@ class TestKoreaconnectCatalog(unittest.TestCase):
                 "drsId": "KC-BC-01",
                 "drsNm": "서울시 카드매출 상권지수",
                 "provdInsttNm": "비씨카드",
-                "lic": "05",
-                "licNm": "출처표시+상업적이용금지+변경금지",
+                "detail_license": _detail_evidence("KC-BC-01", "05", "출처표시+상업적이용금지+변경금지"),
                 "useAplyAutoAprvYn": "Y",
             },
             # 6) External API: KRX Open API (unclassified lic -> fail-closed manual_review upstream, byo_local_only gateway)
@@ -127,8 +142,7 @@ class TestKoreaconnectCatalog(unittest.TestCase):
                 "drsId": "KC-SME-YT",
                 "drsNm": "유튜브 수집 데이터",
                 "provdInsttNm": "중소기업 빅데이터 플랫폼",
-                "lic": "00",
-                "licNm": "이용허락범위 제한 없음",
+                "detail_license": _detail_evidence("KC-SME-YT", "01", "제한없음"),
                 "useAplyAutoAprvYn": "Y",
             },
         ]
@@ -177,12 +191,127 @@ class TestKoreaconnectCatalog(unittest.TestCase):
         self.assertEqual(yt["observed_license"]["commercial_ok"], True)
         self.assertEqual(yt["observed_license"]["upstream_license_policy"], "direct_upstream_review_eligible")
 
+    def test_live_list_and_detail_shapes_are_parsed_and_retained(self) -> None:
+        # Minimal extracts captured on 2026-12-11: getDigitalList, getMkApiDetail,
+        # and the detail view's own getApiCall (030) for each of the two resources.
+        detail_names = {OPENWEATHER_ID: "openweather", BC_CARD_ID: "bc-card"}
+        detail_base = "https://portal.koreaconnect.kr/market/mk/getMkApiDetail?drsTcd=02&drsno="
+
+        def public_response(request, timeout):
+            if request.full_url == "https://portal.koreaconnect.kr/market/mk/getDigitalList":
+                self.assertEqual(request.get_method(), "POST")
+                self.assertEqual(request.get_header("X-requested-with"), "XMLHttpRequest")
+                list_query = json.loads(request.data.decode().split("\r\n")[3])
+                self.assertEqual((list_query["pageNo"], list_query["pageSz"], list_query["drsTcd"]), (1, 100, "02"))
+                return LIST_PAYLOAD
+            if request.full_url == "https://portal.koreaconnect.kr/market/cm/getApiCall":
+                body = json.loads(request.data)
+                resource_id = body["data"]["drsno"]
+                self.assertEqual(body, {"id": "030", "data": {"drsTcd": "02", "drsno": resource_id}})
+                self.assertEqual(request.get_header("Referer"), detail_base + resource_id)
+                extension = "json"
+            else:
+                resource_id = request.full_url.removeprefix(detail_base)
+                self.assertEqual(request.full_url, detail_base + resource_id)
+                self.assertEqual(request.get_method(), "GET")
+                extension = "html"
+            return (FIXTURES / f"{detail_names[resource_id]}.{extension}").read_text(encoding="utf-8")
+
+        with (
+            patch.object(collector, "_read_public_response", side_effect=public_response) as http,
+            patch.object(collector, "_utc_now_iso", return_value=OBSERVED_AT),
+        ):
+            items, meta = collector.fetch_live_koreaconnect_catalog()
+        self.assertEqual(http.call_count, 5)
+        self.assertEqual(meta["fetched_count"], 2)
+        self.assertEqual(meta["total_reported"], json.loads(LIST_PAYLOAD)["total"])
+        self.assertEqual([item["drsno"] for item in items], [OPENWEATHER_ID, BC_CARD_ID])
+
+        # Force only the weather item down the matched-route path with an explicit test link.
+        items[0]["srcUrl"] = "https://www.data.go.kr/data/15084084/openapi.do"
+        routes, catalog = collector.build_koreaconnect_outputs(items)
+        weather = routes["15084084"][0]
+        bc_card = catalog["datasets"][0]
+        self.assertEqual(bc_card["id"], f"koreaconnect:{BC_CARD_ID}")
+        self.assertEqual(bc_card["organization"], "비씨카드")
+        for row, resource_id, code, text in (
+            (weather, OPENWEATHER_ID, "02", "출처표시"),
+            (bc_card, BC_CARD_ID, "05", "출처표시+상업적이용금지+변경금지"),
+        ):
+            with self.subTest(resource_id=resource_id):
+                evidence = row["observed_license"]
+                self.assertEqual(evidence["raw_code"], code)
+                self.assertEqual(evidence["raw_text"], text)
+                self.assertEqual(evidence["detail_url"], detail_base + resource_id)
+                self.assertEqual(evidence["observed_at"], OBSERVED_AT)
+                self.assertEqual(row["portal_url"], evidence["detail_url"])
+                self.assertEqual(row["zone_policy"], "zone_a_byo_only")
+                self.assertEqual(row["gateway_distribution_policy"], "byo_local_only")
+                self.assertEqual(row["available_zones"], ["zone_a_byo"])
+        self.assertIs(weather["observed_license"]["commercial_ok"], True)
+        self.assertIs(bc_card["observed_license"]["commercial_ok"], False)
+
+    def test_license_codes_01_through_05(self) -> None:
+        for code, text, license_id, commercial, derivative, policy in (
+            ("01", "제한없음", "unrestricted", True, True, "direct_upstream_review_eligible"),
+            ("02", "출처표시", "kogl_1", True, True, "direct_upstream_review_eligible"),
+            ("03", "출처표시 + 상업적 이용금지", "kogl_2", False, True, "byo_local_only"),
+            ("04", "출처표시 + 변경금지", "kogl_3", True, False, "hosted_verbatim_only"),
+            ("05", "출처표시+상업적이용금지+변경금지", "kogl_4", False, False, "byo_local_only"),
+        ):
+            with self.subTest(code=code):
+                self.assertEqual(collector.classify_koreaconnect_license(code, text), {
+                    "license_code": license_id,
+                    "commercial_ok": commercial,
+                    "derivative_ok": derivative,
+                    "upstream_license_policy": policy,
+                })
+
+    def test_missing_conflicting_or_unknown_detail_terms_require_review(self) -> None:
+        for code, text in (
+            ("02", None), (None, "출처표시"), ("03", "출처표시"),
+            ("02", "출처표시+상업적이용금지"), ("05", "출처표시"), ("99", "출처표시"),
+        ):
+            with self.subTest(code=code, text=text):
+                license_info = collector.classify_koreaconnect_license(code, text)
+                self.assertEqual(license_info["upstream_license_policy"], "manual_review")
+                self.assertIsNone(license_info["commercial_ok"])
+                self.assertIsNone(license_info["derivative_ok"])
+
+    def test_list_license_fields_are_not_evidence(self) -> None:
+        _, catalog = collector.build_koreaconnect_outputs([
+            {"drsno": OPENWEATHER_ID, "lic": "02", "licNm": "출처표시"},
+        ])
+        evidence = catalog["datasets"][0]["observed_license"]
+        self.assertEqual(evidence["upstream_license_policy"], "manual_review")
+        self.assertIsNone(evidence["observed_at"])
+
+    def test_failed_detail_requests_and_wrong_resource_code_do_not_grant_rights(self) -> None:
+        weather_html = (FIXTURES / "openweather.html").read_text(encoding="utf-8")
+        weather_metadata = (FIXTURES / "openweather.json").read_text(encoding="utf-8")
+        for responses, expected_code, expected_text in (
+            ([TimeoutError(), weather_metadata], "02", None),
+            ([weather_html, TimeoutError()], None, "출처표시"),
+            ([weather_html, weather_metadata.replace(OPENWEATHER_ID, BC_CARD_ID)], None, "출처표시"),
+            ([weather_html + weather_html, weather_metadata], "02", None),
+        ):
+            with self.subTest(code=expected_code, text=expected_text):
+                with patch.object(collector, "_read_public_response", side_effect=responses):
+                    detail = collector.fetch_detail_license(OPENWEATHER_ID, 1)
+                self.assertEqual(detail["raw_code"], expected_code)
+                self.assertEqual(detail["raw_text"], expected_text)
+                _, catalog = collector.build_koreaconnect_outputs([
+                    {"drsno": OPENWEATHER_ID, "detail_license": detail},
+                ])
+                self.assertIsNone(catalog["datasets"][0]["observed_license"]["commercial_ok"])
+
     def test_integration_with_build_public_catalog_index_extra_routes(self) -> None:
         path_index = collector.build_registry_operation_path_index(self.registry_specs)
         extra_routes, _ = collector.build_koreaconnect_outputs(
             [
                 {
                     "drsId": "KC-2001",
+                    "detail_license": _detail_evidence("KC-2001", "02", "출처표시"),
                     "drsNm": "국세청 상태조회",
                     "srcUrl": "https://www.data.go.kr/data/15081808/openapi.do",
                     "useAplyAutoAprvYn": "Y",
@@ -215,8 +344,16 @@ class TestKoreaconnectCatalog(unittest.TestCase):
         ds_by_id = {d["id"]: d for d in index_doc["datasets"]}
         routes = ds_by_id["15081808"]["routes"]
         self.assertEqual([r["provider"] for r in routes], ["data.go.kr", "portal.koreaconnect.kr"])
+        self.assertIs(routes[1]["observed_license"]["commercial_ok"], True)
         self.assertEqual(routes[1]["zone_policy"], "zone_a_byo_only")
+        self.assertEqual(routes[1]["gateway_distribution_policy"], "byo_local_only")
+        self.assertEqual(routes[1]["available_zones"], ["zone_a_byo"])
+        # Only independent data.go.kr rights qualify the dataset; the extra route cannot grant that policy.
         self.assertEqual(ds_by_id["15081808"]["distribution_policy"], "hosted_pack_ok")
+        no_rights_index = index_builder.build_public_catalog_index(
+            self.registry_specs[1:2], {}, extra_routes_by_spec_id=extra_routes,
+        )
+        self.assertEqual(no_rights_index["datasets"][0]["distribution_policy"], "manual_review")
 
     def test_cli_fail_closed_preserves_last_good_on_error_rate_breach(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:

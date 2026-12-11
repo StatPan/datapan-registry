@@ -31,17 +31,21 @@ import json
 import pathlib
 import re
 import sys
-import urllib.error
 import urllib.parse
 import urllib.request
 from collections import Counter, defaultdict
 from datetime import UTC, datetime
+from html.parser import HTMLParser
+from http.client import HTTPException
 from typing import Any
 
 EXTERNAL_CATALOG_SCHEMA_VERSION = "datapan.koreaconnect-external-catalog.v1"
 PROVIDER_ID = "portal.koreaconnect.kr"
 PORTAL_LIST_ENDPOINT = "https://portal.koreaconnect.kr/market/mk/getDigitalList"
 PORTAL_DETAIL_BASE = "https://portal.koreaconnect.kr/market/mk/getMkApiDetail"
+PORTAL_DETAIL_METADATA_ENDPOINT = "https://portal.koreaconnect.kr/market/cm/getApiCall"
+PORTAL_ID_KEYS = ("drsno", "id", "drsId", "apiId", "mktId", "opId", "seq", "sn")
+PORTAL_USER_AGENT = "PublicCatalogCollector/1.0"
 TOS_BOUNDARY_CODE = "koreaconnect_tos_2026_06_18_art_15_16_17_byo_only"
 TOS_BOUNDARY_NOTE = (
     "portal.koreaconnect.kr 2026-06-18 ToS Art. 15(1)-(2), Art. 16(2), and Art. 17 "
@@ -172,66 +176,124 @@ def extract_data_go_kr_spec_id(item: dict[str, Any]) -> str | None:
     return None
 
 
-def classify_koreaconnect_license(raw_lic_code: Any, raw_lic_text: Any = None) -> dict[str, Any]:
-    """Fail-closed classification of observed koreaconnect `lic` code / text."""
-    code = _clean_text(raw_lic_code).lower()
-    text = _clean_text(raw_lic_text)
-    combined = f"{code} {text}".lower()
+# Numeric code and displayed terms are independent observations from the detail page.
+LICENSE_TERMS = {
+    "01": ("제한없음", "unrestricted", True, True, "direct_upstream_review_eligible"),
+    "02": ("출처표시", "kogl_1", True, True, "direct_upstream_review_eligible"),
+    "03": ("출처표시+상업적이용금지", "kogl_2", False, True, "byo_local_only"),
+    "04": ("출처표시+변경금지", "kogl_3", True, False, "hosted_verbatim_only"),
+    "05": ("출처표시+상업적이용금지+변경금지", "kogl_4", False, False, "byo_local_only"),
+}
 
-    if code in {"05"} or "상업적이용금지" in text or "영리목적 이용금지" in text:
+
+def classify_koreaconnect_license(raw_lic_code: Any, raw_lic_text: Any = None) -> dict[str, Any]:
+    """Require both observations to agree; never infer permissions from one alone."""
+    code = _clean_text(raw_lic_code)
+    terms = re.sub(r"\s+", "", _clean_text(raw_lic_text))
+    expected = LICENSE_TERMS.get(code)
+    if expected is None or terms != expected[0]:
         return {
-            "license_code": "byo_noncommercial_no_deriv" if ("변경금지" in text or code == "05") else "byo_noncommercial",
-            "commercial_ok": False,
-            "derivative_ok": False if ("변경금지" in text or code == "05") else None,
-            "upstream_license_policy": "byo_local_only",
-        }
-    if code in {"02", "kogl_2"} or "제2유형" in text:
-        return {
-            "license_code": "kogl_2",
-            "commercial_ok": False,
-            "derivative_ok": True,
-            "upstream_license_policy": "byo_local_only",
-        }
-    if code in {"04", "kogl_4"} or "제4유형" in text:
-        return {
-            "license_code": "kogl_4",
-            "commercial_ok": False,
-            "derivative_ok": False,
-            "upstream_license_policy": "byo_local_only",
-        }
-    if code in {"03", "kogl_3"} or "제3유형" in text:
-        return {
-            "license_code": "kogl_3",
-            "commercial_ok": True,
-            "derivative_ok": False,
-            "upstream_license_policy": "hosted_verbatim_only",
-        }
-    if code in {"01", "kogl_1"} or "제1유형" in text:
-        return {
-            "license_code": "kogl_1",
-            "commercial_ok": True,
-            "derivative_ok": True,
-            "upstream_license_policy": "direct_upstream_review_eligible",
-        }
-    if code in {"00", "free", "unrestricted"} or "제한없음" in text or "제한 없음" in text:
-        return {
-            "license_code": "unrestricted",
-            "commercial_ok": True,
-            "derivative_ok": True,
-            "upstream_license_policy": "direct_upstream_review_eligible",
-        }
-    if "유료" in combined or "paid" in combined:
-        return {
-            "license_code": "paid_or_restricted",
+            "license_code": "manual_review",
             "commercial_ok": None,
             "derivative_ok": None,
             "upstream_license_policy": "manual_review",
         }
+    _, license_code, commercial_ok, derivative_ok, policy = expected
     return {
-        "license_code": f"unclassified:{code}" if code else "missing",
-        "commercial_ok": None,
-        "derivative_ok": None,
-        "upstream_license_policy": "manual_review",
+        "license_code": license_code,
+        "commercial_ok": commercial_ok,
+        "derivative_ok": derivative_ok,
+        "upstream_license_policy": policy,
+    }
+
+
+def _detail_url(resource_id: str) -> str:
+    query = urllib.parse.urlencode({"drsTcd": "02", "drsno": resource_id})
+    return f"{PORTAL_DETAIL_BASE}?{query}"
+
+
+class _DetailLicenseBadge(HTMLParser):
+    """Read the current resource's badge, not the page's commented license legend."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self._badges: list[str] = []
+        self._depth = 0
+        self._parts: list[str] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag != "div":
+            return
+        if self._depth:
+            self._depth += 1
+        else:
+            attributes = dict(attrs)
+            if attributes.get("title") == "라이선스" and attributes.get("data-tmpl") == "p-sp":
+                self._depth = 1
+
+    def handle_data(self, data: str) -> None:
+        if self._depth:
+            self._parts.append(data)
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag == "div" and self._depth:
+            self._depth -= 1
+            if not self._depth:
+                self._badges.append(_clean_text("".join(self._parts)))
+                self._parts.clear()
+
+    def displayed_text(self) -> str | None:
+        if len(self._badges) == 1 and not self._depth:
+            return self._badges[0] or None
+        return None
+
+
+def _read_public_response(request: urllib.request.Request, timeout_sec: float) -> str:
+    try:
+        with urllib.request.urlopen(request, timeout=timeout_sec) as response:
+            if response.geturl() != request.full_url:
+                raise OSError("KoreaConnect request redirected away from the expected source")
+            return response.read().decode("utf-8")
+    except HTTPException as exc:
+        raise OSError("Incomplete KoreaConnect HTTP response") from exc
+
+
+def fetch_detail_license(resource_id: str, timeout_sec: float) -> dict[str, Any]:
+    """Read the badge and the code from the same public detail view's metadata call."""
+    url = _detail_url(resource_id)
+    code = text = None
+    try:
+        request = urllib.request.Request(url, headers={"User-Agent": PORTAL_USER_AGENT})
+        page = _DetailLicenseBadge()
+        page.feed(_read_public_response(request, timeout_sec))
+        page.close()
+        text = page.displayed_text()
+    except (OSError, UnicodeError):
+        pass  # Missing detail evidence stays manual_review; keep any other observation.
+
+    request = urllib.request.Request(
+        PORTAL_DETAIL_METADATA_ENDPOINT,
+        data=json.dumps({"id": "030", "data": {"drsTcd": "02", "drsno": resource_id}}).encode(),
+        headers={
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+            "Referer": url,
+            "User-Agent": PORTAL_USER_AGENT,
+        },
+    )
+    try:
+        payload = json.loads(_read_public_response(request, timeout_sec))
+        resource = payload["data"]["drsBas"]
+        if payload.get("rslt") == "SUCCESS" and resource["drsno"] == resource_id:
+            code = _clean_text(resource.get("drsLicnTcd")) or None
+    except (OSError, UnicodeError, json.JSONDecodeError, KeyError, TypeError):
+        pass
+
+    return {
+        "raw_code": code,
+        "raw_text": text,
+        "detail_url": url,
+        "observed_at": _utc_now_iso() if code is not None or text is not None else None,
     }
 
 
@@ -263,7 +325,7 @@ def _extract_item_list(payload: Any) -> tuple[list[dict[str, Any]], int | None]:
             total = val
             break
 
-    for key in ("items", "list", "rows", "data", "result"):
+    for key in ("apiLst", "items", "list", "rows", "data", "result"):
         cand = payload.get(key)
         if isinstance(cand, list):
             items = [x for x in cand if isinstance(x, dict)]
@@ -272,7 +334,7 @@ def _extract_item_list(payload: Any) -> tuple[list[dict[str, Any]], int | None]:
             for nested_total in ("totalCount", "totCnt", "total"):
                 if isinstance(cand.get(nested_total), int):
                     total = int(cand[nested_total])
-            for nested_list in ("list", "items", "rows", "content"):
+            for nested_list in ("apiLst", "list", "items", "rows", "content"):
                 if isinstance(cand.get(nested_list), list):
                     items = [x for x in cand[nested_list] if isinstance(x, dict)]
                     return items, total if total is not None else len(items)
@@ -296,15 +358,18 @@ def fetch_live_koreaconnect_catalog(
         pages_attempted += 1
         boundary = "----DatapanKoreaconnectBoundary7MA4YWxkTrZu0gW"
         query_obj = {
-            "pageIndex": page_idx,
-            "pageUnit": page_size,
-            "drsSeCd": "API",
-            "searchKeyword": "",
+            "pageNo": page_idx,
+            "pageSz": page_size,
+            "drsTcd": "02",
+            "srchKywd": "",
+            "srchOprtr": "AND",
+            "popScd": [],
+            "siteScd": "U",
         }
         body_bytes = (
             f"--{boundary}\r\n"
             f'Content-Disposition: form-data; name="data"\r\n'
-            f"Content-Type: application/json\r\n\r\n"
+            "\r\n"
             f"{json.dumps(query_obj, ensure_ascii=False)}\r\n"
             f"--{boundary}--\r\n"
         ).encode("utf-8")
@@ -316,18 +381,18 @@ def fetch_live_koreaconnect_catalog(
             headers={
                 "Content-Type": f"multipart/form-data; boundary={boundary}",
                 "Accept": "application/json",
-                "User-Agent": "DatapanRegistryCatalogBot/1.0 (+https://github.com/StatPan/datapan-registry)",
+                "X-Requested-With": "XMLHttpRequest",
+                "Referer": "https://portal.koreaconnect.kr/market/mk/getMkDigitStore",
+                "User-Agent": PORTAL_USER_AGENT,
             },
         )
         try:
-            with urllib.request.urlopen(req, timeout=timeout_sec) as resp:
-                raw_text = resp.read().decode("utf-8", errors="replace")
-            payload = json.loads(raw_text)
-        except (urllib.error.URLError, TimeoutError, json.JSONDecodeError, OSError):
+            payload = json.loads(_read_public_response(req, timeout_sec))
+            page_items, page_total = _extract_item_list(payload)
+        except (OSError, ValueError):
             pages_failed += 1
             continue
 
-        page_items, page_total = _extract_item_list(payload)
         if page_total is not None and total_reported is None:
             total_reported = page_total
         if not page_items:
@@ -335,7 +400,7 @@ def fetch_live_koreaconnect_catalog(
 
         added = 0
         for row in page_items:
-            row_id = _pick_first(row, ("id", "drsId", "apiId", "mktId", "seq", "sn")) or json.dumps(
+            row_id = _pick_first(row, PORTAL_ID_KEYS) or json.dumps(
                 row, sort_keys=True, ensure_ascii=False
             )
             if row_id not in seen_keys:
@@ -346,6 +411,12 @@ def fetch_live_koreaconnect_catalog(
             break
         if len(all_items) >= 10000:
             break
+
+    for row in all_items:
+        # Never trust a list license field, even if a future response includes one.
+        row.pop("detail_license", None)
+        if resource_id := _pick_first(row, PORTAL_ID_KEYS):
+            row["detail_license"] = fetch_detail_license(resource_id, timeout_sec)
 
     fetch_meta = {
         "mode": "live_public_getDigitalList",
@@ -367,7 +438,11 @@ def build_koreaconnect_outputs(
     fetch_meta: dict[str, Any] | None = None,
 ) -> tuple[dict[str, list[dict[str, Any]]], dict[str, Any]]:
     """Split observed koreaconnect OpenAPI items into deterministic data.go.kr extra_routes
-    and a source-qualified external/non-data.go.kr catalog."""
+    and a source-qualified external/non-data.go.kr catalog.
+
+    Offline replay may carry detail_license (raw_code, raw_text, detail_url,
+    observed_at) collected from the detail view. List-level terms are ignored.
+    """
     ts = generated_at or _utc_now_iso()
     path_index = registry_path_index or {}
 
@@ -384,25 +459,35 @@ def build_koreaconnect_outputs(
             continue
         stats["total_items_processed"] += 1
 
-        kc_id = _pick_first(item, ("id", "drsId", "apiId", "mktId", "opId", "seq")) or f"row-{idx + 1}"
+        kc_id = _pick_first(item, PORTAL_ID_KEYS) or f"row-{idx + 1}"
         title = _pick_first(item, ("title", "drsNm", "apiNm", "svcNm", "name")) or kc_id
         description = _clean_text(
-            _pick_first(item, ("description", "drsDc", "apiDc", "desc", "summary")),
+            _pick_first(item, ("description", "drsExpln", "drsDc", "apiDc", "desc", "summary")),
             max_len=280,
         )
-        source_channel = _pick_first(item, ("provdInsttNm", "source_channel", "providerNm", "pltfomNm", "orgNm")) or "미표기"
-        organization = _pick_first(item, ("organization", "insttNm", "orgNm", "provdInsttNm")) or None
-        category = _pick_first(item, ("category", "ctgryNm", "clNm", "realmNm")) or None
+        source_channel = _pick_first(item, ("drsPvsnInstNm", "provdInsttNm", "source_channel", "providerNm", "pltfomNm", "orgNm")) or "미표기"
+        organization = _pick_first(item, ("organization", "drsPvsnInstNm", "insttNm", "orgNm", "provdInsttNm")) or None
+        category = _pick_first(item, ("category", "drcsNm", "ctgryNm", "clNm", "realmNm")) or None
         endpoint_raw = _pick_first(item, ENDPOINT_CANDIDATE_KEYS)
-        portal_detail_url = (
-            _pick_first(item, ("koreaconnect_detail_url", "kcDetailUrl"))
-            or f"{PORTAL_DETAIL_BASE}?drsId={urllib.parse.quote(kc_id, safe='')}"
-        )
+        portal_detail_url = _detail_url(kc_id)
         dev_approval = _normalize_dev_approval(item)
-        lic_info = classify_koreaconnect_license(
-            item.get("lic") or item.get("licCd") or item.get("license_code"),
-            item.get("licNm") or item.get("license_raw") or item.get("useScope"),
-        )
+        detail = item.get("detail_license")
+        if not isinstance(detail, dict) or detail.get("detail_url") != portal_detail_url:
+            detail = {}
+        raw_code = _clean_text(detail.get("raw_code")) or None
+        raw_text = _clean_text(detail.get("raw_text")) or None
+        observed_license = {
+            "raw_code": raw_code,
+            "raw_text": raw_text,
+            "detail_url": portal_detail_url,
+            "observed_at": _clean_text(detail.get("observed_at")) or None,
+            **classify_koreaconnect_license(raw_code, raw_text),
+        }
+        gateway_policy = {
+            "zone_policy": "zone_a_byo_only",
+            "gateway_distribution_policy": "byo_local_only",
+            "available_zones": ["zone_a_byo"],
+        }
 
         # Deterministic Rule 1: explicit data.go.kr/data/{spec_id}/openapi.do URL
         matched_spec_id = extract_data_go_kr_spec_id(item)
@@ -433,7 +518,8 @@ def build_koreaconnect_outputs(
                     "header_name": "api_user_key_id",
                     "portal_url": portal_detail_url,
                     "dev_approval": dev_approval,
-                    "zone_policy": "zone_a_byo_only",
+                    **gateway_policy,
+                    "observed_license": observed_license,
                     "match_rule": match_rule,
                     "koreaconnect_id": kc_id,
                     "tos_boundary": TOS_BOUNDARY_CODE,
@@ -470,14 +556,9 @@ def build_koreaconnect_outputs(
                 "gateway_endpoint": endpoint_raw or None,
                 "portal_url": portal_detail_url,
                 "dev_approval": dev_approval,
-                "gateway_distribution_policy": "byo_local_only",
-                "available_zones": ["zone_a_byo"],
+                **gateway_policy,
                 "tos_boundary": TOS_BOUNDARY_CODE,
-                "observed_license": {
-                    "raw_code": _clean_text(item.get("lic") or item.get("licCd") or "") or None,
-                    "raw_text": _clean_text(item.get("licNm") or item.get("license_raw") or "") or None,
-                    **lic_info,
-                },
+                "observed_license": observed_license,
                 "routes": [
                     {
                         "provider": PROVIDER_ID,
@@ -486,7 +567,7 @@ def build_koreaconnect_outputs(
                         "header_name": "api_user_key_id",
                         "portal_url": portal_detail_url,
                         "dev_approval": dev_approval,
-                        "zone_policy": "zone_a_byo_only",
+                        **gateway_policy,
                         "tos_boundary": TOS_BOUNDARY_CODE,
                     }
                 ],
@@ -543,7 +624,7 @@ def main(argv: list[str] | None = None) -> int:
     source_group.add_argument(
         "--input",
         type=pathlib.Path,
-        help="Offline JSON dump of koreaconnect catalog items for deterministic replay/CI.",
+        help="Offline JSON list dump; optional per-item detail_license for deterministic replay.",
     )
     source_group.add_argument(
         "--live",
