@@ -16,7 +16,8 @@ SPEC = importlib.util.spec_from_file_location("refresh_release_ledger_evidence_g
 assert SPEC and SPEC.loader
 refresh = importlib.util.module_from_spec(SPEC)
 sys.modules[SPEC.name] = refresh
-SPEC.loader.exec_module(refresh)
+with mock.patch.object(sys, "path", [str(MODULE_PATH.parent), *sys.path]):
+    SPEC.loader.exec_module(refresh)
 
 
 COMPLETENESS_MODULES = (
@@ -90,7 +91,7 @@ class VerifyReleaseGateStructureTests(unittest.TestCase):
         refresh_line = next(line for line in command.splitlines() if "scripts/refresh-release-ledger-evidence.py --check" in line)
         self.assertNotIn("#", refresh_line)
         verify = self.workflow["jobs"]["verify"]
-        self.assertNotIn("if", verify)
+        self.assertEqual(verify["if"], "${{ !cancelled() }}")
         for step in verify["steps"]:
             self.assertFalse(step.get("continue-on-error", False))
         refresh_step = next(step for step in verify["steps"] if "scripts/refresh-release-ledger-evidence.py --check" in step.get("run", ""))
@@ -103,6 +104,18 @@ class VerifyReleaseGateStructureTests(unittest.TestCase):
             ]
             self.assertEqual(len(scope_steps), 1)
             self.assertNotIn("if", scope_steps[0])
+
+    def test_fast_gate_blocks_both_proof_jobs_and_preserves_required_result(self) -> None:
+        jobs = self.workflow["jobs"]
+        self.assertEqual(next(iter(jobs)), "verify-fast")
+        self.assertNotIn("if", jobs["verify-fast"])
+        self.assertTrue(any(step.get("run") == "make verify-fast" for step in jobs["verify-fast"]["steps"]))
+        self.assertEqual(self.workflow["permissions"], {"contents": "read"})
+        for job in ("diagnostic-candidate", "verify"):
+            self.assertEqual(jobs[job]["needs"], "verify-fast")
+        barrier = jobs["verify"]["steps"][0]
+        self.assertEqual(barrier["if"], "needs.verify-fast.result != 'success'")
+        self.assertIn("exit 1", barrier["run"])
 
     def test_completeness_contract_and_selector_difference_are_exact(self) -> None:
         command = refresh.COMPLETENESS_REGRESSION_COMMAND.argv
