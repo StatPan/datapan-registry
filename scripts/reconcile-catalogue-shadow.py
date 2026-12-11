@@ -101,10 +101,35 @@ def list_view(row):
     return [list_field(row, field) for field in LIST_FIELDS]
 
 
-def list_diff(base, observed):
+def operation_urls(row):
+    return sorted((str(op.get("http_method") or op.get("method") or "GET").upper(),
+                   normalized(op.get("endpoint") or raw(op).get("operation_url") or ""))
+                  for op in row.get("operations", []))
+
+
+def parameters(op, field):
+    return sorted(encode({key: normalized(value) for key, value in param.items()})
+                  if isinstance(param, dict) else encode(normalized(param)) for param in op.get(field, []))
+
+
+def operation_view(row):
+    return sorted((str(op.get("http_method") or op.get("method") or "GET").upper(),
+                   normalized(op.get("endpoint") or raw(op).get("operation_url") or ""),
+                   parameters(op, "request_params"), parameters(op, "response_params"))
+                  for op in row.get("operations", []))
+
+
+def rights_view(row, field):
+    value = list_field(row, field)
+    return "free" if field == "is_charged" and value in ("N", "무료") else value
+
+
+def list_diff(base, observed, *, operation_deltas=True):
     return ({key: "added" for key in observed.keys() - base.keys()}
             | {key: "changed" for key in observed.keys() & base.keys()
-               if list_view(base[key]) != list_view(observed[key])}
+               if (list_view(base[key]) != list_view(observed[key]) or
+                   (operation_deltas and list_field(observed[key], "api_type") == "REST"
+                    and operation_view(base[key]) != operation_view(observed[key]))) }
             | {key: "possibly_removed" for key in base.keys() - observed.keys()})
 
 
@@ -174,7 +199,9 @@ def route(url):
 def apply_detail(previous, observed, detail):
     if any(raw(observed).get(k) == "Y" for k in ("is_deleted", "is_list_deleted")):
         raise Unverified("upstream_tombstone_requires_review")
-    if previous and any(list_field(previous, k) != list_field(observed, k)
+    if previous and any((rights_view(previous, k) != rights_view(observed, k)
+                         and not (k == "ownership_grounds" and list_field(previous, k) in (None, "")
+                                  and bool(list_field(observed, k))))
                         or previous.get(k) != observed.get(k) for k in RIGHTS_FIELDS):
         raise Unverified("license_or_rights_change")
     if previous and list_field(previous, "api_type") != list_field(observed, "api_type"):
@@ -213,7 +240,10 @@ def apply_detail(previous, observed, detail):
             return [op.get("endpoint") for op in item.get("operations", [])]
 
         expected = set(detail["urls"])
-        for item in [observed, *([previous] if previous else [])]:
+        # The collector omits LINK operations. Only a dataset-bound match
+        # against an existing canonical contract can fill that evidence gap.
+        contracts = [previous] if previous and not observed.get("operations") else [observed, *([previous] if previous else [])]
+        for item in contracts:
             urls = link_urls(item)
             if set(urls) != expected or len(urls) != len(expected):
                 raise Unverified("link_operation_identity_unmatched")
@@ -244,8 +274,14 @@ def apply_detail(previous, observed, detail):
             operations[matches[0]] = op
         return operations
 
-    old = indexed(previous.get("operations", [])) if previous else {}
-    new = indexed(observed.get("operations", []))
+    try:
+        old = indexed(previous.get("operations", [])) if previous else {}
+        new = indexed(observed.get("operations", []))
+    except Unverified as exc:
+        if (str(exc) == "operation_identity_unmatched_or_ambiguous" and previous
+                and operation_urls(previous) == operation_urls(observed)):
+            raise Unverified("incomplete_detail_verification") from None
+        raise
     if old.keys() - new.keys() or set(new) != {(item["method"], item["verified_url"]) for item in detail["operations"]}:
         raise Unverified("verified_operation_missing_list_spec")
     operations = {}
@@ -254,7 +290,7 @@ def apply_detail(previous, observed, detail):
         prior = old.get(key)
         if key[0] != "GET":  # The current registry schema cannot represent REST POST.
             raise Unverified("operation_method_not_representable")
-        if prior and any(prior.get(field, []) != upstream.get(field, [])
+        if prior and any(parameters(prior, field) != parameters(upstream, field)
                          for field in ("request_params", "response_params")):
             # The gateway probe proves a route, not parameter compatibility.
             raise Unverified("operation_parameter_contract_requires_review")
@@ -274,7 +310,9 @@ def impact(before, after):
     if before is None:
         return ["discovery", "operation_contract", "access_metadata"]
     kinds = []
-    if any(before.get(k) != after.get(k) for k in (*PUBLIC_FIELDS, "source_keywords", "source_category")) or list_view(before) != list_view(after):
+    if list_field(before, "ownership_grounds") != list_field(after, "ownership_grounds"):
+        kinds.append("provenance")
+    if any(before.get(k) != after.get(k) for k in (*PUBLIC_FIELDS, "source_keywords", "source_category")) or any(list_field(before, key) != list_field(after, key) for key in LIST_FIELDS if key != "ownership_grounds"):
         kinds.append("discovery")
     if before.get("operations") != after.get("operations"):
         kinds.append("operation_contract")
@@ -293,7 +331,8 @@ def reconcile(root, base, observed, evidence, proof, base_digest, maximum, fetch
     # Retry pre-fix LINK rows; the deployed portal labels its JSON text/html.
     if fresh:
         state["review"] = {key: reason for key, reason in state["review"].items()
-                           if reason != "link_invalid_response_headers"}
+                           if reason not in {"link_invalid_response_headers", "link_operation_identity_unmatched",
+                                             "license_or_rights_change", "operation_identity_unmatched_or_ambiguous"}}
 
     def save():
         write(root / "checkpoint.json", state)
@@ -311,7 +350,7 @@ def reconcile(root, base, observed, evidence, proof, base_digest, maximum, fetch
     count_matched = bool(observed) and evidence["snapshot"]["records"] == len(observed)
     usable_list = count_matched and collection.get("complete") is not False
     # This collector artifact has no independent upstream end-of-list proof.
-    changes = list_diff(base, observed)
+    changes = list_diff(base, observed, operation_deltas=fresh)
     # A rotating small sample covers some detail-only changes without trusting list timestamps.
     stable = sorted(key for key in (observed.keys() & base.keys()) - changes.keys()
                     if raw(observed[key]).get("api_type") == "REST")
@@ -431,15 +470,29 @@ def reconcile(root, base, observed, evidence, proof, base_digest, maximum, fetch
     return report
 
 
-def hold_class(reason):
+def hold_class(reason, list_action):
+    if list_action == "possibly_removed":
+        return "Omitted dataset"
     if reason.startswith("catalog_identity_"):
-        return "Identifier"
+        return "Listed identifier anomaly"
+    if reason in {"incomplete_detail_verification", "detail_operations_not_fully_verified"}:
+        return "Incomplete verification"
+    if reason == "operation_parameter_contract_requires_review":
+        return "Parameter contract"
+    if reason == "link_operation_identity_unmatched":
+        return "Unmatched LINK contract"
+    if reason == "link_host_not_registered":
+        return "Unregistered LINK host"
+    if reason == "link_identity_or_url_invalid":
+        return "Invalid LINK identity / URL"
+    if reason in {"unsupported_displayed_request_address", "no_detail_operations", "unsupported_probe_target"}:
+        return "Detail parser / address"
     if "tombstone" in reason or reason in {"upstream_missing", "listed_dataset_detail_missing"}:
         return "Deletion signal"
     if reason == "license_or_rights_change":
         return "License / rights"
     if reason.startswith("operation_") or reason.startswith("verified_operation_") or reason.startswith("link_operation_"):
-        return "Operation contract"
+        return "Operation identity / route"
     return "Unproven detail"
 
 
@@ -448,7 +501,7 @@ def promotion_report(root, report, baseline, previous_report=None):
     changed = set()
     for identity, item in report["per_id"].items():
         if item["disposition"] == "needs_review":
-            holds.setdefault((hold_class(item["reason"]), item["reason"]), []).append(identity)
+            holds.setdefault((hold_class(item["reason"], item["list_diff"]), item["reason"]), []).append(identity)
         elif item["disposition"] == "verified_update":
             changed.add(identity)
     candidate = rows_by_id(json.loads((root / "candidate.registry.json").read_bytes()))
@@ -465,7 +518,7 @@ def promotion_report(root, report, baseline, previous_report=None):
     still_pending = {key for key, item in report["per_id"].items() if item["disposition"] == "retry_pending"}
     report.update(promotion_rows=len(diff), promotion_diff_bytes=(root / "promotion-diff.json").stat().st_size,
                   previous_pending=len(prior), drained_previous_pending=len((prior & report["per_id"].keys()) - still_pending),
-                  holds_by_class=dict(Counter(hold_class(item["reason"]) for item in report["per_id"].values()
+                  holds_by_class=dict(Counter(hold_class(item["reason"], item["list_diff"]) for item in report["per_id"].values()
                                               if item["disposition"] == "needs_review")))
     table = ["| Class | Reason | Count | Example dataset IDs | Action |",
              "|---|---|---:|---|---|"]

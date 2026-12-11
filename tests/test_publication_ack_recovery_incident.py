@@ -270,9 +270,11 @@ class IncidentGitHub:
         created_at: str,
         payload_revision: str | None = None,
         pointer_revision: str | None = None,
+        git_root: pathlib.Path = ROOT,
+        workflow_head: str | None = None,
     ) -> dict:
         """Add a synthetic but fully receipt-authenticated publisher run."""
-        workflow_head = self.publisher["head_sha"]
+        workflow_head = workflow_head or self.publisher["head_sha"]
         created = dt.datetime.fromisoformat(created_at.replace("Z", "+00:00"))
         job_start = created + dt.timedelta(seconds=4)
         job_end = job_start + dt.timedelta(minutes=1)
@@ -290,11 +292,11 @@ class IncidentGitHub:
         receipt = json.loads(receipt_raw)
         source_manifest = subprocess.run(
             ("git", "show", f"{source_sha}:manifest.json"),
-            cwd=ROOT, check=True, capture_output=True,
+            cwd=git_root, check=True, capture_output=True,
         ).stdout
         source_tree = subprocess.run(
             ("git", "rev-parse", f"{source_sha}^{{tree}}"),
-            cwd=ROOT, check=True, text=True, capture_output=True,
+            cwd=git_root, check=True, text=True, capture_output=True,
         ).stdout.strip()
         binding = copy.deepcopy(receipt["source_binding"])
         binding.update({
@@ -354,6 +356,67 @@ class PublicationAckRecoveryIncidentTests(unittest.TestCase):
         self.writes: list[dict] = []
         self.schema = read_json(ROOT / "schemas/datapan.canonical-update-promotion-journal.v1.schema.json")
         self.state_sha = self.github.state_sha
+
+    def test_catalogue_fast_forward_to_authenticated_ack_and_scheduled_recovery(self):
+        sys.path.insert(0, str(ROOT / "scripts"))
+        self.addCleanup(sys.path.remove, str(ROOT / "scripts"))
+        from catalogue_verified_promotion import ACK_PREFIX, land
+        from contextlib import chdir
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            remote = root / "remote.git"
+            checkout = root / "controller"
+            checkout.mkdir()
+
+            def git(*args, cwd=checkout):
+                return subprocess.check_output(("git", *args), cwd=cwd, text=True).strip()
+
+            git("init", "--bare", str(remote), cwd=root)
+            git("init", "--initial-branch=main")
+            git("config", "user.name", "Test")
+            git("config", "user.email", "test@example.invalid")
+            git("remote", "add", "origin", str(remote))
+            git("commit", "--allow-empty", "-m", "base")
+            base = git("rev-parse", "HEAD")
+            git("push", "origin", "HEAD:refs/heads/main")
+            for number, mode in ((1, "workflow_run"), (2, "schedule")):
+                manifest = json.dumps({"release": number}).encode()
+                (checkout / "manifest.json").write_bytes(manifest)
+                manifest_sha = hashlib.sha256(manifest).hexdigest()
+                git("add", "manifest.json")
+                git("commit", "-m", "Verified catalogue", "-m",
+                    f"Catalogue-observation: {'a' * 64}\nCatalogue-manifest: {manifest_sha}")
+                sha = git("rev-parse", "HEAD")
+                with chdir(checkout):
+                    self.assertTrue(land(base, sha))
+                base = sha
+                run = self.github.add_publisher(run_id=41100000000 + number, artifact_id=11200000000 + number,
+                    source_sha=sha, created_at="2026-10-04T10:00:00Z", git_root=checkout, workflow_head=sha)
+                run["display_title"] = f"Catalogue publication {sha}"
+                self.github.publisher_runs = [run]
+                self.github.remote_main_sha = sha
+                ref = ACK_PREFIX + sha
+                if mode == "schedule":
+                    # Interrupt the first delivery after authentication but before the durable write.
+                    with mock.patch.object(RECOVERY.PublicationAckRecovery, "acknowledge_verified_catalogue",
+                                           side_effect=RECOVERY.RecoveryError("interrupted")), \
+                         mock.patch("catalogue_verified_promotion.alert"):
+                        with self.assertRaisesRegex(RECOVERY.RecoveryError, "interrupted"):
+                            self.execute(event={"workflow_run": run}, recovery_root=checkout)
+                    self.assertFalse(git("ls-remote", "origin", ref))
+                result = self.execute(mode=mode, event={"workflow_run": run}, recovery_root=checkout)
+                self.assertEqual(result["outcome"], "catalogue_read_back_confirmed")
+                git("fetch", "origin", ref)
+                ack = json.loads(git("show", "FETCH_HEAD:publication-ack.json"))
+                self.assertEqual(ack["publication"]["source_sha"], sha)
+                self.assertEqual(ack["publication"]["manifest_sha256"], manifest_sha)
+                self.assertEqual(git("rev-parse", "FETCH_HEAD^"), sha)
+                self.assertEqual(ack["publisher_run_id"], run["id"])
+                persisted = git("ls-remote", "origin", ref)
+                self.execute(mode="schedule", recovery_root=checkout)
+                self.assertEqual(git("ls-remote", "origin", ref), persisted)
+            self.assertFalse(self.github.pr_reads)
 
     def test_frozen_receipt_source_history_is_explicitly_available(self) -> None:
         _, binding_raw = RECOVERY.extract_receipt_archive((FIXTURE / "publication-receipts.zip").read_bytes())

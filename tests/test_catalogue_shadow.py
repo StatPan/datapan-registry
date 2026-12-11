@@ -338,6 +338,50 @@ class ShadowTests(unittest.TestCase):
         with self.assertRaisesRegex(detail.Unverified, "host"):
             fetch("42", {"other.example"})
 
+    def test_link_empty_list_requires_matching_existing_contract(self):
+        canonical = row("42")
+        shadow.raw(canonical)["api_type"] = "LINK"
+        observed = deepcopy(canonical)
+        observed["operations"] = []
+        shadow.raw(observed)["list_title"] = "changed"
+        evidence = {"kind": "link", "urls": [URL]}
+        self.assertEqual(shadow.apply_detail(canonical, observed, evidence)["operations"], canonical["operations"])
+        for prior, urls in ((None, [URL]), (canonical, [URL + "Changed"])):
+            with self.assertRaisesRegex(detail.Unverified, "link_operation_identity_unmatched"):
+                shadow.apply_detail(prior, observed, {"kind": "link", "urls": urls})
+
+    def test_provenance_fill_and_free_equivalence_do_not_authorize_rights_changes(self):
+        canonical = row("42")
+        shadow.raw(canonical).update(ownership_grounds="", is_charged="N", share_scope_nm="public/private")
+        observed = deepcopy(canonical)
+        shadow.raw(observed).update(ownership_grounds="statutory citation", is_charged="무료")
+        evidence = {"kind": "rest", "operations": [{"url": URL, "verified_url": URL, "method": "GET"}]}
+        candidate = shadow.apply_detail(canonical, observed, evidence)
+        self.assertIn("provenance", shadow.impact(canonical, candidate))
+        self.assertEqual(shadow.raw(candidate)["ownership_grounds"], "statutory citation")
+        self.assertNotIn("license", candidate)
+        shadow.raw(observed)["share_scope_nm"] = "public-only"
+        with self.assertRaisesRegex(detail.Unverified, "rights_change"):
+            shadow.apply_detail(canonical, observed, evidence)
+        shadow.raw(observed)["share_scope_nm"] = "public/private"
+        shadow.raw(canonical)["ownership_grounds"] = "another citation"
+        with self.assertRaisesRegex(detail.Unverified, "rights_change"):
+            shadow.apply_detail(canonical, observed, evidence)
+
+    def test_operation_only_parameter_changes_are_selected_but_held(self):
+        canonical = row("42")
+        canonical["operations"][0]["request_params"] = [{"name": "period", "required": False}]
+        observed = deepcopy(canonical)
+        observed["operations"][0]["request_params"][0]["required"] = True
+        self.assertEqual(shadow.list_view(canonical), shadow.list_view(observed))
+        self.assertEqual(shadow.list_diff({"42": canonical}, {"42": observed}), {"42": "changed"})
+        evidence = {"kind": "rest", "operations": [{"url": URL, "verified_url": URL, "method": "GET"}]}
+        with self.assertRaisesRegex(detail.Unverified, "parameter_contract"):
+            shadow.apply_detail(canonical, observed, evidence)
+        evidence["operations"][0]["url"] = evidence["operations"][0]["verified_url"] = URL + "Other"
+        with self.assertRaisesRegex(detail.Unverified, "incomplete_detail_verification"):
+            shadow.apply_detail(canonical, observed, evidence)
+
     def test_deadline_refuses_request_before_accounting_or_send(self):
         calls = []
         budget = detail.Budget(None, lambda: calls.append("debit"),

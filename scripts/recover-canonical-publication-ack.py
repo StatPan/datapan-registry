@@ -1378,35 +1378,40 @@ class PublicationAckRecovery:
 
     def acknowledge_verified_catalogue(self, verified: Mapping[str, Any], expected_source: str) -> None:
         """Acknowledge a fast-forwarded deterministic promotion outside the legacy C journal."""
-        from catalogue_verified_promotion import ACK_PREFIX, BRANCH_PREFIX, commit_trailers
+        from catalogue_verified_promotion import ACK_PREFIX
 
         publication = verified["publication"]
         source = publication["source_sha"]
         if source != expected_source:
             raise RecoveryError("catalogue_ack_source_mismatch")
-        trailers = commit_trailers(source)
-        if trailers.get("Catalogue-manifest") != publication["manifest_sha256"] or "Catalogue-observation" not in trailers:
+
+        def git_write(*args, data=None):
+            return subprocess.check_output(["git", *args], input=data, cwd=self.root, timeout=60)
+
+        git_write("fetch", "--no-tags", "origin", "+refs/heads/main:refs/remotes/origin/main")
+        # The source must be a landed release, not merely a reachable input pin.
+        if source.encode() not in git_write("rev-list", "--first-parent", "origin/main").splitlines():
+            raise RecoveryError("catalogue_ack_source_not_landed")
+        manifest = git_write("show", f"{source}:manifest.json")
+        manifest_sha = hashlib.sha256(manifest).hexdigest()
+        message = git_write("show", "-s", "--format=%B", source).decode()
+        if (publication["manifest_sha256"] != manifest_sha
+                or f"Catalogue-manifest: {manifest_sha}" not in message.splitlines()
+                or not re.search(r"^Catalogue-observation: [0-9a-f]{64}$", message, re.M)):
             raise RecoveryError("catalogue_ack_commit_binding_mismatch")
-        association = self._commit_pull_request(verified)
-        if association["head_sha"] != source or association["head_ref"] != BRANCH_PREFIX + source:
-            raise RecoveryError("catalogue_ack_fast_forward_pr_mismatch")
         ref = ACK_PREFIX + source
-        existing = subprocess.check_output(["git", "ls-remote", "--refs", "origin", ref], cwd=self.root, text=True)
-        if existing.strip():
+        if git_write("ls-remote", "--refs", "origin", ref).strip():
             return
         receipt = json.dumps({"schema_version": "datapan.catalogue-publication-ack.v1",
                               "status": "read-back-confirmed", "publication": publication,
                               "receipt_sha256": verified["receipt_sha256"], "publisher_run_id": verified["run_id"],
-                              "publisher_attempt": verified["attempt"], "pull_request": association["number"]},
+                              "publisher_attempt": verified["attempt"]},
                              sort_keys=True).encode() + b"\n"
-        def git_write(*args, data=None):
-            return subprocess.check_output(["git", *args], input=data, cwd=self.root, timeout=60).decode().strip()
-
-        blob = git_write("hash-object", "-w", "--stdin", data=receipt)
-        tree = git_write("mktree", data=f"100644 blob {blob}\tpublication-ack.json\n".encode())
+        blob = git_write("hash-object", "-w", "--stdin", data=receipt).decode().strip()
+        tree = git_write("mktree", data=f"100644 blob {blob}\tpublication-ack.json\n".encode()).decode().strip()
         commit = git_write("-c", "user.name=github-actions[bot]", "-c",
                            "user.email=41898282+github-actions[bot]@users.noreply.github.com", "commit-tree",
-                           tree, "-p", source, "-m", "Acknowledge anonymous catalogue publication read-back")
+                           tree, "-p", source, "-m", "Acknowledge anonymous catalogue publication read-back").decode().strip()
         git_write("push", "origin", f"{commit}:{ref}")
 
     def handle_verified_catalogue_publisher(self, initial: Mapping[str, Any], attempt: int | None) -> bool:
