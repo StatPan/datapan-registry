@@ -289,13 +289,6 @@ def prepare_release(base, stamp, identity, output, cli=None):
                               verification=Path("reports/latest-verification.json"),
                               previous_registry=Path(".datapan/catalogue-release-baseline.json"), stable_generated_at=stamp)
     command("python", "scripts/operation_document_evidence.py", "--reconcile", "--preserve-prior-queue", timeout=360)
-    document_report = Path("reports/operation-document-evidence/reconciliation.v2.json")
-    document = json.loads(document_report.read_bytes())
-    summary = json.loads(Path("reports/data-go-kr/operation-manifest.json").read_bytes())["summary"]
-    document["scope"].update(registered_protocols=summary["protocols"],
-                             link_operations_excluded=summary["exclusions"]["link_operations"],
-                             operationless_catalog_entries_excluded=summary["exclusions"]["operationless_catalog_entries"])
-    document_report.write_text(json.dumps(document, ensure_ascii=False, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     command("python", "scripts/generate-operation-assertion-policies.py")
     stage_generated()
     attribution = "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"

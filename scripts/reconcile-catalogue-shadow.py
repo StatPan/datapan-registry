@@ -21,7 +21,6 @@ import zipfile
 
 from catalogue_shadow_detail import Budget, OutOfBudget, Throttled, Transient, Unverified, fetch_detail, probe_url_allowed
 from catalogue_shadow_input import latest_observation
-from catalogue_request_ledger import RequestLedger
 
 POLICY = "catalogue-reconcile-v4"
 RIGHTS_FIELDS = ("ownership_grounds", "share_scope_nm", "license", "lic", "third_party_rights",
@@ -285,7 +284,7 @@ def impact(before, after):
 
 
 def reconcile(root, base, observed, evidence, proof, base_digest, maximum, fetch=fetch_detail, *,
-              fresh=False, link_hosts=frozenset(), ledger=None, deadline=None):
+              fresh=False, link_hosts=frozenset(), deadline=None, progress=None):
     started = time.monotonic()
     root.mkdir(parents=True, exist_ok=True)
     (root / "details").mkdir(exist_ok=True)
@@ -300,8 +299,6 @@ def reconcile(root, base, observed, evidence, proof, base_digest, maximum, fetch
         write(root / "checkpoint.json", state)
 
     def debit():
-        if ledger is not None:
-            ledger.debit()
         state["requests"] += 1
         save()
 
@@ -324,6 +321,8 @@ def reconcile(root, base, observed, evidence, proof, base_digest, maximum, fetch
                                                 digest(f"{day}:{key}".encode())))
         changes.update(dict.fromkeys(ranked[:3], "periodic"))
     candidate, results, impacts = dict(base), {}, Counter()
+    if progress is not None:
+        progress.update(counts=dict(Counter(changes.values())), per_id=results, started_requests=budget)
     for identity in sorted(changes, key=lambda key: (state["attempts"].get(key, 0), changes[key] != "periodic",
                                                       digest(key.encode()))):
         action = changes[identity]
@@ -481,17 +480,19 @@ def main():
     parser.add_argument("--repository", required=True)
     parser.add_argument("--default-branch", required=True)
     parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--budget", type=int, default=180, choices=range(0, 361), metavar="0..360")
+    parser.add_argument("--budget", type=int, choices=range(0, 361), metavar="0..360", help="Optional local dry slice; unattended runs are time-bounded only")
     parser.add_argument("--dry-promotion", action="store_true")
-    parser.add_argument("--ledger-ref")
     parser.add_argument("--previous-report", type=Path)
     args = parser.parse_args()
     # Outputs must never be placed in the canonical data directory.
-    if args.dry_promotion and not args.ledger_ref:
-        parser.error("--dry-promotion requires --ledger-ref")
     if args.output.resolve().is_relative_to(CANONICAL.parent.resolve()):
         parser.error("output cannot be inside the data directory")
     args.output.mkdir(parents=True, exist_ok=True)
+    started = time.monotonic()
+    report = {"status": "failed", "counts": {}, "dispositions": {}, "pending": 0,
+              "errors": 0, "requests_used": 0, "http_429": 0}
+    progress = {}
+    stage = "materialize_inputs"
     try:
         manifest = json.loads(Path("manifest.json").read_bytes())
         (asset,) = [item for item in manifest["artifacts"] if item["path"] == CANONICAL.as_posix()]
@@ -501,35 +502,51 @@ def main():
             raise ValueError("canonical_digest_mismatch")
         baseline = rows_by_id(json.loads(base))
         del base
+        stage = "admit_observation"
         observed, evidence, proof = latest_observation(args.repository, args.default_branch)
         if args.dry_promotion:
             deadline = time.monotonic() + 3600
             hosts = importlib.import_module("generate-batch-link-detail-registry-patches").registered_hosts(
                 json.loads(Path("data/provider-index.json").read_bytes()))
-            ledger = RequestLedger(args.ledger_ref, os.environ["GITHUB_RUN_ID"], os.environ["GITHUB_RUN_ATTEMPT"], deadline)
             if os.environ.get("COLLECTOR_RUN_ID") and str(proof["producer_run_id"]) != os.environ["COLLECTOR_RUN_ID"]:
                 raise ValueError("collector_event_does_not_match_observation")
-            report = reconcile(args.output, baseline, rows_by_id(repair_unicode(observed)), evidence, proof, base_digest, None,
-                               partial(fetch_detail, link_hosts=hosts), fresh=True, link_hosts=hosts,
-                               ledger=ledger, deadline=deadline)
-            report["requests_reserved"] = ledger.sequence * ledger.BLOCK
+            stage = "verify_details"
+            report = reconcile(args.output, baseline, rows_by_id(repair_unicode(observed)), evidence, proof, base_digest,
+                               args.budget, partial(fetch_detail, link_hosts=hosts), fresh=True, link_hosts=hosts,
+                               deadline=deadline, progress=progress)
+            stage = "assemble_promotion_diff"
             previous = json.loads(args.previous_report.read_bytes()) if args.previous_report else None
             promotion_report(args.output, report, baseline, previous)
         else:
-            report = reconcile(args.output, baseline, rows_by_id(observed), evidence, proof, base_digest, args.budget)
+            report = reconcile(args.output, baseline, rows_by_id(observed), evidence, proof, base_digest, 180 if args.budget is None else args.budget, progress=progress)
     except (ValueError, OSError, KeyError, subprocess.SubprocessError, zipfile.BadZipFile) as exc:
         # Exception texts may contain upstream response data or untrusted paths.
-        report = {"status": "pending", "reason": "input_or_state_unavailable", "error_type": type(exc).__name__}
+        reason = str(exc)
+        if not re.fullmatch(r"[a-z][a-z0-9_]{2,100}", reason):
+            reason = type(exc).__name__
+        report.update(progress)
+        report.update(status="failed", reason=f"{stage}:{reason}", error_type=type(exc).__name__,
+                      wall_seconds=round(time.monotonic() - started, 2))
+        if "started_requests" in progress:
+            report["requests_used"] = progress["started_requests"].used
+            report["http_429"] = progress["started_requests"].throttles
+        report.pop("started_requests", None)
+        results = report.get("per_id", {})
+        if stage == "verify_details" and "counts" in progress:
+            report["dispositions"] = dict(Counter(item["disposition"] for item in results.values()))
+            report["pending"] = sum(report["counts"].values()) - len(results) + report["dispositions"].get("retry_pending", 0)
+            report["errors"] = sum(item.get("error", False) for item in results.values())
+        print(f"Catalogue reconciliation failed [{report['reason']}]", flush=True)
         write(args.output / "evidence.json", report)
     counts = report.get("counts", {})
-    zero = 0 if "counts" in report else "unknown"
+    zero = 0
     line = (f"catalogue-shadow status={report['status']} added={counts.get('added', zero)} "
             f"changed={counts.get('changed', zero)} possibly_removed={counts.get('possibly_removed', zero)} "
-            f"pending={report.get('pending', 'unknown')} "
+            f"pending={report.get('pending', 0)} "
             f"needs_review={report.get('dispositions', {}).get('needs_review', zero)} "
             f"unsupported_coverage={report.get('dispositions', {}).get('unsupported_coverage', zero)} "
             f"checked_retained={report.get('dispositions', {}).get('checked_retained', zero)} "
-            f"oldest_pending_age_s={report.get('oldest_retry_pending_age_seconds', '-')} errors={report.get('errors', 'unknown')} "
+            f"oldest_pending_age_s={report.get('oldest_retry_pending_age_seconds', '-')} errors={report.get('errors', 0)} "
             f"requests={report.get('requests_used', 0)}")
     print(line)
     if summary := os.environ.get("GITHUB_STEP_SUMMARY"):

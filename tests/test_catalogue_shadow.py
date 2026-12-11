@@ -352,6 +352,20 @@ class ShadowTests(unittest.TestCase):
         self.assertEqual(shadow.repair_unicode(damaged), {"title": "한국�"})
         self.assertIn("한국�".encode(), shadow.encode(shadow.repair_unicode(damaged)))
 
+    def test_failed_input_emits_numeric_counts_and_named_stage(self):
+        from contextlib import redirect_stdout
+        from io import StringIO
+
+        args = ["reconcile", "--repository", "StatPan/datapan-registry", "--default-branch", "main",
+                "--output", str(self.root), "--dry-promotion"]
+        output = StringIO()
+        with patch.object(sys, "argv", args), patch.object(shadow, "CANONICAL", Path("data/missing.json")), redirect_stdout(output):
+            self.assertEqual(shadow.main(), 1)
+        report = self.read("evidence.json")
+        self.assertEqual((report["status"], report["requests_used"], report["http_429"]), ("failed", 0, 0))
+        self.assertIn("materialize_inputs:ValueError", output.getvalue())
+        self.assertNotIn("unknown", output.getvalue())
+
     def test_duplicate_identity_fails_closed(self):
         with self.assertRaisesRegex(ValueError, "duplicate"):
             shadow.rows_by_id([row("1"), row("1")])

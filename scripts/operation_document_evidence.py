@@ -189,8 +189,10 @@ def build_queue(manifest: dict[str, Any]) -> list[dict[str, Any]]:
         raise EvidenceError("manifest_snapshot_not_canonical")
     records = manifest.get("operations")
     summary = manifest.get("summary", {})
-    if not isinstance(records, list) or len(records) != 12662 or summary.get("api_operations") != 12662:
+    if (not isinstance(records, list) or not records or len(records) != summary.get("api_operations")
+            or not isinstance(summary.get("protocols"), dict)):
         raise EvidenceError("manifest_denominator_mismatch")
+    protocols = {"REST": 0, "SOAP": 0}
     queue: list[dict[str, Any]] = []
     seen: set[str] = set()
     for operation in records:
@@ -198,6 +200,7 @@ def build_queue(manifest: dict[str, Any]) -> list[dict[str, Any]]:
         if identity["operation_id"] in seen:
             raise EvidenceError("manifest_operation_id_collision")
         seen.add(identity["operation_id"])
+        protocols[identity["protocol"]] += 1
         source_profile_id = "safetydata_v1" if identity["source_system"] == "safetydata.go.kr" else "data_go_kr_v1"
         queue.append({
             "schema_version": "datapan.operation-document-work-item.v2",
@@ -206,6 +209,8 @@ def build_queue(manifest: dict[str, Any]) -> list[dict[str, Any]]:
             "source_profile_id": source_profile_id,
             "next_action": "implement_safetydata_document_profile" if source_profile_id == "safetydata_v1" else "acquire_official_catalogue_detail_and_guide",
         })
+    if protocols != summary["protocols"]:
+        raise EvidenceError("manifest_denominator_mismatch")
     queue.sort(key=lambda item: item["operation_identity"]["operation_id"])
     return queue
 
@@ -3535,6 +3540,10 @@ def _main() -> int:
             reconciliation_roots = [*args.prior_capture_root, *capture_roots]
             prior_items = _strict_read_jsonl(args.queue) if args.preserve_prior_queue and args.queue.exists() else None
             value, work_items = reconcile(queue, args.evidence_dir, reconciliation_roots or None, prior_work_items=prior_items)
+            summary = manifest["summary"]
+            value["scope"].update(registered_protocols=summary["protocols"],
+                                  link_operations_excluded=summary["exclusions"]["link_operations"],
+                                  operationless_catalog_entries_excluded=summary["exclusions"]["operationless_catalog_entries"])
             args.queue.parent.mkdir(parents=True, exist_ok=True)
             args.queue.write_bytes(b"".join(_json_line(item) for item in work_items))
         if args.reconcile:

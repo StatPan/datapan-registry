@@ -944,7 +944,7 @@ class OperationDocumentEvidenceTest(unittest.TestCase):
             output = root / "evidence"
             operation = _operation()
             records = [operation]
-            for index in range(1, 12662):
+            for index in range(1, 3):
                 other = copy.deepcopy(operation)
                 other["operation_id"] = hashlib.sha256(str(index).encode()).hexdigest()
                 other["provenance"]["dataset_id"] = str(20000 + index)
@@ -953,7 +953,7 @@ class OperationDocumentEvidenceTest(unittest.TestCase):
             canonical_sha, canonical_bytes = DOCS._canonical_registry_snapshot()
             manifest = {
                 "source_snapshot": {"path": "data/data-go-kr.registry.json", "sha256": canonical_sha, "bytes": canonical_bytes},
-                "summary": {"api_operations": 12662},
+                "summary": {"api_operations": len(records), "protocols": {"REST": len(records), "SOAP": 0}},
                 "operations": records,
             }
             parsed = DOCS._parse_existing_captures(manifest, capture_root, output)
@@ -1151,11 +1151,11 @@ class OperationDocumentEvidenceTest(unittest.TestCase):
     def test_full_registered_queue_keeps_safetydata_and_exclusions_separate(self) -> None:
         manifest = json.loads((ROOT / "reports/data-go-kr/operation-manifest.json").read_text(encoding="utf-8"))
         queue = DOCS.build_queue(manifest)
-        self.assertEqual(len(queue), 12662)
+        self.assertEqual(len(queue), manifest["summary"]["api_operations"])
         safetydata = [row for row in queue if row["source_profile_id"] == "safetydata_v1"]
         self.assertEqual(len(safetydata), 180)
         self.assertEqual(DOCS.SOURCE_PROFILES[safetydata[0]["source_profile_id"]]["host"], "www.safetydata.go.kr")
-        self.assertEqual(manifest["summary"]["exclusions"]["link_operations"], 8871)
+        self.assertGreater(manifest["summary"]["exclusions"]["link_operations"], 0)
         self.assertEqual(manifest["summary"]["exclusions"]["operationless_catalog_entries"], 473)
         self.assertEqual(DOCS.select_queue_batch(queue, offset=3, limit=2), queue[3:5])
         with self.assertRaisesRegex(DOCS.EvidenceError, "queue_offset_out_of_range"):

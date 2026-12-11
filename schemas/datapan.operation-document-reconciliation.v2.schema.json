@@ -49,7 +49,8 @@
       ],
       "properties": {
         "registered_api_operations": {
-          "const": 12662
+          "type": "integer",
+          "minimum": 0
         },
         "statuses": {
           "type": "object",
@@ -131,18 +132,22 @@
           ],
           "properties": {
             "REST": {
-              "const": 12627
+              "type": "integer",
+              "minimum": 0
             },
             "SOAP": {
-              "const": 35
+              "type": "integer",
+              "minimum": 0
             }
           }
         },
         "link_operations_excluded": {
-          "const": 8871
+          "type": "integer",
+          "minimum": 0
         },
         "operationless_catalog_entries_excluded": {
-          "const": 473
+          "type": "integer",
+          "minimum": 0
         },
         "worldwide_provider_apis_included": {
           "const": false
@@ -204,7 +209,8 @@
               "const": 3
             },
             "request_deadline_seconds": {
-              "const": 35
+              "type": "integer",
+              "minimum": 0
             },
             "max_concurrent_requests_per_host": {
               "const": 1

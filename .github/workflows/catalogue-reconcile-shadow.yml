@@ -20,7 +20,7 @@ on:
         required: false
 
 permissions:
-  contents: write # only used for the request-reservation automation ref
+  contents: read
   actions: read
 
 concurrency:
@@ -42,17 +42,12 @@ jobs:
         with:
           lfs: false
           fetch-depth: 0
-          persist-credentials: true
+          persist-credentials: false
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
       - name: Materialize exact canonical input
         run: python scripts/materialize-canonical-registry.py
-      - name: Test repository write authorization without moving main
-        if: github.event_name == 'workflow_dispatch'
-        run: |
-          git fetch origin +refs/heads/main:refs/remotes/origin/main
-          git push --dry-run origin refs/remotes/origin/main:refs/heads/main
       - name: Test candidate boundaries before upstream requests
         run: PYTHONDONTWRITEBYTECODE=1 python -m unittest tests/test_catalogue_shadow.py
       - name: Set shadow output directory
@@ -107,11 +102,7 @@ jobs:
           if [[ -f "$RUNNER_TEMP/shadow-compare/evidence.json" ]]; then
             args+=(--previous-report "$RUNNER_TEMP/shadow-compare/evidence.json")
           fi
-          ledger=refs/heads/automation/catalogue-requests-dry
-          if [[ "$GITHUB_REF_NAME" == "$DEFAULT_BRANCH" ]]; then
-            ledger=refs/heads/automation/catalogue-requests
-          fi
-          python scripts/reconcile-catalogue-shadow.py --dry-promotion --ledger-ref "$ledger" \
+          python scripts/reconcile-catalogue-shadow.py --dry-promotion \
             --repository "$GITHUB_REPOSITORY" --default-branch "$DEFAULT_BRANCH" --output "$OUTPUT" "${args[@]}"
       - name: Set up uv for exact candidate regeneration
         if: github.event_name == 'workflow_dispatch'
