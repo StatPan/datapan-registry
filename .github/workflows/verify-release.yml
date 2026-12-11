@@ -22,7 +22,42 @@ permissions:
   contents: read
 
 jobs:
+  verify-fast:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check dispatched candidate head
+        if: github.event_name == 'workflow_dispatch' && inputs.expected_head_sha != ''
+        env:
+          EXPECTED_HEAD_SHA: ${{ inputs.expected_head_sha }}
+          ACTUAL_HEAD_SHA: ${{ github.sha }}
+        run: test "${EXPECTED_HEAD_SHA}" = "${ACTUAL_HEAD_SHA}"
+
+      - name: Checkout registry
+        uses: actions/checkout@v7
+        with:
+          lfs: false
+          persist-credentials: false
+
+      - name: Fetch trusted evidence history and pinned publisher fixture
+        run: |
+          git fetch --no-tags --unshallow origin +refs/heads/main:refs/remotes/origin/main
+          git fetch --no-tags --depth=1 origin 1a3088f64c0ff00fbf31e0e28cb37e3fc3d7dc07
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          version: '0.11.8'
+          enable-cache: false
+
+      - name: Materialize manifest-bound canonical registry
+        run: uv run --no-project --python 3.12 python scripts/materialize-canonical-registry.py
+
+      - name: Run mandatory generated-artifact gate, lint and bounded units
+        run: make verify-fast
+
   diagnostic-candidate:
+    needs: verify-fast
     name: Diagnostic candidate (pre-distribution)
     runs-on: ubuntu-latest
     steps:
@@ -61,8 +96,18 @@ jobs:
           python -m unittest tests/test_diagnostic_publication.py
 
   verify:
+    needs: verify-fast
+    # Keep the required check red on gate failure, rather than reporting a
+    # skipped check as successful. No checkout or proof runs in that case.
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
+      - name: Require a successful fast gate before proofs
+        if: needs.verify-fast.result != 'success'
+        run: |
+          echo 'verify-fast did not succeed; see its log before running proofs.' >&2
+          exit 1
+
       - name: Check dispatched candidate head
         if: github.event_name == 'workflow_dispatch' && inputs.expected_head_sha != ''
         env:

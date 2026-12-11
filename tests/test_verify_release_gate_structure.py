@@ -3,8 +3,11 @@ from __future__ import annotations
 import importlib.util
 import os
 import pathlib
+import re
+import shlex
 import sys
 import unittest
+from copy import deepcopy
 from unittest import mock
 
 import yaml
@@ -16,7 +19,9 @@ SPEC = importlib.util.spec_from_file_location("refresh_release_ledger_evidence_g
 assert SPEC and SPEC.loader
 refresh = importlib.util.module_from_spec(SPEC)
 sys.modules[SPEC.name] = refresh
-SPEC.loader.exec_module(refresh)
+with mock.patch.object(sys, "path", [str(MODULE_PATH.parent), *sys.path]):
+    SPEC.loader.exec_module(refresh)
+    from release_generator_inventory import FAST_WRITE_BATCHES
 
 
 COMPLETENESS_MODULES = (
@@ -26,6 +31,38 @@ COMPLETENESS_MODULES = (
     "tests/test_completeness_proof_rollup_cli.py",
     "tests/test_completeness_future_observation_chain.py",
 )
+
+
+# These commands check archives built under ignored runner-local paths; they
+# do not compare committed artifacts and still run in the full workflow.
+RUNNER_LOCAL_ARCHIVE_CHECKS = {
+    "package-registry-shards.py": ".datapan/ci/full-data-go-kr-shards.tar.gz",
+    "package-registry-release.py": ".datapan/release-assets/datapan-registry-snapshot.zip",
+}
+
+
+def _workflow_checks(workflow: dict) -> list[tuple[str, str | None]]:
+    checks = []
+    for job in workflow["jobs"].values():
+        for step in job["steps"]:
+            run = step.get("run", "").replace("\\\n", "")
+            for line in run.splitlines():
+                match = re.match(r"^\s*python(?:3(?:\.\d+)?)?\s+(?:\.\.?/)?scripts/([^\s]+)(.*)$", line)
+                if not match:
+                    continue
+                name, arguments = match.groups()
+                argv = shlex.shlex(arguments, posix=True, punctuation_chars="|;&")
+                argv.whitespace_split = True
+                for arg in argv:
+                    if arg and all(char in "|;&" for char in arg):
+                        break
+                    if arg == "--check":
+                        checks.append((name, next(argv, None)))
+                        break
+                    if arg.startswith("--check="):
+                        checks.append((name, arg.partition("=")[2]))
+                        break
+    return checks
 
 
 def _run_steps(workflow: dict) -> list[str]:
@@ -90,7 +127,7 @@ class VerifyReleaseGateStructureTests(unittest.TestCase):
         refresh_line = next(line for line in command.splitlines() if "scripts/refresh-release-ledger-evidence.py --check" in line)
         self.assertNotIn("#", refresh_line)
         verify = self.workflow["jobs"]["verify"]
-        self.assertNotIn("if", verify)
+        self.assertEqual(verify["if"], "${{ !cancelled() }}")
         for step in verify["steps"]:
             self.assertFalse(step.get("continue-on-error", False))
         refresh_step = next(step for step in verify["steps"] if "scripts/refresh-release-ledger-evidence.py --check" in step.get("run", ""))
@@ -103,6 +140,80 @@ class VerifyReleaseGateStructureTests(unittest.TestCase):
             ]
             self.assertEqual(len(scope_steps), 1)
             self.assertNotIn("if", scope_steps[0])
+
+    def test_fast_gate_blocks_both_proof_jobs_and_preserves_required_result(self) -> None:
+        jobs = self.workflow["jobs"]
+        self.assertEqual(next(iter(jobs)), "verify-fast")
+        self.assertNotIn("if", jobs["verify-fast"])
+        self.assertTrue(any(step.get("run") == "make verify-fast" for step in jobs["verify-fast"]["steps"]))
+        self.assertEqual(self.workflow["permissions"], {"contents": "read"})
+        for job in ("diagnostic-candidate", "verify"):
+            self.assertEqual(jobs[job]["needs"], "verify-fast")
+        barrier = jobs["verify"]["steps"][0]
+        self.assertEqual(barrier["if"], "needs.verify-fast.result != 'success'")
+        self.assertIn("exit 1", barrier["run"])
+
+    def test_committed_output_checks_have_fast_generators(self) -> None:
+        self.assert_committed_output_checks_have_fast_generators(self.workflow)
+
+    def test_unmapped_multiline_check_fails_coverage(self) -> None:
+        workflow = deepcopy(self.workflow)
+        workflow["jobs"]["verify"]["steps"].append({"run": r"""
+          python3 scripts/generate-unmapped-example.py \
+            --output reports/example.json \
+            --check | tee .datapan/ci/example.log
+        """})
+        with self.assertRaisesRegex(AssertionError, r"generate-unmapped-example\.py"):
+            self.assert_committed_output_checks_have_fast_generators(workflow)
+
+    def assert_committed_output_checks_have_fast_generators(self, workflow: dict) -> None:
+        # These --check commands prove semantics or validate a plan in memory;
+        # they do not compare a generated committed file. Package checks use
+        # only runner-local paths. Keep all those existing proof steps intact.
+        proof_only = {
+            "validate-release-goal-pr-boundary.py",
+            "validate-completeness-proof.py",
+            "run-credential-runtime-collection.py",
+            "run-credential-runtime-operator-workflow.py",
+            "check-credential-runtime-github-secrets.py",
+            "promote-credential-runtime-session-review.py",
+            "refresh-release-ledger-evidence.py",  # expanded below
+        }
+        workflow_checks = _workflow_checks(workflow)
+        found_archives = {name for name, _ in workflow_checks if name in RUNNER_LOCAL_ARCHIVE_CHECKS}
+        self.assertEqual(found_archives, set(RUNNER_LOCAL_ARCHIVE_CHECKS))
+        for name, target in workflow_checks:
+            if name in RUNNER_LOCAL_ARCHIVE_CHECKS:
+                self.assertEqual(target, RUNNER_LOCAL_ARCHIVE_CHECKS[name], f"{name} must check a runner-local archive")
+        checks = {name for name, _ in workflow_checks if name not in RUNNER_LOCAL_ARCHIVE_CHECKS}
+        checks.update(
+            pathlib.PurePosixPath(command.argv[1]).name
+            for command in refresh.CHECK_COMMANDS
+            if command.argv[1].startswith("scripts/") and "--check" in command.argv
+        )
+        equivalent_writes = {
+            "generate-operation-observation-plan.py": "regen-pinned-observation-plan.py",
+        }
+        writes = {pathlib.PurePosixPath(command.argv[1]).name for batch in FAST_WRITE_BATCHES for command in batch}
+        self.assertEqual(proof_only - checks, set(), "remove obsolete check exclusions")
+        self.assertEqual(
+            {name for name in checks - proof_only if equivalent_writes.get(name, name) not in writes},
+            set(),
+            "add the missing committed-output generator to the fast inventory or classify the proof-only check",
+        )
+        # Several full checks regenerate byte-comparable outputs without a
+        # literal --check flag (or from a unit test).
+        for write in (
+            "generate-external-adapter-backlog.py",
+            "generate-external-coverage-summary.py",
+            "generate-source-report-inventory.py",
+            "generate-source-runtime-evidence-rollup.py",
+            "generate-operation-materialization-plan.py",
+            "generate-institution-runtime-plan.py",
+            "generate-operation-observation-plan-fixtures.py",
+            "generate-readme-runtime-snapshot.py",
+        ):
+            self.assertIn(write, writes)
 
     def test_completeness_contract_and_selector_difference_are_exact(self) -> None:
         command = refresh.COMPLETENESS_REGRESSION_COMMAND.argv

@@ -12,7 +12,8 @@ SPEC = importlib.util.spec_from_file_location("refresh_release_ledger_evidence",
 assert SPEC and SPEC.loader
 refresh = importlib.util.module_from_spec(SPEC)
 sys.modules[SPEC.name] = refresh
-SPEC.loader.exec_module(refresh)
+with mock.patch.object(sys, "path", [str(MODULE_PATH.parent), *sys.path]):
+    SPEC.loader.exec_module(refresh)
 
 
 class RefreshSelectorTests(unittest.TestCase):

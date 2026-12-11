@@ -202,6 +202,10 @@ def main() -> int:
     parser.add_argument("--route-disposition", default=DEFAULT_ROUTE_DISPOSITION, type=pathlib.Path)
     parser.add_argument("--provider-index", default=DEFAULT_PROVIDER_INDEX, type=pathlib.Path)
     parser.add_argument("--output", default=DEFAULT_OUTPUT, type=pathlib.Path)
+    parser.add_argument(
+        "--preserve-generated-at", action="store_true",
+        help="keep the committed observation timestamp when rebuilding derived statistics",
+    )
     args = parser.parse_args()
 
     report = build_report(
@@ -211,6 +215,10 @@ def main() -> int:
         args.route_disposition,
         args.provider_index,
     )
+    if args.preserve_generated_at and args.output.is_file():
+        # The observation date is retained evidence, not the time of a local
+        # refresh. The route-disposition input may carry a placeholder date.
+        report["generated_at"] = load_json(args.output)["generated_at"]
     write_json(args.output, report)
     summary = report["summary"]
     print(

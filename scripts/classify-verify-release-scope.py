@@ -2,7 +2,8 @@
 """Fail-closed scope classifier for .github/workflows/verify-release.yml.
 
 Determines whether a workflow run may execute the bounded PR fast lane (~1-2m)
-or must run full release verification (~40m+):
+or must run full release verification (~40m+). Both lanes are downstream of
+the mandatory, unclassified `make verify-fast` drift gate:
 
 - Non-PR events (push to main, tags, schedule, workflow_dispatch) ALWAYS run full.
 - Empty changed-file sets or force_full (e.g. PR label `ci:full`) ALWAYS run full.
