@@ -1,0 +1,1627 @@
+{
+  "evaluated_at": "2026-12-11T09:34:27Z",
+  "execution_mode": "live",
+  "faults": [
+    {
+      "fault_key": "05506191ad05b53d5faaaf58672bec300d8d3580264d943264098f8eb4acdb27",
+      "owner_ticket": 659,
+      "reason": "candidate_ready_with_pending_scope",
+      "recommended_action": "Inspect the fenced checkpoint and lease, then rerun only the recorded generation with the same digest-bound inputs.",
+      "severity": "warning",
+      "source_id": "data_go_kr",
+      "stage": "candidate"
+    },
+    {
+      "fault_key": "44fd92ce6823cfd75b94edb919971a4242445234a5aef0670b07ec7525150a9f",
+      "owner_ticket": 659,
+      "reason": "successful_collector_not_observed",
+      "recommended_action": "Inspect the fenced checkpoint and lease, then rerun only the recorded generation with the same digest-bound inputs.",
+      "severity": "error",
+      "source_id": "data_go_kr",
+      "stage": "processor"
+    },
+    {
+      "fault_key": "ad66a1271977199e0ec2bc90858865d90fe7e78f4db2c763bcea4ea5ba052f77",
+      "owner_ticket": 659,
+      "reason": "source_observation_stale",
+      "recommended_action": "Review the collector schedule and the independent health receipt; do not synthesize an observation.",
+      "severity": "error",
+      "source_id": "data_go_kr",
+      "stage": "observation"
+    },
+    {
+      "fault_key": "ddbeeaa05d47070701c0a865c4a4a142448ec25ff4b9c82cccdb2a41b1eefda2",
+      "owner_ticket": 659,
+      "reason": "promotion_record_for_different_generation",
+      "recommended_action": "Review the linked candidate PR and existing publication gates; keep last-good canonical evidence available.",
+      "severity": "warning",
+      "source_id": "data_go_kr",
+      "stage": "promotion"
+    },
+    {
+      "fault_key": "edd82fe39f1448ee0b1dc42b6200a3e1406be569861e03a90b750414ea57b909",
+      "owner_ticket": 659,
+      "reason": "promotion_ack_missing",
+      "recommended_action": "Inspect the existing owned promotion reconciliation workflow `.github/workflows/canonical-update-promotion.yml` for the recorded candidate, then confirm its durable PR acknowledgement; preserve last-good canonical evidence and do not repeat provider requests. Review the linked candidate PR and existing publication gates; keep last-good canonical evidence available.",
+      "severity": "warning",
+      "source_id": "data_go_kr",
+      "stage": "promotion"
+    }
+  ],
+  "health_workflow": {
+    "revision": "07b748c85d553e2fb7c3262b9991045c4651c36a",
+    "run_attempt": 1,
+    "run_id": "48755283625"
+  },
+  "policy_sha256": "084ebb5730bc6e3d2c34e88683a490c0c976dd595e98e0a1aae6e163f1887b30",
+  "receipt_sha256": "2c704725decab18a3d8b6571c76198599128f9990c92d3571167b81169d94cb9",
+  "repository": "StatPan/datapan-registry",
+  "schema_version": "datapan.upstream-catalogue-health.v1",
+  "source_policy_sha256": "61dfb817f743085918c9f613fcd4a2dcf0d2f3de9df31b005cae1cd0250d5cfc",
+  "sources": [
+    {
+      "canonical": {
+        "already_canonical_candidate": null,
+        "current_candidate_evaluation": {
+          "evaluated_main": {
+            "manifest_sha256": "a982c53784c12c648c2273ab50a115efbb316f16234b3efd11ddfc9629012669",
+            "registry_bytes": 139164039,
+            "registry_path": "data/data-go-kr.registry.json",
+            "registry_sha256": "a32cb67c28d81bea075af5d98fe4b5c90bdbc7d3b93f794b081a2c305c1e3672",
+            "revision": "07b748c85d553e2fb7c3262b9991045c4651c36a"
+          },
+          "evaluation_mode": "live",
+          "evaluator_source_sha": "07b748c85d553e2fb7c3262b9991045c4651c36a",
+          "producer": {
+            "artifact_id": "16505290863",
+            "bundle_manifest_sha256": "0f39ee10a8d49d3d6a060c18b8860da320f60045214c33ea64976fed39547982",
+            "checkpoint_sha256": "21ad68e27b06b21a2e6e831a23865c1aef5e4634f3be645b7fc0fb6bcfff83f0",
+            "generation_id": "95cad39abaa7251a431c2ad0c4318375d8ad1a12e15aa592ea9f14c548789ef2",
+            "head_sha": "07b748c85d553e2fb7c3262b9991045c4651c36a",
+            "run_attempt": 1,
+            "run_id": "48754802969"
+          },
+          "reason_code": "candidate_baseline_stale_for_current_main",
+          "revalidation_required": true,
+          "stage": "canonical_payload",
+          "status": "rejected"
+        },
+        "last_good": {
+          "artifact_identity": {
+            "bytes": 139155499,
+            "path": "data/data-go-kr.registry.json",
+            "sha256": "0520d0db0d9ee07b7cbccce0c08439d0b02be901bf10e8491187d96e59d7a0d0"
+          },
+          "generation_id": "66a2ae130fce7463dfbdd47caa48d3b7013e47a365a9a2745fe22b5378cd77d4",
+          "manifest_sha256": "71a5ad4716ef5847210e2aeb8513ec136619e9521e757af106fdb3d048c33e50",
+          "observed_at": "2026-10-04T12:35:04.198997+00:00",
+          "publication_pointer_revision": "d53085285e1eaa5ab894a45514e4220eb8725be9",
+          "publication_revision": "5028b46f19b1730b0b9b56fa968825f7a7dcb90c",
+          "publication_run_attempt": 2,
+          "publication_run_completion_basis": "max_completed_at_all_jobs_exact_run_attempt",
+          "publication_run_id": 37199709258,
+          "publication_run_jobs_completed_at": "2026-10-04T12:35:16Z",
+          "publisher_run_verified": true,
+          "source_id": "data_go_kr",
+          "source_sha": "6a5138c792f4b7402da0c5ab439646bd752a307f",
+          "status": "read-back-confirmed",
+          "verified": true
+        },
+        "main": {
+          "manifest_sha256": "a982c53784c12c648c2273ab50a115efbb316f16234b3efd11ddfc9629012669",
+          "registry_bytes": 139164039,
+          "registry_path": "data/data-go-kr.registry.json",
+          "registry_sha256": "a32cb67c28d81bea075af5d98fe4b5c90bdbc7d3b93f794b081a2c305c1e3672",
+          "revision": "07b748c85d553e2fb7c3262b9991045c4651c36a"
+        },
+        "promotion_execution": {
+          "execution_failure": null,
+          "latest_execution_run": {
+            "conclusion": "pending",
+            "created_at": "2026-12-11T09:34:00Z",
+            "event": "workflow_run",
+            "head_branch": "main",
+            "head_repository": "StatPan/datapan-registry",
+            "head_sha": "07b748c85d553e2fb7c3262b9991045c4651c36a",
+            "path": ".github/workflows/canonical-update-promotion.yml",
+            "repository": "StatPan/datapan-registry",
+            "run_attempt": 1,
+            "run_id": "48755283606",
+            "run_started_at": "2026-12-11T09:34:00Z",
+            "status": "in_progress",
+            "updated_at": "2026-12-11T09:34:03Z",
+            "workflow_id": 373708872
+          },
+          "latest_successful_execution_run": {
+            "conclusion": "success",
+            "created_at": "2026-12-11T04:45:37Z",
+            "event": "schedule",
+            "head_branch": "main",
+            "head_repository": "StatPan/datapan-registry",
+            "head_sha": "8d3a30b2487f45074b7058006c7b28a7319f24c9",
+            "path": ".github/workflows/canonical-update-promotion.yml",
+            "repository": "StatPan/datapan-registry",
+            "run_attempt": 1,
+            "run_id": "48715631410",
+            "run_started_at": "2026-12-11T04:45:37Z",
+            "status": "completed",
+            "updated_at": "2026-12-11T04:46:45Z",
+            "workflow_id": 373708872
+          }
+        },
+        "promotion_stage": null,
+        "promotion_status": "unavailable",
+        "promotion_terminal_evidence": {
+          "attempts_considered": 1,
+          "reason_code": null,
+          "records": [
+            {
+              "mode": "reconcile-prs",
+              "result": {
+                "artifact": {
+                  "artifact_id": "16487487520",
+                  "bytes": 837,
+                  "expires_at": "2027-01-10T04:46:36Z",
+                  "name": "canonical-update-promotion-terminal-48715631410-1-reconcile-prs",
+                  "sha256": "848798f45bdbe9d740757a7233fcc4301f73b795777dbe2864828f4c9c143514"
+                },
+                "completed_at": "2026-12-11T04:46:36Z",
+                "current_applicability": {
+                  "matching_generations": [],
+                  "reason_code": "no_recovery_outcome",
+                  "status": "not_applicable"
+                },
+                "execution_status": "completed",
+                "failure_code": null,
+                "invocation": {
+                  "event": "schedule",
+                  "head_sha": "8d3a30b2487f45074b7058006c7b28a7319f24c9",
+                  "mode": "reconcile-prs",
+                  "repository": "StatPan/datapan-registry",
+                  "run_attempt": 1,
+                  "run_id": "48715631410",
+                  "workflow_path": ".github/workflows/canonical-update-promotion.yml"
+                },
+                "mode_step_conclusion": "success",
+                "outcome": {
+                  "candidate_available": false,
+                  "evaluated_main": null,
+                  "generation_count": 0,
+                  "generation_results_truncated": false,
+                  "generations": [],
+                  "kind": "reconcile-prs",
+                  "preparation_returned": false,
+                  "selected_generation_id": null,
+                  "status": "mode_completed_without_recovery_outcome"
+                },
+                "reason_code": null,
+                "run_conclusion": "success",
+                "run_status": "completed",
+                "started_at": "2026-12-11T04:46:29Z",
+                "status": "verified"
+              },
+              "run_attempt": 1,
+              "run_id": "48715631410"
+            },
+            {
+              "mode": "recover-ready",
+              "result": {
+                "artifact": {
+                  "artifact_id": "16488620997",
+                  "bytes": 1281,
+                  "expires_at": "2027-01-10T04:46:39Z",
+                  "name": "canonical-update-promotion-terminal-48715631410-1-recover-ready",
+                  "sha256": "6fc819052afc798381b147c0956dafa80274a2c6696573a3cdb10a63cc920fd5"
+                },
+                "completed_at": "2026-12-11T04:46:39Z",
+                "current_applicability": {
+                  "matching_generations": [],
+                  "reason_code": "current_subject_not_supplied",
+                  "status": "not_checked"
+                },
+                "execution_status": "completed",
+                "failure_code": null,
+                "invocation": {
+                  "event": "schedule",
+                  "head_sha": "8d3a30b2487f45074b7058006c7b28a7319f24c9",
+                  "mode": "recover-ready",
+                  "repository": "StatPan/datapan-registry",
+                  "run_attempt": 1,
+                  "run_id": "48715631410",
+                  "workflow_path": ".github/workflows/canonical-update-promotion.yml"
+                },
+                "mode_step_conclusion": "success",
+                "outcome": {
+                  "candidate_available": false,
+                  "evaluated_main": null,
+                  "generation_count": 5,
+                  "generation_results_truncated": false,
+                  "generations": [
+                    {
+                      "checkpoint_derivation_sha256": null,
+                      "checkpoint_observation": null,
+                      "checkpoint_observation_count": null,
+                      "checkpoint_sha256": null,
+                      "composition": null,
+                      "detail_retry_count": null,
+                      "detail_unattempted_count": null,
+                      "generation_baseline_sha256": null,
+                      "generation_id": "66a2ae130fce7463dfbdd47caa48d3b7013e47a365a9a2745fe22b5378cd77d4",
+                      "pending_count": null,
+                      "producer": {
+                        "artifact_expires_at": null,
+                        "artifact_id": null,
+                        "artifact_name": null,
+                        "bundle_manifest_sha256": null,
+                        "head_sha": null,
+                        "run_attempt": null,
+                        "run_id": null
+                      },
+                      "reason_code": "ready_artifact_expired",
+                      "source_id": "data_go_kr",
+                      "source_scope": "aggregate_supported_catalog",
+                      "status": "blocked"
+                    },
+                    {
+                      "checkpoint_derivation_sha256": null,
+                      "checkpoint_observation": null,
+                      "checkpoint_observation_count": null,
+                      "checkpoint_sha256": null,
+                      "composition": null,
+                      "detail_retry_count": null,
+                      "detail_unattempted_count": null,
+                      "generation_baseline_sha256": null,
+                      "generation_id": "8c56b9ad08719bcf99ed9a99d488c26e4bfdf517023a9ca01a548b5d2167e8f9",
+                      "pending_count": null,
+                      "producer": {
+                        "artifact_expires_at": null,
+                        "artifact_id": null,
+                        "artifact_name": null,
+                        "bundle_manifest_sha256": null,
+                        "head_sha": null,
+                        "run_attempt": null,
+                        "run_id": null
+                      },
+                      "reason_code": "ready_artifact_expired",
+                      "source_id": "data_go_kr",
+                      "source_scope": "aggregate_supported_catalog",
+                      "status": "blocked"
+                    },
+                    {
+                      "checkpoint_derivation_sha256": null,
+                      "checkpoint_observation": null,
+                      "checkpoint_observation_count": null,
+                      "checkpoint_sha256": null,
+                      "composition": null,
+                      "detail_retry_count": null,
+                      "detail_unattempted_count": null,
+                      "generation_baseline_sha256": null,
+                      "generation_id": "694cf97f842ef4beab214a8dbfb66bec061f2f153e2f8bb26ca2578e6f2ec5c7",
+                      "pending_count": null,
+                      "producer": {
+                        "artifact_expires_at": null,
+                        "artifact_id": null,
+                        "artifact_name": null,
+                        "bundle_manifest_sha256": null,
+                        "head_sha": null,
+                        "run_attempt": null,
+                        "run_id": null
+                      },
+                      "reason_code": "ready_artifact_expired",
+                      "source_id": "data_go_kr",
+                      "source_scope": "aggregate_supported_catalog",
+                      "status": "blocked"
+                    },
+                    {
+                      "checkpoint_derivation_sha256": null,
+                      "checkpoint_observation": null,
+                      "checkpoint_observation_count": null,
+                      "checkpoint_sha256": null,
+                      "composition": null,
+                      "detail_retry_count": null,
+                      "detail_unattempted_count": null,
+                      "generation_baseline_sha256": null,
+                      "generation_id": "9938e29ef963f799af3a15adf472e7a1fca119d5b075c578dfadbef2e11c7ead",
+                      "pending_count": null,
+                      "producer": {
+                        "artifact_expires_at": null,
+                        "artifact_id": null,
+                        "artifact_name": null,
+                        "bundle_manifest_sha256": null,
+                        "head_sha": null,
+                        "run_attempt": null,
+                        "run_id": null
+                      },
+                      "reason_code": "ready_artifact_expired",
+                      "source_id": "data_go_kr",
+                      "source_scope": "aggregate_supported_catalog",
+                      "status": "blocked"
+                    },
+                    {
+                      "checkpoint_derivation_sha256": null,
+                      "checkpoint_observation": null,
+                      "checkpoint_observation_count": null,
+                      "checkpoint_sha256": null,
+                      "composition": null,
+                      "detail_retry_count": null,
+                      "detail_unattempted_count": null,
+                      "generation_baseline_sha256": null,
+                      "generation_id": "7a4e4777d8ba86141e5d0a8f3f06184da94178aa0bcdfc170ec15e583ef0d0f5",
+                      "pending_count": null,
+                      "producer": {
+                        "artifact_expires_at": null,
+                        "artifact_id": null,
+                        "artifact_name": null,
+                        "bundle_manifest_sha256": null,
+                        "head_sha": null,
+                        "run_attempt": null,
+                        "run_id": null
+                      },
+                      "reason_code": "ready_artifact_expired",
+                      "source_id": "data_go_kr",
+                      "source_scope": "aggregate_supported_catalog",
+                      "status": "blocked"
+                    }
+                  ],
+                  "kind": "recover-ready",
+                  "preparation_returned": false,
+                  "selected_generation_id": null,
+                  "status": "no-eligible-ready-processor-bundle"
+                },
+                "reason_code": null,
+                "run_conclusion": "success",
+                "run_status": "completed",
+                "started_at": "2026-12-11T04:46:38Z",
+                "status": "verified"
+              },
+              "run_attempt": 1,
+              "run_id": "48715631410"
+            }
+          ],
+          "status": "verified"
+        },
+        "publication": null
+      },
+      "collector": {
+        "age_seconds": 189966,
+        "expected_interval_seconds": 604800,
+        "grace_seconds": 86400,
+        "latest_execution_run": {
+          "artifacts": [
+            {
+              "artifact_id": "16249093961",
+              "expired": false,
+              "expires_at": "2027-01-08T04:53:14Z",
+              "name": "upstream-catalog-refresh-48231231161"
+            }
+          ],
+          "conclusion": "success",
+          "created_at": "2026-12-09T04:48:21Z",
+          "event": "schedule",
+          "head_branch": "main",
+          "head_sha": "2c74a38514d703cc0ddb304010cb83a663b38ce9",
+          "latest_successful_execution_run": {
+            "attempt_evidence": {
+              "job_count": 1,
+              "jobs_api_endpoint": "repos/StatPan/datapan-registry/actions/runs/48231231161/attempts/1/jobs",
+              "jobs_sha256": "03883d6e487943c0ffee8fa0825eec619d64e01dab13b65562fc6d62609e1969"
+            },
+            "conclusion": "success",
+            "disposition": "success",
+            "event": "schedule",
+            "head_branch": "main",
+            "head_repository": "StatPan/datapan-registry",
+            "head_sha": "2c74a38514d703cc0ddb304010cb83a663b38ce9",
+            "path": ".github/workflows/upstream-catalog-refresh.yml",
+            "repository": "StatPan/datapan-registry",
+            "run_attempt": 1,
+            "run_id": "48231231161",
+            "run_started_at": "2026-12-09T04:48:21Z",
+            "status": "completed",
+            "workflow_id": 311036678
+          },
+          "run_attempt": 1,
+          "run_id": "48231231161",
+          "status": "completed",
+          "updated_at": "2026-12-09T04:53:19Z"
+        },
+        "latest_scheduled_run": {
+          "artifacts": [
+            {
+              "artifact_id": "16249093961",
+              "expired": false,
+              "expires_at": "2027-01-08T04:53:14Z",
+              "name": "upstream-catalog-refresh-48231231161"
+            }
+          ],
+          "conclusion": "success",
+          "created_at": "2026-12-09T04:48:21Z",
+          "event": "schedule",
+          "head_branch": "main",
+          "head_sha": "2c74a38514d703cc0ddb304010cb83a663b38ce9",
+          "run_attempt": 1,
+          "run_id": "48231231161",
+          "status": "completed",
+          "updated_at": "2026-12-09T04:53:19Z"
+        }
+      },
+      "faults": [
+        {
+          "fault_key": "05506191ad05b53d5faaaf58672bec300d8d3580264d943264098f8eb4acdb27",
+          "owner_ticket": 659,
+          "reason": "candidate_ready_with_pending_scope",
+          "recommended_action": "Inspect the fenced checkpoint and lease, then rerun only the recorded generation with the same digest-bound inputs.",
+          "severity": "warning",
+          "source_id": "data_go_kr",
+          "stage": "candidate"
+        },
+        {
+          "fault_key": "44fd92ce6823cfd75b94edb919971a4242445234a5aef0670b07ec7525150a9f",
+          "owner_ticket": 659,
+          "reason": "successful_collector_not_observed",
+          "recommended_action": "Inspect the fenced checkpoint and lease, then rerun only the recorded generation with the same digest-bound inputs.",
+          "severity": "error",
+          "source_id": "data_go_kr",
+          "stage": "processor"
+        },
+        {
+          "fault_key": "ad66a1271977199e0ec2bc90858865d90fe7e78f4db2c763bcea4ea5ba052f77",
+          "owner_ticket": 659,
+          "reason": "source_observation_stale",
+          "recommended_action": "Review the collector schedule and the independent health receipt; do not synthesize an observation.",
+          "severity": "error",
+          "source_id": "data_go_kr",
+          "stage": "observation"
+        },
+        {
+          "fault_key": "ddbeeaa05d47070701c0a865c4a4a142448ec25ff4b9c82cccdb2a41b1eefda2",
+          "owner_ticket": 659,
+          "reason": "promotion_record_for_different_generation",
+          "recommended_action": "Review the linked candidate PR and existing publication gates; keep last-good canonical evidence available.",
+          "severity": "warning",
+          "source_id": "data_go_kr",
+          "stage": "promotion"
+        },
+        {
+          "fault_key": "edd82fe39f1448ee0b1dc42b6200a3e1406be569861e03a90b750414ea57b909",
+          "owner_ticket": 659,
+          "reason": "promotion_ack_missing",
+          "recommended_action": "Inspect the existing owned promotion reconciliation workflow `.github/workflows/canonical-update-promotion.yml` for the recorded candidate, then confirm its durable PR acknowledgement; preserve last-good canonical evidence and do not repeat provider requests. Review the linked candidate PR and existing publication gates; keep last-good canonical evidence available.",
+          "severity": "warning",
+          "source_id": "data_go_kr",
+          "stage": "promotion"
+        }
+      ],
+      "observation": {
+        "age_seconds": 1404035,
+        "collection_status": "success",
+        "execution_mode": "live",
+        "max_age_seconds": 691200,
+        "observed_at": "2026-11-25T03:33:52Z",
+        "producer_run_id": "45540750912",
+        "refresh_evidence_sha256": "3bf6a33ad92634d83c91d37f7179d52c4012c6d8ec98c8d1ee8a1df16769ebb7",
+        "state": "stale"
+      },
+      "overall": "blocked",
+      "processor": {
+        "attempts_by_id": {
+          "15005257": 1,
+          "15006273": 1,
+          "15007088": 1,
+          "15008409": 1,
+          "15008517": 1,
+          "15013677": 1,
+          "15013679": 1,
+          "15014832": 1,
+          "15015158": 1,
+          "15015163": 1,
+          "15015164": 1,
+          "15019347": 1,
+          "15019666": 1,
+          "15020786": 1,
+          "15020843": 1,
+          "15020966": 1,
+          "15021305": 1,
+          "15024888": 1,
+          "15027423": 1,
+          "15027426": 1,
+          "15029122": 1,
+          "15032578": 1,
+          "15032581": 1,
+          "15032588": 1,
+          "15032592": 1,
+          "15032604": 1,
+          "15032613": 1,
+          "15032644": 1,
+          "15032647": 1,
+          "15032650": 1,
+          "15032652": 1,
+          "15032656": 1,
+          "15032657": 1,
+          "15032659": 1,
+          "15032678": 1,
+          "15032684": 1,
+          "15032685": 1,
+          "15032686": 1,
+          "15032687": 1,
+          "15032688": 1,
+          "15032691": 1,
+          "15032693": 1,
+          "15032694": 1,
+          "15032695": 1,
+          "15032696": 1,
+          "15032697": 1,
+          "15032703": 1,
+          "15032710": 1,
+          "15032712": 1,
+          "15032715": 1,
+          "15032716": 1,
+          "15032733": 1,
+          "15032735": 1,
+          "15032747": 1,
+          "15032794": 1,
+          "15032796": 1,
+          "15032807": 1,
+          "15032809": 1,
+          "15032813": 1,
+          "15032817": 1,
+          "15032826": 1,
+          "15032829": 1,
+          "15032835": 1,
+          "15032837": 1,
+          "15032848": 1,
+          "15032849": 1,
+          "15032850": 1,
+          "15032852": 1,
+          "15032855": 1,
+          "15032865": 1,
+          "15032866": 1,
+          "15032867": 1,
+          "15032868": 1,
+          "15032872": 1,
+          "15032912": 1,
+          "15032919": 1,
+          "15032920": 1,
+          "15032938": 1,
+          "15032941": 1,
+          "15032958": 1,
+          "15033015": 1,
+          "15033016": 1,
+          "15033017": 1,
+          "15033020": 1,
+          "15033021": 1,
+          "15033027": 1,
+          "15033028": 1,
+          "15033029": 1,
+          "15033030": 1,
+          "15033031": 1,
+          "15033032": 1,
+          "15033036": 1,
+          "15033040": 1,
+          "15033041": 1,
+          "15033042": 1,
+          "15033043": 1,
+          "15033044": 1,
+          "15033045": 1,
+          "15033047": 1,
+          "15033054": 1,
+          "15033055": 1,
+          "15033059": 1,
+          "15033065": 1,
+          "15033066": 1,
+          "15033067": 1,
+          "15033076": 1,
+          "15033077": 1,
+          "15033078": 1,
+          "15033079": 1,
+          "15033080": 1,
+          "15033095": 1,
+          "15033103": 1,
+          "15033104": 1,
+          "15033105": 1,
+          "15033116": 1,
+          "15033117": 1,
+          "15033128": 1,
+          "15033131": 1,
+          "15033143": 1,
+          "15033155": 1,
+          "15033159": 1,
+          "15033160": 1,
+          "15033161": 1,
+          "15033164": 1,
+          "15033170": 1,
+          "15033171": 1,
+          "15033172": 1,
+          "15033173": 1,
+          "15033174": 1,
+          "15033176": 1,
+          "15033177": 1,
+          "15033178": 1,
+          "15033184": 1,
+          "15033186": 1,
+          "15033188": 1,
+          "15033199": 1,
+          "15033212": 1,
+          "15033213": 1,
+          "15033219": 1,
+          "15033221": 1,
+          "15033226": 1,
+          "15033231": 1,
+          "15033496": 1,
+          "15033498": 1,
+          "15037980": 1,
+          "15037982": 1,
+          "15038281": 1,
+          "15038284": 1,
+          "15038449": 1,
+          "15038450": 1,
+          "15038451": 1,
+          "15038496": 1,
+          "15038776": 1,
+          "15038880": 1,
+          "15040263": 1,
+          "15040835": 1,
+          "15040836": 1,
+          "15040895": 1,
+          "15041698": 1,
+          "15041699": 1,
+          "15041700": 1,
+          "15041703": 1,
+          "15041764": 1,
+          "15041765": 1,
+          "15041766": 1,
+          "15041768": 1,
+          "15041769": 1,
+          "15041770": 1,
+          "15041771": 1,
+          "15041772": 1,
+          "15041773": 1,
+          "15041881": 1,
+          "15042319": 1,
+          "15043066": 1,
+          "15043204": 1,
+          "15043313": 1,
+          "15043314": 1,
+          "15043464": 1,
+          "15044244": 1,
+          "15047488": 1,
+          "15047612": 1,
+          "15054967": 1,
+          "15056513": 1,
+          "15056568": 1,
+          "15056581": 1,
+          "15056647": 1,
+          "15056663": 1,
+          "15056797": 1,
+          "15056810": 1,
+          "15056986": 1,
+          "15057007": 1,
+          "15057017": 1,
+          "15057103": 1,
+          "15057160": 3,
+          "15057413": 3,
+          "15057429": 3,
+          "15057472": 3,
+          "15057514": 2,
+          "15057559": 2,
+          "15057982": 2,
+          "15057996": 2,
+          "15058005": 2,
+          "15058039": 2,
+          "15058058": 2,
+          "15058107": 2,
+          "15058192": 3,
+          "15058240": 3,
+          "15058298": 3,
+          "15058300": 3,
+          "15058375": 3,
+          "15058404": 3,
+          "15058412": 3,
+          "15058422": 3,
+          "15058425": 3,
+          "15058442": 3,
+          "15058463": 3,
+          "15058489": 3,
+          "15058504": 3,
+          "15058565": 3,
+          "15058593": 3,
+          "15058595": 3,
+          "15058601": 3,
+          "15058603": 3,
+          "15058648": 3,
+          "15058658": 3,
+          "15058714": 3,
+          "15058786": 3,
+          "15058869": 3,
+          "15058886": 3,
+          "15058899": 2,
+          "15058913": 2
+        },
+        "attempts_consumed": 16,
+        "candidate_sha256": "edead1f26fac8df9edef290abd247c2d435ca4962b596c80a32312be18917cfe",
+        "checkpoint_observed_at": "2026-11-25T03:33:52Z",
+        "checkpoint_sha256": "21ad68e27b06b21a2e6e831a23865c1aef5e4634f3be645b7fc0fb6bcfff83f0",
+        "detail_queue_cursor": 320,
+        "detail_records": [
+          {
+            "failure_diagnostic": {
+              "code": "resolved_link_operation_contract_unproven",
+              "contract_failure": {
+                "next_action": "review_authoritative_declaration",
+                "reason": "no_reviewed_declaration",
+                "unresolved_requirements": [
+                  "reviewed_operation_declaration"
+                ],
+                "version": 1
+              },
+              "phase": "resolver"
+            },
+            "guide_sha256": null,
+            "id": "15057982",
+            "link_metadata": {
+              "dataset_id": "15057982",
+              "method": "data_go_kr_select_api_link_url_v1",
+              "page": {
+                "bytes": 179585,
+                "effective_url": "https://www.data.go.kr/data/15057982/openapi.do",
+                "observed_at": "2026-12-11T09:32:20Z",
+                "sha256": "03920dea3346feb36c4100a29c33afcbc4c17e1885c848243c31c12fae6f39c4",
+                "url": "https://www.data.go.kr/data/15057982/openapi.do"
+              },
+              "public_data_detail_pk": "uddi:7c4c4713-d641-4334-8263-d699a211fe81_201712281926",
+              "public_data_pk": "15057982",
+              "resolver": {
+                "bytes": 190,
+                "effective_url": "https://www.data.go.kr/tcs/dss/selectApiLinkUrl.do?publicDataPk=15057982",
+                "observed_at": "2026-12-11T09:32:21Z",
+                "public_data_detail_pk": "uddi:7c4c4713-d641-4334-8263-d699a211fe81_201712281926",
+                "request_url": "https://www.data.go.kr/tcs/dss/selectApiLinkUrl.do?publicDataPk=15057982",
+                "resolved_url": "http://data.seoul.go.kr/dataList/datasetView.do?infId=OA-101&srvType=A&serviceKind=1",
+                "resolved_url_sha256": "473258e88e489be97e9da2f767c597ef88a50dcda70e200e6b8d6d00302ff714",
+                "sha256": "5ad56aedbbeb2b8fafbc9378ba96c70c857c34b2aef0fdc342f15e0c63885483"
+              }
+            },
+            "source_sha256": "65ed04590ff949dd767963c7a48e65586c3d5f561d8b3325abea586ce4e7fa97",
+            "status": "quarantined"
+          },
+          {
+            "failure_diagnostic": {
+              "code": "resolved_link_operation_contract_unproven",
+              "contract_failure": {
+                "next_action": "review_authoritative_declaration",
+                "reason": "no_reviewed_declaration",
+                "unresolved_requirements": [
+                  "reviewed_operation_declaration"
+                ],
+                "version": 1
+              },
+              "phase": "resolver"
+            },
+            "guide_sha256": null,
+            "id": "15057996",
+            "link_metadata": {
+              "dataset_id": "15057996",
+              "method": "data_go_kr_select_api_link_url_v1",
+              "page": {
+                "bytes": 181840,
+                "effective_url": "https://www.data.go.kr/data/15057996/openapi.do",
+                "observed_at": "2026-12-11T09:32:23Z",
+                "sha256": "ca3180fad6a9da6d9e4d67debf04ab682120c508c1eb9a41e701c59b06e42c76",
+                "url": "https://www.data.go.kr/data/15057996/openapi.do"
+              },
+              "public_data_detail_pk": "uddi:7ce6c55c-4f84-4fc8-9e69-962dbff2f1b3",
+              "public_data_pk": "15057996",
+              "resolver": {
+                "bytes": 149,
+                "effective_url": "https://www.data.go.kr/tcs/dss/selectApiLinkUrl.do?publicDataPk=15057996",
+                "observed_at": "2026-12-11T09:32:24Z",
+                "public_data_detail_pk": "uddi:7ce6c55c-4f84-4fc8-9e69-962dbff2f1b3",
+                "request_url": "https://www.data.go.kr/tcs/dss/selectApiLinkUrl.do?publicDataPk=15057996",
+                "resolved_url": "http://www.jeju.go.kr/help/open.htm?act=view&seq=1075234",
+                "resolved_url_sha256": "33a641f3c58162f1248e4542ada97ff3f87903bdc4c14f2a9c5f85cb7a689da9",
+                "sha256": "026c5990b656f71f1df8cae1c433658da50cd43e225801ea51f66814077a5b45"
+              }
+            },
+            "source_sha256": "012c88dfa313f6fcd79d5eba97527b2d13d481b428e869b95564c162d3cf5d83",
+            "status": "quarantined"
+          },
+          {
+            "failure_diagnostic": {
+              "code": "resolved_link_operation_contract_unproven",
+              "contract_failure": {
+                "next_action": "review_authoritative_declaration",
+                "reason": "no_reviewed_declaration",
+                "unresolved_requirements": [
+                  "reviewed_operation_declaration"
+                ],
+                "version": 1
+              },
+              "phase": "resolver"
+            },
+            "guide_sha256": null,
+            "id": "15058005",
+            "link_metadata": {
+              "dataset_id": "15058005",
+              "method": "data_go_kr_select_api_link_url_v1",
+              "page": {
+                "bytes": 177456,
+                "effective_url": "https://www.data.go.kr/data/15058005/openapi.do",
+                "observed_at": "2026-12-11T09:32:27Z",
+                "sha256": "2cd9e8d7327b3864241897f8b1650c8a879daabcd7e04982ec335cb7413727c5",
+                "url": "https://www.data.go.kr/data/15058005/openapi.do"
+              },
+              "public_data_detail_pk": "uddi:7d850269-5e8f-4771-b19b-dfa54d9dfeb7",
+              "public_data_pk": "15058005",
+              "resolver": {
+                "bytes": 252,
+                "effective_url": "https://www.data.go.kr/tcs/dss/selectApiLinkUrl.do?publicDataPk=15058005",
+                "observed_at": "2026-12-11T09:32:28Z",
+                "public_data_detail_pk": "uddi:7d850269-5e8f-4771-b19b-dfa54d9dfeb7",
+                "request_url": "https://www.data.go.kr/tcs/dss/selectApiLinkUrl.do?publicDataPk=15058005",
+                "resolved_url": "http://data.mafra.go.kr/opendata/data/indexOpenDataDetail.do?data_id=20161213000000000671&filter_ty=O&getBack=G&sort_id=&s_data_nm=&instt_id=&cl_code=&shareYn=",
+                "resolved_url_sha256": "da6d4cca98e9ed72ee7564e560ae1d7568ba464b9b5817700a20207a62c85631",
+                "sha256": "7bdc74670ca49352bd7bc5d8d3b8efc6482a1e22bb96e8743045c6223c056e20"
+              }
+            },
+            "source_sha256": "d0dfe55bfeda019ddad5d02baf85951ce5cf4e3ea1e6d8ba70532a04c3a19126",
+            "status": "quarantined"
+          },
+          {
+            "failure_diagnostic": {
+              "code": "resolved_link_operation_contract_unproven",
+              "contract_failure": {
+                "next_action": "review_authoritative_declaration",
+                "reason": "no_reviewed_declaration",
+                "unresolved_requirements": [
+                  "reviewed_operation_declaration"
+                ],
+                "version": 1
+              },
+              "phase": "resolver"
+            },
+            "guide_sha256": "d76b6c37f057bdc8a7b0dcc8a323f3e041a4d97d8f0cfb99f252b15deaf5856b",
+            "id": "15058039",
+            "link_metadata": {
+              "dataset_id": "15058039",
+              "method": "data_go_kr_select_api_link_url_v1",
+              "page": {
+                "bytes": 183700,
+                "effective_url": "https://www.data.go.kr/data/15058039/openapi.do",
+                "observed_at": "2026-12-11T09:32:31Z",
+                "sha256": "54cbd2e7229a48f8c9a5c25ea228124d2c3919cee90cefebd9455b92a1abb226",
+                "url": "https://www.data.go.kr/data/15058039/openapi.do"
+              },
+              "public_data_detail_pk": "uddi:80506572-6b78-49a2-98ca-a11c8dd502a3_202211181130",
+              "public_data_pk": "15058039",
+              "resolver": {
+                "bytes": 161,
+                "effective_url": "https://www.data.go.kr/tcs/dss/selectApiLinkUrl.do?publicDataPk=15058039",
+                "observed_at": "2026-12-11T09:32:31Z",
+                "public_data_detail_pk": "uddi:80506572-6b78-49a2-98ca-a11c8dd502a3_202211181130",
+                "request_url": "https://www.data.go.kr/tcs/dss/selectApiLinkUrl.do?publicDataPk=15058039",
+                "resolved_url": "http://www.jeju.go.kr/help/open.htm?act=view&seq=957918",
+                "resolved_url_sha256": "d76b6c37f057bdc8a7b0dcc8a323f3e041a4d97d8f0cfb99f252b15deaf5856b",
+                "sha256": "cfc494e922251ffec7228c2e2407087577ebcd6d1a0e0cccbcb72a856c5e45a6"
+              }
+            },
+            "source_sha256": "a5bfb7fc8838e51b8a3dcaa12f0121764195eade32c2784bb348a2df7e6473ff",
+            "status": "quarantined"
+          },
+          {
+            "failure_diagnostic": {
+              "code": "resolved_link_operation_contract_unproven",
+              "contract_failure": {
+                "next_action": "review_authoritative_declaration",
+                "reason": "no_reviewed_declaration",
+                "unresolved_requirements": [
+                  "reviewed_operation_declaration"
+                ],
+                "version": 1
+              },
+              "phase": "resolver"
+            },
+            "guide_sha256": null,
+            "id": "15058058",
+            "link_metadata": {
+              "dataset_id": "15058058",
+              "method": "data_go_kr_select_api_link_url_v1",
+              "page": {
+                "bytes": 181671,
+                "effective_url": "https://www.data.go.kr/data/15058058/openapi.do",
+                "observed_at": "2026-12-11T09:32:34Z",
+                "sha256": "31967156e272939c64be2cdf2f7ef9842d334efbcdcedfaef909954485689dac",
+                "url": "https://www.data.go.kr/data/15058058/openapi.do"
+              },
+              "public_data_detail_pk": "uddi:81ed5bf7-bcf9-4465-99b8-fe49e2fe2172",
+              "public_data_pk": "15058058",
+              "resolver": {
+                "bytes": 149,
+                "effective_url": "https://www.data.go.kr/tcs/dss/selectApiLinkUrl.do?publicDataPk=15058058",
+                "observed_at": "2026-12-11T09:32:35Z",
+                "public_data_detail_pk": "uddi:81ed5bf7-bcf9-4465-99b8-fe49e2fe2172",
+                "request_url": "https://www.data.go.kr/tcs/dss/selectApiLinkUrl.do?publicDataPk=15058058",
+                "resolved_url": "http://www.jeju.go.kr/help/open.htm?act=view&seq=1075233",
+                "resolved_url_sha256": "c7668ee3b59a0110898ee1060d4cf227e0a811f83a6cc32811ce05d05caa194c",
+                "sha256": "5bedbd00c8b7ee2e7bbb44c31387c52412d40db5253707f19ff6c6d4e4bf71d1"
+              }
+            },
+            "source_sha256": "8b4c86c5e2d44c9232ef0fa318d06519d8d61a4c02499bd0fee2d35a6704295f",
+            "status": "quarantined"
+          },
+          {
+            "failure_diagnostic": {
+              "code": "resolved_link_operation_contract_unproven",
+              "contract_failure": {
+                "next_action": "review_authoritative_declaration",
+                "reason": "no_reviewed_declaration",
+                "unresolved_requirements": [
+                  "reviewed_operation_declaration"
+                ],
+                "version": 1
+              },
+              "phase": "resolver"
+            },
+            "guide_sha256": null,
+            "id": "15058107",
+            "link_metadata": {
+              "dataset_id": "15058107",
+              "method": "data_go_kr_select_api_link_url_v1",
+              "page": {
+                "bytes": 181947,
+                "effective_url": "https://www.data.go.kr/data/15058107/openapi.do",
+                "observed_at": "2026-12-11T09:32:37Z",
+                "sha256": "ff56bcf460874fc9c8c4e5694dca94b8028cffda2354a1b3bbeb87871b0bbb0d",
+                "url": "https://www.data.go.kr/data/15058107/openapi.do"
+              },
+              "public_data_detail_pk": "uddi:84dc522d-df71-4ec6-95e7-f311d390d227_201811221433",
+              "public_data_pk": "15058107",
+              "resolver": {
+                "bytes": 168,
+                "effective_url": "https://www.data.go.kr/tcs/dss/selectApiLinkUrl.do?publicDataPk=15058107",
+                "observed_at": "2026-12-11T09:32:38Z",
+                "public_data_detail_pk": "uddi:84dc522d-df71-4ec6-95e7-f311d390d227_201811221433",
+                "request_url": "https://www.data.go.kr/tcs/dss/selectApiLinkUrl.do?publicDataPk=15058107",
+                "resolved_url": "http://www.jeju.go.kr/open/data/guide.htm?act=view&seq=1122339",
+                "resolved_url_sha256": "0d53d0fe1961442f5df57fb0ff92b68fc1851d6130ff053c5181154c7c23bcce",
+                "sha256": "824b5022629793c8ab45caeda10629552270f6aeb5006a1ea74d570cd1b1859e"
+              }
+            },
+            "source_sha256": "f2c4a1e410355e5ccfe7da948f29e4f0d450c78a0d9addbbf8bb705487fa85c7",
+            "status": "quarantined"
+          },
+          {
+            "failure_diagnostic": {
+              "code": "resolved_link_operation_contract_unproven",
+              "contract_failure": {
+                "next_action": "review_authoritative_declaration",
+                "reason": "no_reviewed_declaration",
+                "unresolved_requirements": [
+                  "reviewed_operation_declaration"
+                ],
+                "version": 1
+              },
+              "phase": "resolver"
+            },
+            "guide_sha256": null,
+            "id": "15058899",
+            "link_metadata": {
+              "dataset_id": "15058899",
+              "method": "data_go_kr_select_api_link_url_v1",
+              "page": {
+                "bytes": 180749,
+                "effective_url": "https://www.data.go.kr/data/15058899/openapi.do",
+                "observed_at": "2026-12-11T09:32:41Z",
+                "sha256": "a325d5ac3fe9df17a399def9f90894d70be7927240b20cf3314f84f89bbce16c",
+                "url": "https://www.data.go.kr/data/15058899/openapi.do"
+              },
+              "public_data_detail_pk": "uddi:c937e452-2b1e-43f2-af4f-da8ecec83412_202404250953",
+              "public_data_pk": "15058899",
+              "resolver": {
+                "bytes": 177,
+                "effective_url": "https://www.data.go.kr/tcs/dss/selectApiLinkUrl.do?publicDataPk=15058899",
+                "observed_at": "2026-12-11T09:32:42Z",
+                "public_data_detail_pk": "uddi:c937e452-2b1e-43f2-af4f-da8ecec83412_202404250953",
+                "request_url": "https://www.data.go.kr/tcs/dss/selectApiLinkUrl.do?publicDataPk=15058899",
+                "resolved_url": "https://www.seogwipo.go.kr/info/opendata/api.htm?act=view&seq=115421926",
+                "resolved_url_sha256": "3f0766d978510b08aeb41e53eaee60f65a8a8d3d2da188dc485efef864db6f9b",
+                "sha256": "82c31809cb2ab68e3252602a200011a66d0f7f8f388c579676d6ab1dc4a4825a"
+              }
+            },
+            "source_sha256": "9abcaba42ab1ad10fff67492b1fc6a808f7990344955360c7d38f531a2ceff99",
+            "status": "quarantined"
+          },
+          {
+            "failure_diagnostic": {
+              "code": "resolved_link_operation_contract_unproven",
+              "contract_failure": {
+                "next_action": "review_authoritative_declaration",
+                "reason": "no_reviewed_declaration",
+                "unresolved_requirements": [
+                  "reviewed_operation_declaration"
+                ],
+                "version": 1
+              },
+              "phase": "resolver"
+            },
+            "guide_sha256": null,
+            "id": "15058913",
+            "link_metadata": {
+              "dataset_id": "15058913",
+              "method": "data_go_kr_select_api_link_url_v1",
+              "page": {
+                "bytes": 177416,
+                "effective_url": "https://www.data.go.kr/data/15058913/openapi.do",
+                "observed_at": "2026-12-11T09:32:44Z",
+                "sha256": "7c44486b5123ca720e0aca1b1af0190e7356a3dd9f1e0eb2f2d8fa82c2d12d46",
+                "url": "https://www.data.go.kr/data/15058913/openapi.do"
+              },
+              "public_data_detail_pk": "uddi:ca919bf0-12b3-4753-a4d6-dfb9fe26286f_201811221436",
+              "public_data_pk": "15058913",
+              "resolver": {
+                "bytes": 168,
+                "effective_url": "https://www.data.go.kr/tcs/dss/selectApiLinkUrl.do?publicDataPk=15058913",
+                "observed_at": "2026-12-11T09:32:44Z",
+                "public_data_detail_pk": "uddi:ca919bf0-12b3-4753-a4d6-dfb9fe26286f_201811221436",
+                "request_url": "https://www.data.go.kr/tcs/dss/selectApiLinkUrl.do?publicDataPk=15058913",
+                "resolved_url": "http://www.jeju.go.kr/open/data/guide.htm?act=view&seq=1122343",
+                "resolved_url_sha256": "1236ae66e41ee67fcf274c102afa4ac7d55c6a1f4be2b81f642b628782e3f148",
+                "sha256": "e4bf2585d5facaf82bd6c09e0e1c61249106bef53794e45fb1a1ae16d1082b05"
+              }
+            },
+            "source_sha256": "888095343129a636f5d8b5d56ae6581c938d98788c3fddd97c942e220eec350d",
+            "status": "quarantined"
+          },
+          {
+            "failure_diagnostic": {
+              "code": "timeout"
+            },
+            "guide_sha256": null,
+            "id": "15057160",
+            "source_sha256": "c2ac21abfaec41dcd837a0e03751f2e497b4c7c849a4d1de43a6298a9159a9c7",
+            "status": "quarantined"
+          },
+          {
+            "failure_diagnostic": {
+              "code": "timeout",
+              "phase": "page"
+            },
+            "guide_sha256": null,
+            "id": "15057413",
+            "source_sha256": "dfeb13a2466e5ed83031b2f748c7bbde161dac3f5adad302c17dbc89c658ec32",
+            "status": "quarantined"
+          },
+          {
+            "failure_diagnostic": {
+              "code": "timeout",
+              "phase": "page"
+            },
+            "guide_sha256": "ecac7bde12fc5d2a855aaefeecf84cf1233aeb8499015fa6cad558974aba87b4",
+            "id": "15057429",
+            "source_sha256": "661bfce4ac34a7e4089ca5a9f3750ff7786ae349cf824a7370d0dae772b45c89",
+            "status": "quarantined"
+          },
+          {
+            "failure_diagnostic": {
+              "code": "timeout",
+              "phase": "page"
+            },
+            "guide_sha256": "979ccb6da5d0f4f45e358d40d68b4dd4d0dc5d33c8f9a0eaf971d8bf3bd21782",
+            "id": "15057472",
+            "source_sha256": "2c2b83f402552a0f163cd8952482f41f6484659a5172150a46b71abeec16ef3c",
+            "status": "quarantined"
+          },
+          {
+            "guide_sha256": null,
+            "id": "15058192",
+            "source_sha256": "49142dc6db30a3e2eee58af11cab3739dc020ecaa81e54d385757d82151ac9af",
+            "status": "quarantined"
+          },
+          {
+            "guide_sha256": null,
+            "id": "15058240",
+            "source_sha256": "ac641990973d1dfbcaafeb86cc06f1544d2f7be04b69125b60ffbcbb7cffda5c",
+            "status": "quarantined"
+          },
+          {
+            "guide_sha256": null,
+            "id": "15058298",
+            "source_sha256": "a0d0d29e242939464c1682c34682be1e1581bfff7f64dadb81a9b5f87e0921bb",
+            "status": "quarantined"
+          },
+          {
+            "guide_sha256": "6f55f1dafa733e49232783e72090f65d7ea50b5ed354cae22a30c55f9878dc81",
+            "id": "15058300",
+            "source_sha256": "6506639807d0e56803cd56bdc813aea3f3d669c08b1e8a8e617a7d385f8d583a",
+            "status": "quarantined"
+          },
+          {
+            "guide_sha256": null,
+            "id": "15058375",
+            "source_sha256": "16fa80c19218b84d0a4e6054292be2dce7d57fdf6ce5b95e6d70819637169c02",
+            "status": "quarantined"
+          },
+          {
+            "guide_sha256": null,
+            "id": "15058404",
+            "source_sha256": "08ff64a93a1000915f063fd90e45518b0f48e5856ff3ae4d2ffceb24387b7be7",
+            "status": "quarantined"
+          },
+          {
+            "guide_sha256": null,
+            "id": "15058412",
+            "source_sha256": "45e93adbc8eed0a5dc83a668289524d98bb499a760758a31b0130ee36133467d",
+            "status": "quarantined"
+          },
+          {
+            "guide_sha256": null,
+            "id": "15058422",
+            "source_sha256": "407036768b3774b271b0fbb6b102b91761f16feeaf34f8fe0b6bbe76df28ab1e",
+            "status": "quarantined"
+          },
+          {
+            "guide_sha256": null,
+            "id": "15058425",
+            "source_sha256": "77cbfbe2d7dada5eee59c4783318676e7a5bd5b7e30ce5f1b6eab4847e5d146a",
+            "status": "quarantined"
+          },
+          {
+            "guide_sha256": "1b728817f7aef9deeae895eed069940b156a0245156e1e26addd60c4cc8d56ba",
+            "id": "15058442",
+            "source_sha256": "f693ff9325474d8eec2b0c403c71d3f044d5165c702937b63dd69b4a89c1be38",
+            "status": "quarantined"
+          },
+          {
+            "guide_sha256": null,
+            "id": "15058463",
+            "source_sha256": "b9236bbf250968ba391f501e18a8aff167d283970f993513febf5503ff323cec",
+            "status": "quarantined"
+          },
+          {
+            "guide_sha256": null,
+            "id": "15058489",
+            "source_sha256": "1cb81faae49be014a2abc23c939ef82a98ca19dfc20f9b3af2c9d2071bc959b8",
+            "status": "quarantined"
+          },
+          {
+            "guide_sha256": null,
+            "id": "15058504",
+            "source_sha256": "b570b60e0206a24a92aaf49f45b693a1413179e409b3b502dcebdc8f548c8ef7",
+            "status": "quarantined"
+          },
+          {
+            "guide_sha256": null,
+            "id": "15058565",
+            "source_sha256": "4f2da9071bd45cb4b614ea7c086d937c829e358a4c25d41796776feefad2a695",
+            "status": "quarantined"
+          },
+          {
+            "guide_sha256": null,
+            "id": "15058593",
+            "source_sha256": "08de33c6f76a7cdaaa619ce61d78c11d3d1163c8181f9e0ab9de64cf9016690a",
+            "status": "quarantined"
+          },
+          {
+            "guide_sha256": null,
+            "id": "15058595",
+            "source_sha256": "a341c196e8bb3bf04cb51c65516bc052e32885dc93a0285548eca0045f9cf63b",
+            "status": "quarantined"
+          },
+          {
+            "guide_sha256": null,
+            "id": "15058601",
+            "source_sha256": "106e6f5bc4d5aac35c984dda9e0c154e01aa56a530a666473baf2eca6a4359c5",
+            "status": "quarantined"
+          },
+          {
+            "guide_sha256": null,
+            "id": "15058603",
+            "source_sha256": "d02652f919fc38024113455184257c9db7ec16b77eb717fc4232f3a1fb561258",
+            "status": "quarantined"
+          },
+          {
+            "guide_sha256": "2d11ea5a41b3934314bd98f2a11cddcd9bfed14ba0f89e827725a7242fef5537",
+            "id": "15058648",
+            "source_sha256": "0b612b878dc7c7cb38f92b0652e3db2a5c3752828768d84a8f05db37e1489af8",
+            "status": "quarantined"
+          },
+          {
+            "guide_sha256": null,
+            "id": "15058658",
+            "source_sha256": "781ab3146ca16fe70f1e9aa2b299e05d872ea057d02a57d7fa3b7132812bbf8b",
+            "status": "quarantined"
+          },
+          {
+            "guide_sha256": null,
+            "id": "15058714",
+            "source_sha256": "e21e3a7ca569e137baf7c2c09da82e1a3add865faedb4d366d95439bc7785632",
+            "status": "quarantined"
+          },
+          {
+            "guide_sha256": null,
+            "id": "15058786",
+            "source_sha256": "f48a4aa7a5dcdc325fdc3a2aa7fd664c1de5e2390413ebecfa6121ebb2aba786",
+            "status": "quarantined"
+          },
+          {
+            "guide_sha256": null,
+            "id": "15058869",
+            "source_sha256": "1457028fec636aa3b459b2574d31de4ec503eae6cf47f0cb2cb9d27d30ef02e4",
+            "status": "quarantined"
+          },
+          {
+            "guide_sha256": "5eb244a6f4a7487aa8c74418301038873625634c93844f47eb8da5e99cc6dfb4",
+            "id": "15058886",
+            "source_sha256": "687aa4d527ef3c40054b91ce3dcd942169b0dda2bf4480aa6624301630805005",
+            "status": "quarantined"
+          }
+        ],
+        "execution_failure": null,
+        "generation_id": "95cad39abaa7251a431c2ad0c4318375d8ad1a12e15aa592ea9f14c548789ef2",
+        "last_heartbeat_at": "2026-12-11T09:33:46Z",
+        "last_observation": {
+          "collection_status": "success",
+          "execution_mode": "live",
+          "observed_at": "2026-11-25T03:33:52Z",
+          "producer_run_id": "45540750912",
+          "refresh_evidence_sha256": "3bf6a33ad92634d83c91d37f7179d52c4012c6d8ec98c8d1ee8a1df16769ebb7"
+        },
+        "last_progress_at": "2026-12-11T09:32:14Z",
+        "latest_execution_run": {
+          "conclusion": "success",
+          "created_at": "2026-12-11T09:30:59Z",
+          "event": "workflow_dispatch",
+          "head_branch": "main",
+          "head_repository": "StatPan/datapan-registry",
+          "head_sha": "07b748c85d553e2fb7c3262b9991045c4651c36a",
+          "path": ".github/workflows/upstream-catalogue-process.yml",
+          "repository": "StatPan/datapan-registry",
+          "run_attempt": 1,
+          "run_id": "48754802969",
+          "run_started_at": "2026-12-11T09:30:59Z",
+          "status": "completed",
+          "updated_at": "2026-12-11T09:33:57Z",
+          "workflow_id": 373610259
+        },
+        "latest_successful_execution_run": {
+          "conclusion": "success",
+          "created_at": "2026-12-11T09:30:59Z",
+          "event": "workflow_dispatch",
+          "head_branch": "main",
+          "head_repository": "StatPan/datapan-registry",
+          "head_sha": "07b748c85d553e2fb7c3262b9991045c4651c36a",
+          "path": ".github/workflows/upstream-catalogue-process.yml",
+          "repository": "StatPan/datapan-registry",
+          "run_attempt": 1,
+          "run_id": "48754802969",
+          "run_started_at": "2026-12-11T09:30:59Z",
+          "status": "completed",
+          "updated_at": "2026-12-11T09:33:57Z",
+          "workflow_id": 373610259
+        },
+        "lease": null,
+        "link_contract_diagnostics": {
+          "applicability": "historical",
+          "checkpoint_sha256": "21ad68e27b06b21a2e6e831a23865c1aef5e4634f3be645b7fc0fb6bcfff83f0",
+          "generation_id": "95cad39abaa7251a431c2ad0c4318375d8ad1a12e15aa592ea9f14c548789ef2",
+          "producer": {
+            "artifact_id": "16505290863",
+            "bundle_manifest_sha256": "0f39ee10a8d49d3d6a060c18b8860da320f60045214c33ea64976fed39547982",
+            "checkpoint_sha256": "21ad68e27b06b21a2e6e831a23865c1aef5e4634f3be645b7fc0fb6bcfff83f0",
+            "generation_id": "95cad39abaa7251a431c2ad0c4318375d8ad1a12e15aa592ea9f14c548789ef2",
+            "head_sha": "07b748c85d553e2fb7c3262b9991045c4651c36a",
+            "run_attempt": 1,
+            "run_id": "48754802969"
+          },
+          "reason_code": "candidate_baseline_stale_for_current_main",
+          "records": [
+            {
+              "api_key": {
+                "id": "15057982",
+                "provider": "data.go.kr"
+              },
+              "contract_failure": {
+                "next_action": "review_authoritative_declaration",
+                "reason": "no_reviewed_declaration",
+                "unresolved_requirements": [
+                  "reviewed_operation_declaration"
+                ],
+                "version": 1
+              },
+              "detail_status": "verified",
+              "guide_sha256": null,
+              "next_action": "review_authoritative_declaration",
+              "source_sha256": "65ed04590ff949dd767963c7a48e65586c3d5f561d8b3325abea586ce4e7fa97",
+              "worker_outcome_sha256": "ddca9bcb16725af7ccf682de80849052b6990f299daab822b4a4f144ab412aa3",
+              "worker_status": "quarantined"
+            },
+            {
+              "api_key": {
+                "id": "15057996",
+                "provider": "data.go.kr"
+              },
+              "contract_failure": {
+                "next_action": "review_authoritative_declaration",
+                "reason": "no_reviewed_declaration",
+                "unresolved_requirements": [
+                  "reviewed_operation_declaration"
+                ],
+                "version": 1
+              },
+              "detail_status": "verified",
+              "guide_sha256": null,
+              "next_action": "review_authoritative_declaration",
+              "source_sha256": "012c88dfa313f6fcd79d5eba97527b2d13d481b428e869b95564c162d3cf5d83",
+              "worker_outcome_sha256": "d60aa8fa945ea963b32fd62ebc044ae2e4fce0253dec425fad5be3b0d4239eee",
+              "worker_status": "quarantined"
+            },
+            {
+              "api_key": {
+                "id": "15058005",
+                "provider": "data.go.kr"
+              },
+              "contract_failure": {
+                "next_action": "review_authoritative_declaration",
+                "reason": "no_reviewed_declaration",
+                "unresolved_requirements": [
+                  "reviewed_operation_declaration"
+                ],
+                "version": 1
+              },
+              "detail_status": "verified",
+              "guide_sha256": null,
+              "next_action": "review_authoritative_declaration",
+              "source_sha256": "d0dfe55bfeda019ddad5d02baf85951ce5cf4e3ea1e6d8ba70532a04c3a19126",
+              "worker_outcome_sha256": "fe0d68f08b7ba3c17f040fb4dafa8a180b96a372420ef624d8d031df7da1d139",
+              "worker_status": "quarantined"
+            },
+            {
+              "api_key": {
+                "id": "15058039",
+                "provider": "data.go.kr"
+              },
+              "contract_failure": {
+                "next_action": "review_authoritative_declaration",
+                "reason": "no_reviewed_declaration",
+                "unresolved_requirements": [
+                  "reviewed_operation_declaration"
+                ],
+                "version": 1
+              },
+              "detail_status": "verified",
+              "guide_sha256": "d76b6c37f057bdc8a7b0dcc8a323f3e041a4d97d8f0cfb99f252b15deaf5856b",
+              "next_action": "review_authoritative_declaration",
+              "source_sha256": "a5bfb7fc8838e51b8a3dcaa12f0121764195eade32c2784bb348a2df7e6473ff",
+              "worker_outcome_sha256": "75c2e4a59befe51c6695d66a95540cf39b080619bd1d5d16cc8d639e2cfbbf34",
+              "worker_status": "quarantined"
+            },
+            {
+              "api_key": {
+                "id": "15058058",
+                "provider": "data.go.kr"
+              },
+              "contract_failure": {
+                "next_action": "review_authoritative_declaration",
+                "reason": "no_reviewed_declaration",
+                "unresolved_requirements": [
+                  "reviewed_operation_declaration"
+                ],
+                "version": 1
+              },
+              "detail_status": "verified",
+              "guide_sha256": null,
+              "next_action": "review_authoritative_declaration",
+              "source_sha256": "8b4c86c5e2d44c9232ef0fa318d06519d8d61a4c02499bd0fee2d35a6704295f",
+              "worker_outcome_sha256": "ef93ff9dfaa5a543182c55e6d826dbb3829997165d1e238a0702e656320bcca5",
+              "worker_status": "quarantined"
+            },
+            {
+              "api_key": {
+                "id": "15058107",
+                "provider": "data.go.kr"
+              },
+              "contract_failure": {
+                "next_action": "review_authoritative_declaration",
+                "reason": "no_reviewed_declaration",
+                "unresolved_requirements": [
+                  "reviewed_operation_declaration"
+                ],
+                "version": 1
+              },
+              "detail_status": "verified",
+              "guide_sha256": null,
+              "next_action": "review_authoritative_declaration",
+              "source_sha256": "f2c4a1e410355e5ccfe7da948f29e4f0d450c78a0d9addbbf8bb705487fa85c7",
+              "worker_outcome_sha256": "8588caa5508aec4c0d57cff1d8745f2efe366a8842c7ab88be108306f14c3184",
+              "worker_status": "quarantined"
+            },
+            {
+              "api_key": {
+                "id": "15058899",
+                "provider": "data.go.kr"
+              },
+              "contract_failure": {
+                "next_action": "review_authoritative_declaration",
+                "reason": "no_reviewed_declaration",
+                "unresolved_requirements": [
+                  "reviewed_operation_declaration"
+                ],
+                "version": 1
+              },
+              "detail_status": "verified",
+              "guide_sha256": null,
+              "next_action": "review_authoritative_declaration",
+              "source_sha256": "9abcaba42ab1ad10fff67492b1fc6a808f7990344955360c7d38f531a2ceff99",
+              "worker_outcome_sha256": "cfea0828e19524ce18dbec72cbf540a5cac4c20193b5d330d6ab5e5491aee692",
+              "worker_status": "quarantined"
+            },
+            {
+              "api_key": {
+                "id": "15058913",
+                "provider": "data.go.kr"
+              },
+              "contract_failure": {
+                "next_action": "review_authoritative_declaration",
+                "reason": "no_reviewed_declaration",
+                "unresolved_requirements": [
+                  "reviewed_operation_declaration"
+                ],
+                "version": 1
+              },
+              "detail_status": "verified",
+              "guide_sha256": null,
+              "next_action": "review_authoritative_declaration",
+              "source_sha256": "888095343129a636f5d8b5d56ae6581c938d98788c3fddd97c942e220eec350d",
+              "worker_outcome_sha256": "becfd3ad4d8175f85d14abc28bcab1a7e7a36f6f7588df12da514ac8befd10f9",
+              "worker_status": "quarantined"
+            }
+          ],
+          "schema_version": "datapan.upstream-catalogue-link-contract-diagnostics.v1",
+          "status": "verified"
+        },
+        "outcome": {
+          "attempts_this_invocation": 16,
+          "composer_status": "ready_scoped",
+          "detail_failure_counts": {
+            "missing_link_detail_operations": 90,
+            "resolved_link_operation_contract_unproven": 8,
+            "timeout": 41,
+            "unsafe_or_unregistered_operation_host": 1
+          },
+          "detail_reason_unavailable_count": 857,
+          "detail_retry_count": 961,
+          "detail_unattempted_count": 989,
+          "pending_count": 4440,
+          "reason": "scoped_candidate_ready_pending_outcomes_retained"
+        },
+        "output_artifact": {
+          "artifact_id": "16505290863",
+          "bundle_manifest_sha256": "0f39ee10a8d49d3d6a060c18b8860da320f60045214c33ea64976fed39547982",
+          "expires_at": "2027-01-10T09:33:47Z",
+          "name": "upstream-catalogue-processing-48754802969-1",
+          "repository": "StatPan/datapan-registry",
+          "run_id": "48754802969"
+        },
+        "output_digests": [
+          {
+            "bytes": 140812409,
+            "path": "composed-candidate.registry.json",
+            "sha256": "809e81a3f716b51d3369edabaa2d56f00142498ad61371cb948095efb67b69d9"
+          },
+          {
+            "bytes": 11903204,
+            "path": "ready-scope.registry.json",
+            "sha256": "08c8cf183cf04e350e78773468c03a3c0f11158225b70f3f8ec74066fa6dc3c9"
+          },
+          {
+            "bytes": 10847513,
+            "path": "semantic-diff.json",
+            "sha256": "e1b0484874b457ad590f82cc761f3672d6d4f6b1f67ec8b03d87b7c6e6e42c7f"
+          },
+          {
+            "bytes": 3548318,
+            "path": "regeneration-queue.json",
+            "sha256": "efca92d1c34d27094322125d4b614b307bce8d91c2560eea3780ae175a4a7197"
+          },
+          {
+            "bytes": 673135,
+            "path": "quarantine.json",
+            "sha256": "0cafd514c6ef90081b51fe4fee99643bf72953ff51b2459dfdaab9d20f5cb200"
+          },
+          {
+            "bytes": 946778,
+            "path": "composition-receipt.json",
+            "sha256": "4cc78fedce4eeefe48cf70866303fd66fbde71d9d40c44497cfd091b8160f672"
+          },
+          {
+            "bytes": 279196,
+            "path": "upstream-catalogue-enrichment-evidence.json",
+            "sha256": "b6313f48666f55c857eef2e8142d1838bf8a462c3f22a1b195e9d5f366b47f71"
+          },
+          {
+            "bytes": 818,
+            "path": "upstream-catalogue-processing-result.json",
+            "sha256": "a4ca76b015a2a93e487b8ba9eb7d6e0cd0e628dde597ac4680558f7b37e34217"
+          }
+        ],
+        "request_reservation": {
+          "attempt_budget": 24,
+          "attempts_made": 16,
+          "expires_at": "2026-12-11T10:17:07Z",
+          "fencing_token": 1,
+          "generation_id": "95cad39abaa7251a431c2ad0c4318375d8ad1a12e15aa592ea9f14c548789ef2",
+          "owner_run_id": "48754802969-1",
+          "records": [
+            {
+              "attempts_reserved": 2,
+              "guide_sha256": null,
+              "id": "15057982",
+              "source_sha256": "65ed04590ff949dd767963c7a48e65586c3d5f561d8b3325abea586ce4e7fa97"
+            },
+            {
+              "attempts_reserved": 2,
+              "guide_sha256": null,
+              "id": "15057996",
+              "source_sha256": "012c88dfa313f6fcd79d5eba97527b2d13d481b428e869b95564c162d3cf5d83"
+            },
+            {
+              "attempts_reserved": 2,
+              "guide_sha256": null,
+              "id": "15058005",
+              "source_sha256": "d0dfe55bfeda019ddad5d02baf85951ce5cf4e3ea1e6d8ba70532a04c3a19126"
+            },
+            {
+              "attempts_reserved": 2,
+              "guide_sha256": "d76b6c37f057bdc8a7b0dcc8a323f3e041a4d97d8f0cfb99f252b15deaf5856b",
+              "id": "15058039",
+              "source_sha256": "a5bfb7fc8838e51b8a3dcaa12f0121764195eade32c2784bb348a2df7e6473ff"
+            },
+            {
+              "attempts_reserved": 2,
+              "guide_sha256": null,
+              "id": "15058058",
+              "source_sha256": "8b4c86c5e2d44c9232ef0fa318d06519d8d61a4c02499bd0fee2d35a6704295f"
+            },
+            {
+              "attempts_reserved": 2,
+              "guide_sha256": null,
+              "id": "15058107",
+              "source_sha256": "f2c4a1e410355e5ccfe7da948f29e4f0d450c78a0d9addbbf8bb705487fa85c7"
+            },
+            {
+              "attempts_reserved": 2,
+              "guide_sha256": null,
+              "id": "15058899",
+              "source_sha256": "9abcaba42ab1ad10fff67492b1fc6a808f7990344955360c7d38f531a2ceff99"
+            },
+            {
+              "attempts_reserved": 2,
+              "guide_sha256": null,
+              "id": "15058913",
+              "source_sha256": "888095343129a636f5d8b5d56ae6581c938d98788c3fddd97c942e220eec350d"
+            }
+          ],
+          "reserved_at": "2026-12-11T09:32:10Z",
+          "reserved_attempts": 16
+        },
+        "state": "ready"
+      },
+      "recommended_recovery": [
+        "Inspect the existing owned promotion reconciliation workflow `.github/workflows/canonical-update-promotion.yml` for the recorded candidate, then confirm its durable PR acknowledgement; preserve last-good canonical evidence and do not repeat provider requests. Review the linked candidate PR and existing publication gates; keep last-good canonical evidence available.",
+        "Inspect the fenced checkpoint and lease, then rerun only the recorded generation with the same digest-bound inputs.",
+        "Review the collector schedule and the independent health receipt; do not synthesize an observation.",
+        "Review the linked candidate PR and existing publication gates; keep last-good canonical evidence available."
+      ],
+      "source_id": "data_go_kr"
+    }
+  ],
+  "summary": {
+    "blocked": 1,
+    "degraded": 0,
+    "fault_count": 5,
+    "fixture": 0,
+    "healthy": 0,
+    "last_good_count": 1,
+    "live_fresh_observation_count": 0,
+    "source_count": 1
+  }
+}
