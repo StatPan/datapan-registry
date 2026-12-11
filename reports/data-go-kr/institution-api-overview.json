@@ -1,6 +1,6 @@
 {
   "schema_version": "datapan.institution-api-overview.v1",
-  "generated_at": "2000-01-01T00:00:00Z",
+  "generated_at": "2026-12-11T23:34:25Z",
   "provider": "data.go.kr",
   "source_id": "data_go_kr",
   "generation_inputs": {
@@ -12,16 +12,16 @@
     "provider_index": "data/provider-index.json"
   },
   "summary": {
-    "institutions": 416,
-    "apis": 12282,
-    "operations": 21533,
+    "institutions": 419,
+    "apis": 12387,
+    "operations": 21686,
     "runtime_evidence": 0,
     "runtime_evidence_percent": 0.0,
     "unbound_evidence_records": 8778,
     "contract_changed_evidence_records": 0,
     "ambiguous_evidence_records": 3,
     "historical_evidence_records": 0,
-    "callable_operations": 21391,
+    "callable_operations": 21544,
     "external_endpoint_operations": 9646,
     "registered_adapter_operations": 9636,
     "missing_adapter_operations": 29,
@@ -30,7 +30,7 @@
   "by_dependency_class": [
     {
       "key": "data_go_kr_gateway",
-      "count": 11696
+      "count": 11849
     },
     {
       "key": "external_endpoint",
@@ -60,7 +60,7 @@
     },
     {
       "key": "builtin",
-      "count": 11696
+      "count": 11849
     },
     {
       "key": "missing",
@@ -74,35 +74,35 @@
   "top_source_categories": [
     {
       "category": "공공행정",
-      "operation_count": 2755
+      "operation_count": 2784
     },
     {
       "category": "문화관광",
-      "operation_count": 2355
+      "operation_count": 2377
     },
     {
       "category": "교통물류",
-      "operation_count": 2326
+      "operation_count": 2346
     },
     {
       "category": "농축수산",
-      "operation_count": 2302
+      "operation_count": 2316
     },
     {
       "category": "사회복지",
-      "operation_count": 1503
+      "operation_count": 1517
     },
     {
       "category": "산업고용",
-      "operation_count": 1420
+      "operation_count": 1421
     },
     {
       "category": "재정금융",
-      "operation_count": 1345
+      "operation_count": 1350
     },
     {
       "category": "환경기상",
-      "operation_count": 1317
+      "operation_count": 1322
     },
     {
       "category": "식품건강",
@@ -110,15 +110,15 @@
     },
     {
       "category": "국토관리",
-      "operation_count": 1154
+      "operation_count": 1159
     },
     {
       "category": "보건의료",
-      "operation_count": 1021
+      "operation_count": 1030
     },
     {
       "category": "재난안전",
-      "operation_count": 911
+      "operation_count": 933
     },
     {
       "category": "교육",
@@ -126,11 +126,11 @@
     },
     {
       "category": "과학기술",
-      "operation_count": 755
+      "operation_count": 761
     },
     {
       "category": "통일외교안보",
-      "operation_count": 242
+      "operation_count": 243
     },
     {
       "category": "법률",
@@ -140,7 +140,7 @@
   "top_hosts": [
     {
       "host": "apis.data.go.kr",
-      "operation_count": 11700
+      "operation_count": 11853
     },
     {
       "host": "data.gg.go.kr",
@@ -755,9 +755,9 @@
     },
     {
       "organization": "법제처",
-      "api_count": 203,
-      "operation_api_count": 203,
-      "operation_count": 403,
+      "api_count": 221,
+      "operation_api_count": 221,
+      "operation_count": 421,
       "runtime_evidence_count": 0,
       "runtime_evidence_percent": 0.0,
       "verified": 0,
@@ -769,7 +769,7 @@
       "by_dependency_class": [
         {
           "key": "data_go_kr_gateway",
-          "count": 8
+          "count": 26
         },
         {
           "key": "external_endpoint",
@@ -783,13 +783,13 @@
         },
         {
           "key": "builtin",
-          "count": 8
+          "count": 26
         }
       ],
       "top_categories": [
         {
           "category": "공공행정",
-          "operation_count": 373
+          "operation_count": 391
         },
         {
           "category": "법률",
@@ -836,15 +836,15 @@
         },
         {
           "host": "apis.data.go.kr",
-          "operation_count": 8
+          "operation_count": 26
         }
       ]
     },
     {
       "organization": "부산광역시",
-      "api_count": 320,
-      "operation_api_count": 320,
-      "operation_count": 397,
+      "api_count": 329,
+      "operation_api_count": 329,
+      "operation_count": 406,
       "runtime_evidence_count": 0,
       "runtime_evidence_percent": 0.0,
       "verified": 0,
@@ -856,7 +856,7 @@
       "by_dependency_class": [
         {
           "key": "data_go_kr_gateway",
-          "count": 396
+          "count": 405
         },
         {
           "key": "no_endpoint",
@@ -866,7 +866,7 @@
       "by_adapter_status": [
         {
           "key": "builtin",
-          "count": 396
+          "count": 405
         },
         {
           "key": "not_applicable",
@@ -876,19 +876,19 @@
       "top_categories": [
         {
           "category": "문화관광",
-          "operation_count": 103
+          "operation_count": 105
         },
         {
           "category": "공공행정",
-          "operation_count": 61
+          "operation_count": 66
         },
         {
           "category": "교통물류",
-          "operation_count": 52
+          "operation_count": 53
         },
         {
           "category": "환경기상",
-          "operation_count": 49
+          "operation_count": 50
         },
         {
           "category": "사회복지",
@@ -898,7 +898,7 @@
       "top_hosts": [
         {
           "host": "apis.data.go.kr",
-          "operation_count": 396
+          "operation_count": 405
         }
       ]
     },
@@ -1064,6 +1064,73 @@
       ]
     },
     {
+      "organization": "성평등가족부",
+      "api_count": 298,
+      "operation_api_count": 298,
+      "operation_count": 373,
+      "runtime_evidence_count": 0,
+      "runtime_evidence_percent": 0.0,
+      "verified": 0,
+      "failed": 0,
+      "skipped": 0,
+      "unknown": 0,
+      "approval_required_operations": 1,
+      "no_endpoint_operations": 0,
+      "by_dependency_class": [
+        {
+          "key": "data_go_kr_gateway",
+          "count": 372
+        },
+        {
+          "key": "external_endpoint",
+          "count": 1
+        }
+      ],
+      "by_adapter_status": [
+        {
+          "key": "adapter",
+          "count": 1
+        },
+        {
+          "key": "builtin",
+          "count": 372
+        }
+      ],
+      "top_categories": [
+        {
+          "category": "사회복지",
+          "operation_count": 360
+        },
+        {
+          "category": "재난안전",
+          "operation_count": 6
+        },
+        {
+          "category": "문화관광",
+          "operation_count": 4
+        },
+        {
+          "category": "산업고용",
+          "operation_count": 3
+        }
+      ],
+      "top_hosts": [
+        {
+          "host": "apis.data.go.kr",
+          "operation_count": 372
+        },
+        {
+          "host": "api.sexoffender.go.kr",
+          "operation_count": 1,
+          "adapter": "sexoffender",
+          "adapter_status": "registered",
+          "capabilities": [
+            "verification"
+          ]
+        }
+      ]
+    },
+    {
       "organization": "농촌진흥청",
       "api_count": 139,
       "operation_api_count": 139,
@@ -1141,73 +1208,6 @@
         {
           "host": "www.rda.go.kr",
           "operation_count": 4
-        }
-      ]
-    },
-    {
-      "organization": "성평등가족부",
-      "api_count": 287,
-      "operation_api_count": 287,
-      "operation_count": 362,
-      "runtime_evidence_count": 0,
-      "runtime_evidence_percent": 0.0,
-      "verified": 0,
-      "failed": 0,
-      "skipped": 0,
-      "unknown": 0,
-      "approval_required_operations": 0,
-      "no_endpoint_operations": 0,
-      "by_dependency_class": [
-        {
-          "key": "data_go_kr_gateway",
-          "count": 361
-        },
-        {
-          "key": "external_endpoint",
-          "count": 1
-        }
-      ],
-      "by_adapter_status": [
-        {
-          "key": "adapter",
-          "count": 1
-        },
-        {
-          "key": "builtin",
-          "count": 361
-        }
-      ],
-      "top_categories": [
-        {
-          "category": "사회복지",
-          "operation_count": 349
-        },
-        {
-          "category": "재난안전",
-          "operation_count": 6
-        },
-        {
-          "category": "문화관광",
-          "operation_count": 4
-        },
-        {
-          "category": "산업고용",
-          "operation_count": 3
-        }
-      ],
-      "top_hosts": [
-        {
-          "host": "apis.data.go.kr",
-          "operation_count": 361
-        },
-        {
-          "host": "api.sexoffender.go.kr",
-          "operation_count": 1,
-          "adapter": "sexoffender",
-          "adapter_status": "registered",
-          "capabilities": [
-            "verification"
-          ]
         }
       ]
     },
@@ -1303,21 +1303,21 @@
     },
     {
       "organization": "금융위원회",
-      "api_count": 110,
-      "operation_api_count": 110,
-      "operation_count": 349,
+      "api_count": 114,
+      "operation_api_count": 114,
+      "operation_count": 353,
       "runtime_evidence_count": 0,
       "runtime_evidence_percent": 0.0,
       "verified": 0,
       "failed": 0,
       "skipped": 0,
       "unknown": 0,
-      "approval_required_operations": 25,
+      "approval_required_operations": 29,
       "no_endpoint_operations": 1,
       "by_dependency_class": [
         {
           "key": "data_go_kr_gateway",
-          "count": 348
+          "count": 352
         },
         {
           "key": "no_endpoint",
@@ -1327,7 +1327,7 @@
       "by_adapter_status": [
         {
           "key": "builtin",
-          "count": 348
+          "count": 352
         },
         {
           "key": "not_applicable",
@@ -1337,13 +1337,13 @@
       "top_categories": [
         {
           "category": "재정금융",
-          "operation_count": 349
+          "operation_count": 353
         }
       ],
       "top_hosts": [
         {
           "host": "apis.data.go.kr",
-          "operation_count": 348
+          "operation_count": 352
         }
       ]
     },
@@ -1746,33 +1746,33 @@
     },
     {
       "organization": "한국마사회",
-      "api_count": 229,
-      "operation_api_count": 229,
-      "operation_count": 229,
+      "api_count": 233,
+      "operation_api_count": 233,
+      "operation_count": 233,
       "runtime_evidence_count": 0,
       "runtime_evidence_percent": 0.0,
       "verified": 0,
       "failed": 0,
       "skipped": 0,
       "unknown": 0,
-      "approval_required_operations": 227,
+      "approval_required_operations": 231,
       "no_endpoint_operations": 0,
       "by_dependency_class": [
         {
           "key": "data_go_kr_gateway",
-          "count": 229
+          "count": 233
         }
       ],
       "by_adapter_status": [
         {
           "key": "builtin",
-          "count": 229
+          "count": 233
         }
       ],
       "top_categories": [
         {
           "category": "농축수산",
-          "operation_count": 225
+          "operation_count": 229
         },
         {
           "category": "교육",
@@ -1786,7 +1786,7 @@
       "top_hosts": [
         {
           "host": "apis.data.go.kr",
-          "operation_count": 229
+          "operation_count": 233
         }
       ]
     },
@@ -2011,24 +2011,32 @@
     },
     {
       "organization": "전남광주통합특별시",
-      "api_count": 111,
-      "operation_api_count": 111,
-      "operation_count": 185,
+      "api_count": 112,
+      "operation_api_count": 112,
+      "operation_count": 186,
       "runtime_evidence_count": 0,
       "runtime_evidence_percent": 0.0,
       "verified": 0,
       "failed": 0,
       "skipped": 0,
       "unknown": 0,
-      "approval_required_operations": 94,
+      "approval_required_operations": 95,
       "no_endpoint_operations": 0,
       "by_dependency_class": [
         {
           "key": "data_go_kr_gateway",
           "count": 185
+        },
+        {
+          "key": "external_endpoint",
+          "count": 1
         }
       ],
       "by_adapter_status": [
+        {
+          "key": "adapter",
+          "count": 1
+        },
         {
           "key": "builtin",
           "count": 185
@@ -2037,7 +2045,7 @@
       "top_categories": [
         {
           "category": "문화관광",
-          "operation_count": 61
+          "operation_count": 62
         },
         {
           "category": "공공행정",
@@ -2060,6 +2068,15 @@
         {
           "host": "apis.data.go.kr",
           "operation_count": 185
+        },
+        {
+          "host": "jeonnam.openapi.redtable.global",
+          "operation_count": 1,
+          "adapter": "jeonnam-redtable",
+          "adapter_status": "registered",
+          "capabilities": [
+            "verification"
+          ]
         }
       ]
     },
@@ -2269,21 +2286,21 @@
     },
     {
       "organization": "한국환경공단",
-      "api_count": 75,
-      "operation_api_count": 75,
-      "operation_count": 161,
+      "api_count": 79,
+      "operation_api_count": 79,
+      "operation_count": 165,
       "runtime_evidence_count": 0,
       "runtime_evidence_percent": 0.0,
       "verified": 0,
       "failed": 0,
       "skipped": 0,
       "unknown": 0,
-      "approval_required_operations": 50,
+      "approval_required_operations": 54,
       "no_endpoint_operations": 0,
       "by_dependency_class": [
         {
           "key": "data_go_kr_gateway",
-          "count": 160
+          "count": 164
         },
         {
           "key": "external_endpoint",
@@ -2297,19 +2314,19 @@
         },
         {
           "key": "builtin",
-          "count": 160
+          "count": 164
         }
       ],
       "top_categories": [
         {
           "category": "환경기상",
-          "operation_count": 161
+          "operation_count": 165
         }
       ],
       "top_hosts": [
         {
           "host": "apis.data.go.kr",
-          "operation_count": 160
+          "operation_count": 164
         },
         {
           "host": "www.recycling-info.or.kr",
@@ -4138,6 +4155,44 @@
       ]
     },
     {
+      "organization": "전북개발공사",
+      "api_count": 18,
+      "operation_api_count": 18,
+      "operation_count": 75,
+      "runtime_evidence_count": 0,
+      "runtime_evidence_percent": 0.0,
+      "verified": 0,
+      "failed": 0,
+      "skipped": 0,
+      "unknown": 0,
+      "approval_required_operations": 7,
+      "no_endpoint_operations": 0,
+      "by_dependency_class": [
+        {
+          "key": "data_go_kr_gateway",
+          "count": 75
+        }
+      ],
+      "by_adapter_status": [
+        {
+          "key": "builtin",
+          "count": 75
+        }
+      ],
+      "top_categories": [
+        {
+          "category": "국토관리",
+          "operation_count": 75
+        }
+      ],
+      "top_hosts": [
+        {
+          "host": "apis.data.go.kr",
+          "operation_count": 75
+        }
+      ]
+    },
+    {
       "organization": "대구광역시 북구",
       "api_count": 62,
       "operation_api_count": 62,
@@ -4188,44 +4243,6 @@
         {
           "host": "apis.data.go.kr",
           "operation_count": 74
-        }
-      ]
-    },
-    {
-      "organization": "전북개발공사",
-      "api_count": 16,
-      "operation_api_count": 16,
-      "operation_count": 73,
-      "runtime_evidence_count": 0,
-      "runtime_evidence_percent": 0.0,
-      "verified": 0,
-      "failed": 0,
-      "skipped": 0,
-      "unknown": 0,
-      "approval_required_operations": 5,
-      "no_endpoint_operations": 0,
-      "by_dependency_class": [
-        {
-          "key": "data_go_kr_gateway",
-          "count": 73
-        }
-      ],
-      "by_adapter_status": [
-        {
-          "key": "builtin",
-          "count": 73
-        }
-      ],
-      "top_categories": [
-        {
-          "category": "국토관리",
-          "operation_count": 73
-        }
-      ],
-      "top_hosts": [
-        {
-          "host": "apis.data.go.kr",
-          "operation_count": 73
         }
       ]
     },
@@ -4757,6 +4774,48 @@
       ]
     },
     {
+      "organization": "한국산업안전보건공단",
+      "api_count": 32,
+      "operation_api_count": 32,
+      "operation_count": 66,
+      "runtime_evidence_count": 0,
+      "runtime_evidence_percent": 0.0,
+      "verified": 0,
+      "failed": 0,
+      "skipped": 0,
+      "unknown": 0,
+      "approval_required_operations": 59,
+      "no_endpoint_operations": 0,
+      "by_dependency_class": [
+        {
+          "key": "data_go_kr_gateway",
+          "count": 66
+        }
+      ],
+      "by_adapter_status": [
+        {
+          "key": "builtin",
+          "count": 66
+        }
+      ],
+      "top_categories": [
+        {
+          "category": "재난안전",
+          "operation_count": 62
+        },
+        {
+          "category": "산업고용",
+          "operation_count": 4
+        }
+      ],
+      "top_hosts": [
+        {
+          "host": "apis.data.go.kr",
+          "operation_count": 66
+        }
+      ]
+    },
+    {
       "organization": "한국환경연구원",
       "api_count": 65,
       "operation_api_count": 65,
@@ -5033,6 +5092,60 @@
           "capabilities": [
             "verification"
           ]
+        }
+      ]
+    },
+    {
+      "organization": "행정안전부 한국지역정보개발원",
+      "api_count": 45,
+      "operation_api_count": 45,
+      "operation_count": 59,
+      "runtime_evidence_count": 0,
+      "runtime_evidence_percent": 0.0,
+      "verified": 0,
+      "failed": 0,
+      "skipped": 0,
+      "unknown": 0,
+      "approval_required_operations": 18,
+      "no_endpoint_operations": 0,
+      "by_dependency_class": [
+        {
+          "key": "data_go_kr_gateway",
+          "count": 59
+        }
+      ],
+      "by_adapter_status": [
+        {
+          "key": "builtin",
+          "count": 59
+        }
+      ],
+      "top_categories": [
+        {
+          "category": "공공행정",
+          "operation_count": 41
+        },
+        {
+          "category": "교통물류",
+          "operation_count": 8
+        },
+        {
+          "category": "사회복지",
+          "operation_count": 4
+        },
+        {
+          "category": "문화관광",
+          "operation_count": 3
+        },
+        {
+          "category": "교육",
+          "operation_count": 3
+        }
+      ],
+      "top_hosts": [
+        {
+          "host": "apis.data.go.kr",
+          "operation_count": 59
         }
       ]
     },
@@ -5339,60 +5452,6 @@
       ]
     },
     {
-      "organization": "행정안전부 한국지역정보개발원",
-      "api_count": 44,
-      "operation_api_count": 44,
-      "operation_count": 57,
-      "runtime_evidence_count": 0,
-      "runtime_evidence_percent": 0.0,
-      "verified": 0,
-      "failed": 0,
-      "skipped": 0,
-      "unknown": 0,
-      "approval_required_operations": 16,
-      "no_endpoint_operations": 0,
-      "by_dependency_class": [
-        {
-          "key": "data_go_kr_gateway",
-          "count": 57
-        }
-      ],
-      "by_adapter_status": [
-        {
-          "key": "builtin",
-          "count": 57
-        }
-      ],
-      "top_categories": [
-        {
-          "category": "공공행정",
-          "operation_count": 39
-        },
-        {
-          "category": "교통물류",
-          "operation_count": 8
-        },
-        {
-          "category": "사회복지",
-          "operation_count": 4
-        },
-        {
-          "category": "문화관광",
-          "operation_count": 3
-        },
-        {
-          "category": "교육",
-          "operation_count": 3
-        }
-      ],
-      "top_hosts": [
-        {
-          "host": "apis.data.go.kr",
-          "operation_count": 57
-        }
-      ]
-    },
-    {
       "organization": "농림축산식품부 농림축산검역본부",
       "api_count": 25,
       "operation_api_count": 25,
@@ -5472,6 +5531,44 @@
           "capabilities": [
             "verification"
           ]
+        }
+      ]
+    },
+    {
+      "organization": "산림청 국립산림과학원",
+      "api_count": 24,
+      "operation_api_count": 24,
+      "operation_count": 56,
+      "runtime_evidence_count": 0,
+      "runtime_evidence_percent": 0.0,
+      "verified": 0,
+      "failed": 0,
+      "skipped": 0,
+      "unknown": 0,
+      "approval_required_operations": 10,
+      "no_endpoint_operations": 0,
+      "by_dependency_class": [
+        {
+          "key": "data_go_kr_gateway",
+          "count": 56
+        }
+      ],
+      "by_adapter_status": [
+        {
+          "key": "builtin",
+          "count": 56
+        }
+      ],
+      "top_categories": [
+        {
+          "category": "농축수산",
+          "operation_count": 56
+        }
+      ],
+      "top_hosts": [
+        {
+          "host": "apis.data.go.kr",
+          "operation_count": 56
         }
       ]
     },
@@ -5571,39 +5668,39 @@
     },
     {
       "organization": "산림청 국립수목원",
-      "api_count": 16,
-      "operation_api_count": 16,
-      "operation_count": 54,
+      "api_count": 17,
+      "operation_api_count": 17,
+      "operation_count": 55,
       "runtime_evidence_count": 0,
       "runtime_evidence_percent": 0.0,
       "verified": 0,
       "failed": 0,
       "skipped": 0,
       "unknown": 0,
-      "approval_required_operations": 0,
+      "approval_required_operations": 1,
       "no_endpoint_operations": 0,
       "by_dependency_class": [
         {
           "key": "data_go_kr_gateway",
-          "count": 54
+          "count": 55
         }
       ],
       "by_adapter_status": [
         {
           "key": "builtin",
-          "count": 54
+          "count": 55
         }
       ],
       "top_categories": [
         {
           "category": "농축수산",
-          "operation_count": 54
+          "operation_count": 55
         }
       ],
       "top_hosts": [
         {
           "host": "apis.data.go.kr",
-          "operation_count": 54
+          "operation_count": 55
         }
       ]
     },
@@ -5776,44 +5873,6 @@
             "call",
             "verification"
           ]
-        }
-      ]
-    },
-    {
-      "organization": "산림청 국립산림과학원",
-      "api_count": 20,
-      "operation_api_count": 20,
-      "operation_count": 52,
-      "runtime_evidence_count": 0,
-      "runtime_evidence_percent": 0.0,
-      "verified": 0,
-      "failed": 0,
-      "skipped": 0,
-      "unknown": 0,
-      "approval_required_operations": 6,
-      "no_endpoint_operations": 0,
-      "by_dependency_class": [
-        {
-          "key": "data_go_kr_gateway",
-          "count": 52
-        }
-      ],
-      "by_adapter_status": [
-        {
-          "key": "builtin",
-          "count": 52
-        }
-      ],
-      "top_categories": [
-        {
-          "category": "농축수산",
-          "operation_count": 52
-        }
-      ],
-      "top_hosts": [
-        {
-          "host": "apis.data.go.kr",
-          "operation_count": 52
         }
       ]
     },
@@ -6580,48 +6639,6 @@
       ]
     },
     {
-      "organization": "한국산업안전보건공단",
-      "api_count": 29,
-      "operation_api_count": 29,
-      "operation_count": 45,
-      "runtime_evidence_count": 0,
-      "runtime_evidence_percent": 0.0,
-      "verified": 0,
-      "failed": 0,
-      "skipped": 0,
-      "unknown": 0,
-      "approval_required_operations": 38,
-      "no_endpoint_operations": 0,
-      "by_dependency_class": [
-        {
-          "key": "data_go_kr_gateway",
-          "count": 45
-        }
-      ],
-      "by_adapter_status": [
-        {
-          "key": "builtin",
-          "count": 45
-        }
-      ],
-      "top_categories": [
-        {
-          "category": "재난안전",
-          "operation_count": 41
-        },
-        {
-          "category": "산업고용",
-          "operation_count": 4
-        }
-      ],
-      "top_hosts": [
-        {
-          "host": "apis.data.go.kr",
-          "operation_count": 45
-        }
-      ]
-    },
-    {
       "organization": "경찰청",
       "api_count": 19,
       "operation_api_count": 19,
@@ -6886,6 +6903,60 @@
         {
           "category": "농축수산",
           "operation_count": 5
+        }
+      ],
+      "top_hosts": [
+        {
+          "host": "apis.data.go.kr",
+          "operation_count": 43
+        }
+      ]
+    },
+    {
+      "organization": "전남광주통합특별시 여수시",
+      "api_count": 30,
+      "operation_api_count": 30,
+      "operation_count": 43,
+      "runtime_evidence_count": 0,
+      "runtime_evidence_percent": 0.0,
+      "verified": 0,
+      "failed": 0,
+      "skipped": 0,
+      "unknown": 0,
+      "approval_required_operations": 31,
+      "no_endpoint_operations": 0,
+      "by_dependency_class": [
+        {
+          "key": "data_go_kr_gateway",
+          "count": 43
+        }
+      ],
+      "by_adapter_status": [
+        {
+          "key": "builtin",
+          "count": 43
+        }
+      ],
+      "top_categories": [
+        {
+          "category": "교통물류",
+          "operation_count": 24
+        },
+        {
+          "category": "문화관광",
+          "operation_count": 6
+        },
+        {
+          "category": "농축수산",
+          "operation_count": 5
+        },
+        {
+          "category": "사회복지",
+          "operation_count": 3
+        },
+        {
+          "category": "국토관리",
+          "operation_count": 3
         }
       ],
       "top_hosts": [
@@ -7513,6 +7584,44 @@
         {
           "host": "apis.data.go.kr",
           "operation_count": 36
+        }
+      ]
+    },
+    {
+      "organization": "한국문화정보원",
+      "api_count": 17,
+      "operation_api_count": 8,
+      "operation_count": 35,
+      "runtime_evidence_count": 0,
+      "runtime_evidence_percent": 0.0,
+      "verified": 0,
+      "failed": 0,
+      "skipped": 0,
+      "unknown": 0,
+      "approval_required_operations": 6,
+      "no_endpoint_operations": 0,
+      "by_dependency_class": [
+        {
+          "key": "data_go_kr_gateway",
+          "count": 35
+        }
+      ],
+      "by_adapter_status": [
+        {
+          "key": "builtin",
+          "count": 35
+        }
+      ],
+      "top_categories": [
+        {
+          "category": "문화관광",
+          "operation_count": 35
+        }
+      ],
+      "top_hosts": [
+        {
+          "host": "apis.data.go.kr",
+          "operation_count": 35
         }
       ]
     },
@@ -8186,44 +8295,6 @@
       ]
     },
     {
-      "organization": "한국문화정보원",
-      "api_count": 15,
-      "operation_api_count": 6,
-      "operation_count": 29,
-      "runtime_evidence_count": 0,
-      "runtime_evidence_percent": 0.0,
-      "verified": 0,
-      "failed": 0,
-      "skipped": 0,
-      "unknown": 0,
-      "approval_required_operations": 0,
-      "no_endpoint_operations": 0,
-      "by_dependency_class": [
-        {
-          "key": "data_go_kr_gateway",
-          "count": 29
-        }
-      ],
-      "by_adapter_status": [
-        {
-          "key": "builtin",
-          "count": 29
-        }
-      ],
-      "top_categories": [
-        {
-          "category": "문화관광",
-          "operation_count": 29
-        }
-      ],
-      "top_hosts": [
-        {
-          "host": "apis.data.go.kr",
-          "operation_count": 29
-        }
-      ]
-    },
-    {
       "organization": "국립중앙의료원",
       "api_count": 7,
       "operation_api_count": 7,
@@ -8476,6 +8547,44 @@
       "top_categories": [
         {
           "category": "통일외교안보",
+          "operation_count": 27
+        }
+      ],
+      "top_hosts": [
+        {
+          "host": "apis.data.go.kr",
+          "operation_count": 27
+        }
+      ]
+    },
+    {
+      "organization": "문화체육관광부 국립중앙도서관",
+      "api_count": 15,
+      "operation_api_count": 7,
+      "operation_count": 27,
+      "runtime_evidence_count": 0,
+      "runtime_evidence_percent": 0.0,
+      "verified": 0,
+      "failed": 0,
+      "skipped": 0,
+      "unknown": 0,
+      "approval_required_operations": 27,
+      "no_endpoint_operations": 0,
+      "by_dependency_class": [
+        {
+          "key": "data_go_kr_gateway",
+          "count": 27
+        }
+      ],
+      "by_adapter_status": [
+        {
+          "key": "builtin",
+          "count": 27
+        }
+      ],
+      "top_categories": [
+        {
+          "category": "문화관광",
           "operation_count": 27
         }
       ],
@@ -9112,6 +9221,52 @@
       ]
     },
     {
+      "organization": "대한무역투자진흥공사",
+      "api_count": 22,
+      "operation_api_count": 22,
+      "operation_count": 22,
+      "runtime_evidence_count": 0,
+      "runtime_evidence_percent": 0.0,
+      "verified": 0,
+      "failed": 0,
+      "skipped": 0,
+      "unknown": 0,
+      "approval_required_operations": 13,
+      "no_endpoint_operations": 0,
+      "by_dependency_class": [
+        {
+          "key": "data_go_kr_gateway",
+          "count": 22
+        }
+      ],
+      "by_adapter_status": [
+        {
+          "key": "builtin",
+          "count": 22
+        }
+      ],
+      "top_categories": [
+        {
+          "category": "재정금융",
+          "operation_count": 18
+        },
+        {
+          "category": "산업고용",
+          "operation_count": 3
+        },
+        {
+          "category": "교통물류",
+          "operation_count": 1
+        }
+      ],
+      "top_hosts": [
+        {
+          "host": "apis.data.go.kr",
+          "operation_count": 22
+        }
+      ]
+    },
+    {
       "organization": "대한석탄공사",
       "api_count": 22,
       "operation_api_count": 22,
@@ -9162,9 +9317,9 @@
       ]
     },
     {
-      "organization": "문화체육관광부 국립중앙도서관",
-      "api_count": 13,
-      "operation_api_count": 5,
+      "organization": "한국교통안전공단",
+      "api_count": 10,
+      "operation_api_count": 10,
       "operation_count": 22,
       "runtime_evidence_count": 0,
       "runtime_evidence_percent": 0.0,
@@ -9172,7 +9327,7 @@
       "failed": 0,
       "skipped": 0,
       "unknown": 0,
-      "approval_required_operations": 22,
+      "approval_required_operations": 4,
       "no_endpoint_operations": 0,
       "by_dependency_class": [
         {
@@ -9188,8 +9343,16 @@
       ],
       "top_categories": [
         {
-          "category": "문화관광",
-          "operation_count": 22
+          "category": "교통물류",
+          "operation_count": 18
+        },
+        {
+          "category": "재난안전",
+          "operation_count": 3
+        },
+        {
+          "category": "공공행정",
+          "operation_count": 1
         }
       ],
       "top_hosts": [
@@ -9242,48 +9405,6 @@
         {
           "host": "apis.data.go.kr",
           "operation_count": 10
-        }
-      ]
-    },
-    {
-      "organization": "전남광주통합특별시 여수시",
-      "api_count": 9,
-      "operation_api_count": 9,
-      "operation_count": 22,
-      "runtime_evidence_count": 0,
-      "runtime_evidence_percent": 0.0,
-      "verified": 0,
-      "failed": 0,
-      "skipped": 0,
-      "unknown": 0,
-      "approval_required_operations": 10,
-      "no_endpoint_operations": 0,
-      "by_dependency_class": [
-        {
-          "key": "data_go_kr_gateway",
-          "count": 22
-        }
-      ],
-      "by_adapter_status": [
-        {
-          "key": "builtin",
-          "count": 22
-        }
-      ],
-      "top_categories": [
-        {
-          "category": "교통물류",
-          "operation_count": 19
-        },
-        {
-          "category": "문화관광",
-          "operation_count": 3
-        }
-      ],
-      "top_hosts": [
-        {
-          "host": "apis.data.go.kr",
-          "operation_count": 22
         }
       ]
     },
@@ -9380,52 +9501,6 @@
       ]
     },
     {
-      "organization": "대한무역투자진흥공사",
-      "api_count": 21,
-      "operation_api_count": 21,
-      "operation_count": 21,
-      "runtime_evidence_count": 0,
-      "runtime_evidence_percent": 0.0,
-      "verified": 0,
-      "failed": 0,
-      "skipped": 0,
-      "unknown": 0,
-      "approval_required_operations": 12,
-      "no_endpoint_operations": 0,
-      "by_dependency_class": [
-        {
-          "key": "data_go_kr_gateway",
-          "count": 21
-        }
-      ],
-      "by_adapter_status": [
-        {
-          "key": "builtin",
-          "count": 21
-        }
-      ],
-      "top_categories": [
-        {
-          "category": "재정금융",
-          "operation_count": 17
-        },
-        {
-          "category": "산업고용",
-          "operation_count": 3
-        },
-        {
-          "category": "교통물류",
-          "operation_count": 1
-        }
-      ],
-      "top_hosts": [
-        {
-          "host": "apis.data.go.kr",
-          "operation_count": 21
-        }
-      ]
-    },
-    {
       "organization": "국가평생교육진흥원",
       "api_count": 2,
       "operation_api_count": 2,
@@ -9508,6 +9583,44 @@
         {
           "category": "교육",
           "operation_count": 2
+        }
+      ],
+      "top_hosts": [
+        {
+          "host": "apis.data.go.kr",
+          "operation_count": 20
+        }
+      ]
+    },
+    {
+      "organization": "병무청",
+      "api_count": 20,
+      "operation_api_count": 20,
+      "operation_count": 20,
+      "runtime_evidence_count": 0,
+      "runtime_evidence_percent": 0.0,
+      "verified": 0,
+      "failed": 0,
+      "skipped": 0,
+      "unknown": 0,
+      "approval_required_operations": 2,
+      "no_endpoint_operations": 0,
+      "by_dependency_class": [
+        {
+          "key": "data_go_kr_gateway",
+          "count": 20
+        }
+      ],
+      "by_adapter_status": [
+        {
+          "key": "builtin",
+          "count": 20
+        }
+      ],
+      "top_categories": [
+        {
+          "category": "통일외교안보",
+          "operation_count": 20
         }
       ],
       "top_hosts": [
@@ -9656,7 +9769,7 @@
       ]
     },
     {
-      "organization": "병무청",
+      "organization": "서울에너지공사",
       "api_count": 19,
       "operation_api_count": 19,
       "operation_count": 19,
@@ -9666,7 +9779,7 @@
       "failed": 0,
       "skipped": 0,
       "unknown": 0,
-      "approval_required_operations": 1,
+      "approval_required_operations": 11,
       "no_endpoint_operations": 0,
       "by_dependency_class": [
         {
@@ -9682,8 +9795,16 @@
       ],
       "top_categories": [
         {
-          "category": "통일외교안보",
-          "operation_count": 19
+          "category": "산업고용",
+          "operation_count": 12
+        },
+        {
+          "category": "공공행정",
+          "operation_count": 6
+        },
+        {
+          "category": "재난안전",
+          "operation_count": 1
         }
       ],
       "top_hosts": [
@@ -10174,52 +10295,6 @@
         {
           "host": "apis.data.go.kr",
           "operation_count": 17
-        }
-      ]
-    },
-    {
-      "organization": "서울에너지공사",
-      "api_count": 16,
-      "operation_api_count": 16,
-      "operation_count": 16,
-      "runtime_evidence_count": 0,
-      "runtime_evidence_percent": 0.0,
-      "verified": 0,
-      "failed": 0,
-      "skipped": 0,
-      "unknown": 0,
-      "approval_required_operations": 8,
-      "no_endpoint_operations": 0,
-      "by_dependency_class": [
-        {
-          "key": "data_go_kr_gateway",
-          "count": 16
-        }
-      ],
-      "by_adapter_status": [
-        {
-          "key": "builtin",
-          "count": 16
-        }
-      ],
-      "top_categories": [
-        {
-          "category": "산업고용",
-          "operation_count": 12
-        },
-        {
-          "category": "공공행정",
-          "operation_count": 3
-        },
-        {
-          "category": "재난안전",
-          "operation_count": 1
-        }
-      ],
-      "top_hosts": [
-        {
-          "host": "apis.data.go.kr",
-          "operation_count": 16
         }
       ]
     },
@@ -11069,6 +11144,44 @@
       ]
     },
     {
+      "organization": "한국에너지기술연구원",
+      "api_count": 6,
+      "operation_api_count": 6,
+      "operation_count": 12,
+      "runtime_evidence_count": 0,
+      "runtime_evidence_percent": 0.0,
+      "verified": 0,
+      "failed": 0,
+      "skipped": 0,
+      "unknown": 0,
+      "approval_required_operations": 0,
+      "no_endpoint_operations": 0,
+      "by_dependency_class": [
+        {
+          "key": "data_go_kr_gateway",
+          "count": 12
+        }
+      ],
+      "by_adapter_status": [
+        {
+          "key": "builtin",
+          "count": 12
+        }
+      ],
+      "top_categories": [
+        {
+          "category": "과학기술",
+          "operation_count": 12
+        }
+      ],
+      "top_hosts": [
+        {
+          "host": "apis.data.go.kr",
+          "operation_count": 12
+        }
+      ]
+    },
+    {
       "organization": "국민연금공단",
       "api_count": 5,
       "operation_api_count": 5,
@@ -11181,52 +11294,6 @@
         {
           "category": "환경기상",
           "operation_count": 11
-        }
-      ],
-      "top_hosts": [
-        {
-          "host": "apis.data.go.kr",
-          "operation_count": 11
-        }
-      ]
-    },
-    {
-      "organization": "한국교통안전공단",
-      "api_count": 9,
-      "operation_api_count": 9,
-      "operation_count": 11,
-      "runtime_evidence_count": 0,
-      "runtime_evidence_percent": 0.0,
-      "verified": 0,
-      "failed": 0,
-      "skipped": 0,
-      "unknown": 0,
-      "approval_required_operations": 4,
-      "no_endpoint_operations": 0,
-      "by_dependency_class": [
-        {
-          "key": "data_go_kr_gateway",
-          "count": 11
-        }
-      ],
-      "by_adapter_status": [
-        {
-          "key": "builtin",
-          "count": 11
-        }
-      ],
-      "top_categories": [
-        {
-          "category": "교통물류",
-          "operation_count": 7
-        },
-        {
-          "category": "재난안전",
-          "operation_count": 3
-        },
-        {
-          "category": "공공행정",
-          "operation_count": 1
         }
       ],
       "top_hosts": [
@@ -11675,6 +11742,48 @@
       ]
     },
     {
+      "organization": "(주)강원랜드",
+      "api_count": 9,
+      "operation_api_count": 9,
+      "operation_count": 9,
+      "runtime_evidence_count": 0,
+      "runtime_evidence_percent": 0.0,
+      "verified": 0,
+      "failed": 0,
+      "skipped": 0,
+      "unknown": 0,
+      "approval_required_operations": 2,
+      "no_endpoint_operations": 0,
+      "by_dependency_class": [
+        {
+          "key": "data_go_kr_gateway",
+          "count": 9
+        }
+      ],
+      "by_adapter_status": [
+        {
+          "key": "builtin",
+          "count": 9
+        }
+      ],
+      "top_categories": [
+        {
+          "category": "문화관광",
+          "operation_count": 8
+        },
+        {
+          "category": "교통물류",
+          "operation_count": 1
+        }
+      ],
+      "top_hosts": [
+        {
+          "host": "apis.data.go.kr",
+          "operation_count": 9
+        }
+      ]
+    },
+    {
       "organization": "경상남도 양산시",
       "api_count": 9,
       "operation_api_count": 9,
@@ -11935,6 +12044,44 @@
       ]
     },
     {
+      "organization": "충청남도 공주시",
+      "api_count": 4,
+      "operation_api_count": 4,
+      "operation_count": 9,
+      "runtime_evidence_count": 0,
+      "runtime_evidence_percent": 0.0,
+      "verified": 0,
+      "failed": 0,
+      "skipped": 0,
+      "unknown": 0,
+      "approval_required_operations": 9,
+      "no_endpoint_operations": 0,
+      "by_dependency_class": [
+        {
+          "key": "data_go_kr_gateway",
+          "count": 9
+        }
+      ],
+      "by_adapter_status": [
+        {
+          "key": "builtin",
+          "count": 9
+        }
+      ],
+      "top_categories": [
+        {
+          "category": "교통물류",
+          "operation_count": 9
+        }
+      ],
+      "top_hosts": [
+        {
+          "host": "apis.data.go.kr",
+          "operation_count": 9
+        }
+      ]
+    },
+    {
       "organization": "한국소비자원",
       "api_count": 3,
       "operation_api_count": 3,
@@ -11985,6 +12132,44 @@
         {
           "host": "openapi.price.go.kr",
           "operation_count": 4
+        }
+      ]
+    },
+    {
+      "organization": "한국한의학연구원",
+      "api_count": 3,
+      "operation_api_count": 3,
+      "operation_count": 9,
+      "runtime_evidence_count": 0,
+      "runtime_evidence_percent": 0.0,
+      "verified": 0,
+      "failed": 0,
+      "skipped": 0,
+      "unknown": 0,
+      "approval_required_operations": 9,
+      "no_endpoint_operations": 0,
+      "by_dependency_class": [
+        {
+          "key": "data_go_kr_gateway",
+          "count": 9
+        }
+      ],
+      "by_adapter_status": [
+        {
+          "key": "builtin",
+          "count": 9
+        }
+      ],
+      "top_categories": [
+        {
+          "category": "보건의료",
+          "operation_count": 9
+        }
+      ],
+      "top_hosts": [
+        {
+          "host": "apis.data.go.kr",
+          "operation_count": 9
         }
       ]
     },
@@ -12059,44 +12244,6 @@
         {
           "category": "통일외교안보",
           "operation_count": 2
-        }
-      ],
-      "top_hosts": [
-        {
-          "host": "apis.data.go.kr",
-          "operation_count": 8
-        }
-      ]
-    },
-    {
-      "organization": "(주)강원랜드",
-      "api_count": 8,
-      "operation_api_count": 8,
-      "operation_count": 8,
-      "runtime_evidence_count": 0,
-      "runtime_evidence_percent": 0.0,
-      "verified": 0,
-      "failed": 0,
-      "skipped": 0,
-      "unknown": 0,
-      "approval_required_operations": 1,
-      "no_endpoint_operations": 0,
-      "by_dependency_class": [
-        {
-          "key": "data_go_kr_gateway",
-          "count": 8
-        }
-      ],
-      "by_adapter_status": [
-        {
-          "key": "builtin",
-          "count": 8
-        }
-      ],
-      "top_categories": [
-        {
-          "category": "문화관광",
-          "operation_count": 8
         }
       ],
       "top_hosts": [
@@ -12800,44 +12947,6 @@
       ]
     },
     {
-      "organization": "한국에너지기술연구원",
-      "api_count": 5,
-      "operation_api_count": 5,
-      "operation_count": 7,
-      "runtime_evidence_count": 0,
-      "runtime_evidence_percent": 0.0,
-      "verified": 0,
-      "failed": 0,
-      "skipped": 0,
-      "unknown": 0,
-      "approval_required_operations": 0,
-      "no_endpoint_operations": 0,
-      "by_dependency_class": [
-        {
-          "key": "data_go_kr_gateway",
-          "count": 7
-        }
-      ],
-      "by_adapter_status": [
-        {
-          "key": "builtin",
-          "count": 7
-        }
-      ],
-      "top_categories": [
-        {
-          "category": "과학기술",
-          "operation_count": 7
-        }
-      ],
-      "top_hosts": [
-        {
-          "host": "apis.data.go.kr",
-          "operation_count": 7
-        }
-      ]
-    },
-    {
       "organization": "재정경제부",
       "api_count": 4,
       "operation_api_count": 4,
@@ -12907,44 +13016,6 @@
       "top_categories": [
         {
           "category": "산업고용",
-          "operation_count": 7
-        }
-      ],
-      "top_hosts": [
-        {
-          "host": "apis.data.go.kr",
-          "operation_count": 7
-        }
-      ]
-    },
-    {
-      "organization": "충청남도 공주시",
-      "api_count": 3,
-      "operation_api_count": 3,
-      "operation_count": 7,
-      "runtime_evidence_count": 0,
-      "runtime_evidence_percent": 0.0,
-      "verified": 0,
-      "failed": 0,
-      "skipped": 0,
-      "unknown": 0,
-      "approval_required_operations": 7,
-      "no_endpoint_operations": 0,
-      "by_dependency_class": [
-        {
-          "key": "data_go_kr_gateway",
-          "count": 7
-        }
-      ],
-      "by_adapter_status": [
-        {
-          "key": "builtin",
-          "count": 7
-        }
-      ],
-      "top_categories": [
-        {
-          "category": "교통물류",
           "operation_count": 7
         }
       ],
@@ -13505,7 +13576,11 @@
       "top_categories": [
         {
           "category": "교육",
-          "operation_count": 5
+          "operation_count": 3
+        },
+        {
+          "category": "문화관광",
+          "operation_count": 2
         }
       ],
       "top_hosts": [
@@ -14103,6 +14178,44 @@
       "top_categories": [
         {
           "category": "산업고용",
+          "operation_count": 4
+        }
+      ],
+      "top_hosts": [
+        {
+          "host": "apis.data.go.kr",
+          "operation_count": 4
+        }
+      ]
+    },
+    {
+      "organization": "창원레포츠파크",
+      "api_count": 4,
+      "operation_api_count": 4,
+      "operation_count": 4,
+      "runtime_evidence_count": 0,
+      "runtime_evidence_percent": 0.0,
+      "verified": 0,
+      "failed": 0,
+      "skipped": 0,
+      "unknown": 0,
+      "approval_required_operations": 4,
+      "no_endpoint_operations": 0,
+      "by_dependency_class": [
+        {
+          "key": "data_go_kr_gateway",
+          "count": 4
+        }
+      ],
+      "by_adapter_status": [
+        {
+          "key": "builtin",
+          "count": 4
+        }
+      ],
+      "top_categories": [
+        {
+          "category": "문화관광",
           "operation_count": 4
         }
       ],
@@ -15577,6 +15690,44 @@
       ]
     },
     {
+      "organization": "인천도시공사",
+      "api_count": 2,
+      "operation_api_count": 2,
+      "operation_count": 2,
+      "runtime_evidence_count": 0,
+      "runtime_evidence_percent": 0.0,
+      "verified": 0,
+      "failed": 0,
+      "skipped": 0,
+      "unknown": 0,
+      "approval_required_operations": 2,
+      "no_endpoint_operations": 0,
+      "by_dependency_class": [
+        {
+          "key": "data_go_kr_gateway",
+          "count": 2
+        }
+      ],
+      "by_adapter_status": [
+        {
+          "key": "builtin",
+          "count": 2
+        }
+      ],
+      "top_categories": [
+        {
+          "category": "공공행정",
+          "operation_count": 2
+        }
+      ],
+      "top_hosts": [
+        {
+          "host": "apis.data.go.kr",
+          "operation_count": 2
+        }
+      ]
+    },
+    {
       "organization": "제주국제자유도시개발센터",
       "api_count": 2,
       "operation_api_count": 2,
@@ -15912,6 +16063,44 @@
       "top_categories": [
         {
           "category": "문화관광",
+          "operation_count": 2
+        }
+      ],
+      "top_hosts": [
+        {
+          "host": "apis.data.go.kr",
+          "operation_count": 2
+        }
+      ]
+    },
+    {
+      "organization": "전남광주통합특별시교육청 전남광주통합특별시교육청교육연구정보원",
+      "api_count": 1,
+      "operation_api_count": 1,
+      "operation_count": 2,
+      "runtime_evidence_count": 0,
+      "runtime_evidence_percent": 0.0,
+      "verified": 0,
+      "failed": 0,
+      "skipped": 0,
+      "unknown": 0,
+      "approval_required_operations": 2,
+      "no_endpoint_operations": 0,
+      "by_dependency_class": [
+        {
+          "key": "data_go_kr_gateway",
+          "count": 2
+        }
+      ],
+      "by_adapter_status": [
+        {
+          "key": "builtin",
+          "count": 2
+        }
+      ],
+      "top_categories": [
+        {
+          "category": "교육",
           "operation_count": 2
         }
       ],
@@ -16427,6 +16616,44 @@
       ]
     },
     {
+      "organization": "서울특별시교육청 서울특별시교육청교육연구정보원",
+      "api_count": 1,
+      "operation_api_count": 1,
+      "operation_count": 1,
+      "runtime_evidence_count": 0,
+      "runtime_evidence_percent": 0.0,
+      "verified": 0,
+      "failed": 0,
+      "skipped": 0,
+      "unknown": 0,
+      "approval_required_operations": 1,
+      "no_endpoint_operations": 0,
+      "by_dependency_class": [
+        {
+          "key": "data_go_kr_gateway",
+          "count": 1
+        }
+      ],
+      "by_adapter_status": [
+        {
+          "key": "builtin",
+          "count": 1
+        }
+      ],
+      "top_categories": [
+        {
+          "category": "산업고용",
+          "operation_count": 1
+        }
+      ],
+      "top_hosts": [
+        {
+          "host": "apis.data.go.kr",
+          "operation_count": 1
+        }
+      ]
+    },
+    {
       "organization": "세종학당재단",
       "api_count": 1,
       "operation_api_count": 1,
@@ -16537,87 +16764,6 @@
         {
           "host": "apis.data.go.kr",
           "operation_count": 1
-        }
-      ]
-    },
-    {
-      "organization": "인천도시공사",
-      "api_count": 1,
-      "operation_api_count": 1,
-      "operation_count": 1,
-      "runtime_evidence_count": 0,
-      "runtime_evidence_percent": 0.0,
-      "verified": 0,
-      "failed": 0,
-      "skipped": 0,
-      "unknown": 0,
-      "approval_required_operations": 1,
-      "no_endpoint_operations": 0,
-      "by_dependency_class": [
-        {
-          "key": "data_go_kr_gateway",
-          "count": 1
-        }
-      ],
-      "by_adapter_status": [
-        {
-          "key": "builtin",
-          "count": 1
-        }
-      ],
-      "top_categories": [
-        {
-          "category": "공공행정",
-          "operation_count": 1
-        }
-      ],
-      "top_hosts": [
-        {
-          "host": "apis.data.go.kr",
-          "operation_count": 1
-        }
-      ]
-    },
-    {
-      "organization": "전라남도",
-      "api_count": 1,
-      "operation_api_count": 1,
-      "operation_count": 1,
-      "runtime_evidence_count": 0,
-      "runtime_evidence_percent": 0.0,
-      "verified": 0,
-      "failed": 0,
-      "skipped": 0,
-      "unknown": 0,
-      "approval_required_operations": 1,
-      "no_endpoint_operations": 0,
-      "by_dependency_class": [
-        {
-          "key": "external_endpoint",
-          "count": 1
-        }
-      ],
-      "by_adapter_status": [
-        {
-          "key": "adapter",
-          "count": 1
-        }
-      ],
-      "top_categories": [
-        {
-          "category": "문화관광",
-          "operation_count": 1
-        }
-      ],
-      "top_hosts": [
-        {
-          "host": "jeonnam.openapi.redtable.global",
-          "operation_count": 1,
-          "adapter": "jeonnam-redtable",
-          "adapter_status": "registered",
-          "capabilities": [
-            "verification"
-          ]
         }
       ]
     },

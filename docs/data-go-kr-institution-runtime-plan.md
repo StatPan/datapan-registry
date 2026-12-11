@@ -2,7 +2,7 @@
 
 This plan is generated from `reports/data-go-kr/coverage-backlog.json` and turns the highest-priority institution runtime gaps into bounded `datapan catalog verify --org` batches.
 
-- Generated at: `2000-01-01T00:00:00Z`
+- Generated at: `2026-12-11T23:34:25Z`
 - Planned institutions: `10`
 - Planned operations: `1000`
 - First queue: `행정안전부`
@@ -20,12 +20,12 @@ data.go.kr gateway verification requires a service key; no-key runs only prove p
 | 2 | 경기도 | 840 | 840 | 0 | 2241 | 840 | 2241 | 100 |
 | 3 | 국토교통부 | 395 | 395 | 0 | 1065 | 395 | 1065 | 100 |
 | 4 | 식품의약품안전처 | 393 | 393 | 0 | 649 | 393 | 649 | 100 |
-| 5 | 부산광역시 | 320 | 320 | 0 | 397 | 320 | 397 | 100 |
-| 6 | 성평등가족부 | 287 | 287 | 0 | 362 | 287 | 362 | 100 |
+| 5 | 부산광역시 | 329 | 329 | 0 | 406 | 329 | 406 | 100 |
+| 6 | 성평등가족부 | 298 | 298 | 0 | 373 | 298 | 373 | 100 |
 | 7 | 국회 국회사무처 | 277 | 277 | 0 | 277 | 277 | 277 | 100 |
 | 8 | 공정거래위원회 | 257 | 257 | 0 | 360 | 257 | 360 | 100 |
 | 9 | 한국산업인력공단 | 234 | 234 | 0 | 321 | 234 | 321 | 100 |
-| 10 | 한국마사회 | 229 | 229 | 0 | 229 | 229 | 229 | 100 |
+| 10 | 한국마사회 | 233 | 233 | 0 | 233 | 233 | 233 | 100 |
 
 ## Batch Outputs
 

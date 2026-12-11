@@ -2,13 +2,13 @@
 
 This plan is generated from `reports/data-go-kr/coverage-backlog.json` and turns APIs without operation mappings into bounded institution work queues. It is separate from runtime evidence reactivation: these APIs need operation metadata materialized before they can enter verification batches.
 
-- Generated at: `2000-01-01T00:00:00Z`
-- Institutions: `416`
-- APIs: `12282`
-- APIs with operation mapping: `11809` (`96.1%`)
+- Generated at: `2026-12-11T23:34:25Z`
+- Institutions: `419`
+- APIs: `12387`
+- APIs with operation mapping: `11914` (`96.2%`)
 - APIs without operation mapping: `473`
 - Planned institutions: `10`
-- Planned APIs: `164`
+- Planned APIs: `159`
 - First queue: `울산항만공사`
 - Batch size: `100`
 
@@ -18,14 +18,14 @@ This plan is generated from `reports/data-go-kr/coverage-backlog.json` and turns
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | 1 | 울산항만공사 | 98 | 6 | 92 | 6.1% | 92 | 0 |
 | 2 | 농림축산식품부 | 87 | 86 | 1 | 98.9% | 1 | 0 |
-| 3 | 한국문화정보원 | 15 | 6 | 9 | 40.0% | 9 | 0 |
-| 4 | 경상북도 안동시 | 15 | 10 | 5 | 66.7% | 5 | 0 |
-| 5 | 서울특별시 서대문구 | 14 | 0 | 14 | 0.0% | 14 | 0 |
-| 6 | 인천관광공사 | 14 | 6 | 8 | 42.9% | 8 | 0 |
-| 7 | 국가보훈부 | 14 | 8 | 6 | 57.1% | 6 | 0 |
-| 8 | 광주교통공사 | 14 | 11 | 3 | 78.6% | 3 | 0 |
-| 9 | 교육부 | 13 | 0 | 13 | 0.0% | 13 | 0 |
-| 10 | 한국문학번역원 | 13 | 0 | 13 | 0.0% | 13 | 0 |
+| 3 | 한국문화정보원 | 17 | 8 | 9 | 47.1% | 9 | 0 |
+| 4 | 문화체육관광부 국립중앙도서관 | 15 | 7 | 8 | 46.7% | 8 | 0 |
+| 5 | 경상북도 안동시 | 15 | 10 | 5 | 66.7% | 5 | 0 |
+| 6 | 서울특별시 서대문구 | 14 | 0 | 14 | 0.0% | 14 | 0 |
+| 7 | 인천관광공사 | 14 | 6 | 8 | 42.9% | 8 | 0 |
+| 8 | 국가보훈부 | 14 | 8 | 6 | 57.1% | 6 | 0 |
+| 9 | 광주교통공사 | 14 | 11 | 3 | 78.6% | 3 | 0 |
+| 10 | 교육부 | 13 | 0 | 13 | 0.0% | 13 | 0 |
 
 ## Sample APIs To Materialize
 

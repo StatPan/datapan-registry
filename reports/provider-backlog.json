@@ -1,23 +1,23 @@
 {
-  "generated_at": "2000-01-01T00:00:00Z",
+  "generated_at": "2026-12-11T23:34:25Z",
   "provider": "data.go.kr",
-  "registry": "/tmp/datapan-registry-878/data/data-go-kr.registry.json",
+  "registry": "/home/runner/work/datapan-registry/datapan-registry/data/data-go-kr.registry.json",
   "limit": 0,
   "truncated": false,
-  "filtered_count": 328,
+  "filtered_count": 329,
   "summary": {
-    "hosts": 328,
+    "hosts": 329,
     "data_go_kr_gateway_hosts": 2,
     "external_endpoint_hosts": 179,
-    "external_guide_hosts": 235,
+    "external_guide_hosts": 236,
     "registered_adapter_hosts": 168,
     "operation_hosts": 181,
-    "guide_only_hosts": 147,
+    "guide_only_hosts": 148,
     "missing_adapter_hosts": 11,
     "needs_adapter_operations": 29,
     "service_root_operations": 19,
     "unsupported_protocol_operations": 158,
-    "approval_required_operations": 8185,
+    "approval_required_operations": 8285,
     "malformed_source_url_count": 725
   },
   "providers": [
@@ -3073,6 +3073,21 @@
       ]
     },
     {
+      "host": "open.easylaw.go.kr",
+      "kinds": [
+        "external_guide"
+      ],
+      "adapter_status": "guide_only",
+      "specs": 18,
+      "operations": 0,
+      "external_guide_specs": 18,
+      "sample_ids": [
+        "15170838",
+        "15170852",
+        "15170878"
+      ]
+    },
+    {
       "host": "api.visitkorea.or.kr",
       "provider": "visitkorea",
       "kinds": [
@@ -3734,6 +3749,21 @@
         "15013060",
         "15013068",
         "15013070"
+      ]
+    },
+    {
+      "host": "portal.kosha.or.kr",
+      "kinds": [
+        "external_guide"
+      ],
+      "adapter_status": "guide_only",
+      "specs": 4,
+      "operations": 0,
+      "external_guide_specs": 4,
+      "sample_ids": [
+        "15150176",
+        "15178896",
+        "15179000"
       ]
     },
     {
@@ -4597,19 +4627,6 @@
       ]
     },
     {
-      "host": "portal.kosha.or.kr",
-      "kinds": [
-        "external_guide"
-      ],
-      "adapter_status": "guide_only",
-      "specs": 1,
-      "operations": 0,
-      "external_guide_specs": 1,
-      "sample_ids": [
-        "15150176"
-      ]
-    },
-    {
       "host": "rawris.ekr.or.kr",
       "kinds": [
         "external_guide"
@@ -5045,10 +5062,10 @@
         "data_go_kr_gateway"
       ],
       "adapter_status": "builtin",
-      "specs": 7000,
-      "operations": 11700,
+      "specs": 7105,
+      "operations": 11853,
       "wms_operations": 7,
-      "approval_required_operations": 4006,
+      "approval_required_operations": 4106,
       "sample_ids": [
         "15000115",
         "15000415",
