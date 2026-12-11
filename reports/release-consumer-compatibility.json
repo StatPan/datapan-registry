@@ -221,7 +221,7 @@
       "kind": "release_distribution_footprint",
       "schema": "https://schemas.datapan.dev/datapan.release-distribution-footprint.v1.schema.json",
       "bytes": 2216,
-      "sha256": "dd436547eb0354190dfc76cf4ab092eff3cac54c3b5c04c02897b69896c50ee3",
+      "sha256": "53261fb5c806b4ad4c257320a3525efcb9cf0047459a201cd7eb3c60070b608e",
       "required": true
     },
     {
@@ -476,7 +476,7 @@
     ],
     "release_distribution_footprint": "reports/release-distribution-footprint.json",
     "canonical_registry_bytes": 139164039,
-    "manifest_bound_bytes_excluding_self": 310045763,
+    "manifest_bound_bytes_excluding_self": 310045836,
     "large_monolith_threshold_bytes": 100000000,
     "registry_footprint_status": "large_monolith_shard_additive",
     "canonical_registry_required": true,
