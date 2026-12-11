@@ -2,6 +2,7 @@
 """Rebuild one read-only candidate from a pinned base and verified detail records."""
 
 import argparse
+import csv
 import datetime as dt
 from collections import Counter
 from copy import deepcopy
@@ -18,7 +19,8 @@ import zipfile
 from catalogue_shadow_detail import Budget, OutOfBudget, Throttled, Transient, Unverified, fetch_detail, probe_url_allowed
 from catalogue_shadow_input import latest_observation
 
-POLICY = "catalogue-shadow-v2"
+POLICY = "catalogue-shadow-v3"
+CACHE_TTL = dt.timedelta(days=14)
 CANONICAL = Path("data/data-go-kr.registry.json")
 LIST_FIELDS = ("list_title", "desc", "org_cd", "org_nm", "api_type", "data_format",
                "keywords", "new_category_cd", "is_charged", "is_confirmed_for_dev_nm",
@@ -60,10 +62,20 @@ def normalized(value):
     return " ".join(unicodedata.normalize("NFC", value).split()) if isinstance(value, str) else value
 
 
+def keywords(value):
+    if not isinstance(value, str) or not value.strip():
+        return []
+    try:
+        parts = next(csv.reader([value], skipinitialspace=True, strict=True))
+    except csv.Error:
+        parts = value.split(",")
+    return list(dict.fromkeys(term for part in parts if (term := normalized(part.strip().strip('"')))))
+
+
 def list_field(row, field):
     value = raw(row).get(field)
     if field == "keywords" and isinstance(value, str):
-        return sorted({normalized(part) for part in value.split(",") if part.strip()})
+        return sorted(keywords(value))
     return normalized(value)
 
 
@@ -85,29 +97,45 @@ def checkpoint(root, key):
         if old["key"] == key:
             return old
         path.replace(root / "previous-checkpoint.json")
-    return {"key": key, "requests": 0, "attempts": {}, "details": {}, "review": {}}
+    return {"key": key, "requests": 0, "attempts": {}, "review": {}}
 
 
-def cached(root, refs, identity, fingerprint):
-    address = refs.get(identity)
-    if not isinstance(address, str) or not re.fullmatch(r"[0-9a-f]{64}", address):
-        return None
-    try:
-        data = (root / "details" / f"{address}.json").read_bytes()
-        if digest(data) == address:
+def detail_fingerprint(incoming, action, observation):
+    # The list timestamp hints at revisions, but does not prove detail freshness.
+    # TTL and observation-scoped periodic sampling bound cross-week reuse.
+    if action in {"added", "changed"} and re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(raw(incoming).get("updated_at"))):
+        stable = deepcopy(incoming)
+        for row in [stable, *stable.get("operations", [])]:
+            raw(row).pop("request_cnt", None)
+        return digest(encode([POLICY, stable]))
+    return digest(encode([POLICY, observation, action == "possibly_removed", incoming]))
+
+
+def load_details(directory, now):
+    details = {}
+    for path in sorted(directory.glob("*.json")):
+        try:
+            data = path.read_bytes()
+            if digest(data) != path.stem:
+                raise ValueError("cache_address_mismatch")
             record = json.loads(data)
-            if record["identity"] == identity and record["fingerprint"] == fingerprint:
-                detail = record["detail"]
-                if detail["kind"] in {"upstream_missing", "upstream_present"} or (
-                    detail["kind"] == "rest" and detail["operations"] and all(
-                        op["method"] in {"GET", "POST"} and probe_url_allowed(op["url"])
-                        and probe_url_allowed(op["verified_url"]) for op in detail["operations"]
-                    )
-                ):
-                    return detail, address
-    except (OSError, ValueError, KeyError, TypeError):
-        pass
-    return None
+            checked = dt.datetime.fromisoformat(record["verified_at"])
+            if not now - CACHE_TTL <= checked <= now:
+                raise ValueError("cache_expired")
+            detail = record["detail"]
+            if detail["kind"] not in {"upstream_missing", "upstream_present"} and not (
+                detail["kind"] == "rest" and detail["operations"] and all(
+                    op["method"] in {"GET", "POST"} and probe_url_allowed(op["url"])
+                    and probe_url_allowed(op["verified_url"]) for op in detail["operations"]
+                )
+            ):
+                raise ValueError("cache_invalid_detail")
+            key = (record["identity"], record["fingerprint"])
+            if key not in details or checked > details[key][2]:
+                details[key] = (detail, path.stem, checked)
+        except (OSError, ValueError, KeyError, TypeError):
+            pass  # Invalid/mismatched records are misses, never review dispositions.
+    return details
 
 
 def route(url):
@@ -121,14 +149,26 @@ def apply_detail(previous, observed, detail):
     if previous and any(raw(previous).get(k) == "Y" for k in ("is_deleted", "is_list_deleted")):
         raise Unverified("existing_tombstone_requires_review")
     row = deepcopy(previous or observed)
-    field_updates = {key: raw(observed).get(key) for key in LIST_FIELDS
+    field_updates = {key: raw(observed).get(key) for key in (*LIST_FIELDS, "new_category_nm", "category_nm")
                      if list_field(row, key) != list_field(observed, key)}
     if any(value in (None, "") for value in field_updates.values()):
         raise Unverified("list_field_clear_requires_review")
-    for key, source_key in PUBLIC_FIELDS.items():
-        if source_key in field_updates and (not row.get(key) or row.get(key) == raw(row).get(source_key)):
-            row[key] = field_updates[source_key]
+    before_raw = dict(raw(row))
     raw(row).update(field_updates)
+    for key, source_key in PUBLIC_FIELDS.items():
+        if source_key in field_updates:
+            old_value = before_raw.get(source_key) or (before_raw.get("title") if key == "title" else None)
+            if not row.get(key) or normalized(row[key]) == normalized(old_value):
+                row[key] = normalized(field_updates[source_key])
+    if {"new_category_nm", "category_nm"} & field_updates.keys():
+        old_category = before_raw.get("new_category_nm") or before_raw.get("category_nm")
+        if not row.get("source_category") or normalized(row["source_category"]) == normalized(old_category):
+            row["source_category"] = normalized(raw(row).get("new_category_nm") or raw(row).get("category_nm"))
+    if "keywords" in field_updates:
+        old_keywords = set(keywords(before_raw.get("keywords")))
+        curated = [term for term in row.get("source_keywords", []) if normalized(term) not in old_keywords]
+        updated = keywords(raw(row)["keywords"])
+        row["source_keywords"] = updated + [term for term in curated if normalized(term) not in updated]
 
     def indexed(group):
         operations = {}
@@ -177,7 +217,7 @@ def impact(before, after):
     if before is None:
         return ["discovery", "operation_contract", "access_metadata"]
     kinds = []
-    if any(before.get(k) != after.get(k) for k in PUBLIC_FIELDS) or list_view(before) != list_view(after):
+    if any(before.get(k) != after.get(k) for k in (*PUBLIC_FIELDS, "source_keywords", "source_category")) or list_view(before) != list_view(after):
         kinds.append("discovery")
     if before.get("operations") != after.get("operations"):
         kinds.append("operation_contract")
@@ -200,6 +240,9 @@ def reconcile(root, base, observed, evidence, proof, base_digest, maximum, fetch
         save()
 
     save()
+    now = dt.datetime.now(dt.timezone.utc)
+    details = load_details(root / "details", now)
+    cache_hits = 0
     budget = Budget(maximum, debit)
     collection = evidence["collection"]
     count_matched = bool(observed) and evidence["snapshot"]["records"] == len(observed)
@@ -226,28 +269,30 @@ def reconcile(root, base, observed, evidence, proof, base_digest, maximum, fetch
             continue
         kind = raw(incoming or {}).get("api_type")
         if not absent and kind != "REST":
-            result.update(disposition="needs_review", reason="unsupported_detail_kind")
+            result.update(disposition="unsupported_coverage" if kind == "LINK" else "needs_review",
+                          reason="unsupported_detail_kind")
             continue
         if identity in state["review"]:
             result.update(disposition="needs_review", reason=state["review"][identity], error=True)
             continue
-        # No detail revision is authenticated by the list. Scope the fingerprint
-        # to the observation instead of reusing yesterday's claim indefinitely.
-        fingerprint = digest(encode([POLICY, key["observation_id"], absent, incoming]))
+        fingerprint = detail_fingerprint(incoming, action, key["observation_id"])
         try:
-            record = cached(root, state["details"], identity, fingerprint)
+            cache_key = (identity, fingerprint)
+            record = details.get(cache_key)
             if record is None:
                 if budget.used >= maximum:
                     raise OutOfBudget
                 state["attempts"][identity] = state["attempts"].get(identity, 0) + 1
                 detail = fetch(identity, kind, absent, budget)
-                record_value = {"identity": identity, "fingerprint": fingerprint, "detail": detail}
+                checked = dt.datetime.now(dt.timezone.utc)
+                record_value = {"identity": identity, "fingerprint": fingerprint, "detail": detail,
+                                "verified_at": checked.isoformat()}
                 address = digest(encode(record_value))
                 write(root / "details" / f"{address}.json", record_value)
-                state["details"][identity] = address
-                save()
+                details[cache_key] = (detail, address, checked)
             else:
-                detail, address = record
+                detail, address, _ = record
+                cache_hits += 1
             result["detail_sha256"] = address
             if absent:
                 # Direct presence is conclusive for retention, never an absence-based inference.
@@ -271,8 +316,8 @@ def reconcile(root, base, observed, evidence, proof, base_digest, maximum, fetch
                 state["review"][identity] = str(exc)
                 save()
     save()
-    # Prior workflow artifacts retain their original cache; ship only current references.
-    addresses = set(state["details"].values())
+    # Prior workflow artifacts retain their original cache; ship only unexpired verified records.
+    addresses = {record[1] for record in details.values()}
     for path in (root / "details").glob("*.json"):
         if path.stem not in addresses:
             path.unlink()
@@ -289,6 +334,8 @@ def reconcile(root, base, observed, evidence, proof, base_digest, maximum, fetch
               "candidate_sha256": digest((root / "candidate.registry.json").read_bytes()),
               "counts": dict(Counter(changes.values())), "pending": pending,
               "errors": sum(item.get("error", False) for item in results.values()),
+              "errors_by_class": dict(Counter(item["reason"] for item in results.values() if item.get("error"))),
+              "cache_hits": cache_hits,
               "requests_used": budget.used, "requests_total": state["requests"], "request_budget": maximum,
               "consumer_impact": dict(impacts), "per_id": results}
     write(root / "evidence.json", report)
@@ -327,6 +374,7 @@ def main():
             f"changed={counts.get('changed', zero)} possibly_removed={counts.get('possibly_removed', zero)} "
             f"pending={report.get('pending', 'unknown')} "
             f"needs_review={report.get('dispositions', {}).get('needs_review', zero)} "
+            f"unsupported_coverage={report.get('dispositions', {}).get('unsupported_coverage', zero)} "
             f"checked_retained={report.get('dispositions', {}).get('checked_retained', zero)} "
             f"oldest_pending_age_s={report.get('oldest_retry_pending_age_seconds', '-')} errors={report.get('errors', 'unknown')} "
             f"requests={report.get('requests_used', 0)}/{args.budget}")

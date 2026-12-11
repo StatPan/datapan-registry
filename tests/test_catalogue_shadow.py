@@ -1,3 +1,4 @@
+import datetime as dt
 import importlib
 import json
 from pathlib import Path
@@ -98,12 +99,12 @@ class ShadowTests(unittest.TestCase):
         self.assertEqual(third["requests_used"], 0)
         self.assertEqual(sorted(self.calls), ["1", "2", "3"])
 
-    def test_known_link_moves_to_review_even_without_request_budget(self):
+    def test_known_link_reports_unsupported_even_without_request_budget(self):
         incoming = row("1")
         shadow.raw(incoming)["api_type"] = "LINK"
         report = self.run_shadow([], [incoming], budget=0)
         self.assertEqual((report["pending"], report["requests_used"], report["dispositions"]),
-                         (0, 0, {"needs_review": 1}))
+                         (0, 0, {"unsupported_coverage": 1}))
 
     def test_retry_after_and_sustained_throttle_stop_global_budget(self):
         sent = []
@@ -208,27 +209,82 @@ class ShadowTests(unittest.TestCase):
         first = self.run_shadow([], incoming)
         second = self.run_shadow([], incoming, digest="new-base")
         self.assertEqual(first["key"], self.read("previous-checkpoint.json")["key"])
-        self.assertEqual(second["requests_used"], 1)
+        self.assertEqual((second["requests_used"], second["requests_total"], second["cache_hits"]), (0, 0, 1))
         third = self.run_shadow([], incoming, observation="b", digest="new-base")
         self.assertEqual(second["key"], self.read("previous-checkpoint.json")["key"])
         self.assertEqual(third["requests_total"], 1)
 
     def test_stale_or_corrupt_cache_is_a_miss_not_quarantine(self):
         incoming = [row("1")]
-        self.run_shadow([], incoming)
-        state = self.read("checkpoint.json")
-        address = state["details"]["1"]
+        result = self.run_shadow([], incoming)
+        address = result["per_id"]["1"]["detail_sha256"]
         path = self.root / "details" / f"{address}.json"
         record = json.loads(path.read_bytes())
-        record["fingerprint"] = "stale"
+        record["verified_at"] = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=15)).isoformat()
         stale = shadow.digest(shadow.encode(record))
         shadow.write(self.root / "details" / f"{stale}.json", record)
-        state["details"]["1"] = stale
-        shadow.write(self.root / "checkpoint.json", state)
-        result = self.run_shadow([], incoming)
-        self.assertEqual((result["pending"], result["requests_used"]), (0, 1))
         path.write_bytes(b"corrupt")
-        self.assertEqual(self.run_shadow([], incoming)["requests_used"], 1)
+        result = self.run_shadow([], incoming)
+        self.assertEqual((result["pending"], result["requests_used"], result["cache_hits"]), (0, 1, 0))
+        self.assertFalse(path.exists())
+        self.assertFalse((self.root / "details" / f"{stale}.json").exists())
+
+    def test_cross_observation_cache_resumes_verified_details_not_queue_state(self):
+        incoming = [row("1"), row("2")]
+        for item in incoming:
+            shadow.raw(item)["updated_at"] = "2026-12-01"
+        first = self.run_shadow([], incoming, budget=1)
+        for item in incoming:
+            shadow.raw(item)["request_cnt"] = 5
+        second = self.run_shadow([], incoming, observation="next", budget=1)
+        self.assertEqual((first["pending"], second["pending"], second["requests_total"], second["cache_hits"]),
+                         (1, 0, 1, 1))
+        self.assertEqual(first["key"], self.read("previous-checkpoint.json")["key"])
+        shadow.raw(incoming[0])["updated_at"] = "2026-12-11"
+        third = self.run_shadow([], incoming, observation="third", budget=1)
+        self.assertEqual((third["requests_used"], third["cache_hits"]), (1, 1))
+
+    def test_emitted_discovery_projection_replaces_source_terms_and_retains_curated_values(self):
+        baseline = row("1", "before")
+        baseline.update(source_keywords=["old", "same", "curated alias"], source_category="old category",
+                        description="curated description")
+        shadow.raw(baseline).update(keywords="old,same", category_nm="old category", desc="upstream old")
+        observed = deepcopy(baseline)
+        shadow.raw(observed).update(keywords='"new, phrase", same', new_category_nm="new category",
+                                   list_title="new title", desc="upstream new", org_nm="new org")
+        self.run_shadow([baseline], [observed])
+        emitted, = self.read("candidate.registry.json")
+        self.assertEqual(emitted["source_keywords"], ["new, phrase", "same", "curated alias"])
+        self.assertEqual(emitted["source_category"], "new category")
+        self.assertEqual(emitted["title"], "new title")
+        self.assertEqual(emitted["organization"], "new org")
+        self.assertEqual(emitted["description"], "curated description")
+        self.assertEqual(shadow.raw(emitted)["desc"], "upstream new")
+
+    def test_portal_request_address_fixtures_are_probed_not_service_urls(self):
+        cases = {"15000445": "https://apis.data.go.kr/B552657/CodeMast/info",
+                 "15000870": "https://apis.data.go.kr/6300000/hospitalDataService/hospitalDataListJson"}
+        for identity, url in cases.items():
+            with self.subTest(identity=identity):
+                page = (Path(__file__).parent / "fixtures" / "catalogue-shadow" / f"{identity}.html").read_text()
+                requests = []
+
+                def read(target, _limit):
+                    requests.append(target)
+                    if target.endswith("openapi.json"):
+                        return 200, json.dumps({"@type": "Dataset", "identifier": identity}), None
+                    if target.endswith("openapi.do"):
+                        return 200, page, None
+                    return 401, "SERVICE_KEY_IS_NOT_REGISTERED_ERROR", None
+
+                budget = detail.Budget(3, lambda: None, read, sleep=lambda _: None)
+                result = detail.fetch_detail(identity, "REST", False, budget)
+                operation, = result["operations"]
+                self.assertEqual((operation["verified_url"], operation["evidence_type"]), (url, "portal_request_address"))
+                self.assertEqual(requests[2:], [url])
+                self.assertEqual(detail.displayed_operation(page.replace('id="apiDetailFunctionDiv"', 'id="other"')), [])
+                with self.assertRaisesRegex(detail.Unverified, "unsupported_displayed"):
+                    detail.displayed_operation(page.replace(url, "https://invalid.example/route"))
 
     def test_duplicate_identity_fails_closed(self):
         with self.assertRaisesRegex(ValueError, "duplicate"):

@@ -6,6 +6,7 @@ import http.client
 import json
 import time
 from email.utils import parsedate_to_datetime
+from html.parser import HTMLParser
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -112,10 +113,66 @@ def probe_url_allowed(url):
         return False
 
 
+class RequestAddress(HTMLParser):
+    """Read the labelled request address of the displayed portal operation only."""
+
+    def __init__(self):
+        super().__init__()
+        self.detail_depth = 0
+        self.field = None
+        self.capture = None
+        self.addresses = []
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if tag == "div" and (self.detail_depth or attrs.get("id") == "apiDetailFunctionDiv"):
+            self.detail_depth += 1
+        if not self.detail_depth:
+            return
+        if tag == "li":
+            self.field = {"key": [], "value": []}
+        elif self.field is not None:
+            classes = attrs.get("class", "").split()
+            if tag == "strong" and "key" in classes:
+                self.capture = (tag, "key")
+            elif tag == "div" and "value" in classes:
+                self.capture = (tag, "value")
+
+    def handle_data(self, data):
+        if self.field is not None and self.capture:
+            self.field[self.capture[1]].append(data)
+
+    def handle_endtag(self, tag):
+        if self.capture and tag == self.capture[0]:
+            self.capture = None
+        if tag == "li" and self.field is not None:
+            if "".join(self.field["key"]).strip() == "요청주소":
+                self.addresses.append("".join(self.field["value"]).strip())
+            self.field = None
+        if tag == "div" and self.detail_depth:
+            self.detail_depth -= 1
+
+
+def displayed_operation(page):
+    parser = RequestAddress()
+    parser.feed(page)
+    parser.close()
+    if len(parser.addresses) != 1:
+        return []
+    url = parser.addresses[0]
+    if (not probe_url_allowed(url) or not url.startswith("https://")
+            or any(char.isspace() for char in url) or not urllib.parse.urlsplit(url).path.strip("/")):
+        raise Unverified("unsupported_displayed_request_address")
+    # This is the displayed default GET route, not an inventory of the other tabs.
+    return [{"method": "GET", "url": url, "evidence_type": "portal_request_address"}]
+
+
 def fetch_detail(identity, kind, absence, budget):
     code, text = budget.get(f"{PORTAL}/catalog/{identity}/openapi.json", 1024 * 1024)
     catalog_digest = hashlib.sha256(text.encode()).hexdigest()
     if code == 200 and not text.lstrip().startswith("{") and reconciler.DELETED_MARKER in text:
+        if not absence:
+            raise Unverified("listed_dataset_detail_missing")
         return {"kind": "upstream_missing", "catalog_sha256": catalog_digest}
     if code != 200:
         raise Unverified(f"catalog_http_{code}")
@@ -142,6 +199,8 @@ def fetch_detail(identity, kind, absence, budget):
     except (TypeError, ValueError, AttributeError, KeyError):
         raise Unverified("malformed_detail_operations") from None
     if not candidates:
+        service, candidates = "", displayed_operation(page)
+    if not candidates:
         raise Unverified("no_detail_operations")
     if any(not probe_url_allowed(item["url"]) for item in candidates):
         raise Unverified("unsupported_probe_target")
@@ -149,9 +208,13 @@ def fetch_detail(identity, kind, absence, budget):
     def probe(url):
         if not probe_url_allowed(url):
             raise Unverified("unsupported_probe_target")
-        return budget.get(url, 1024)
+        code, body = budget.get(url, 1024)
+        if candidates[0].get("evidence_type") == "portal_request_address" and code == 405:
+            return 404, body  # The displayed URL alone does not override a rejected GET.
+        return code, body
 
     verified = reconciler.verify_and_resolve_operations(service, candidates, probe)
     if len(verified) != len(candidates):
         raise Unverified("detail_operations_not_fully_verified")
-    return {"kind": "rest", "operations": verified, "catalog_sha256": catalog_digest}
+    return {"kind": "rest", "operations": verified, "catalog_sha256": catalog_digest,
+            "page_sha256": hashlib.sha256(page.encode()).hexdigest()}
