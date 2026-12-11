@@ -26,12 +26,12 @@
     {
       "fault_key": "f10b3760d0fb051710f33944a1b127e11ce6482b793db08370b5e53daaa53fd4",
       "first_seen_at": "2026-12-11T19:09:44Z",
-      "generation_id": "02ae239c71832d75069feebd59e12c11e58c9f63a6f68e9244a6e3d984f0dd9e",
-      "last_receipt_sha256": "cca709fa5d3fe3e908d3044ebce700c1644e5c123517f04b2276e65ab1b7d0a9",
-      "last_seen_at": "2026-12-11T23:38:56Z",
-      "observation_count": 4,
+      "generation_id": "4fd26167aade4ed4f5504d3ec0bdd3f21fd9fce34e74723cf0f5539c9d9f0b45",
+      "last_receipt_sha256": "e590e6f2142141c979b66465c6c07efe693fda523453d79b92cb2ffaf0ad3833",
+      "last_seen_at": "2026-12-11T23:40:29Z",
+      "observation_count": 5,
       "owner_ticket": 659,
-      "producer_run_id": "46923007028",
+      "producer_run_id": "48898855567",
       "reason": "scheduled_execution_missing",
       "recommended_action": "Review the collector schedule and the independent health receipt; do not synthesize an observation.",
       "recovery_evidence": null,
@@ -82,11 +82,16 @@
       "producer_run_id": "46923007028",
       "reason": "source_observation_stale",
       "recommended_action": "Review the collector schedule and the independent health receipt; do not synthesize an observation.",
-      "recovery_evidence": null,
+      "recovery_evidence": {
+        "checked_at": "2026-12-11T23:40:29Z",
+        "health_receipt_sha256": "e590e6f2142141c979b66465c6c07efe693fda523453d79b92cb2ffaf0ad3833",
+        "reason": "fault_absent_but_stage_specific_evidence_not_yet_sufficient",
+        "verified": false
+      },
       "severity": "error",
       "source_id": "data_go_kr",
       "stage": "observation",
-      "status": "open"
+      "status": "recovery_pending_verification"
     },
     {
       "fault_key": "076f5ab34a79e76e13c05db93b463814a0891e57f708b577196bd33614cb96fa",
@@ -99,11 +104,16 @@
       "producer_run_id": "46923007028",
       "reason": "checkpoint_policy_changed",
       "recommended_action": "Inspect the fenced checkpoint and lease, then rerun only the recorded generation with the same digest-bound inputs.",
-      "recovery_evidence": null,
+      "recovery_evidence": {
+        "checked_at": "2026-12-11T23:40:29Z",
+        "health_receipt_sha256": "e590e6f2142141c979b66465c6c07efe693fda523453d79b92cb2ffaf0ad3833",
+        "reason": "fault_absent_but_stage_specific_evidence_not_yet_sufficient",
+        "verified": false
+      },
       "severity": "warning",
       "source_id": "data_go_kr",
       "stage": "processor",
-      "status": "open"
+      "status": "recovery_pending_verification"
     },
     {
       "fault_key": "44fd92ce6823cfd75b94edb919971a4242445234a5aef0670b07ec7525150a9f",
@@ -174,12 +184,12 @@
     {
       "fault_key": "c73e09872f5c9b6e3f9e5526c8d163567a10cc78c7700797bc04e72afb380ddf",
       "first_seen_at": "2026-10-03T05:21:26Z",
-      "generation_id": "02ae239c71832d75069feebd59e12c11e58c9f63a6f68e9244a6e3d984f0dd9e",
-      "last_receipt_sha256": "cca709fa5d3fe3e908d3044ebce700c1644e5c123517f04b2276e65ab1b7d0a9",
-      "last_seen_at": "2026-12-11T23:38:56Z",
-      "observation_count": 769,
+      "generation_id": "4fd26167aade4ed4f5504d3ec0bdd3f21fd9fce34e74723cf0f5539c9d9f0b45",
+      "last_receipt_sha256": "e590e6f2142141c979b66465c6c07efe693fda523453d79b92cb2ffaf0ad3833",
+      "last_seen_at": "2026-12-11T23:40:29Z",
+      "observation_count": 770,
       "owner_ticket": 659,
-      "producer_run_id": "46923007028",
+      "producer_run_id": "48898855567",
       "reason": "generation_quarantined",
       "recommended_action": "Inspect the fenced checkpoint and lease, then rerun only the recorded generation with the same digest-bound inputs.",
       "recovery_evidence": null,
@@ -651,12 +661,12 @@
       },
       "fault_key": "0b3bf9530184bbe8dea81e37afec1622f6907d9139851fed97471f71bed98922",
       "first_seen_at": "2026-12-11T11:57:30Z",
-      "generation_id": "02ae239c71832d75069feebd59e12c11e58c9f63a6f68e9244a6e3d984f0dd9e",
-      "last_receipt_sha256": "cca709fa5d3fe3e908d3044ebce700c1644e5c123517f04b2276e65ab1b7d0a9",
-      "last_seen_at": "2026-12-11T23:38:56Z",
-      "observation_count": 22,
+      "generation_id": "4fd26167aade4ed4f5504d3ec0bdd3f21fd9fce34e74723cf0f5539c9d9f0b45",
+      "last_receipt_sha256": "e590e6f2142141c979b66465c6c07efe693fda523453d79b92cb2ffaf0ad3833",
+      "last_seen_at": "2026-12-11T23:40:29Z",
+      "observation_count": 23,
       "owner_ticket": 659,
-      "producer_run_id": "46923007028",
+      "producer_run_id": "48898855567",
       "reason": "processor_run_failed",
       "recommended_action": "Inspect the fenced checkpoint and lease, then rerun only the recorded generation with the same digest-bound inputs.",
       "recovery_evidence": null,
@@ -9206,12 +9216,12 @@
       },
       "fault_key": "f063137942be7776f87a46d5150f023b644724f869d112b7d468bf569d990c3b",
       "first_seen_at": "2026-12-11T14:59:36Z",
-      "generation_id": "02ae239c71832d75069feebd59e12c11e58c9f63a6f68e9244a6e3d984f0dd9e",
-      "last_receipt_sha256": "cca709fa5d3fe3e908d3044ebce700c1644e5c123517f04b2276e65ab1b7d0a9",
-      "last_seen_at": "2026-12-11T23:38:56Z",
-      "observation_count": 13,
+      "generation_id": "4fd26167aade4ed4f5504d3ec0bdd3f21fd9fce34e74723cf0f5539c9d9f0b45",
+      "last_receipt_sha256": "e590e6f2142141c979b66465c6c07efe693fda523453d79b92cb2ffaf0ad3833",
+      "last_seen_at": "2026-12-11T23:40:29Z",
+      "observation_count": 14,
       "owner_ticket": 659,
-      "producer_run_id": "46923007028",
+      "producer_run_id": "48898855567",
       "reason": "processor_run_failed",
       "recommended_action": "Inspect the fenced checkpoint and lease, then rerun only the recorded generation with the same digest-bound inputs.",
       "recovery_evidence": null,
@@ -9399,6 +9409,29 @@
       "source_id": "data_go_kr",
       "stage": "processor-execution",
       "status": "recovered"
+    },
+    {
+      "execution_identity": {
+        "head_sha": "3b5611b0b9f1333ea03a0218ad20ebe12e0b7a7d",
+        "run_attempt": 1,
+        "run_id": "48899542181",
+        "run_started_at": "2026-12-11T23:38:33Z"
+      },
+      "fault_key": "f9d17ec41f74a80890707caa8534131b42e1a15c958d8036f6303736c14302ca",
+      "first_seen_at": "2026-12-11T23:40:29Z",
+      "generation_id": "4fd26167aade4ed4f5504d3ec0bdd3f21fd9fce34e74723cf0f5539c9d9f0b45",
+      "last_receipt_sha256": "e590e6f2142141c979b66465c6c07efe693fda523453d79b92cb2ffaf0ad3833",
+      "last_seen_at": "2026-12-11T23:40:29Z",
+      "observation_count": 1,
+      "owner_ticket": 659,
+      "producer_run_id": "48898855567",
+      "reason": "processor_run_failed",
+      "recommended_action": "Inspect the fenced checkpoint and lease, then rerun only the recorded generation with the same digest-bound inputs.",
+      "recovery_evidence": null,
+      "severity": "error",
+      "source_id": "data_go_kr",
+      "stage": "processor-execution",
+      "status": "open"
     },
     {
       "execution_identity": {
@@ -10469,8 +10502,8 @@
     }
   },
   "latest_receipt": {
-    "path": "receipts/receipt-48899542517-1-cca709fa5d3fe3e9.json",
-    "sha256": "cca709fa5d3fe3e908d3044ebce700c1644e5c123517f04b2276e65ab1b7d0a9"
+    "path": "receipts/receipt-48899723424-1-e590e6f2142141c9.json",
+    "sha256": "e590e6f2142141c979b66465c6c07efe693fda523453d79b92cb2ffaf0ad3833"
   },
   "observations_by_source": {
     "data_go_kr": [
@@ -10561,13 +10594,24 @@
         "processor_status": "enriching",
         "producer_run_id": "44223261016",
         "refresh_evidence_sha256": "345aae0183c82d670e12a700257956ac572c72593957fb67de4e753d72010e5b"
+      },
+      {
+        "candidate_sha256": "7dc534bfe40a36ee3f5269c9e9eb72c623281dbacb4853dbc6004095b0c4fede",
+        "composer_status": null,
+        "generation_id": "4fd26167aade4ed4f5504d3ec0bdd3f21fd9fce34e74723cf0f5539c9d9f0b45",
+        "health_receipt_sha256": "e590e6f2142141c979b66465c6c07efe693fda523453d79b92cb2ffaf0ad3833",
+        "observed_at": "2026-12-11T23:34:25Z",
+        "pending_count": 0,
+        "processor_status": "quarantined",
+        "producer_run_id": "48898855567",
+        "refresh_evidence_sha256": "9805d0ead576df3ae76a2f63ee6cb3aff2d6470be42319cb78c9f4e0060fb429"
       }
     ]
   },
   "repository": "StatPan/datapan-registry",
   "root": "health/upstream-catalogue",
   "schema_version": "datapan.upstream-catalogue-health-state.v1",
-  "state_sha256": "5b23196a6aa7544dff6af82f9fa37edbf5b5704571a4e8bbe7354ee31dcbaae0",
+  "state_sha256": "e842ad98807ca6030c6c0b65f394983323c75ef334655e2f6ffd1b88a7a5c807",
   "state_status": "blocked",
-  "updated_at": "2026-12-11T23:38:56Z"
+  "updated_at": "2026-12-11T23:40:29Z"
 }
