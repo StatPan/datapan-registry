@@ -10,9 +10,10 @@ import subprocess
 import sys
 import tempfile
 from collections.abc import Iterable
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from release_generator_inventory import WRITE_COMMANDS
+from release_generator_inventory import FAST_WRITE_BATCHES, Command
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -68,14 +69,21 @@ def contents(root: Path) -> set[Path]:
 
 
 def generate_once(root: Path, env: dict[str, str]) -> bool:
-    complete = True
-    for command in WRITE_COMMANDS:
+    def run(command: Command) -> bool:
         print(f"+ {command.label}", flush=True)
         result = subprocess.run((sys.executable, *command.argv[1:]), cwd=root, env=env)
-        if result.returncode:
-            if not command.transient:
-                result.check_returncode()
-            complete = False
+        if not command.transient:
+            result.check_returncode()
+        return result.returncode == 0
+
+    complete = True
+    for batch in FAST_WRITE_BATCHES:
+        if len(batch) == 1:
+            results = [run(batch[0])]
+        else:
+            with ThreadPoolExecutor(max_workers=len(batch)) as workers:
+                results = list(workers.map(run, batch))
+        complete = all(results) and complete
     return complete
 
 
@@ -102,11 +110,12 @@ def verify_derived(root: Path, *, write: bool) -> int:
             actual_paths = contents(generated)
             drift = changed_files(root, generated, paths | actual_paths)
             if not write:
+                drift = sorted(set(drift) | (actual_paths - paths))
                 if drift:
                     print("Generated artifact drift:", file=sys.stderr)
                     for path in drift:
                         print(f"  {path.as_posix()}", file=sys.stderr)
-                    print("Run `make regen`, review and include the generated diff, then rerun `make verify-fast`.", file=sys.stderr)
+                    print("Run `make regen`, review and include the generated diff, stage any new outputs, then rerun `make verify-fast`.", file=sys.stderr)
                 if not complete:
                     print("An ordered generator failed; see the command output above.", file=sys.stderr)
                 return int(bool(drift) or not complete)

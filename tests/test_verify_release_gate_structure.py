@@ -3,6 +3,7 @@ from __future__ import annotations
 import importlib.util
 import os
 import pathlib
+import re
 import sys
 import unittest
 from unittest import mock
@@ -18,6 +19,7 @@ refresh = importlib.util.module_from_spec(SPEC)
 sys.modules[SPEC.name] = refresh
 with mock.patch.object(sys, "path", [str(MODULE_PATH.parent), *sys.path]):
     SPEC.loader.exec_module(refresh)
+    from release_generator_inventory import FAST_WRITE_BATCHES
 
 
 COMPLETENESS_MODULES = (
@@ -116,6 +118,54 @@ class VerifyReleaseGateStructureTests(unittest.TestCase):
         barrier = jobs["verify"]["steps"][0]
         self.assertEqual(barrier["if"], "needs.verify-fast.result != 'success'")
         self.assertIn("exit 1", barrier["run"])
+
+    def test_committed_output_checks_have_fast_generators(self) -> None:
+        # These --check commands prove semantics or validate a plan in memory;
+        # they do not compare a generated committed file. Package checks use
+        # only runner-local paths. Keep all those existing proof steps intact.
+        proof_only = {
+            "validate-release-goal-pr-boundary.py",
+            "validate-completeness-proof.py",
+            "run-credential-runtime-collection.py",
+            "run-credential-runtime-operator-workflow.py",
+            "check-credential-runtime-github-secrets.py",
+            "promote-credential-runtime-session-review.py",
+            "refresh-release-ledger-evidence.py",  # expanded below
+        }
+        checks = {
+            name
+            for job in self.workflow["jobs"].values()
+            for step in job["steps"]
+            for name in re.findall(r"^\s*python3? scripts/([^\s]+) --check\b", step.get("run", ""), re.M)
+        }
+        checks.update(
+            pathlib.PurePosixPath(command.argv[1]).name
+            for command in refresh.CHECK_COMMANDS
+            if command.argv[1].startswith("scripts/") and "--check" in command.argv
+        )
+        equivalent_writes = {
+            "generate-operation-observation-plan.py": "regen-pinned-observation-plan.py",
+        }
+        writes = {pathlib.PurePosixPath(command.argv[1]).name for batch in FAST_WRITE_BATCHES for command in batch}
+        self.assertEqual(proof_only - checks, set(), "remove obsolete check exclusions")
+        self.assertEqual(
+            {name for name in checks - proof_only if equivalent_writes.get(name, name) not in writes},
+            set(),
+            "add the missing committed-output generator to the fast inventory or classify the proof-only check",
+        )
+        # Several full checks regenerate byte-comparable outputs without a
+        # literal --check flag (or from a unit test).
+        for write in (
+            "generate-external-adapter-backlog.py",
+            "generate-external-coverage-summary.py",
+            "generate-source-report-inventory.py",
+            "generate-source-runtime-evidence-rollup.py",
+            "generate-operation-materialization-plan.py",
+            "generate-institution-runtime-plan.py",
+            "generate-operation-observation-plan-fixtures.py",
+            "generate-readme-runtime-snapshot.py",
+        ):
+            self.assertIn(write, writes)
 
     def test_completeness_contract_and_selector_difference_are_exact(self) -> None:
         command = refresh.COMPLETENESS_REGRESSION_COMMAND.argv

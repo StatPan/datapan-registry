@@ -63,3 +63,16 @@ class VerifyFastTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "did not converge"):
                 verify_derived(self.root, write=True)
         self.assertEqual(self.stale.read_bytes(), b"stale\n")
+
+    def test_identical_untracked_output_fails_until_staged(self) -> None:
+        self.stale.write_bytes(b"fresh\n")
+        markdown = self.root / "rollup.md"
+        markdown.write_bytes(b"fresh\n")
+        output = io.StringIO()
+        with mock.patch.dict(verify_derived.__globals__, {"generate_once": self.regenerate}):
+            with contextlib.redirect_stderr(output):
+                self.assertEqual(verify_derived(self.root, write=False), 1)
+            self.assertIn("rollup.md", output.getvalue())
+            self.assertIn("make regen", output.getvalue())
+            subprocess.run(["git", "-C", str(self.root), "add", "rollup.md"], check=True)
+            self.assertEqual(verify_derived(self.root, write=False), 0)

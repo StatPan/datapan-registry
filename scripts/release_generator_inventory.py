@@ -76,3 +76,35 @@ WRITE_COMMANDS: tuple[Command, ...] = (
     # so it must be generated after every manifest-owned release artifact.
     Command(("python3", "scripts/generate-regional-baseline-source-provenance.py")),
 )
+
+
+# The release-refresh tool has transaction callers which intentionally reuse
+# the pinned observation plan. Only the repository-wide gate rebuilds it and
+# the other separately verified artifacts. Keep the 49 ledger writes in order.
+FAST_PRELUDE = (
+    Command(("python3", "scripts/validate-external-checkout-refs.py")),
+    Command(("python3", "scripts/generate-diagnostic-release-candidate.py")),
+    Command(("python3", "scripts/generate-diagnostic-publication.py", "--write")),
+    Command(("python3", "scripts/generate-health-probe-catalog.py")),
+    Command(("python3", "scripts/generate-operation-assertion-policies.py")),
+    Command(("python3", "scripts/generate-external-adapter-backlog.py")),
+    Command(("python3", "scripts/generate-external-coverage-summary.py", "--preserve-generated-at")),
+    Command(("python3", "scripts/generate-operation-observation-plan-fixtures.py")),
+)
+
+# After the operation manifest exists, the pinned compiler and completeness
+# rollup consume distinct inputs/outputs. Run them together; join before
+# registering the plan and finalizing release evidence in the manifest.
+_plan_regen = Command(("python3", "scripts/regen-pinned-observation-plan.py"))
+_plan_register = Command(("python3", "scripts/register-operation-observation-plan-artifacts.py", "--write"))
+_completeness = WRITE_COMMANDS.index(Command(("python3", "scripts/generate-completeness-proof-rollup.py", "--write")))
+_backlog = WRITE_COMMANDS.index(Command(("python3", "scripts/generate-coverage-backlog.py"))) + 1
+FAST_WRITE_BATCHES: tuple[tuple[Command, ...], ...] = (
+    *((command,) for command in (*FAST_PRELUDE, *WRITE_COMMANDS[:_completeness])),
+    (WRITE_COMMANDS[_completeness], _plan_regen),
+    (_plan_register,),
+    *((command,) for command in WRITE_COMMANDS[_completeness + 1:_backlog]),
+    (Command(("python3", "scripts/generate-operation-materialization-plan.py")),),
+    (Command(("python3", "scripts/generate-institution-runtime-plan.py")),),
+    *((command,) for command in WRITE_COMMANDS[_backlog:]),
+)
