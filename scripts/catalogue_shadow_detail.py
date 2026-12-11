@@ -151,7 +151,7 @@ class Budget:
 
 
 def probe_url_allowed(url):
-    if not isinstance(url, str):
+    if not isinstance(url, str) or not url.isascii() or any(ord(char) <= 32 or ord(char) == 127 for char in url):
         return False
     try:
         parts = urllib.parse.urlsplit(url)

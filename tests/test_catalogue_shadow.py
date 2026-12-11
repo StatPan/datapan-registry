@@ -394,7 +394,7 @@ class ShadowTests(unittest.TestCase):
     def test_probe_targets_exclude_untrusted_hosts_credentials_and_queries(self):
         self.assertTrue(detail.probe_url_allowed(URL))
         for url in ("http://169.254.169.254/", URL + "?key=test", URL.replace("//", "//user:password@"),
-                    URL.replace("apis.data.go.kr", "apis.data.go.kr.example.com")):
+                    URL.replace("apis.data.go.kr", "apis.data.go.kr.example.com"), URL + "\ufeff", URL + "\t"):
             self.assertFalse(detail.probe_url_allowed(url))
 
 
