@@ -18,8 +18,6 @@ jobs:
   reconcile:
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    env:
-      OUTPUT: ${{ runner.temp }}/catalogue-shadow
     steps:
       - uses: actions/checkout@v7
         with:
@@ -28,6 +26,8 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
+      - name: Set shadow output directory
+        run: echo "OUTPUT=$RUNNER_TEMP/catalogue-shadow" >> "$GITHUB_ENV"
       - name: Restore the previous checkpoint and detail records
         env:
           GH_TOKEN: ${{ github.token }}
