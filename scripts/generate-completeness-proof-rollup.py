@@ -5745,6 +5745,9 @@ def validate_pipeline_evidence(
         if not publisher_roles or not acknowledgement_roles or not legacy_roles_present:
             raise ValueError("retained legacy publisher/ACK packet is incomplete")
         source_binding = json_role("publication_source_binding")
+        historical_catalog, historical_manifest = source_lfs_binding(root, str(source_binding.get("source_sha", "")))
+        if historical_manifest != source_binding.get("manifest_sha256"):
+            raise ValueError("retained publication source manifest drift")
         publication = publication_helper.validate_historical_publication_facet(
             inputs={
                 "publisher_run": publisher_run,
@@ -5767,7 +5770,7 @@ def validate_pipeline_evidence(
                 "pointer_immutable": json_role("publication_pointer_immutable"),
                 "anonymous_manifest": raw_role("publication_anonymous_manifest"),
                 "anonymous_payload": json_role("publication_anonymous_payload"),
-                "source_catalog_snapshot": current_registry,
+                "source_catalog_snapshot": historical_catalog,
                 "ack_run": acknowledgement_run,
                 "ack_jobs": json_role("acknowledgement_jobs"),
                 "ack_log": raw_role("acknowledgement_log_archive"),
@@ -5776,8 +5779,8 @@ def validate_pipeline_evidence(
             },
             expected_source_sha=source_binding.get("source_sha"),
             expected_manifest_sha256=source_binding.get("manifest_sha256"),
-            expected_registry_sha256=current_registry["sha256"],
-            expected_registry_bytes=current_registry["bytes"],
+            expected_registry_sha256=historical_catalog["sha256"],
+            expected_registry_bytes=historical_catalog["bytes"],
             repo_root=root,
             evaluation_epoch=evaluation_epoch,
         )

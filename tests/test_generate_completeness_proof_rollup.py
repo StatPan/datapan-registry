@@ -35,10 +35,10 @@ def _init_baseline_fixture_root() -> pathlib.Path:
     When the checked-out branch updates data/data-go-kr.registry.json (switching
     reports/completeness-proof-inputs.json into candidate mode), the retained
     issue-659 regression fixtures remain cryptographically bound to
-    evaluation_context.baseline_main_sha and its 0520d0db... baseline registry
+    the original issue-659 snapshot commit and its 0520d0db... registry
     payload (already preserved in reports/completeness-proof-evidence/issue-659/
     processor/archive.zip). Materializing a local hardlinked clone at
-    baseline_main_sha lets all 89 regression tests run unmodified against a real
+    that issue-659 commit lets all 89 regression tests run unmodified against a real
     non-shallow Git repository while candidate-mode checks validate the live
     checked-out workspace directly.
     """
@@ -47,7 +47,7 @@ def _init_baseline_fixture_root() -> pathlib.Path:
     if not (isinstance(eval_ctx, dict) and eval_ctx.get("mode") == "candidate"):
         return _REPO_ROOT
 
-    baseline_sha = str(eval_ctx["baseline_main_sha"])
+    baseline_sha = "8d3a30b2487f45074b7058006c7b28a7319f24c9"
     tmp_dir = tempfile.TemporaryDirectory(prefix="completeness-baseline-fixture-")
     atexit.register(tmp_dir.cleanup)
     repo = pathlib.Path(tmp_dir.name) / "repo"

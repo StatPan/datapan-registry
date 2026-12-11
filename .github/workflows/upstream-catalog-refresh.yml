@@ -2,8 +2,8 @@ name: Upstream catalog refresh
 
 on:
   schedule:
-    # Weekly data.go.kr catalogue observation, Wednesday 05:17 KST.
-    - cron: "17 20 * * 2"
+    # Daily data.go.kr catalogue observation, daily 05:17 KST.
+    - cron: "17 20 * * *"
   workflow_dispatch:
 
 permissions:

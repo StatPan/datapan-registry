@@ -1,0 +1,58 @@
+name: Promote verified upstream catalogue
+
+on:
+  workflow_run:
+    workflows: [Catalogue reconcile shadow]
+    types: [completed]
+    branches: [main]
+  schedule:
+    # Recover publication interrupted after a successful fast-forward.
+    - cron: '23 * * * *'
+
+permissions:
+  actions: write
+  contents: write
+  pull-requests: write
+  issues: write
+
+concurrency:
+  group: catalogue-verified-promotion
+  cancel-in-progress: false
+
+jobs:
+  promote:
+    if: >-
+      github.repository == 'StatPan/datapan-registry' &&
+      (github.event_name == 'schedule' ||
+       (github.event.workflow_run.event == 'workflow_run' &&
+        github.event.workflow_run.head_branch == 'main' &&
+        github.event.workflow_run.repository.full_name == github.repository &&
+        github.event.workflow_run.head_repository.full_name == github.repository))
+    runs-on: ubuntu-latest
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+    timeout-minutes: 140
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          lfs: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - uses: astral-sh/setup-uv@v7
+        with:
+          version: '0.11.8'
+          enable-cache: false
+      - name: Prepare, verify and fast-forward the exact candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          UPSTREAM_RUN: ${{ github.event.workflow_run.id }}
+          UPSTREAM_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+        run: |
+          set -euo pipefail
+          args=()
+          if [[ -n "$UPSTREAM_RUN" ]]; then
+            args+=(--run "$UPSTREAM_RUN" --attempt "$UPSTREAM_ATTEMPT")
+          fi
+          uv run --no-project --python 3.12 --with jsonschema --with 'PyYAML==6.0.2' python scripts/catalogue_verified_promotion.py --output "$RUNNER_TEMP/catalogue-promotion" "${args[@]}"

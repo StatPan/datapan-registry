@@ -286,6 +286,130 @@ class ShadowTests(unittest.TestCase):
                 with self.assertRaisesRegex(detail.Unverified, "unsupported_displayed"):
                     detail.displayed_operation(page.replace(url, "https://invalid.example/route"))
 
+    def test_category_name_only_selects_and_preserves_curated_labels(self):
+        original = row("1")
+        original["source_category"] = "Curated"
+        shadow.raw(original)["new_category_nm"] = "Old"
+        updated = deepcopy(original)
+        shadow.raw(updated)["new_category_nm"] = "New"
+        self.assertEqual(self.run_shadow([original], [updated])["counts"], {"changed": 1})
+        built, = self.read("candidate.registry.json")
+        self.assertEqual(built["source_category"], "Curated")
+        self.assertEqual(shadow.raw(built)["new_category_nm"], "New")
+
+    def test_rights_change_cannot_modify_canonical_row(self):
+        original = row("1")
+        updated = deepcopy(original)
+        shadow.raw(updated)["share_scope_nm"] = "restricted"
+        report = self.run_shadow([original], [updated])
+        self.assertEqual(report["per_id"]["1"]["reason"], "license_or_rights_change")
+        self.assertEqual(self.read("candidate.registry.json"), [original])
+        shadow.promotion_report(self.root, report, {"1": original})
+        self.assertEqual(report["holds_by_class"], {"License / rights": 1})
+        self.assertEqual(self.read("promotion-diff.json"), {})
+        self.assertIn("Retain last-good", (self.root / "holds.md").read_text())
+
+    def test_link_verification_binds_page_resolver_and_canonical_operation(self):
+        destination = "https://agency.example/dataset?view=public"
+        current = '<button onclick="fn_goUrlLink(\'42\')">Open</button><input type="hidden" id="publicDataPk" value="42">'
+
+        def fetch(echo, hosts):
+            answers = iter(((200, '{"@type":"Dataset","identifier":"42"}', None),
+                            (200, current, None),
+                            (200, json.dumps({"status": True, "publicDataPk": echo, "linkUrl": destination}), None)))
+            budget = detail.Budget(None, lambda: None, lambda *_: next(answers), sleep=lambda _: None)
+            return detail.fetch_detail("42", "LINK", False, budget, link_hosts=hosts)
+
+        evidence = fetch("42", {"agency.example"})
+        self.assertEqual(evidence["urls"], [destination])
+        original = row("42")
+        shadow.raw(original)["api_type"] = "LINK"
+        original["operations"][0]["endpoint"] = destination
+        updated = deepcopy(original)
+        shadow.raw(updated)["list_title"] = "New title"
+        candidate = shadow.apply_detail(original, updated, evidence)
+        self.assertEqual(candidate["title"], "New title")
+        self.assertEqual(candidate["operations"], original["operations"])
+        updated["operations"][0]["name"] = "other"
+        with self.assertRaisesRegex(detail.Unverified, "contract"):
+            shadow.apply_detail(original, updated, evidence)
+        with self.assertRaisesRegex(detail.Unverified, "identity"):
+            fetch("43", {"agency.example"})
+        with self.assertRaisesRegex(detail.Unverified, "host"):
+            fetch("42", {"other.example"})
+
+    def test_link_empty_list_requires_matching_existing_contract(self):
+        canonical = row("42")
+        shadow.raw(canonical)["api_type"] = "LINK"
+        observed = deepcopy(canonical)
+        observed["operations"] = []
+        shadow.raw(observed)["list_title"] = "changed"
+        evidence = {"kind": "link", "urls": [URL]}
+        self.assertEqual(shadow.apply_detail(canonical, observed, evidence)["operations"], canonical["operations"])
+        for prior, urls in ((None, [URL]), (canonical, [URL + "Changed"])):
+            with self.assertRaisesRegex(detail.Unverified, "link_operation_identity_unmatched"):
+                shadow.apply_detail(prior, observed, {"kind": "link", "urls": urls})
+
+    def test_provenance_fill_and_free_equivalence_do_not_authorize_rights_changes(self):
+        canonical = row("42")
+        shadow.raw(canonical).update(ownership_grounds="", is_charged="N", share_scope_nm="public/private")
+        observed = deepcopy(canonical)
+        shadow.raw(observed).update(ownership_grounds="statutory citation", is_charged="무료")
+        evidence = {"kind": "rest", "operations": [{"url": URL, "verified_url": URL, "method": "GET"}]}
+        candidate = shadow.apply_detail(canonical, observed, evidence)
+        self.assertIn("provenance", shadow.impact(canonical, candidate))
+        self.assertEqual(shadow.raw(candidate)["ownership_grounds"], "statutory citation")
+        self.assertNotIn("license", candidate)
+        shadow.raw(observed)["share_scope_nm"] = "public-only"
+        with self.assertRaisesRegex(detail.Unverified, "rights_change"):
+            shadow.apply_detail(canonical, observed, evidence)
+        shadow.raw(observed)["share_scope_nm"] = "public/private"
+        shadow.raw(canonical)["ownership_grounds"] = "another citation"
+        with self.assertRaisesRegex(detail.Unverified, "rights_change"):
+            shadow.apply_detail(canonical, observed, evidence)
+
+    def test_operation_only_parameter_changes_are_selected_but_held(self):
+        canonical = row("42")
+        canonical["operations"][0]["request_params"] = [{"name": "period", "required": False}]
+        observed = deepcopy(canonical)
+        observed["operations"][0]["request_params"][0]["required"] = True
+        self.assertEqual(shadow.list_view(canonical), shadow.list_view(observed))
+        self.assertEqual(shadow.list_diff({"42": canonical}, {"42": observed}), {"42": "changed"})
+        evidence = {"kind": "rest", "operations": [{"url": URL, "verified_url": URL, "method": "GET"}]}
+        with self.assertRaisesRegex(detail.Unverified, "parameter_contract"):
+            shadow.apply_detail(canonical, observed, evidence)
+        evidence["operations"][0]["url"] = evidence["operations"][0]["verified_url"] = URL + "Other"
+        with self.assertRaisesRegex(detail.Unverified, "incomplete_detail_verification"):
+            shadow.apply_detail(canonical, observed, evidence)
+
+    def test_deadline_refuses_request_before_accounting_or_send(self):
+        calls = []
+        budget = detail.Budget(None, lambda: calls.append("debit"),
+                               lambda *_: calls.append("send"), clock=lambda: 10, deadline=10)
+        with self.assertRaises(detail.OutOfBudget):
+            budget.get(URL, 1024)
+        self.assertEqual(calls, [])
+        self.assertEqual(budget.stop_reason, "wall_time")
+
+    def test_collector_lone_surrogate_is_repaired_before_utf8_generation(self):
+        damaged = json.loads(r'{"title":"한국\udc00"}')
+        self.assertEqual(shadow.repair_unicode(damaged), {"title": "한국�"})
+        self.assertIn("한국�".encode(), shadow.encode(shadow.repair_unicode(damaged)))
+
+    def test_failed_input_emits_numeric_counts_and_named_stage(self):
+        from contextlib import redirect_stdout
+        from io import StringIO
+
+        args = ["reconcile", "--repository", "StatPan/datapan-registry", "--default-branch", "main",
+                "--output", str(self.root), "--dry-promotion"]
+        output = StringIO()
+        with patch.object(sys, "argv", args), patch.object(shadow, "CANONICAL", Path("data/missing.json")), redirect_stdout(output):
+            self.assertEqual(shadow.main(), 1)
+        report = self.read("evidence.json")
+        self.assertEqual((report["status"], report["requests_used"], report["http_429"]), ("failed", 0, 0))
+        self.assertIn("materialize_inputs:ValueError", output.getvalue())
+        self.assertNotIn("unknown", output.getvalue())
+
     def test_duplicate_identity_fails_closed(self):
         with self.assertRaisesRegex(ValueError, "duplicate"):
             shadow.rows_by_id([row("1"), row("1")])
@@ -314,7 +438,7 @@ class ShadowTests(unittest.TestCase):
     def test_probe_targets_exclude_untrusted_hosts_credentials_and_queries(self):
         self.assertTrue(detail.probe_url_allowed(URL))
         for url in ("http://169.254.169.254/", URL + "?key=test", URL.replace("//", "//user:password@"),
-                    URL.replace("apis.data.go.kr", "apis.data.go.kr.example.com")):
+                    URL.replace("apis.data.go.kr", "apis.data.go.kr.example.com"), URL + "\ufeff", URL + "\t"):
             self.assertFalse(detail.probe_url_allowed(url))
 
 

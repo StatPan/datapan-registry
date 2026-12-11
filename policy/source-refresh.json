@@ -6,7 +6,7 @@
       "source_id": "data_go_kr",
       "owner": "release-operator",
       "cadence": {
-        "cron": "17 20 * * 2",
+        "cron": "17 20 * * *",
         "timezone": "UTC"
       },
       "last_successful_observation": "2026-07-04T06:39:24Z",

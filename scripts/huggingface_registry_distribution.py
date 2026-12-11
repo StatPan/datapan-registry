@@ -8,6 +8,7 @@ import hashlib
 import json
 import os
 import pathlib
+import re
 import shutil
 import sys
 import tempfile
@@ -223,34 +224,49 @@ def validate_remote_pointer(
     return dataset_id, revision, all_records
 
 
+def verify_payload(pointer: dict[str, Any], expected_revision: str | None, required: list[str]) -> tuple[str, str, int]:
+    dataset_id, revision, records = validate_remote_pointer(pointer, expected_revision, required)
+    with tempfile.TemporaryDirectory() as raw:
+        # The immutable revision is used without credentials. Verify and release
+        # each scratch file before downloading the next large artifact.
+        target = pathlib.Path(raw) / "artifact"
+        for record in records:
+            remote = safe_relative(record.get("path", "")).as_posix()
+            download(resolve_url(dataset_id, revision, remote), target)
+            verify_local(target, record)
+    return dataset_id, revision, len(records) - 1
+
+
 def verify_remote(
     pointer_url: str,
     expected_revision: str | None = None,
     required: list[str] | None = None,
+    *, expected_pointer_revision: str | None = None,
 ) -> dict[str, Any]:
     with tempfile.TemporaryDirectory() as raw:
-        directory = pathlib.Path(raw)
-        pointer_path = directory / "pointer.json"
+        pointer_path = pathlib.Path(raw) / "pointer.json"
         download(pointer_url, pointer_path)
         pointer = load_object(pointer_path)
-        dataset_id, revision, all_records = validate_remote_pointer(
-            pointer, expected_revision, required or []
-        )
-        for index, record in enumerate(all_records):
-            remote = safe_relative(record.get("path", "")).as_posix()
-            target = directory / f"artifact-{index}"
-            download(resolve_url(dataset_id, revision, remote), target)
-            verify_local(target, record)
+        if expected_pointer_revision is not None:
+            if not re.fullmatch(r"[a-f0-9]{40}", expected_pointer_revision):
+                raise DistributionError("invalid immutable pointer commit")
+            immutable = pathlib.Path(raw) / "immutable-pointer.json"
+            download(resolve_url(DEFAULT_DATASET, expected_pointer_revision, POINTER_PATH), immutable)
+            dataset = pointer.get("dataset")
+            if (immutable.read_bytes() != pointer_path.read_bytes() or not isinstance(dataset, dict)
+                    or dataset.get("id") != DEFAULT_DATASET):
+                raise DistributionError("stable pointer differs from the immutable pointer commit")
+    dataset_id, revision, count = verify_payload(pointer, expected_revision, required or [])
     return {
         "status": "verified",
         "dataset": dataset_id,
         "revision": revision,
-        "artifacts": len(all_records) - 1,
+        "artifacts": count,
         "release_manifest": "verified",
     }
 
 
-def publish(stage_dir: pathlib.Path, dataset: str, token: str) -> dict[str, Any]:
+def publish(stage_dir: pathlib.Path, dataset: str, token: str, *, preserve_pointer: pathlib.Path | None = None) -> dict[str, Any]:
     if not token:
         raise DistributionError("HF_TOKEN is required for publication")
     try:
@@ -259,23 +275,61 @@ def publish(stage_dir: pathlib.Path, dataset: str, token: str) -> dict[str, Any]
         raise DistributionError("huggingface_hub is required for publication") from exc
     api = HfApi(token=token)
     api.create_repo(repo_id=dataset, repo_type="dataset", exist_ok=True)
+    extra = {}
+    if preserve_pointer is not None:
+        parent = str(api.repo_info(repo_id=dataset, repo_type="dataset").sha)
+        if not re.fullmatch(r"[a-f0-9]{40}", parent):
+            raise DistributionError("last-good pointer revision unavailable")
+        download(resolve_url(dataset, parent, POINTER_PATH), preserve_pointer)
+        old_dataset, _, _ = validate_remote_pointer(load_object(preserve_pointer), None, [])
+        if old_dataset != dataset:
+            raise DistributionError("last-good pointer dataset mismatch")
+        extra["parent_commit"] = parent
     payload = api.upload_folder(
         repo_id=dataset,
         repo_type="dataset",
         folder_path=str(stage_dir),
         ignore_patterns=[INDEX_NAME, POINTER_PATH],
         commit_message="Publish verified Datapan Registry payload",
+        **extra,
     )
     revision = str(payload.oid)
     pointer = finalize(stage_dir, dataset, revision)
+    # Never expose a pointer to an inaccessible or corrupt immutable payload.
+    # CAS also prevents overwriting a concurrent writer's newer pointer.
+    verify_payload(pointer, revision, [])
     pointer_commit = api.upload_file(
         repo_id=dataset,
         repo_type="dataset",
         path_or_fileobj=str(stage_dir / POINTER_PATH),
         path_in_repo=POINTER_PATH,
+        parent_commit=revision,
         commit_message=f"Point Registry distribution to {revision}",
     )
     return {"status": "published", "dataset": dataset, "payload_revision": revision, "pointer_revision": str(pointer_commit.oid), "artifacts": pointer["artifact_count"]}
+
+
+def restore_pointer(pointer_path: pathlib.Path, receipt: dict[str, Any], token: str) -> dict[str, str]:
+    """Roll back only the pointer commit just made by this publisher."""
+    from huggingface_hub import HfApi
+
+    revision = receipt.get("pointer_revision")
+    if (not token or receipt.get("dataset") != DEFAULT_DATASET or receipt.get("status") != "published"
+            or not isinstance(revision, str) or not re.fullmatch(r"[a-f0-9]{40}", revision)):
+        raise DistributionError("publisher rollback identity invalid")
+    dataset, _, _ = validate_remote_pointer(load_object(pointer_path), None, [])
+    if dataset != DEFAULT_DATASET:
+        raise DistributionError("publisher rollback dataset mismatch")
+    restore = HfApi(token=token).upload_file(repo_id=dataset, repo_type="dataset", path_in_repo=POINTER_PATH,
+                                            path_or_fileobj=str(pointer_path), parent_commit=revision,
+                                            commit_message="Restore last-good Registry pointer after failed read-back")
+    restored = str(restore.oid)
+    with tempfile.TemporaryDirectory() as root:
+        readback = pathlib.Path(root) / "pointer.json"
+        download(resolve_url(dataset, restored, POINTER_PATH), readback)
+        if readback.read_bytes() != pointer_path.read_bytes():
+            raise DistributionError("last-good pointer restore read-back mismatch")
+    return {"status": "restored", "pointer_revision": restored}
 
 
 def main() -> int:
@@ -292,10 +346,15 @@ def main() -> int:
     verify_parser = sub.add_parser("verify-remote")
     verify_parser.add_argument("--pointer-url", default=f"https://huggingface.co/datasets/{DEFAULT_DATASET}/resolve/main/{POINTER_PATH}")
     verify_parser.add_argument("--expected-revision")
+    verify_parser.add_argument("--expected-pointer-revision")
     verify_parser.add_argument("--require-artifact", action="append", default=[])
     publish_parser = sub.add_parser("publish")
     publish_parser.add_argument("--stage", type=pathlib.Path, required=True)
     publish_parser.add_argument("--dataset", default=DEFAULT_DATASET)
+    publish_parser.add_argument("--preserve-pointer", type=pathlib.Path)
+    restore_parser = sub.add_parser("restore-pointer")
+    restore_parser.add_argument("--previous", type=pathlib.Path, required=True)
+    restore_parser.add_argument("--publication", type=pathlib.Path, required=True)
     try:
         args = parser.parse_args()
         if args.command == "stage":
@@ -303,9 +362,12 @@ def main() -> int:
         elif args.command == "finalize":
             result = finalize(args.stage, args.dataset, args.revision)
         elif args.command == "verify-remote":
-            result = verify_remote(args.pointer_url, args.expected_revision, args.require_artifact)
+            result = verify_remote(args.pointer_url, args.expected_revision, args.require_artifact,
+                                   expected_pointer_revision=args.expected_pointer_revision)
+        elif args.command == "restore-pointer":
+            result = restore_pointer(args.previous, load_object(args.publication), os.environ.get("HF_TOKEN", ""))
         else:
-            result = publish(args.stage, args.dataset, os.environ.get("HF_TOKEN", ""))
+            result = publish(args.stage, args.dataset, os.environ.get("HF_TOKEN", ""), preserve_pointer=args.preserve_pointer)
     except DistributionError as exc:
         print(json.dumps({"status": "error", "error": str(exc)}), file=sys.stderr)
         return 1
