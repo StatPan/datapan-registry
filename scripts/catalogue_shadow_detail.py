@@ -53,7 +53,9 @@ def read_once(url, limit):
         response = exc
     with response:
         if response.code == 200 and "/tcs/dss/selectApiLinkUrl.do?" in url:
-            if (response.headers.get_content_type() != "application/json"
+            # The fixed portal route serves its JSON object as text/html.
+            # The caller still requires bounded, strict JSON and matching IDs.
+            if (response.headers.get_content_type() not in {"application/json", "text/html"}
                     or response.headers.get("Content-Encoding", "identity").lower() not in {"", "identity"}):
                 raise Unverified("link_invalid_response_headers")
         body = response.read(limit + 1)

@@ -347,6 +347,11 @@ class ShadowTests(unittest.TestCase):
         self.assertEqual(calls, [])
         self.assertEqual(budget.stop_reason, "wall_time")
 
+    def test_collector_lone_surrogate_is_repaired_before_utf8_generation(self):
+        damaged = json.loads(r'{"title":"한국\udc00"}')
+        self.assertEqual(shadow.repair_unicode(damaged), {"title": "한국�"})
+        self.assertIn("한국�".encode(), shadow.encode(shadow.repair_unicode(damaged)))
+
     def test_duplicate_identity_fails_closed(self):
         with self.assertRaisesRegex(ValueError, "duplicate"):
             shadow.rows_by_id([row("1"), row("1")])

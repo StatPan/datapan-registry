@@ -44,6 +44,12 @@ class CataloguePromotionTests(unittest.TestCase):
             rebuilt = git("rev-parse", "HEAD").strip()
             self.assertTrue(land(moved, rebuilt))
             self.assertTrue(land(moved, rebuilt))  # duplicate delivery is idempotent
+            git("commit", "--allow-empty", "-m", "immutable compiler inputs")
+            pin = git("rev-parse", "HEAD").strip()
+            tree = git("rev-parse", "HEAD^{tree}").strip()
+            final = git("commit-tree", tree, "-p", rebuilt, "-p", pin, "-m", "release").strip()
+            self.assertTrue(land(rebuilt, final))
+            self.assertEqual(promotion.remote_tip(), final)
 
     def archive(self, now):
         base = [{"id": "1", "value": "old"}, {"id": "2", "value": "held"}]

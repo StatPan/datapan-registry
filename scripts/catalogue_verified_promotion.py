@@ -70,9 +70,12 @@ def exact_run(run_id, workflow, *, branch, event, sha=None):
     return run
 
 
-def read_shadow(run_id, attempt):
-    initial = exact_run(run_id, SHADOW, branch="main", event="workflow_run")
-    require(initial.get("conclusion") == "success" and initial.get("run_attempt") == attempt,
+def read_shadow(run_id, attempt, *, dry_branch=None):
+    branch = dry_branch or "main"
+    event = "workflow_dispatch" if dry_branch else "workflow_run"
+    initial = exact_run(run_id, SHADOW, branch=branch, event=event)
+    eligible = {"success", "failure"} if dry_branch else {"success"}
+    require(initial.get("conclusion") in eligible and initial.get("run_attempt") == attempt,
             "reconcile_run_not_successful")
     records = api(f"actions/runs/{run_id}/artifacts?per_page=100")
     require(records["total_count"] < 100, "ambiguous_reconcile_artifacts")
@@ -84,8 +87,8 @@ def read_shadow(run_id, attempt):
     data = command("gh", "api", f"repos/{REPOSITORY}/actions/artifacts/{artifact['id']}/zip", binary=True)
     require(len(data) == artifact["size_in_bytes"] and artifact.get("digest") == f"sha256:{digest(data)}",
             "reconcile_artifact_digest_mismatch")
-    after = exact_run(run_id, SHADOW, branch="main", event="workflow_run", sha=initial["head_sha"])
-    require(after["run_attempt"] == attempt and after["conclusion"] == "success", "reconcile_attempt_changed")
+    after = exact_run(run_id, SHADOW, branch=branch, event=event, sha=initial["head_sha"])
+    require(after["run_attempt"] == attempt and after["conclusion"] == initial["conclusion"], "reconcile_attempt_changed")
     return zipfile.ZipFile(io.BytesIO(data)), initial["head_sha"]
 
 
@@ -211,7 +214,11 @@ def publish_pending():
 
 
 def land(base, head):
-    require(git("show", "-s", "--format=%P", head).strip() == base, "candidate_parent_mismatch")
+    parents = git("show", "-s", "--format=%P", head).split()
+    require(bool(parents) and parents[0] == base and len(parents) <= 2, "candidate_parent_mismatch")
+    if len(parents) == 2:
+        require(git("show", "-s", "--format=%P", parents[1]).strip() == base,
+                "candidate_input_pin_parent_mismatch")
     try:
         git("push", "origin", f"{head}:refs/heads/main")
     except subprocess.CalledProcessError:
@@ -237,6 +244,96 @@ def audit_pr(branch, output, identity, sha):
              "-f", "title=Promote verified data.go.kr catalogue deltas", "-f", f"body={body}")
     require(pr["head"]["sha"] == sha, "created_promotion_pr_head_mismatch")
     return pr["number"]
+
+
+def stage_generated():
+    changed = git("diff", "HEAD", "--name-only", "-z").split("\0")[:-1]
+    untracked = git("ls-files", "--others", "--exclude-standard", "-z").split("\0")[:-1]
+    require(all(path == REGISTRY or path in {"manifest.json", "README.md", "policy/data-go-kr-operation-denominator-expectation.json"}
+                or path.startswith(("docs/", "reports/", "examples/", "drafts/operation-assertion-policies/", "fixtures/operation-assertion-policies/")) for path in changed + untracked),
+            "unexpected_generated_file")
+    if changed or untracked:
+        git("add", "-A", "--", *changed, *untracked)
+
+
+def build_commit(parents, message, stamp):
+    tree = git("write-tree").strip()
+    args = ["git", "commit-tree", tree, "-m", message]
+    for parent in parents:
+        args.extend(("-p", parent))
+    return subprocess.check_output(args, text=True, env={**os.environ,
+        "GIT_AUTHOR_NAME": "github-actions[bot]", "GIT_COMMITTER_NAME": "github-actions[bot]",
+        "GIT_AUTHOR_EMAIL": "41898282+github-actions[bot]@users.noreply.github.com",
+        "GIT_COMMITTER_EMAIL": "41898282+github-actions[bot]@users.noreply.github.com",
+        "GIT_AUTHOR_DATE": stamp, "GIT_COMMITTER_DATE": stamp}).strip()
+
+
+def prepare_release(base, stamp, identity, output, cli=None):
+    """Keep the plan's immutable input pin in the same fast-forward PR."""
+    helper = importlib.import_module("refresh-canonical-snapshot-evidence")
+    fixture = "1a3088f64c0ff00fbf31e0e28cb37e3fc3d7dc07"
+    if subprocess.run(["git", "cat-file", "-e", f"{fixture}^{{commit}}"], capture_output=True).returncode:
+        git("fetch", "--no-tags", "--depth=1", "origin", fixture)
+    cli = Path(cli) if cli else output / "datapan-cli"
+    if not cli.exists():
+        cli.mkdir()
+        command("git", "-C", str(cli), "init", "-q")
+        command("git", "-C", str(cli), "fetch", "--depth=1", "https://github.com/StatPan/datapan-cli.git",
+                helper.pinned_cli_revision(Path.cwd()), timeout=180)
+        command("git", "-C", str(cli), "checkout", "--detach", "FETCH_HEAD")
+    from canonical_update_pr import update_registry_manifest_artifact
+
+    registry = Path(REGISTRY)
+    update_registry_manifest_artifact(Path.cwd(), registry, registry.stat().st_size, digest(registry.read_bytes()))
+    helper.run_source_refresh(repository_root=Path.cwd(), datapan_cli=cli, registry=registry,
+                              verification=Path("reports/latest-verification.json"),
+                              previous_registry=Path(".datapan/catalogue-release-baseline.json"), stable_generated_at=stamp)
+    command("python", "scripts/operation_document_evidence.py", "--reconcile", "--preserve-prior-queue", timeout=360)
+    document_report = Path("reports/operation-document-evidence/reconciliation.v2.json")
+    document = json.loads(document_report.read_bytes())
+    summary = json.loads(Path("reports/data-go-kr/operation-manifest.json").read_bytes())["summary"]
+    document["scope"].update(registered_protocols=summary["protocols"],
+                             link_operations_excluded=summary["exclusions"]["link_operations"],
+                             operationless_catalog_entries_excluded=summary["exclusions"]["operationless_catalog_entries"])
+    document_report.write_text(json.dumps(document, ensure_ascii=False, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    command("python", "scripts/generate-operation-assertion-policies.py")
+    stage_generated()
+    attribution = "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+    seed = build_commit((base,), f"data: pin exact catalogue observation-plan inputs\n\n{attribution}", stamp)
+    # The seed makes source-dependent hashes committed before the plan compiler
+    # validates them. It is a second parent of the final PR head, not a second PR.
+    git("reset", "--soft", seed)
+    index = Path("reports/operation-observation-plan/index.json")
+    plan = json.loads(index.read_bytes())
+    plan["registry_revision"] = seed
+    index.write_text(json.dumps(plan, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    subprocess.run(["make", "regen"], check=True, timeout=1000)
+    stage_generated()
+    subprocess.run(["make", "verify-fast"], check=True, timeout=360)
+    manifest = Path("manifest.json").read_bytes()
+    message = ("data: promote verified data.go.kr catalogue deltas\n\n"
+               f"{TRAILER}: {identity}\nCatalogue-manifest: {digest(manifest)}\n\n{attribution}")
+    return build_commit((base, seed), message, stamp), manifest
+
+
+def dry_prepare(archive, output):
+    base = git("rev-parse", "HEAD").strip()
+    baseline = Path(REGISTRY).read_bytes()
+    report = json.loads(member(archive, "evidence.json", 16 << 20))
+    identity, candidate, _ = compose(archive, baseline, dt.datetime.now(dt.timezone.utc))
+    for name, limit in (("evidence.json", 16 << 20), ("promotion-diff.json", 16 << 20), ("holds.md", 1 << 20)):
+        (output / name).write_bytes(member(archive, name, limit))
+    if candidate is None:
+        return
+    Path(".datapan").mkdir(exist_ok=True)
+    Path(".datapan/catalogue-release-baseline.json").write_bytes(baseline)
+    Path(REGISTRY).write_bytes(candidate)
+    git("lfs", "install", "--local")
+    head, manifest = prepare_release(base, report["observation"]["observed_at"], identity, output)
+    for name, diff in (("release-diff-stat.txt", "--stat"), ("release-diff-numstat.txt", "--numstat")):
+        (output / name).write_text(git("diff", diff, base, head))
+    (output / "release-sha256.txt").write_text(f"{digest(manifest)}  manifest.json\n{digest(candidate)}  {REGISTRY}\n")
+    print(f"Dry release candidate {head}; no remote candidate or canonical ref written", flush=True)
 
 
 def promote(run, attempt, output):
@@ -270,29 +367,13 @@ def promote(run, attempt, output):
             identity, candidate, patch = compose(archive, Path(REGISTRY).read_bytes(), now)
             if candidate is None:
                 return
+            Path(".datapan").mkdir(exist_ok=True)
+            Path(".datapan/catalogue-release-baseline.json").write_bytes(Path(REGISTRY).read_bytes())
             Path(REGISTRY).write_bytes(candidate)
-            command("make", "regen", timeout=720)
-            manifest = Path("manifest.json").read_bytes()
+            head, manifest = prepare_release(base, report["observation"]["observed_at"], identity, output)
             records = [item for item in json.loads(manifest)["artifacts"] if item["path"] == REGISTRY]
             require(len(records) == 1 and records[0]["sha256"] == digest(candidate) and records[0]["bytes"] == len(candidate),
                     "regenerated_manifest_does_not_bind_candidate")
-            changed = git("diff", "--name-only", "-z").split("\0")[:-1]
-            untracked = git("ls-files", "--others", "--exclude-standard", "-z").split("\0")[:-1]
-            require(REGISTRY in changed and all(path == REGISTRY or path in {"manifest.json", "README.md"}
-                    or path.startswith(("docs/", "reports/")) for path in changed + untracked), "unexpected_generated_file")
-            git("add", "--", *changed, *untracked)
-            command("make", "verify-fast", timeout=360)
-            stamp = report["observation"]["observed_at"]
-            tree = git("write-tree").strip()
-            message = ("data: promote verified data.go.kr catalogue deltas\n\n"
-                       f"{TRAILER}: {identity}\nCatalogue-manifest: {digest(manifest)}\n\n"
-                       "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>")
-            head = subprocess.check_output(["git", "commit-tree", tree, "-p", base, "-m", message], text=True,
-                                           env={**os.environ, "GIT_AUTHOR_NAME": "github-actions[bot]",
-                                                "GIT_COMMITTER_NAME": "github-actions[bot]",
-                                                "GIT_AUTHOR_EMAIL": "41898282+github-actions[bot]@users.noreply.github.com",
-                                                "GIT_COMMITTER_EMAIL": "41898282+github-actions[bot]@users.noreply.github.com",
-                                                "GIT_AUTHOR_DATE": stamp, "GIT_COMMITTER_DATE": stamp}).strip()
             from importlib import import_module
             pointer = import_module("materialize-canonical-registry").parse_lfs_pointer(git("show", f"{head}:{REGISTRY}", binary=True))
             require(pointer == (digest(candidate), len(candidate)), "candidate_lfs_pointer_mismatch")
@@ -330,7 +411,20 @@ def main():
     parser.add_argument("--run", type=int)
     parser.add_argument("--attempt", type=int)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--dry-archive", type=Path, help="local archive assembled by the manual dry-reconcile workflow")
+    parser.add_argument("--dry-replay", action="store_true", help="replay an exact prior branch dry-run artifact")
     args = parser.parse_args()
+    if args.dry_archive or args.dry_replay:
+        require(os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch" and os.environ.get("GITHUB_REPOSITORY") == REPOSITORY,
+                "dry_preparation_requires_manual_same_repo_dispatch")
+        args.output.mkdir(parents=True, exist_ok=True)
+        if args.dry_archive:
+            archive = zipfile.ZipFile(args.dry_archive)
+        else:
+            archive, _ = read_shadow(args.run, args.attempt, dry_branch=os.environ["GITHUB_REF_NAME"])
+        with archive:
+            dry_prepare(archive, args.output)
+        return 0
     require(os.environ.get("GITHUB_REPOSITORY") == REPOSITORY and os.environ.get("GITHUB_REF") == "refs/heads/main",
             "promotion_requires_trusted_main")
     args.output.mkdir(parents=True, exist_ok=True)
@@ -339,7 +433,7 @@ def main():
             promote(args.run, args.attempt, args.output)
         else:
             publish_pending()
-    except (GateError, OSError, ValueError, KeyError, subprocess.SubprocessError, zipfile.BadZipFile) as exc:
+    except (GateError, OSError, ValueError, KeyError, RuntimeError, subprocess.SubprocessError, zipfile.BadZipFile) as exc:
         reason = str(exc) if isinstance(exc, GateError) else type(exc).__name__
         print(f"Promotion blocked: {reason}", flush=True)
         alert(reason)

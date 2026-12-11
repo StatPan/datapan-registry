@@ -49,6 +49,18 @@ def write(path, value):
     tmp.replace(path)
 
 
+def repair_unicode(value):
+    # JSON escape sequences can carry lone UTF-16 surrogates even when the
+    # collector archive itself is valid UTF-8. Preserve ordinary Unicode.
+    if isinstance(value, str):
+        return re.sub(r"[\ud800-\udfff]", "\ufffd", value)
+    if isinstance(value, list):
+        return [repair_unicode(item) for item in value]
+    if isinstance(value, dict):
+        return {key: repair_unicode(item) for key, item in value.items()}
+    return value
+
+
 def rows_by_id(rows):
     if not isinstance(rows, list):
         raise ValueError("registry_not_a_list")
@@ -279,6 +291,10 @@ def reconcile(root, base, observed, evidence, proof, base_digest, maximum, fetch
     (root / "details").mkdir(exist_ok=True)
     key = {"observation_id": proof["observation_id"], "canonical_sha256": base_digest, "policy": POLICY}
     state = checkpoint(root, key, carry_attempts=fresh)
+    # Retry pre-fix LINK rows; the deployed portal labels its JSON text/html.
+    if fresh:
+        state["review"] = {key: reason for key, reason in state["review"].items()
+                           if reason != "link_invalid_response_headers"}
 
     def save():
         write(root / "checkpoint.json", state)
@@ -493,7 +509,7 @@ def main():
             ledger = RequestLedger(args.ledger_ref, os.environ["GITHUB_RUN_ID"], os.environ["GITHUB_RUN_ATTEMPT"], deadline)
             if os.environ.get("COLLECTOR_RUN_ID") and str(proof["producer_run_id"]) != os.environ["COLLECTOR_RUN_ID"]:
                 raise ValueError("collector_event_does_not_match_observation")
-            report = reconcile(args.output, baseline, rows_by_id(observed), evidence, proof, base_digest, None,
+            report = reconcile(args.output, baseline, rows_by_id(repair_unicode(observed)), evidence, proof, base_digest, None,
                                partial(fetch_detail, link_hosts=hosts), fresh=True, link_hosts=hosts,
                                ledger=ledger, deadline=deadline)
             report["requests_reserved"] = ledger.sequence * ledger.BLOCK

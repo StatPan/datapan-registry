@@ -53,4 +53,4 @@ jobs:
           if [[ -n "$UPSTREAM_RUN" ]]; then
             args+=(--run "$UPSTREAM_RUN" --attempt "$UPSTREAM_ATTEMPT")
           fi
-          python scripts/catalogue_verified_promotion.py --output "$RUNNER_TEMP/catalogue-promotion" "${args[@]}"
+          uv run --no-project --python 3.12 --with jsonschema --with 'PyYAML==6.0.2' python scripts/catalogue_verified_promotion.py --output "$RUNNER_TEMP/catalogue-promotion" "${args[@]}"
