@@ -2441,6 +2441,10 @@ def call_composer(
         args.extend(["--same-observation-derivation", str(same_observation_derivation)])
     result = subprocess.run(args, text=True, capture_output=True, check=False, timeout=300)  # noqa: S603
     if result.returncode != 0:
+        first_line = next((line.strip() for line in (result.stderr or "").splitlines() if line.strip()), "")
+        if first_line:
+            sanitized = re.sub(r"https?://\S+", "<redacted-url>", first_line)[:200]
+            print(f"FAIL upstream catalogue composer (rc={result.returncode}): {sanitized}", file=sys.stderr)
         return result.returncode, "composer_failed"
     return 0, "composer_succeeded"
 
@@ -2838,9 +2842,51 @@ def append_generation_index(
     return retained_ids
 
 
+def _checkpoint_artifacts_and_lease_expired(
+    checkpoint: Mapping[str, Any], evaluation_now: dt.datetime,
+) -> bool:
+    """Return True when a prior checkpoint has no active lease and no unexpired artifacts."""
+    lease = checkpoint.get("lease")
+    if isinstance(lease, Mapping):
+        lease_exp = lease.get("expires_at")
+        if not isinstance(lease_exp, str):
+            return False
+        try:
+            if parse_timestamp(lease_exp) > evaluation_now:
+                return False
+        except ValueError:
+            return False
+    input_artifacts = checkpoint.get("input_artifacts")
+    if not isinstance(input_artifacts, list) or not input_artifacts:
+        return False
+    for artifact in input_artifacts:
+        if not isinstance(artifact, Mapping):
+            return False
+        exp = artifact.get("expires_at")
+        if not isinstance(exp, str):
+            return False
+        try:
+            if parse_timestamp(exp) > evaluation_now:
+                return False
+        except ValueError:
+            return False
+    output_artifact = checkpoint.get("output_artifact")
+    if isinstance(output_artifact, Mapping) and output_artifact.get("artifact_id") is not None:
+        exp = output_artifact.get("expires_at")
+        if not isinstance(exp, str):
+            return False
+        try:
+            if parse_timestamp(exp) > evaluation_now:
+                return False
+        except ValueError:
+            return False
+    return True
+
+
 def plan_generation_retention(
     index: Mapping[str, Any], generation_dir: pathlib.Path,
     prospective_checkpoint: Mapping[str, Any], *, max_generations: int = DEFAULT_MAX_GENERATIONS,
+    now: dt.datetime | None = None,
 ) -> set[str]:
     """Plan one validated index/file keep-set without mutating either store."""
     rows_value = index.get("generations")
@@ -2997,6 +3043,14 @@ def plan_generation_retention(
         if parents[0] != parents[1]:
             shadowed_by_derived_checkpoint.discard(parents[0])
         shadowed_ready_ancestors.update(shadowed_by_derived_checkpoint)
+    evaluation_now = now
+    if evaluation_now is None:
+        heartbeat = prospective.get("last_heartbeat_at")
+        if isinstance(heartbeat, str):
+            try:
+                evaluation_now = parse_timestamp(heartbeat)
+            except ValueError:
+                evaluation_now = None
     for generation_id, checkpoint in checkpoints.items():
         outcome = checkpoint.get("outcome") if isinstance(checkpoint.get("outcome"), Mapping) else {}
         lease = checkpoint.get("lease")
@@ -3014,7 +3068,12 @@ def plan_generation_retention(
         shadowed_ready_ancestor = (
             ready_retry and generation_id in shadowed_ready_ancestors and lease is None
         )
-        if not shadowed_ready_ancestor and (
+        permanently_expired_prior = (
+            generation_id != current_id
+            and evaluation_now is not None
+            and _checkpoint_artifacts_and_lease_expired(checkpoint, evaluation_now)
+        )
+        if not shadowed_ready_ancestor and not permanently_expired_prior and (
             checkpoint.get("status") in active_statuses
             or ready_retry
             or lease is not None
@@ -3910,9 +3969,14 @@ def process(
         else:
             attempt_counts[identity] = max(int(attempt_counts.get(identity, 0)), int(prior_state["attempts"]))
             if "failure_diagnostic" in prior_state:
-                retained_failure_diagnostics[identity] = validate_failure_diagnostic(
+                validated_prior = validate_failure_diagnostic(
                     prior_state["failure_diagnostic"], identity=identity,
                 )
+                # `detail_retry_state` does not store `link_metadata`, and both
+                # checkpoint and enrichment schemas require `link_metadata`
+                # whenever `code == "resolved_link_operation_contract_unproven"`.
+                if validated_prior.get("code") != "resolved_link_operation_contract_unproven":
+                    retained_failure_diagnostics[identity] = validated_prior
     checkpoint["detail_retry_reset_ids"] = sorted(reset_ids)[-DEFAULT_MAX_RETRY_STATES:]
     reset_identity_set = set(checkpoint["detail_retry_reset_ids"])
     if reset_identity_set:
@@ -4386,9 +4450,14 @@ def process(
         }
         diagnostic = retained_failure_diagnostics.get(row["id"])
         if diagnostic is not None:
-            outcome["failure_diagnostic"] = validate_failure_diagnostic(
+            validated_diag = validate_failure_diagnostic(
                 diagnostic, identity=str(outcome["api_key"]["id"]),
             )
+            # `resolved_link_operation_contract_unproven` is schema-bound to
+            # `status: "quarantined"` with `link_metadata`; never attach it to
+            # an unqueued `status: "retry"` worker outcome.
+            if validated_diag.get("code") != "resolved_link_operation_contract_unproven":
+                outcome["failure_diagnostic"] = validated_diag
         unresolved_worker_outcomes.append(outcome)
     detail_failure_counts: dict[str, int] = {}
     for row in unresolved_worker_outcomes:
@@ -4750,7 +4819,12 @@ def main(argv: list[str] | None = None) -> int:
             atomic_output(args.output_dir, "upstream-catalogue-processing-result.json", result)
         except OSError:
             pass
-        print(f"FAIL upstream catalogue processor: {safe_error_class(exc)}", file=sys.stderr)
+        detail_code = (
+            f" ({exc})"
+            if type(exc) is ValueError and re.fullmatch(r"[a-z][a-z0-9_]{2,63}", str(exc))
+            else ""
+        )
+        print(f"FAIL upstream catalogue processor: {safe_error_class(exc)}{detail_code}", file=sys.stderr)
         return 1
 
 

@@ -4403,6 +4403,145 @@ receipt={"status":status,"inputs":{"baseline_sha256":digest(pathlib.Path(a.basel
             self.assertEqual(source_pin["source_file_git_blob_sha1"], prefix["source_file_git_blob_sha1"])
             self.assertFalse(source_pin["materialized_registry_verified"])
 
+    def test_unqueued_retry_outcome_omits_legacy_unproven_link_diagnostic(self) -> None:
+        """Legacy detail_retry_state unproven-link diagnostics must not corrupt unqueued retry outcomes."""
+        import jsonschema
+
+        row_one = copy.deepcopy(self.new_link)
+        row_two = copy.deepcopy(self.new_link)
+        row_two["id"] = "3"
+        row_two["title"] = "Second Link API"
+        row_two["source"]["url"] = "https://www.data.go.kr/data/3/openapi.do"
+        row_two["source"]["raw"]["api_id"] = "3"
+        row_two["source"]["raw"]["meta_url"] = "https://www.data.go.kr/data/3/openapi.do"
+        row_two["source"]["raw"]["title"] = "Second Link API"
+        self.baseline_path.write_text(json.dumps([self.old_link]), encoding="utf-8")
+        self.candidate_path.write_text(json.dumps([self.old_link, row_one, row_two]), encoding="utf-8")
+
+        index_path = self.state_dir / "sources/data_go_kr/index.json"
+        index_path.parent.mkdir(parents=True, exist_ok=True)
+        index_path.write_text(json.dumps({
+            "schema_version": MODULE.CHECKPOINT_SCHEMA,
+            "source_id": "data_go_kr",
+            "detail_queue_cursor": 0,
+            "generations": [],
+            "detail_retry_state": {
+                "3": {
+                    "source_sha256": MODULE.source_fingerprint(row_two),
+                    "guide_sha256": MODULE.guide_fingerprint(row_two),
+                    "attempts": 2,
+                    "last_attempt_at": "2026-10-05T07:01:15Z",
+                    "failure_diagnostic": {
+                        "code": "resolved_link_operation_contract_unproven",
+                        "phase": "resolver",
+                    },
+                },
+            },
+        }, sort_keys=True), encoding="utf-8")
+
+        def fail_detail(_url: str, _timeout: float) -> MODULE.DetailPageObservation:
+            raise TimeoutError("simulated timeout")
+
+        code, _checkpoint = self.invoke(
+            fetcher=fail_detail,
+            **{"--max-attempts": "1", "--max-queue": "1", "--retries-per-detail": "1"},
+        )
+        self.assertEqual(code, 2)
+        enrichment_path = self.output_dir / "upstream-catalogue-enrichment-evidence.json"
+        enrichment = json.loads(enrichment_path.read_text(encoding="utf-8"))
+        schema = json.loads(
+            (ROOT / "schemas/datapan.catalogue-enrichment-evidence.v1.schema.json").read_text(encoding="utf-8"),
+        )
+        jsonschema.Draft202012Validator(schema, format_checker=jsonschema.FormatChecker()).validate(enrichment)
+        outcome_two = next(
+            row for row in enrichment["worker_outcomes"] if row["api_key"]["id"] == "3"
+        )
+        self.assertNotIn("failure_diagnostic", outcome_two)
+
+    def test_plan_generation_retention_excludes_permanently_expired_active_slots(self) -> None:
+        """Expired enriching/ready_retry checkpoints must not wedge active_generation_queue_full."""
+        code, expired_cp = self.invoke(**{"--claim-only": None})
+        self.assertEqual(code, 0)
+        self.assertEqual(expired_cp["status"], "enriching")
+
+        index_path = self.state_dir / "sources/data_go_kr/index.json"
+        index = MODULE.load_json(index_path)
+        generation_dir = self.checkpoint_path(expired_cp).parent
+
+        prospective = copy.deepcopy(expired_cp)
+        prospective_id = "f" * 64
+        prospective.update({
+            "generation_id": prospective_id,
+            "status": "enriching",
+            "last_heartbeat_at": "2026-12-11T08:00:00Z",
+            "last_progress_at": "2026-12-11T08:00:00Z",
+        })
+        prospective["lease"] = {
+            "owner_run_id": "999-1",
+            "fencing_token": 1,
+            "expires_at": "2026-12-11T08:45:00Z",
+        }
+        prospective["input_artifacts"][0]["expires_at"] = "2027-01-10T08:00:00Z"
+        prospective["output_artifact"]["expires_at"] = "2027-01-10T08:00:00Z"
+        prospective = MODULE.seal_checkpoint(prospective)
+
+        # At 2026-12-11, expired_cp's lease and input artifact (from 2026-10) are expired.
+        with mock.patch.object(MODULE, "DEFAULT_MAX_ACTIVE_GENERATIONS", 1):
+            retained = MODULE.plan_generation_retention(index, generation_dir, prospective)
+            self.assertIn(prospective_id, retained)
+
+        # While expired_cp is still unexpired, the cap of 1 must still reject a second active slot.
+        with mock.patch.object(MODULE, "DEFAULT_MAX_ACTIVE_GENERATIONS", 1):
+            with self.assertRaisesRegex(ValueError, "active_generation_queue_full"):
+                MODULE.plan_generation_retention(
+                    index, generation_dir, prospective, now=MODULE.parse_timestamp(self.now),
+                )
+
+    def test_main_stderr_surfaces_safe_value_error_code(self) -> None:
+        """main() prints allowlisted safe ValueError codes on stderr while keeping result.reason safe."""
+        import io as io_mod
+
+        argv = [
+            "--baseline", str(self.baseline_path),
+            "--candidate", str(self.candidate_path),
+            "--diff", str(self.diff_path),
+            "--refresh-evidence", str(self.evidence_path),
+            "--source-policy", str(self.policy_path),
+            "--provider-index", str(self.provider_index_path),
+            "--state-dir", str(self.state_dir),
+            "--output-dir", str(self.output_dir),
+            "--checkpoint-schema", str(ROOT / "schemas/datapan.upstream-catalogue-checkpoint.v1.schema.json"),
+            "--fixture-composer", str(self.composer_path),
+            "--allow-fixture-composer",
+            "--producer-run-id", "101",
+            "--processor-run-id", "101",
+            "--repository", "StatPan/datapan-registry",
+            "--execution-mode", "fixture",
+            "--producer-run-url", "https://github.com/StatPan/datapan-registry/actions/runs/101",
+            "--now", self.now,
+            "--claim-only",
+        ]
+        stderr_buf = io_mod.StringIO()
+        with (
+            mock.patch.object(MODULE, "process", side_effect=ValueError("active_generation_queue_full")),
+            mock.patch.object(sys, "stderr", stderr_buf),
+        ):
+            rc = MODULE.main(argv)
+        self.assertEqual(rc, 1)
+        self.assertIn("valueerror (active_generation_queue_full)", stderr_buf.getvalue())
+        result = json.loads((self.output_dir / "upstream-catalogue-processing-result.json").read_text(encoding="utf-8"))
+        self.assertEqual(result["reason"], "valueerror")
+
+        # Raw non-allowlisted strings with spaces/URLs must never leak to stderr.
+        stderr_buf2 = io_mod.StringIO()
+        with (
+            mock.patch.object(MODULE, "process", side_effect=ValueError("secret https://example.invalid/token=123")),
+            mock.patch.object(sys, "stderr", stderr_buf2),
+        ):
+            rc2 = MODULE.main(argv)
+        self.assertEqual(rc2, 1)
+        self.assertEqual(stderr_buf2.getvalue().strip(), "FAIL upstream catalogue processor: valueerror")
+
 
 if __name__ == "__main__":
     unittest.main()
