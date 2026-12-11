@@ -2,7 +2,10 @@
 
 import importlib
 import hashlib
+import http.client
 import json
+import time
+from email.utils import parsedate_to_datetime
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -17,7 +20,15 @@ class OutOfBudget(Exception):
 
 
 class Unverified(Exception):
-    pass
+    """A persistent detail/spec problem requiring review, not another fetch."""
+
+
+class Transient(Unverified):
+    """A retryable transport or upstream availability failure."""
+
+
+class Throttled(OutOfBudget):
+    """Stop this invocation without spending the remaining request budget."""
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -39,27 +50,53 @@ def read_once(url, limit):
         body = response.read(limit + 1)
         if len(body) > limit and limit != 1024:
             raise Unverified("detail_response_too_large")
-        return response.code, body[:limit].decode("utf-8", errors="replace")
+        return response.code, body[:limit].decode("utf-8", errors="replace"), response.headers.get("Retry-After")
+
+
+def retry_after_seconds(value):
+    if value:
+        try:
+            return max(0, int(value)) if value.isascii() and value.isdecimal() else max(
+                0, parsedate_to_datetime(value).timestamp() - time.time())
+        except (ValueError, TypeError, OverflowError):
+            pass
+    return 0
 
 
 class Budget:
-    def __init__(self, maximum, debit, read=read_once):
+    def __init__(self, maximum, debit, read=read_once, *, clock=time.monotonic, sleep=time.sleep):
         self.maximum, self.debit, self.read = maximum, debit, read
+        self.clock, self.sleep = clock, sleep
+        self.next_request = {}
+        self.throttled = False
         self.used = 0
 
     def get(self, url, limit):
+        host = urllib.parse.urlsplit(url).hostname
         for attempt in range(2):
+            if self.throttled:
+                raise Throttled
             if self.used >= self.maximum:
                 raise OutOfBudget
+            delay = self.next_request.get(host, 0) - self.clock()
+            if delay > 0:
+                self.sleep(delay)
             self.debit()  # Persist the accounting before the transport can send.
             self.used += 1
+            self.next_request[host] = self.clock() + 1
             try:
-                code, body = self.read(url, limit)
-                if attempt or (code != 429 and code < 500):
-                    return code, body
-            except OSError:
-                if attempt:
-                    raise Unverified("detail_transport_failed") from None
+                code, body, retry_after = self.read(url, limit)
+            except (OSError, http.client.HTTPException):
+                code, retry_after = 0, None
+            if code and code not in {408, 425, 429} and code < 500:
+                return code, body
+            wait = max(2, retry_after_seconds(retry_after))
+            if (attempt and code == 429) or wait > 15:
+                self.throttled = True
+                raise Throttled
+            if attempt:
+                raise Transient(f"detail_http_{code}" if code else "detail_transport_failed")
+            self.next_request[host] = max(self.next_request[host], self.clock() + wait)
         raise AssertionError("unreachable")
 
 
@@ -86,8 +123,13 @@ def fetch_detail(identity, kind, absence, budget):
         metadata = json.loads(text)
     except ValueError:
         raise Unverified("catalog_invalid_json") from None
-    if not isinstance(metadata, dict) or metadata.get("@type") != "Dataset" or str(metadata.get("identifier")) != identity:
-        raise Unverified("catalog_identity_mismatch")
+    if not isinstance(metadata, dict) or metadata.get("@type") != "Dataset":
+        raise Unverified("catalog_invalid_dataset")
+    identifier = metadata.get("identifier")
+    if identifier is None or (isinstance(identifier, str) and not identifier.strip()):
+        raise Unverified("catalog_identity_missing")
+    if str(identifier) != identity:
+        raise Unverified("catalog_identity_conflicting")
     if absence:
         return {"kind": "upstream_present", "catalog_sha256": catalog_digest}
     if kind != "REST":
@@ -107,9 +149,7 @@ def fetch_detail(identity, kind, absence, budget):
     def probe(url):
         if not probe_url_allowed(url):
             raise Unverified("unsupported_probe_target")
-        code, body = budget.get(url, 1024)
-        # A throttle response is not route evidence for this shadow.
-        return (503 if code == 429 else code), body
+        return budget.get(url, 1024)
 
     verified = reconciler.verify_and_resolve_operations(service, candidates, probe)
     if len(verified) != len(candidates):

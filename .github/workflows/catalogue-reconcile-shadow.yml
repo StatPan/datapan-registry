@@ -2,8 +2,8 @@ name: Catalogue reconcile shadow
 
 on:
   schedule:
-    # Revisit the latest weekly observation daily, with a fresh request allowance.
-    - cron: '43 8 * * *'
+    # Revisit the latest weekly observation every six hours, with a fresh request allowance.
+    - cron: '43 2,8,14,20 * * *'
   workflow_dispatch:
 
 permissions:
@@ -11,7 +11,7 @@ permissions:
   actions: read
 
 concurrency:
-  group: catalogue-reconcile-shadow-${{ github.ref }}
+  group: catalogue-reconcile-shadow
   cancel-in-progress: false
 
 jobs:

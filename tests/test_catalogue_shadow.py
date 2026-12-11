@@ -1,6 +1,7 @@
 import importlib
 import json
 from pathlib import Path
+from copy import deepcopy
 import sys
 from unittest.mock import patch
 import tempfile
@@ -25,14 +26,14 @@ class ShadowTests(unittest.TestCase):
         self.calls = []
 
     def fetch(self, identity, kind, absent, budget):
-        budget.get("unused", 0)
+        budget.get(URL, 0)
         self.calls.append(identity)
-        return {"kind": "upstream_missing"} if absent else {"kind": "rest", "operations": [
+        return {"kind": "upstream_present"} if absent else {"kind": "rest", "operations": [
             {"url": URL, "verified_url": URL, "method": "GET"}]}
 
     def run_shadow(self, base, incoming, *, observation="a", digest="base", complete=True, budget=20, count=None, previous_count=0):
         def setup_budget(maximum, debit):
-            return detail.Budget(maximum, debit, lambda *_: (200, ""))
+            return detail.Budget(maximum, debit, lambda *_: (200, "", None), sleep=lambda _: None)
 
         with patch.object(shadow, "Budget", setup_budget):
             return shadow.reconcile(self.root, shadow.rows_by_id(base), shadow.rows_by_id(incoming),
@@ -54,15 +55,137 @@ class ShadowTests(unittest.TestCase):
                                           {"1": row("1", "new"), "3": row("3")}),
                          {"1": "changed", "2": "possibly_removed", "3": "added"})
 
+    def test_date_unicode_keywords_and_approval(self):
+        baseline = row("1", "café station")
+        updated = row("1", "cafe\u0301  station")
+        shadow.raw(baseline).update(updated_at="2025-01-01", keywords="alpha,beta")
+        shadow.raw(updated).update(updated_at="2026-01-01", keywords=" beta, alpha , ")
+        self.assertEqual(shadow.list_diff({"1": baseline}, {"1": updated}), {})
+        shadow.raw(baseline)["is_confirmed_for_dev_nm"] = "자동승인"
+        shadow.raw(updated)["is_confirmed_for_dev_nm"] = "심의승인"
+        self.assertEqual(shadow.list_diff({"1": baseline}, {"1": updated}), {"1": "changed"})
+
+    def test_count_match_cannot_establish_completeness_or_delete(self):
+        def marker(*_):
+            return {"kind": "upstream_missing"}
+
+        self.fetch = marker
+        base = [row(str(i)) for i in range(1000)]
+        report = self.run_shadow(base, base[:950], complete=None, budget=100)
+        self.assertEqual((report["status"], report["list_integrity"], report["list_completeness"]),
+                         ("pending", "count_matched", "unknown"))
+        self.assertEqual(sum(item["disposition"] == "needs_review" and item["list_diff"] == "possibly_removed"
+                             for item in report["per_id"].values()), 50)
+        self.assertEqual(len(self.read("candidate.registry.json")), 1000)
+
+    def test_replay_drains_actionable_work_without_repeating_review_or_retention(self):
+        live = self.fetch
+
+        def fetch(identity, kind, absent, budget):
+            if identity == "3":
+                budget.get(URL, 0)
+                self.calls.append(identity)
+                raise detail.Unverified("unsupported_detail_kind")
+            return live(identity, kind, absent, budget)
+
+        self.fetch = fetch
+        first = self.run_shadow([row("1")], [row("2"), row("3")], budget=2)
+        self.assertEqual(first["pending"], 1)
+        second = self.run_shadow([row("1")], [row("2"), row("3")], budget=1)
+        third = self.run_shadow([row("1")], [row("2"), row("3")], budget=1)
+        self.assertEqual(second["dispositions"], {"checked_retained": 1, "verified_update": 1, "needs_review": 1})
+        self.assertEqual(second["per_id"], third["per_id"])
+        self.assertEqual(third["requests_used"], 0)
+        self.assertEqual(sorted(self.calls), ["1", "2", "3"])
+
+    def test_known_link_moves_to_review_even_without_request_budget(self):
+        incoming = row("1")
+        shadow.raw(incoming)["api_type"] = "LINK"
+        report = self.run_shadow([], [incoming], budget=0)
+        self.assertEqual((report["pending"], report["requests_used"], report["dispositions"]),
+                         (0, 0, {"needs_review": 1}))
+
+    def test_retry_after_and_sustained_throttle_stop_global_budget(self):
+        sent = []
+        now = [0]
+
+        def send(url, _limit):
+            sent.append((url, now[0]))
+            return 429, "", "3"
+
+        def sleep(delay):
+            now[0] += delay
+
+        budget = detail.Budget(5, lambda: None, send, clock=lambda: now[0], sleep=sleep)
+        with self.assertRaises(detail.Throttled):
+            budget.get(URL, 1024)
+        with self.assertRaises(detail.Throttled):
+            budget.get("https://www.data.go.kr", 1024)
+        self.assertEqual(sent, [(URL, 0), (URL, 3)])
+
+    def test_per_host_pacing_for_successful_requests(self):
+        now, starts = [0], []
+
+        def send(url, _limit):
+            starts.append(now[0])
+            return 200, "", None
+
+        def sleep(delay):
+            now[0] += delay
+
+        budget = detail.Budget(4, lambda: None, send, clock=lambda: now[0], sleep=sleep)
+        for url in (URL, "https://www.data.go.kr/", URL, URL):
+            budget.get(url, 1024)
+        self.assertEqual(starts, [0, 0, 1, 2])
+
+    def test_catalog_missing_and_conflicting_identifiers(self):
+        for identity, reason in ((None, "missing"), ("2", "conflicting")):
+            budget = detail.Budget(1, lambda: None, lambda *_: (200, json.dumps({
+                "@type": "Dataset", "identifier": identity}), None))
+            with self.assertRaisesRegex(detail.Unverified, f"catalog_identity_{reason}"):
+                detail.fetch_detail("1", "REST", True, budget)
+
+    def test_conflicting_method_and_new_required_parameter_preserve_canonical(self):
+        base = row("1")
+        base["operations"][0].update(http_method="GET", request_params=[])
+        upstream = deepcopy(base)
+        upstream["operations"][0]["http_method"] = "POST"
+        live = {"kind": "rest", "operations": [{"method": "POST", "url": URL, "verified_url": URL}]}
+        with self.assertRaisesRegex(detail.Unverified, "identity"):
+            shadow.apply_detail(base, upstream, live)
+        del base["operations"][0]["http_method"]
+        with self.assertRaisesRegex(detail.Unverified, "identity"):
+            shadow.apply_detail(base, upstream, live)
+        with self.assertRaisesRegex(detail.Unverified, "not_representable"):
+            shadow.apply_detail(None, upstream, live)
+        live["operations"][0]["method"] = upstream["operations"][0]["http_method"] = "GET"
+        upstream["operations"][0]["request_params"] = [{"name": "key", "required": True}]
+        with self.assertRaisesRegex(detail.Unverified, "parameter_contract"):
+            shadow.apply_detail(base, upstream, live)
+        self.assertEqual(base["operations"][0]["request_params"], [])
+
+    def test_equal_route_leaf_on_different_services_is_not_equal(self):
+        baseline = row("1")
+        alternate = URL.replace("/service/", "/other/")
+        upstream = deepcopy(baseline)
+        upstream["operations"][0]["endpoint"] = alternate
+        live = {"kind": "rest", "operations": [{"method": "GET", "url": alternate, "verified_url": alternate}]}
+        with self.assertRaisesRegex(detail.Unverified, "identity"):
+            shadow.apply_detail(baseline, upstream, live)
+        live["operations"].append({"method": "GET", "url": URL, "verified_url": URL})
+        upstream["operations"].append(deepcopy(baseline["operations"][0]))
+        candidate = shadow.apply_detail(baseline, upstream, live)
+        self.assertEqual({op["endpoint"] for op in candidate["operations"]}, {URL, alternate})
+
     def test_incomplete_list_leaves_candidate_unchanged(self):
-        for flag, count, previous in ((False, 1, 0), (True, 12, 0), (True, 1, 100)):
+        for flag, count, previous in ((False, 1, 0), (True, 12, 0)):
             result = self.run_shadow([row("1")], [row("2")], complete=flag, count=count, previous_count=previous)
             self.assertEqual(self.read("candidate.registry.json"), [row("1")])
             self.assertEqual((result["status"], result["pending"], result["requests_used"]), ("pending", 2, 0))
 
-    def test_absence_is_never_deletion_even_with_tombstone_hint(self):
+    def test_absence_with_direct_presence_is_checked_and_retained(self):
         result = self.run_shadow([row("1"), row("2")], [row("2", "changed")])
-        self.assertEqual(result["per_id"]["1"]["reason"], "upstream_missing")
+        self.assertEqual(result["per_id"]["1"]["disposition"], "checked_retained")
         self.assertEqual(result["status"], "pending")
         self.assertEqual(self.read("candidate.registry.json")[0], row("1"))
         self.assertEqual(self.read("candidate.registry.json")[1]["enrichment"], "keep")
@@ -73,7 +196,7 @@ class ShadowTests(unittest.TestCase):
         first = self.run_shadow([], incoming, budget=1)
         self.assertEqual((first["requests_used"], first["pending"]), (1, 2))
         second = self.run_shadow([], incoming, budget=2)
-        self.assertEqual((second["requests_used"], second["requests_total"], second["status"]), (2, 3, "complete"))
+        self.assertEqual((second["requests_used"], second["requests_total"], second["status"]), (2, 3, "pending"))
         third = self.run_shadow([], list(reversed(incoming)), budget=0)
         self.assertEqual(third["candidate_sha256"], second["candidate_sha256"])
         self.assertEqual(second["per_id"], third["per_id"])
@@ -103,7 +226,7 @@ class ShadowTests(unittest.TestCase):
         state["details"]["1"] = stale
         shadow.write(self.root / "checkpoint.json", state)
         result = self.run_shadow([], incoming)
-        self.assertEqual((result["status"], result["requests_used"]), ("complete", 1))
+        self.assertEqual((result["pending"], result["requests_used"]), (0, 1))
         path.write_bytes(b"corrupt")
         self.assertEqual(self.run_shadow([], incoming)["requests_used"], 1)
 
@@ -118,16 +241,16 @@ class ShadowTests(unittest.TestCase):
             history.append("send")
             if history.count("send") == 1:
                 raise TimeoutError
-            return 200, ""
+            return 200, "", None
 
-        budget = detail.Budget(2, lambda: history.append("debit"), send)
+        budget = detail.Budget(2, lambda: history.append("debit"), send, sleep=lambda _: None)
         self.assertEqual(budget.get(URL, 1024)[0], 200)
         with self.assertRaises(detail.OutOfBudget):
             budget.get(URL, 1024)
         self.assertEqual(history, ["debit", "send", "debit", "send"])
 
     def test_budget_stops_between_attempts(self):
-        budget = detail.Budget(1, lambda: None, lambda *_: (503, ""))
+        budget = detail.Budget(1, lambda: None, lambda *_: (503, "", None))
         with self.assertRaises(detail.OutOfBudget):
             budget.get(URL, 1024)
         self.assertEqual(budget.used, 1)
