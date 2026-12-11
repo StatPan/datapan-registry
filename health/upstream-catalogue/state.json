@@ -58,9 +58,9 @@
       "fault_key": "ad66a1271977199e0ec2bc90858865d90fe7e78f4db2c763bcea4ea5ba052f77",
       "first_seen_at": "2026-11-26T02:50:39Z",
       "generation_id": "02ae239c71832d75069feebd59e12c11e58c9f63a6f68e9244a6e3d984f0dd9e",
-      "last_receipt_sha256": "239aec52335328d621509885aa80853c101afa6dc9eaf686d4840964226445bc",
-      "last_seen_at": "2026-12-11T14:08:27Z",
-      "observation_count": 204,
+      "last_receipt_sha256": "da5db94398eea0f5b12fedb276615b486ac3e36874ce269fbf52a3ab4d0139ea",
+      "last_seen_at": "2026-12-11T14:20:30Z",
+      "observation_count": 205,
       "owner_ticket": 659,
       "producer_run_id": "46923007028",
       "reason": "source_observation_stale",
@@ -75,9 +75,9 @@
       "fault_key": "44fd92ce6823cfd75b94edb919971a4242445234a5aef0670b07ec7525150a9f",
       "first_seen_at": "2026-11-04T01:53:37Z",
       "generation_id": "02ae239c71832d75069feebd59e12c11e58c9f63a6f68e9244a6e3d984f0dd9e",
-      "last_receipt_sha256": "239aec52335328d621509885aa80853c101afa6dc9eaf686d4840964226445bc",
-      "last_seen_at": "2026-12-11T14:08:27Z",
-      "observation_count": 215,
+      "last_receipt_sha256": "da5db94398eea0f5b12fedb276615b486ac3e36874ce269fbf52a3ab4d0139ea",
+      "last_seen_at": "2026-12-11T14:20:30Z",
+      "observation_count": 216,
       "owner_ticket": 659,
       "producer_run_id": "46923007028",
       "reason": "successful_collector_not_observed",
@@ -136,9 +136,9 @@
       "fault_key": "c73e09872f5c9b6e3f9e5526c8d163567a10cc78c7700797bc04e72afb380ddf",
       "first_seen_at": "2026-10-03T05:21:26Z",
       "generation_id": "02ae239c71832d75069feebd59e12c11e58c9f63a6f68e9244a6e3d984f0dd9e",
-      "last_receipt_sha256": "239aec52335328d621509885aa80853c101afa6dc9eaf686d4840964226445bc",
-      "last_seen_at": "2026-12-11T14:08:27Z",
-      "observation_count": 753,
+      "last_receipt_sha256": "da5db94398eea0f5b12fedb276615b486ac3e36874ce269fbf52a3ab4d0139ea",
+      "last_seen_at": "2026-12-11T14:20:30Z",
+      "observation_count": 754,
       "owner_ticket": 659,
       "producer_run_id": "46923007028",
       "reason": "generation_quarantined",
@@ -613,9 +613,9 @@
       "fault_key": "0b3bf9530184bbe8dea81e37afec1622f6907d9139851fed97471f71bed98922",
       "first_seen_at": "2026-12-11T11:57:30Z",
       "generation_id": "02ae239c71832d75069feebd59e12c11e58c9f63a6f68e9244a6e3d984f0dd9e",
-      "last_receipt_sha256": "239aec52335328d621509885aa80853c101afa6dc9eaf686d4840964226445bc",
-      "last_seen_at": "2026-12-11T14:08:27Z",
-      "observation_count": 6,
+      "last_receipt_sha256": "da5db94398eea0f5b12fedb276615b486ac3e36874ce269fbf52a3ab4d0139ea",
+      "last_seen_at": "2026-12-11T14:20:30Z",
+      "observation_count": 7,
       "owner_ticket": 659,
       "producer_run_id": "46923007028",
       "reason": "processor_run_failed",
@@ -10407,8 +10407,8 @@
     }
   },
   "latest_receipt": {
-    "path": "receipts/receipt-48799095166-1-239aec52335328d6.json",
-    "sha256": "239aec52335328d621509885aa80853c101afa6dc9eaf686d4840964226445bc"
+    "path": "receipts/receipt-48801244733-1-da5db94398eea0f5.json",
+    "sha256": "da5db94398eea0f5b12fedb276615b486ac3e36874ce269fbf52a3ab4d0139ea"
   },
   "observations_by_source": {
     "data_go_kr": [
@@ -10505,7 +10505,7 @@
   "repository": "StatPan/datapan-registry",
   "root": "health/upstream-catalogue",
   "schema_version": "datapan.upstream-catalogue-health-state.v1",
-  "state_sha256": "0bf87e42664530a96c9d0937965568fa39098b77f2ffe419f10579a630558936",
+  "state_sha256": "ee80099ca99359d53d1d6625060dd12688f2cf8fe58c425699dbf631759ceede",
   "state_status": "blocked",
-  "updated_at": "2026-12-11T14:08:27Z"
+  "updated_at": "2026-12-11T14:20:30Z"
 }
