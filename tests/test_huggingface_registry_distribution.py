@@ -181,6 +181,36 @@ class HuggingFaceRegistryDistributionTest(unittest.TestCase):
             verify.assert_called_once_with({"artifact_count": 1}, revision, [])
             self.assertEqual(api.upload_file.call_args.kwargs["parent_commit"], revision)
 
+    def test_readback_rejects_stable_pointer_mismatch_and_restores_by_cas(self):
+        from types import SimpleNamespace
+
+        revision = "a" * 40
+        payload = "b" * 40
+        older = "c" * 40
+        restored = "d" * 40
+        dataset = MODULE.DEFAULT_DATASET
+        pointer = {"schema_version": MODULE.SCHEMA_VERSION, "dataset": {"id": dataset, "revision": older},
+                   "release_manifest": {"path": "manifest.json"}, "artifact_count": 0, "artifacts": []}
+        last_good = json.dumps(pointer).encode()
+        changed = json.dumps({**pointer, "dataset": {"id": dataset, "revision": payload}}).encode()
+        stable_url = MODULE.resolve_url(dataset, "main", MODULE.POINTER_PATH)
+
+        def read(url, destination):
+            destination.write_bytes(changed if url == MODULE.resolve_url(dataset, revision, MODULE.POINTER_PATH) else last_good)
+
+        api = mock.Mock()
+        api.upload_file.return_value.oid = restored
+        fake_hub = SimpleNamespace(HfApi=mock.Mock(return_value=api))
+        with mock.patch.object(MODULE, "download", side_effect=read), \
+                mock.patch.dict("sys.modules", huggingface_hub=fake_hub), tempfile.TemporaryDirectory() as directory:
+            with self.assertRaisesRegex(MODULE.DistributionError, "differs from the immutable"):
+                MODULE.verify_remote(stable_url, payload, expected_pointer_revision=revision)
+            prior = pathlib.Path(directory) / "last-good.json"
+            prior.write_bytes(last_good)
+            self.assertEqual(MODULE.restore_pointer(prior, {"status": "published", "dataset": dataset,
+                             "pointer_revision": revision}, "test-token")["pointer_revision"], restored)
+            self.assertEqual(api.upload_file.call_args.kwargs["parent_commit"], revision)
+
     def test_verify_remote_downloads_and_verifies_manifest_required_artifact_and_revision(self):
         manifest_bytes = b'{"schema_version":"datapan.release-manifest.v1"}\n'
         diagnostic_bytes = b'{"schema_version":"datapan.diagnostic-envelope.v1"}\n'

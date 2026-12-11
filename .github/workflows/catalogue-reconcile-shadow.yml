@@ -40,6 +40,11 @@ jobs:
           python-version: '3.12'
       - name: Materialize exact canonical input
         run: python scripts/materialize-canonical-registry.py
+      - name: Test repository write authorization without moving main
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          git fetch origin +refs/heads/main:refs/remotes/origin/main
+          git push --dry-run origin refs/remotes/origin/main:refs/heads/main
       - name: Test candidate boundaries before upstream requests
         run: PYTHONDONTWRITEBYTECODE=1 python -m unittest tests/test_catalogue_shadow.py
       - name: Set shadow output directory
@@ -106,9 +111,12 @@ jobs:
           git fetch --no-tags --depth=1 origin 1a3088f64c0ff00fbf31e0e28cb37e3fc3d7dc07
           cp "$OUTPUT/candidate.registry.json" data/data-go-kr.registry.json
           make regen
+          while IFS= read -r -d '' path; do
+            git add --intent-to-add -- "$path"
+          done < <(git ls-files --others --exclude-standard -z)
           make verify-fast
-          git diff --stat > "$OUTPUT/release-diff-stat.txt"
-          git diff --numstat > "$OUTPUT/release-diff-numstat.txt"
+          git diff HEAD --stat > "$OUTPUT/release-diff-stat.txt"
+          git diff HEAD --numstat > "$OUTPUT/release-diff-numstat.txt"
           sha256sum manifest.json data/data-go-kr.registry.json > "$OUTPUT/release-sha256.txt"
           {
             echo '### Exact candidate release diff'

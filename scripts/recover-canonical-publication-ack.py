@@ -1376,6 +1376,57 @@ class PublicationAckRecovery:
             raise RecoveryError("already_acknowledged_publication_ambiguous")
         return len(matches) == 1
 
+    def acknowledge_verified_catalogue(self, verified: Mapping[str, Any], expected_source: str) -> None:
+        """Acknowledge a fast-forwarded deterministic promotion outside the legacy C journal."""
+        from catalogue_verified_promotion import ACK_PREFIX, BRANCH_PREFIX, commit_trailers
+
+        publication = verified["publication"]
+        source = publication["source_sha"]
+        if source != expected_source:
+            raise RecoveryError("catalogue_ack_source_mismatch")
+        trailers = commit_trailers(source)
+        if trailers.get("Catalogue-manifest") != publication["manifest_sha256"] or "Catalogue-observation" not in trailers:
+            raise RecoveryError("catalogue_ack_commit_binding_mismatch")
+        association = self._commit_pull_request(verified)
+        if association["head_sha"] != source or association["head_ref"] != BRANCH_PREFIX + source:
+            raise RecoveryError("catalogue_ack_fast_forward_pr_mismatch")
+        ref = ACK_PREFIX + source
+        existing = subprocess.check_output(["git", "ls-remote", "--refs", "origin", ref], cwd=self.root, text=True)
+        if existing.strip():
+            return
+        receipt = json.dumps({"schema_version": "datapan.catalogue-publication-ack.v1",
+                              "status": "read-back-confirmed", "publication": publication,
+                              "receipt_sha256": verified["receipt_sha256"], "publisher_run_id": verified["run_id"],
+                              "publisher_attempt": verified["attempt"], "pull_request": association["number"]},
+                             sort_keys=True).encode() + b"\n"
+        def git_write(*args, data=None):
+            return subprocess.check_output(["git", *args], input=data, cwd=self.root, timeout=60).decode().strip()
+
+        blob = git_write("hash-object", "-w", "--stdin", data=receipt)
+        tree = git_write("mktree", data=f"100644 blob {blob}\tpublication-ack.json\n".encode())
+        commit = git_write("-c", "user.name=github-actions[bot]", "-c",
+                           "user.email=41898282+github-actions[bot]@users.noreply.github.com", "commit-tree",
+                           tree, "-p", source, "-m", "Acknowledge anonymous catalogue publication read-back")
+        git_write("push", "origin", f"{commit}:{ref}")
+
+    def handle_verified_catalogue_publisher(self, initial: Mapping[str, Any], attempt: int | None) -> bool:
+        match = re.fullmatch(r"Catalogue publication ([a-f0-9]{40})", str(initial.get("display_title", "")))
+        if match is None:
+            return False
+        from catalogue_verified_promotion import alert
+
+        try:
+            verified = self.authenticate_publisher(initial, expected_attempt=attempt)
+            if verified is None:
+                raise RecoveryError("catalogue_publisher_did_not_publish")
+            self.acknowledge_verified_catalogue(verified, match[1])
+        except (RecoveryError, subprocess.SubprocessError, OSError) as exc:
+            alert(str(exc) if isinstance(exc, RecoveryError) else "catalogue_ack_persistence_failed")
+            raise
+        self.summary["outcome"] = "catalogue_read_back_confirmed"
+        self.summary["github_requests"] = self.api.request_count
+        return True
+
     def run(
         self,
         *,
@@ -1394,6 +1445,15 @@ class PublicationAckRecovery:
             else self.publisher_runs(mode, event)
         )
         self.summary["publisher_runs_considered"] = len(candidates)
+        # Remove new deterministic promotions from the legacy C reader. Its
+        # journal is scoped to the older processor's ownership records only.
+        legacy = []
+        for initial, event_attempt in candidates:
+            if not self.handle_verified_catalogue_publisher(initial, event_attempt):
+                legacy.append((initial, event_attempt))
+        if candidates and not legacy:
+            return self.summary
+        candidates = legacy
         if not candidates:
             self.summary["outcome"] = "no_publisher_runs"
             self.summary["github_requests"] = self.api.request_count

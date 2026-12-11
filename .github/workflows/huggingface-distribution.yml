@@ -1,4 +1,5 @@
 name: Publish Hugging Face Registry distribution
+run-name: ${{ inputs.catalogue_promotion && format('Catalogue publication {0}', inputs.source_sha) || 'Validate or publish Registry distribution' }}
 
 on:
   push:
@@ -37,6 +38,10 @@ on:
         description: "Exact approved Registry source commit (40 lowercase hex characters)"
         required: true
         type: string
+      catalogue_promotion:
+        description: Mark this exact-source dispatch for automated catalogue acknowledgement
+        type: boolean
+        default: false
       publish:
         description: "Publish the verified payload and immutable pointer to Hugging Face"
         required: true
@@ -161,19 +166,26 @@ jobs:
           retention-days: 14
 
       - name: Publish two-phase immutable distribution
+        id: publish
         if: github.event_name == 'workflow_dispatch' && inputs.publish
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          CATALOGUE_PROMOTION: ${{ inputs.catalogue_promotion }}
         run: |
           test "$(git rev-parse HEAD)" = "$(jq -r '.source_sha' .datapan/hf-source-binding.json)"
           test "$(sha256sum manifest.json | cut -d ' ' -f1)" = "$(jq -r '.manifest_sha256' .datapan/hf-source-binding.json)"
           test -n "${HF_TOKEN}"
+          args=()
+          if [[ "$CATALOGUE_PROMOTION" == true ]]; then
+            args+=(--preserve-pointer "$RUNNER_TEMP/hf-last-good-pointer.json")
+          fi
           python scripts/huggingface_registry_distribution.py publish \
             --stage .datapan/hf-stage \
-            --dataset StatPan/datapan-registry \
+            --dataset StatPan/datapan-registry "${args[@]}" \
             | tee .datapan/hf-publication.json
 
       - name: Verify published pointer anonymously
+        id: anonymous-readback
         if: github.event_name == 'workflow_dispatch' && inputs.publish
         env:
           HF_TOKEN: ""
@@ -181,7 +193,17 @@ jobs:
           python scripts/huggingface_registry_distribution.py verify-remote \
             --pointer-url https://huggingface.co/datasets/StatPan/datapan-registry/resolve/main/release/distribution-manifest.json \
             --expected-revision "$(jq -r '.payload_revision' .datapan/hf-publication.json)" \
+            --expected-pointer-revision "$(jq -r '.pointer_revision' .datapan/hf-publication.json)" \
             | tee .datapan/hf-public-verification.json
+
+      - name: Restore the last-good pointer after failed catalogue read-back
+        if: failure() && inputs.catalogue_promotion && steps.publish.outcome == 'success' && steps.anonymous-readback.outcome == 'failure'
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          python scripts/huggingface_registry_distribution.py restore-pointer \
+            --previous "$RUNNER_TEMP/hf-last-good-pointer.json" \
+            --publication .datapan/hf-publication.json
 
       - name: Compose source-bound publication receipt
         if: always() && github.event_name == 'workflow_dispatch' && inputs.publish
