@@ -223,29 +223,34 @@ def validate_remote_pointer(
     return dataset_id, revision, all_records
 
 
+def verify_payload(pointer: dict[str, Any], expected_revision: str | None, required: list[str]) -> tuple[str, str, int]:
+    dataset_id, revision, records = validate_remote_pointer(pointer, expected_revision, required)
+    with tempfile.TemporaryDirectory() as raw:
+        # The immutable revision is used without credentials. Verify and release
+        # each scratch file before downloading the next large artifact.
+        target = pathlib.Path(raw) / "artifact"
+        for record in records:
+            remote = safe_relative(record.get("path", "")).as_posix()
+            download(resolve_url(dataset_id, revision, remote), target)
+            verify_local(target, record)
+    return dataset_id, revision, len(records) - 1
+
+
 def verify_remote(
     pointer_url: str,
     expected_revision: str | None = None,
     required: list[str] | None = None,
 ) -> dict[str, Any]:
     with tempfile.TemporaryDirectory() as raw:
-        directory = pathlib.Path(raw)
-        pointer_path = directory / "pointer.json"
+        pointer_path = pathlib.Path(raw) / "pointer.json"
         download(pointer_url, pointer_path)
         pointer = load_object(pointer_path)
-        dataset_id, revision, all_records = validate_remote_pointer(
-            pointer, expected_revision, required or []
-        )
-        for index, record in enumerate(all_records):
-            remote = safe_relative(record.get("path", "")).as_posix()
-            target = directory / f"artifact-{index}"
-            download(resolve_url(dataset_id, revision, remote), target)
-            verify_local(target, record)
+    dataset_id, revision, count = verify_payload(pointer, expected_revision, required or [])
     return {
         "status": "verified",
         "dataset": dataset_id,
         "revision": revision,
-        "artifacts": len(all_records) - 1,
+        "artifacts": count,
         "release_manifest": "verified",
     }
 
@@ -268,11 +273,15 @@ def publish(stage_dir: pathlib.Path, dataset: str, token: str) -> dict[str, Any]
     )
     revision = str(payload.oid)
     pointer = finalize(stage_dir, dataset, revision)
+    # Never expose a pointer to an inaccessible or corrupt immutable payload.
+    # CAS also prevents overwriting a concurrent writer's newer pointer.
+    verify_payload(pointer, revision, [])
     pointer_commit = api.upload_file(
         repo_id=dataset,
         repo_type="dataset",
         path_or_fileobj=str(stage_dir / POINTER_PATH),
         path_in_repo=POINTER_PATH,
+        parent_commit=revision,
         commit_message=f"Point Registry distribution to {revision}",
     )
     return {"status": "published", "dataset": dataset, "payload_revision": revision, "pointer_revision": str(pointer_commit.oid), "artifacts": pointer["artifact_count"]}

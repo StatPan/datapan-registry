@@ -161,6 +161,26 @@ class HuggingFaceRegistryDistributionTest(unittest.TestCase):
         with self.assertRaisesRegex(MODULE.DistributionError, "required distribution artifact is missing"):
             MODULE.validate_remote_pointer(pointer, None, [f"schemas/diagnostic.json={'c' * 64}"])
 
+    def test_publication_checks_immutable_payload_before_advancing_pointer(self):
+        from types import SimpleNamespace
+
+        api = mock.Mock()
+        revision = "a" * 40
+        api.upload_folder.return_value.oid = revision
+        fake_hub = SimpleNamespace(HfApi=mock.Mock(return_value=api))
+        with mock.patch.dict("sys.modules", huggingface_hub=fake_hub), \
+                mock.patch.object(MODULE, "finalize", return_value={"artifact_count": 1}), \
+                mock.patch.object(MODULE, "verify_payload", side_effect=MODULE.DistributionError("read-back failed")):
+            with self.assertRaisesRegex(MODULE.DistributionError, "read-back failed"):
+                MODULE.publish(pathlib.Path("stage"), MODULE.DEFAULT_DATASET, "test-token")
+            api.upload_file.assert_not_called()
+        with mock.patch.dict("sys.modules", huggingface_hub=fake_hub), \
+                mock.patch.object(MODULE, "finalize", return_value={"artifact_count": 1}), \
+                mock.patch.object(MODULE, "verify_payload") as verify:
+            MODULE.publish(pathlib.Path("stage"), MODULE.DEFAULT_DATASET, "test-token")
+            verify.assert_called_once_with({"artifact_count": 1}, revision, [])
+            self.assertEqual(api.upload_file.call_args.kwargs["parent_commit"], revision)
+
     def test_verify_remote_downloads_and_verifies_manifest_required_artifact_and_revision(self):
         manifest_bytes = b'{"schema_version":"datapan.release-manifest.v1"}\n'
         diagnostic_bytes = b'{"schema_version":"datapan.diagnostic-envelope.v1"}\n'
