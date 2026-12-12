@@ -1,4 +1,5 @@
 name: Canonical update publication acknowledgement
+run-name: ${{ inputs.publisher_run && format('Catalogue ack {0} / attempt {1}', inputs.publisher_run, inputs.publisher_attempt) || 'Recover publication acknowledgements' }}
 
 on:
   schedule:
@@ -58,6 +59,7 @@ jobs:
           GITHUB_REPOSITORY: ${{ github.repository }}
           GITHUB_RUN_ID: ${{ github.run_id }}
           GITHUB_RUN_ATTEMPT: ${{ github.run_attempt }}
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
           PUBLISHER_RUN: ${{ inputs.publisher_run }}
           PUBLISHER_ATTEMPT: ${{ inputs.publisher_attempt }}
         run: python3 scripts/recover-canonical-publication-ack.py --repository-root .
@@ -70,3 +72,15 @@ jobs:
           path: .datapan/publication-ack-recovery-summary.json
           if-no-files-found: warn
           retention-days: 30
+
+  resume-catalogue:
+    needs: reconcile
+    if: github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Recover a landed slice whose acknowledgement is now durable
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run catalogue-verified-promotion.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME"

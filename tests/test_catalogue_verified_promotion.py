@@ -106,6 +106,7 @@ class CataloguePromotionTests(unittest.TestCase):
                 mock.patch.object(promotion, "remote_tip", return_value=None) as tip, \
                 mock.patch.object(promotion, "api", return_value=listing), \
                 mock.patch.object(promotion, "dispatch") as dispatch, \
+                mock.patch.object(promotion, "readback_completed", return_value=False), \
                 mock.patch.object(promotion, "exact_run", return_value={"status": "in_progress"}) as exact:
             self.assertTrue(publish_pending())
             dispatch.assert_not_called()
@@ -129,7 +130,7 @@ class CataloguePromotionTests(unittest.TestCase):
             })
             dispatch.reset_mock()
             for override in ({"pending": 0}, {"http_429": 1}, {"stop_reason": "high_failure_rate"},
-                             {"list_completeness": "incomplete"}):
+                             {"list_completeness": "incomplete"}, {"pending_unchanged": True}):
                 promotion.continue_reconcile(report | override, 100)
             listing.assert_called_once()
             dispatch.assert_not_called()
@@ -139,6 +140,59 @@ class CataloguePromotionTests(unittest.TestCase):
             promotion.continue_reconcile(report, 100)  # duplicate handoff
             promotion.continue_reconcile(report, 108)  # ninth continuation today
             dispatch.assert_not_called()
+
+    def test_ack_dispatch_failure_never_republishes_completed_readback(self):
+        sha = "a" * 40
+        marker = f"Catalogue publication {sha}"
+        old = dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=2)
+        attempts = [
+            {"workflow_runs": []},  # launch exactly one publication
+            {"workflow_runs": [{"display_title": marker, "id": 42, "head_sha": sha}]},
+            {"jobs": [{"name": "validate", "steps": [{"name": name, "conclusion": "success"}
+                                                      for name in promotion.PUBLISH_STEPS]}]},
+            {"workflow_runs": []},  # ack dispatch of the failed publisher never appeared
+        ]
+        with mock.patch.object(promotion, "git", return_value=sha), \
+                mock.patch.object(promotion, "commit_trailers", return_value={"Catalogue-manifest": "b" * 64}), \
+                mock.patch.object(promotion, "remote_tip", return_value=None), \
+                mock.patch.object(promotion, "api", side_effect=attempts), \
+                mock.patch.object(promotion, "dispatch") as dispatch, \
+                mock.patch.object(promotion, "exact_run", return_value={"id": 42, "run_attempt": 1,
+                    "status": "completed", "conclusion": "failure", "updated_at": old.isoformat()}):
+            self.assertTrue(publish_pending())
+            self.assertTrue(publish_pending())
+            self.assertEqual([call.args[0] for call in dispatch.call_args_list], [promotion.PUBLISH, promotion.ACK])
+            dispatch.assert_called_with(promotion.ACK, "main", {"publisher_run": "42", "publisher_attempt": "1"})
+
+    def test_late_ack_recovers_exact_landed_slice_with_629_pending_once(self):
+        sha = "a" * 40
+        observed = dt.datetime.now(dt.timezone.utc) - dt.timedelta(minutes=41)
+        identity = "b" * 64
+        report = {"pending": 629, "list_completeness": "unknown", "http_429": 0, "stop_reason": "wall_time",
+                  "key": {"observation_id": identity}, "observation": {"producer_run_id": "42"}}
+        def archive(*_):
+            payload = io.BytesIO()
+            with zipfile.ZipFile(payload, "w") as bundle:
+                bundle.writestr("evidence.json", shadow.encode(report))
+            return zipfile.ZipFile(payload), sha
+        dispatched = {"display_title": "Catalogue 42 / resume 100", "created_at": observed.isoformat()}
+        with mock.patch.object(promotion, "current_catalogue_source", return_value=sha), \
+                mock.patch.object(promotion, "remote_tip", side_effect=[None, "c" * 40, "c" * 40]), \
+                mock.patch.object(promotion, "commit_trailers", return_value={promotion.TRAILER: identity,
+                                                                            "Catalogue-slice": "100000001"}), \
+                mock.patch.object(promotion, "git", return_value=observed.isoformat()), \
+                mock.patch.object(promotion, "read_shadow", side_effect=archive) as read, \
+                mock.patch.object(promotion, "api", side_effect=[{"total_count": 0, "workflow_runs": []},
+                    {"total_count": 1, "workflow_runs": [dispatched]}]), \
+                mock.patch.object(promotion, "dispatch") as dispatch:
+            promotion.recover_landed()  # no ack yet
+            read.assert_not_called()
+            promotion.recover_landed()  # late ack
+            promotion.recover_landed()  # scheduled recovery must not duplicate
+            read.assert_called_with(100, 1)
+            dispatch.assert_called_once_with(promotion.SHADOW, "main", {
+                "collector_run": "42", "resume_dry_run": "100", "previous_shadow_run": "100",
+            })
 
     def test_report_counts_only_rows_actually_landed(self):
         report = {"pending": 629, "dispositions": {"needs_review": 20}, "per_id": {

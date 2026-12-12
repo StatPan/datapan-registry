@@ -46,6 +46,30 @@ class ShadowTests(unittest.TestCase):
     def read(self, name):
         return json.loads((self.root / name).read_bytes())
 
+    def test_resume_uses_pinned_collector_even_when_a_newer_observation_exists(self):
+        collector = importlib.import_module("catalogue_shadow_input")
+        old = {"id": 41, "run_started_at": "2026-12-11T23:00:00Z"}
+        new = {"id": 42, "run_started_at": "2026-12-12T13:00:00Z"}
+        with patch.object(collector.handoff, "_run_rows", return_value=(10, [new, old])), \
+                patch.object(collector.handoff, "_trusted_completed_summary", return_value=True), \
+                patch.object(collector.handoff, "gh_api_json", return_value={"artifacts": [
+                    {"name": "upstream-catalog-refresh-41", "expired": False}]}), \
+                patch.object(collector.handoff, "_exact_observation", side_effect=ValueError("stop after selection")) as exact:
+            with self.assertRaisesRegex(ValueError, "stop after selection"):
+                collector.latest_observation("StatPan/datapan-registry", "main", "41")
+            self.assertEqual(exact.call_args.args[1], old)
+
+    def test_promotion_report_marks_unchanged_pending_set(self):
+        updated = row("1", "new")
+        report = self.run_shadow([row("1")], [updated], budget=0)
+        baseline = {"1": row("1")}
+        shadow.promotion_report(self.root, report, baseline, deepcopy(report))
+        self.assertTrue(report["pending_unchanged"])
+        shadow.promotion_report(self.root, report, baseline, {
+            "key": report["key"], "per_id": {"2": {"disposition": "retry_pending"}},
+        })
+        self.assertFalse(report["pending_unchanged"])
+
     def test_list_diff_ignores_volatile_and_curated_data(self):
         baseline = row("1")
         updated = row("1")

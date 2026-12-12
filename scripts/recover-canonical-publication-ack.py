@@ -259,6 +259,7 @@ def validate_workflow_run(
     workflow_id: int,
     default_branch: str,
     required_event: str,
+    allow_failed_dispatch: bool = False,
 ) -> tuple[int, int, str]:
     run_id, attempt = exact_run_identity(run)
     repository_info = run.get("repository")
@@ -274,7 +275,7 @@ def validate_workflow_run(
         or not isinstance(head_repository, Mapping)
         or str(head_repository.get("full_name", "")).casefold() != repository.casefold()
         or run.get("status") != "completed"
-        or run.get("conclusion") != "success"
+        or run.get("conclusion") not in ({"success", "failure"} if allow_failed_dispatch else {"success"})
     ):
         raise RecoveryError("publisher_run_not_trusted")
     if (
@@ -816,12 +817,15 @@ class PublicationAckRecovery:
             raise RecoveryError("publisher_event_missing")
         if event != "workflow_dispatch":
             return None
-        if initial.get("status") != "completed" or initial.get("conclusion") != "success":
+        # The catalogue publisher can fail *after* its successful validate job
+        # and receipt upload (e.g. the downstream acknowledgement dispatch).
+        allow_failed = bool(re.fullmatch(r"Catalogue publication [a-f0-9]{40}", str(initial.get("display_title", ""))))
+        if initial.get("status") != "completed":
             raise RecoveryError("publisher_dispatch_not_successful")
         run_id, attempt, head_sha = validate_workflow_run(
             initial, repository=self.repository, repository_id=self.repository_id,
             workflow_path=PUBLISHER_WORKFLOW_PATH, workflow_id=self.publisher_workflow_id,
-            default_branch=self.default_branch, required_event="workflow_dispatch",
+            default_branch=self.default_branch, required_event="workflow_dispatch", allow_failed_dispatch=allow_failed,
         )
         if expected_attempt is not None and attempt != expected_attempt:
             raise RecoveryError("publisher_event_attempt_mismatch")
@@ -829,7 +833,7 @@ class PublicationAckRecovery:
         exact_identity = validate_workflow_run(
             exact, repository=self.repository, repository_id=self.repository_id,
             workflow_path=PUBLISHER_WORKFLOW_PATH, workflow_id=self.publisher_workflow_id,
-            default_branch=self.default_branch, required_event="workflow_dispatch",
+            default_branch=self.default_branch, required_event="workflow_dispatch", allow_failed_dispatch=allow_failed,
         )
         if exact_identity != (run_id, attempt, head_sha):
             raise RecoveryError("publisher_attempt_identity_mismatch")
@@ -899,7 +903,7 @@ class PublicationAckRecovery:
         after_identity = validate_workflow_run(
             after, repository=self.repository, repository_id=self.repository_id,
             workflow_path=PUBLISHER_WORKFLOW_PATH, workflow_id=self.publisher_workflow_id,
-            default_branch=self.default_branch, required_event="workflow_dispatch",
+            default_branch=self.default_branch, required_event="workflow_dispatch", allow_failed_dispatch=allow_failed,
         )
         if after_identity != (run_id, attempt, head_sha):
             raise RecoveryError("publisher_attempt_changed")
@@ -1619,7 +1623,7 @@ def main() -> int:
                 if publisher.get("status") == "completed":
                     break
                 time.sleep(5)
-            if publisher.get("run_attempt") != publisher_attempt or publisher.get("conclusion") != "success":
+            if publisher.get("run_attempt") != publisher_attempt or publisher.get("status") != "completed":
                 raise RecoveryError("publisher_dispatch_not_successful")
             event_payload = {"workflow_run": publisher}
         ack_run_id = exact_positive_int(int(os.environ.get("GITHUB_RUN_ID", "0")), "ack_run_id")

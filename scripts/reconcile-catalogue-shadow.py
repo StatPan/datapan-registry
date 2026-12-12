@@ -518,6 +518,8 @@ def promotion_report(root, report, baseline, previous_report=None):
     prior = {key for key, item in (previous_report or {}).get("per_id", {}).items()
              if item["disposition"] == "retry_pending"}
     still_pending = {key for key, item in report["per_id"].items() if item["disposition"] == "retry_pending"}
+    if previous_report and previous_report.get("key", {}).get("observation_id") == report["key"]["observation_id"]:
+        report["pending_unchanged"] = bool(prior) and prior == still_pending
     report.update(promotion_rows=len(diff), promotion_diff_bytes=(root / "promotion-diff.json").stat().st_size,
                   previous_pending=len(prior), drained_previous_pending=len((prior & report["per_id"].keys()) - still_pending),
                   holds_by_class=dict(Counter(hold_class(item["reason"], item["list_diff"]) for item in report["per_id"].values()

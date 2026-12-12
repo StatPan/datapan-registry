@@ -4,12 +4,12 @@ on:
   workflow_dispatch:
     inputs:
       shadow_run:
-        description: Exact automated reconciliation run
-        required: true
+        description: Exact automated reconciliation run; omit to recover a landed slice
+        required: false
         type: string
       shadow_attempt:
         description: Exact reconciliation attempt
-        required: true
+        required: false
         type: string
   schedule:
     # Recover publication interrupted after a successful fast-forward.

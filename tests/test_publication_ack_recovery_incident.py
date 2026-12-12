@@ -394,6 +394,10 @@ class PublicationAckRecoveryIncidentTests(unittest.TestCase):
                 run = self.github.add_publisher(run_id=41100000000 + number, artifact_id=11200000000 + number,
                     source_sha=sha, created_at="2026-10-04T10:00:00Z", git_root=checkout, workflow_head=sha)
                 run["display_title"] = f"Catalogue publication {sha}"
+                if mode == "workflow_run":
+                    # Simulate failure of the ACK-dispatch job after the verify
+                    # job persisted an authenticated publication receipt.
+                    run["conclusion"] = "failure"
                 self.github.publisher_runs = [run]
                 self.github.remote_main_sha = sha
                 ref = ACK_PREFIX + sha
