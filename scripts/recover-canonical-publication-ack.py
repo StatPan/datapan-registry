@@ -33,7 +33,7 @@ from typing import Any
 
 
 PUBLISHER_WORKFLOW_PATH = ".github/workflows/huggingface-distribution.yml"
-PROMOTION_WORKFLOW_PATH = ".github/workflows/canonical-update-promotion.yml"
+PROMOTION_WORKFLOW_PATH = ".github/workflows/catalogue-verified-promotion.yml"
 ACK_WORKFLOW_PATH = ".github/workflows/canonical-update-publication-ack.yml"
 RECEIPT_ARTIFACT_NAME = "huggingface-registry-publication-receipts"
 RECEIPT_MEMBER = "hf-publication-receipt.json"
