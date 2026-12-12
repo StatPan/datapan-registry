@@ -48,10 +48,8 @@ class DataGoKrOperationManifestTest(unittest.TestCase):
         self.assertEqual(self.manifest, expected)
         summary = self.manifest["summary"]
         self.assertEqual(summary, self.expectation["expected_summary"])
-        self.assertEqual(summary["protocols"]["SOAP"], 35)
         self.assertEqual(summary["protocols"]["REST"] + summary["protocols"]["SOAP"], summary["api_operations"])
-        self.assertEqual(summary["eligibility"]["excluded"], 142)
-        self.assertEqual(self.manifest["summary"]["exclusions"], {"link_operations": 8871, "operationless_catalog_entries": 473, "filedata_catalog_entries": 0})
+        self.assertEqual(summary["exclusions"], expected["summary"]["exclusions"])
         self.assertEqual((summary["identity_collisions"], summary["identity_omissions"]), (0, 0))
         VALIDATOR.validate(
             self.manifest, self.schema, self.registry, self.release_manifest,

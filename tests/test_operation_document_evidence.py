@@ -1153,10 +1153,17 @@ class OperationDocumentEvidenceTest(unittest.TestCase):
         queue = DOCS.build_queue(manifest)
         self.assertEqual(len(queue), manifest["summary"]["api_operations"])
         safetydata = [row for row in queue if row["source_profile_id"] == "safetydata_v1"]
-        self.assertEqual(len(safetydata), 180)
+        self.assertEqual(
+            len(safetydata),
+            sum(op["provenance"]["source_system"] == "safetydata.go.kr" for op in manifest["operations"]),
+        )
         self.assertEqual(DOCS.SOURCE_PROFILES[safetydata[0]["source_profile_id"]]["host"], "www.safetydata.go.kr")
         self.assertGreater(manifest["summary"]["exclusions"]["link_operations"], 0)
-        self.assertEqual(manifest["summary"]["exclusions"]["operationless_catalog_entries"], 473)
+        registry = json.loads((ROOT / "data/data-go-kr.registry.json").read_text(encoding="utf-8"))
+        self.assertEqual(
+            manifest["summary"]["exclusions"]["operationless_catalog_entries"],
+            sum(not dataset.get("operations", []) for dataset in registry),
+        )
         self.assertEqual(DOCS.select_queue_batch(queue, offset=3, limit=2), queue[3:5])
         with self.assertRaisesRegex(DOCS.EvidenceError, "queue_offset_out_of_range"):
             DOCS.select_queue_batch(queue, offset=len(queue), limit=1)
