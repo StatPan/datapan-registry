@@ -137,6 +137,34 @@ class SourceRefreshTests(unittest.TestCase):
                 symlink_root / "reports/latest-verification.json",
             )
 
+    def test_registry_report_generators_record_repository_relative_inputs(self) -> None:
+        commands = refresh.build_commands(
+            self.root,
+            self.cli,
+            self.root / "data/data-go-kr.registry.json",
+            self.root / "reports/latest-verification.json",
+        )
+        scripts = (
+            "scripts/generate-coverage-backlog.py",
+            "scripts/generate-institution-api-overview.py",
+            "scripts/generate-institution-runtime-plan.py",
+        )
+        for script in scripts:
+            with self.subTest(script=script):
+                command = next(
+                    command for command in commands
+                    if len(command.argv) > 1 and command.argv[1] == script
+                )
+                self.assertEqual(
+                    command.argv[command.argv.index("--registry") + 1],
+                    "data/data-go-kr.registry.json",
+                )
+                self.assertEqual(
+                    command.argv[command.argv.index("--latest-verification") + 1],
+                    "reports/latest-verification.json",
+                )
+                self.assertFalse(any(pathlib.Path(arg).is_absolute() for arg in command.argv[2:]))
+
     def test_runtime_plan_report_validates_after_relocation(self) -> None:
         scripts = MODULE_PATH.parent
         generator_name = "generate-institution-runtime-plan.py"
