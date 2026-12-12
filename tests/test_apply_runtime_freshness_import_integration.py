@@ -897,7 +897,7 @@ else:
         return {
             **os.environ,
             "DATAPAN_TEST_LOG": str(self.command_log),
-            # The nested import transaction re-runs refresh --write/--check. Keep
+            # The nested import transaction runs the checked ledger refresh. Keep
             # the production default intact while avoiding duplicate completeness
             # regression execution in this integration fixture only.
             "REGISTRY_TEST_SKIP_COMPLETENESS_REGRESSION": "1",

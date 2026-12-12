@@ -45,6 +45,20 @@ class ApplyRuntimeFreshnessImportTest(unittest.TestCase):
         source = pathlib.Path(__file__).parents[1] / "schemas/datapan.runtime-freshness-import-admission.v1.schema.json"
         target.write_bytes(source.read_bytes())
 
+    def test_pipeline_only_runs_the_checked_fixed_point_once(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            report, receipt = self.fixture(root)
+            pointer = root / "data/data-go-kr.registry.json"
+            pointer.parent.mkdir()
+            pointer.write_bytes(b"pointer")
+            with mock.patch.object(MODULE, "execute") as execute, mock.patch.object(MODULE, "load", return_value={}):
+                MODULE.run_pipeline(root, report, receipt, "datapan", pathlib.Path("reports/import.json"),
+                                    pathlib.Path("reports/admission.json"), self.producer())
+            ledger_calls = [call.args[0][2:] for call in execute.call_args_list
+                            if call.args[0][1] == "scripts/refresh-release-ledger-evidence.py"]
+            self.assertEqual(ledger_calls, [["--write"]])
+
     def test_pipeline_failure_never_applies_patch_to_original(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = pathlib.Path(directory)

@@ -47,6 +47,7 @@ def run_pipeline(
     import_receipt: pathlib.Path,
     admission: pathlib.Path,
     producer: dict[str, str],
+    proof_identity: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     python = sys.executable
     proposal = pathlib.Path(".datapan/runtime-freshness/import-proposal.json")
@@ -73,14 +74,21 @@ def run_pipeline(
         "--output", admission.as_posix(),
     ]
     execute(admission_command, cwd=worktree)
+    if proof_identity is not None:
+        from runtime_freshness_import_proof import path_for, proof_for
+
+        proof = worktree / path_for(producer["run_id"])
+        proof.parent.mkdir(parents=True, exist_ok=True)
+        value = proof_for((worktree / admission).read_bytes(), (worktree / import_receipt).read_bytes(), **proof_identity)
+        proof.write_text(json.dumps(value, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     pointer = worktree / "data/data-go-kr.registry.json"
     pointer_bytes = pointer.read_bytes()
     try:
         execute([python, "scripts/materialize-canonical-registry.py"], cwd=worktree)
         execute([python, "scripts/generate-current-runtime-evidence-projection.py"], cwd=worktree)
         execute([python, "scripts/generate-runtime-evidence-growth.py"], cwd=worktree)
+        # --write runs the full ledger check before accepting its fixed point.
         execute([python, "scripts/refresh-release-ledger-evidence.py", "--write"], cwd=worktree)
-        execute([python, "scripts/refresh-release-ledger-evidence.py", "--check"], cwd=worktree)
         execute([python, "scripts/validate-runtime-evidence-growth.py"], cwd=worktree)
         execute([python, "scripts/project-runtime-freshness-recovery.py", "--report", str(report), "--run-receipt", str(run_receipt), "--receipt-output", import_receipt.as_posix(), "--check"], cwd=worktree)
         execute(admission_command + ["--check"], cwd=worktree)
@@ -140,6 +148,7 @@ def apply_transaction(
     import_receipt: pathlib.Path,
     admission: pathlib.Path,
     producer: dict[str, str],
+    proof_identity: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     require_clean(root)
     report, run_receipt = report.resolve(), run_receipt.resolve()
@@ -167,7 +176,8 @@ def apply_transaction(
                     "admission_sha256": hashlib.sha256((worktree / admission).read_bytes()).hexdigest(),
                     "changed_files": [],
                 }
-            proposal = run_pipeline(worktree, report, run_receipt, datapan_command, import_receipt, admission, producer)
+            pipeline_args = {"proof_identity": proof_identity} if proof_identity is not None else {}
+            proposal = run_pipeline(worktree, report, run_receipt, datapan_command, import_receipt, admission, producer, **pipeline_args)
             execute(["git", "add", "-N", "."], cwd=worktree)
             patch = execute(["git", "diff", "--binary", "--no-ext-diff", "HEAD"], cwd=worktree, capture=True)
             if not patch:
@@ -200,6 +210,8 @@ def main() -> int:
     parser.add_argument("--producer-repository", required=True)
     parser.add_argument("--producer-revision", required=True)
     parser.add_argument("--producer-run-url", required=True)
+    parser.add_argument("--fast-forward-artifact-sha256")
+    parser.add_argument("--fast-forward-run-attempt", type=int)
     args = parser.parse_args()
     try:
         root = pathlib.Path(execute(["git", "rev-parse", "--show-toplevel"], cwd=pathlib.Path.cwd(), capture=True).strip())
@@ -213,7 +225,14 @@ def main() -> int:
             "run_id": run_id,
             "run_url": args.producer_run_url,
         }
-        result = apply_transaction(root, args.report, args.run_receipt, args.datapan_command, output, admission, producer)
+        proof_identity = None
+        if args.fast_forward_artifact_sha256 is not None or args.fast_forward_run_attempt is not None:
+            proof_identity = {
+                "base_sha": execute(["git", "rev-parse", "HEAD"], cwd=root, capture=True).strip(),
+                "artifact_sha256": args.fast_forward_artifact_sha256,
+                "run_attempt": args.fast_forward_run_attempt,
+            }
+        result = apply_transaction(root, args.report, args.run_receipt, args.datapan_command, output, admission, producer, proof_identity)
         print(json.dumps(result, ensure_ascii=False, sort_keys=True))
         return 0
     except Exception as exc:  # noqa: BLE001

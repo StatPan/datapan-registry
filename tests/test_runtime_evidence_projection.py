@@ -250,6 +250,45 @@ class RuntimeEvidenceProjectionTest(unittest.TestCase):
                 self.assertEqual(result["current_evidence"][0]["status"], status)
                 self.assertEqual(result["current_evidence"][0]["disposition"], "recent_non_verified")
 
+    def test_fast_forward_proof_binds_current_evidence_and_rejects_tampering(self):
+        proof_contract = projection.fast_forward_proof
+        registry_rows = registry()
+        manifest = operation_manifest(registry_rows, "c" * 64)
+        contract = contract_for(registry_rows, manifest)
+        row = result_for(contract, run_id="99")
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            receipt_path = root / "reports/runtime-freshness-imports/99.json"
+            admission_path = root / "reports/runtime-freshness-import-admissions/99.json"
+            proof_path = root / proof_contract.path_for("99")
+            for path in (receipt_path, admission_path, proof_path):
+                path.parent.mkdir(parents=True)
+            artifact_inputs = {"sanitized_report_sha256": "d" * 64, "run_receipt_sha256": "e" * 64}
+            receipt = projection.canonical_json({"run_id": "99", "inputs": artifact_inputs, "results": [{
+                "identity_key": contract["identity_key"], "contract_binding_sha256": projection.digest(row["contract_binding"]),
+                "result_sha256": projection.digest(row),
+            }]})
+            receipt_path.write_bytes(receipt)
+            admission = projection.canonical_json({"run_id": "99", "producer": {"revision": "f" * 40}, "inputs": {
+                **artifact_inputs, "import_receipt": {"path": str(receipt_path.relative_to(root)), "sha256": sha(receipt)},
+            }})
+            admission_path.write_bytes(admission)
+            proof = proof_contract.proof_for(admission, receipt, base_sha="a" * 40, artifact_sha256="b" * 64, run_attempt=1)
+            with self.assertRaisesRegex(ValueError, "content or base"):
+                proof_contract.validate(projection.canonical_json(proof), admission, receipt, expected_base="b" * 40)
+            for value, eligible in ((None, 0), (proof, 1), (dict(proof, admission_sha256="0" * 64), 0)):
+                with self.subTest(proof=value):
+                    if value is not None:
+                        proof_path.write_bytes(projection.canonical_json(value))
+                    index, summary = projection.immutable_import_binding_index(root)
+                    report = projection.build_projection(
+                        registry_rows, {"generated_at": AS_OF, "results": [row]}, manifest,
+                        registry_sha256="c" * 64, operation_manifest_sha256="3" * 64,
+                        provenance_bindings=index, provenance_summary=summary,
+                    )
+                    self.assertEqual(report["summary"]["eligible"], eligible)
+                    self.assertEqual(report["summary"]["unbound"], 1 - eligible)
+
     def test_attested_import_index_requires_binding_and_full_result_digests(self) -> None:
         contract = contract_for(registry(), operation_manifest(registry(), "c" * 64))
         result = result_for(contract)
