@@ -4,21 +4,21 @@
   "registry": "/home/runner/work/datapan-registry/datapan-registry/data/data-go-kr.registry.json",
   "limit": 0,
   "truncated": false,
-  "filtered_count": 331,
+  "filtered_count": 330,
   "summary": {
-    "hosts": 331,
+    "hosts": 330,
     "data_go_kr_gateway_hosts": 2,
-    "external_endpoint_hosts": 179,
+    "external_endpoint_hosts": 178,
     "external_guide_hosts": 238,
-    "registered_adapter_hosts": 168,
-    "operation_hosts": 181,
+    "registered_adapter_hosts": 167,
+    "operation_hosts": 180,
     "guide_only_hosts": 150,
     "missing_adapter_hosts": 11,
     "needs_adapter_operations": 29,
     "service_root_operations": 19,
     "unsupported_protocol_operations": 158,
-    "approval_required_operations": 8324,
-    "malformed_source_url_count": 726
+    "approval_required_operations": 8152,
+    "malformed_source_url_count": 725
   },
   "providers": [
     {
@@ -178,12 +178,12 @@
         "external_guide"
       ],
       "adapter_status": "adapter",
-      "specs": 900,
-      "operations": 2207,
-      "external_endpoint_operations": 2207,
+      "specs": 897,
+      "operations": 2204,
+      "external_endpoint_operations": 2204,
       "external_guide_specs": 21,
       "wms_operations": 5,
-      "approval_required_operations": 70,
+      "approval_required_operations": 68,
       "sample_ids": [
         "15005231",
         "15011020",
@@ -214,11 +214,11 @@
       ],
       "adapter_status": "adapter",
       "specs": 203,
-      "operations": 460,
-      "external_endpoint_operations": 460,
+      "operations": 459,
+      "external_endpoint_operations": 459,
       "external_guide_specs": 23,
       "wms_operations": 4,
-      "approval_required_operations": 73,
+      "approval_required_operations": 72,
       "sample_ids": [
         "15015052",
         "15028102",
@@ -284,8 +284,8 @@
       ],
       "adapter_status": "adapter",
       "specs": 129,
-      "operations": 315,
-      "external_endpoint_operations": 315,
+      "operations": 313,
+      "external_endpoint_operations": 313,
       "external_guide_specs": 2,
       "approval_required_operations": 222,
       "sample_ids": [
@@ -320,9 +320,9 @@
       ],
       "adapter_status": "adapter",
       "specs": 126,
-      "operations": 290,
-      "external_endpoint_operations": 290,
-      "approval_required_operations": 242,
+      "operations": 289,
+      "external_endpoint_operations": 289,
+      "approval_required_operations": 241,
       "sample_ids": [
         "15056532",
         "15056661",
@@ -382,61 +382,6 @@
       ]
     },
     {
-      "host": "www.jejudatahub.net",
-      "kinds": [
-        "external_endpoint",
-        "external_guide"
-      ],
-      "adapter_status": "adapter",
-      "specs": 80,
-      "operations": 185,
-      "external_endpoint_operations": 185,
-      "external_guide_specs": 7,
-      "approval_required_operations": 166,
-      "sample_ids": [
-        "15034922",
-        "15045335",
-        "15056424"
-      ]
-    },
-    {
-      "host": "www.culture.go.kr",
-      "kinds": [
-        "external_endpoint",
-        "external_guide"
-      ],
-      "adapter_status": "adapter",
-      "specs": 112,
-      "operations": 178,
-      "external_endpoint_operations": 178,
-      "external_guide_specs": 79,
-      "approval_required_operations": 105,
-      "sample_ids": [
-        "15008517",
-        "15015212",
-        "15024888"
-      ]
-    },
-    {
-      "host": "www.jeju.go.kr",
-      "provider": "jeju-www",
-      "kinds": [
-        "external_endpoint",
-        "external_guide"
-      ],
-      "adapter_status": "adapter",
-      "specs": 87,
-      "operations": 171,
-      "external_endpoint_operations": 171,
-      "external_guide_specs": 34,
-      "approval_required_operations": 40,
-      "sample_ids": [
-        "15045335",
-        "15045467",
-        "15056017"
-      ]
-    },
-    {
       "host": "www.calspia.go.kr",
       "provider": "calspia",
       "kinds": [
@@ -453,24 +398,6 @@
         "15061025",
         "15061033",
         "15061035"
-      ]
-    },
-    {
-      "host": "data.seoul.go.kr",
-      "kinds": [
-        "external_endpoint",
-        "external_guide"
-      ],
-      "adapter_status": "adapter",
-      "specs": 75,
-      "operations": 156,
-      "external_endpoint_operations": 156,
-      "external_guide_specs": 28,
-      "approval_required_operations": 53,
-      "sample_ids": [
-        "15003164",
-        "15040468",
-        "15044244"
       ]
     },
     {
@@ -505,6 +432,42 @@
         "15039347",
         "15039350",
         "15056585"
+      ]
+    },
+    {
+      "host": "www.culture.go.kr",
+      "kinds": [
+        "external_endpoint",
+        "external_guide"
+      ],
+      "adapter_status": "adapter",
+      "specs": 112,
+      "operations": 142,
+      "external_endpoint_operations": 142,
+      "external_guide_specs": 79,
+      "approval_required_operations": 96,
+      "sample_ids": [
+        "15008517",
+        "15015212",
+        "15024888"
+      ]
+    },
+    {
+      "host": "data.seoul.go.kr",
+      "kinds": [
+        "external_endpoint",
+        "external_guide"
+      ],
+      "adapter_status": "adapter",
+      "specs": 75,
+      "operations": 136,
+      "external_endpoint_operations": 136,
+      "external_guide_specs": 28,
+      "approval_required_operations": 51,
+      "sample_ids": [
+        "15003164",
+        "15040468",
+        "15044244"
       ]
     },
     {
@@ -544,17 +507,36 @@
       ]
     },
     {
+      "host": "www.jeju.go.kr",
+      "provider": "jeju-www",
+      "kinds": [
+        "external_endpoint",
+        "external_guide"
+      ],
+      "adapter_status": "adapter",
+      "specs": 84,
+      "operations": 87,
+      "external_endpoint_operations": 87,
+      "external_guide_specs": 34,
+      "approval_required_operations": 37,
+      "sample_ids": [
+        "15045335",
+        "15045467",
+        "15056017"
+      ]
+    },
+    {
       "host": "www.work24.go.kr",
       "kinds": [
         "external_endpoint",
         "external_guide"
       ],
       "adapter_status": "adapter",
-      "specs": 31,
-      "operations": 85,
-      "external_endpoint_operations": 85,
+      "specs": 30,
+      "operations": 83,
+      "external_endpoint_operations": 83,
       "external_guide_specs": 29,
-      "approval_required_operations": 16,
+      "approval_required_operations": 14,
       "sample_ids": [
         "15003549",
         "15026112",
@@ -595,6 +577,24 @@
         "15000354",
         "15004414",
         "15004788"
+      ]
+    },
+    {
+      "host": "www.jejudatahub.net",
+      "kinds": [
+        "external_endpoint",
+        "external_guide"
+      ],
+      "adapter_status": "adapter",
+      "specs": 75,
+      "operations": 79,
+      "external_endpoint_operations": 79,
+      "external_guide_specs": 7,
+      "approval_required_operations": 71,
+      "sample_ids": [
+        "15034922",
+        "15056636",
+        "15056834"
       ]
     },
     {
@@ -681,25 +681,6 @@
         "15021305",
         "15098038",
         "15098055"
-      ]
-    },
-    {
-      "host": "www.seogwipo.go.kr",
-      "provider": "seogwipo",
-      "kinds": [
-        "external_endpoint",
-        "external_guide"
-      ],
-      "adapter_status": "adapter",
-      "specs": 35,
-      "operations": 58,
-      "external_endpoint_operations": 58,
-      "external_guide_specs": 2,
-      "approval_required_operations": 47,
-      "sample_ids": [
-        "15057144",
-        "15057147",
-        "15057178"
       ]
     },
     {
@@ -967,24 +948,6 @@
       ]
     },
     {
-      "host": "www.consumer.go.kr",
-      "provider": "consumer",
-      "kinds": [
-        "external_endpoint",
-        "external_guide"
-      ],
-      "adapter_status": "adapter",
-      "specs": 12,
-      "operations": 36,
-      "external_endpoint_operations": 36,
-      "external_guide_specs": 1,
-      "sample_ids": [
-        "15056534",
-        "15056747",
-        "15056914"
-      ]
-    },
-    {
       "host": "sgis.kostat.go.kr",
       "kinds": [
         "external_endpoint",
@@ -1016,23 +979,6 @@
         "15056663",
         "15056797",
         "15057017"
-      ]
-    },
-    {
-      "host": "www.ulsan.go.kr",
-      "provider": "ulsan-www",
-      "kinds": [
-        "external_endpoint"
-      ],
-      "adapter_status": "adapter",
-      "specs": 10,
-      "operations": 30,
-      "external_endpoint_operations": 30,
-      "approval_required_operations": 30,
-      "sample_ids": [
-        "15095442",
-        "15095685",
-        "15095686"
       ]
     },
     {
@@ -1086,6 +1032,25 @@
         "15038287",
         "15038292",
         "15038372"
+      ]
+    },
+    {
+      "host": "www.seogwipo.go.kr",
+      "provider": "seogwipo",
+      "kinds": [
+        "external_endpoint",
+        "external_guide"
+      ],
+      "adapter_status": "adapter",
+      "specs": 26,
+      "operations": 26,
+      "external_endpoint_operations": 26,
+      "external_guide_specs": 2,
+      "approval_required_operations": 23,
+      "sample_ids": [
+        "15057147",
+        "15057178",
+        "15058899"
       ]
     },
     {
@@ -1150,23 +1115,6 @@
         "15101154",
         "15101155",
         "15101171"
-      ]
-    },
-    {
-      "host": "opendata.mnd.go.kr",
-      "provider": "mnd-open-data",
-      "kinds": [
-        "external_endpoint"
-      ],
-      "adapter_status": "adapter",
-      "specs": 11,
-      "operations": 23,
-      "external_endpoint_operations": 23,
-      "approval_required_operations": 2,
-      "sample_ids": [
-        "15013060",
-        "15013068",
-        "15013070"
       ]
     },
     {
@@ -1271,6 +1219,23 @@
         "15089752",
         "15089759",
         "15089762"
+      ]
+    },
+    {
+      "host": "opendata.mnd.go.kr",
+      "provider": "mnd-open-data",
+      "kinds": [
+        "external_endpoint"
+      ],
+      "adapter_status": "adapter",
+      "specs": 11,
+      "operations": 18,
+      "external_endpoint_operations": 18,
+      "approval_required_operations": 2,
+      "sample_ids": [
+        "15013060",
+        "15013068",
+        "15013070"
       ]
     },
     {
@@ -1433,6 +1398,24 @@
       ]
     },
     {
+      "host": "www.consumer.go.kr",
+      "provider": "consumer",
+      "kinds": [
+        "external_endpoint",
+        "external_guide"
+      ],
+      "adapter_status": "adapter",
+      "specs": 12,
+      "operations": 14,
+      "external_endpoint_operations": 14,
+      "external_guide_specs": 1,
+      "sample_ids": [
+        "15056534",
+        "15056747",
+        "15056914"
+      ]
+    },
+    {
       "host": "open.itfind.or.kr",
       "provider": "itfind",
       "kinds": [
@@ -1501,20 +1484,20 @@
       ]
     },
     {
-      "host": "seogwipo.go.kr",
-      "provider": "seogwipo",
+      "host": "www.ulsan.go.kr",
+      "provider": "ulsan-www",
       "kinds": [
         "external_endpoint"
       ],
       "adapter_status": "adapter",
-      "specs": 7,
-      "operations": 11,
-      "external_endpoint_operations": 11,
-      "approval_required_operations": 7,
+      "specs": 10,
+      "operations": 10,
+      "external_endpoint_operations": 10,
+      "approval_required_operations": 10,
       "sample_ids": [
-        "15058463",
-        "15059019",
-        "15065420"
+        "15095442",
+        "15095685",
+        "15095686"
       ]
     },
     {
@@ -1914,25 +1897,6 @@
       ]
     },
     {
-      "host": "air.jeju.go.kr",
-      "provider": "jeju-air",
-      "kinds": [
-        "external_endpoint",
-        "external_guide"
-      ],
-      "adapter_status": "adapter",
-      "specs": 5,
-      "operations": 5,
-      "external_endpoint_operations": 5,
-      "external_guide_specs": 1,
-      "approval_required_operations": 3,
-      "sample_ids": [
-        "15058679",
-        "15074271",
-        "15074272"
-      ]
-    },
-    {
       "host": "ncpms.rda.go.kr",
       "kinds": [
         "external_endpoint",
@@ -2255,6 +2219,23 @@
       ]
     },
     {
+      "host": "air.jeju.go.kr",
+      "provider": "jeju-air",
+      "kinds": [
+        "external_endpoint",
+        "external_guide"
+      ],
+      "adapter_status": "adapter",
+      "specs": 2,
+      "operations": 2,
+      "external_endpoint_operations": 2,
+      "external_guide_specs": 1,
+      "sample_ids": [
+        "15058679",
+        "3082721"
+      ]
+    },
+    {
       "host": "car.go.kr",
       "provider": "car",
       "kinds": [
@@ -2323,23 +2304,6 @@
       ]
     },
     {
-      "host": "www.kci.go.kr",
-      "kinds": [
-        "external_endpoint",
-        "external_guide"
-      ],
-      "adapter_status": "adapter",
-      "specs": 2,
-      "operations": 2,
-      "external_endpoint_operations": 2,
-      "external_guide_specs": 1,
-      "approval_required_operations": 1,
-      "sample_ids": [
-        "15151982",
-        "3049042"
-      ]
-    },
-    {
       "host": "www.worldjob.or.kr",
       "provider": "worldjob",
       "kinds": [
@@ -2386,8 +2350,8 @@
       ]
     },
     {
-      "host": "www.gwangjin.go.kr",
-      "provider": "gwangjin",
+      "host": "seogwipo.go.kr",
+      "provider": "seogwipo",
       "kinds": [
         "external_endpoint"
       ],
@@ -2395,10 +2359,9 @@
       "specs": 2,
       "operations": 2,
       "external_endpoint_operations": 2,
-      "approval_required_operations": 2,
       "sample_ids": [
-        "15108428",
-        "15139835"
+        "15058463",
+        "15059019"
       ]
     },
     {
@@ -2609,6 +2572,21 @@
       "approval_required_operations": 1,
       "sample_ids": [
         "15085804"
+      ]
+    },
+    {
+      "host": "www.kci.go.kr",
+      "kinds": [
+        "external_endpoint",
+        "external_guide"
+      ],
+      "adapter_status": "adapter",
+      "specs": 1,
+      "operations": 1,
+      "external_endpoint_operations": 1,
+      "external_guide_specs": 1,
+      "sample_ids": [
+        "3049042"
       ]
     },
     {

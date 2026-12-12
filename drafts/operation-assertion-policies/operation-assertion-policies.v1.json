@@ -15,14 +15,14 @@
   "bindings": {
     "registry": {
       "path": "data/data-go-kr.registry.json",
-      "sha256": "d2876b728684576b0fc8595de691080592cc0c0129addec088998002157efd39"
+      "sha256": "6eb07efbbfa345b0a21ede2ac0a75f3795f8ea3c12781fffc25604d389e719f9"
     },
     "health_probe_catalog": {
       "path": "reports/health-probe-catalog.json",
-      "sha256": "bbbddb9dbaac76fe77fb6be2537074826852d931df4dde38d768271941575e69"
+      "sha256": "cb4c41b7d009f2a2061dc1bbe77ffdfec5e3ab604765f2de193e6272139465c4"
     }
   },
-  "artifact_sha256": "ebb7b97cae0fd1ce65dd6a910ed4566cd4b20cfc683218a66245f8c5df20b092",
+  "artifact_sha256": "8f16df0e55b1321400474da865473d79ce5e1f6fc799badcfbb16426816ebd4a",
   "operations": [
     {
       "operation_id": "dpr-op-00000001",
@@ -78,7 +78,7 @@
             "kind": "registry_operation_contract",
             "rationale_code": "registry_declares_normalized_response_field_vocabulary",
             "path": "data/data-go-kr.registry.json",
-            "sha256": "d2876b728684576b0fc8595de691080592cc0c0129addec088998002157efd39",
+            "sha256": "6eb07efbbfa345b0a21ede2ac0a75f3795f8ea3c12781fffc25604d389e719f9",
             "selector": {
               "dataset_id": "15000480",
               "operation_name": "명절 비상진료기관 FullData 내려받기목록정보 조회",
@@ -134,7 +134,7 @@
             "kind": "registry_operation_contract",
             "rationale_code": "registry_declares_normalized_response_field_vocabulary",
             "path": "data/data-go-kr.registry.json",
-            "sha256": "d2876b728684576b0fc8595de691080592cc0c0129addec088998002157efd39",
+            "sha256": "6eb07efbbfa345b0a21ede2ac0a75f3795f8ea3c12781fffc25604d389e719f9",
             "selector": {
               "dataset_id": "15000897",
               "operation_name": "선거코드",
@@ -187,7 +187,7 @@
             "kind": "registry_operation_contract",
             "rationale_code": "registry_declares_normalized_response_field_vocabulary",
             "path": "data/data-go-kr.registry.json",
-            "sha256": "d2876b728684576b0fc8595de691080592cc0c0129addec088998002157efd39",
+            "sha256": "6eb07efbbfa345b0a21ede2ac0a75f3795f8ea3c12781fffc25604d389e719f9",
             "selector": {
               "dataset_id": "15001697",
               "operation_name": "의료기관종별코드조회",
@@ -235,7 +235,7 @@
             "kind": "registry_operation_contract",
             "rationale_code": "registry_declares_normalized_response_field_vocabulary",
             "path": "data/data-go-kr.registry.json",
-            "sha256": "d2876b728684576b0fc8595de691080592cc0c0129addec088998002157efd39",
+            "sha256": "6eb07efbbfa345b0a21ede2ac0a75f3795f8ea3c12781fffc25604d389e719f9",
             "selector": {
               "dataset_id": "15001839",
               "operation_name": "민간 자원별 제공서비스 정보 조회",
@@ -283,7 +283,7 @@
             "kind": "registry_operation_contract",
             "rationale_code": "registry_declares_normalized_response_field_vocabulary",
             "path": "data/data-go-kr.registry.json",
-            "sha256": "d2876b728684576b0fc8595de691080592cc0c0129addec088998002157efd39",
+            "sha256": "6eb07efbbfa345b0a21ede2ac0a75f3795f8ea3c12781fffc25604d389e719f9",
             "selector": {
               "dataset_id": "15000863",
               "operation_name": "문화시설 식당 상세 정보를 조회",
@@ -336,7 +336,7 @@
             "kind": "registry_operation_contract",
             "rationale_code": "registry_declares_normalized_response_field_vocabulary",
             "path": "data/data-go-kr.registry.json",
-            "sha256": "d2876b728684576b0fc8595de691080592cc0c0129addec088998002157efd39",
+            "sha256": "6eb07efbbfa345b0a21ede2ac0a75f3795f8ea3c12781fffc25604d389e719f9",
             "selector": {
               "dataset_id": "15025329",
               "operation_name": "연도별 등급별 실기 합격률 조회",
@@ -384,7 +384,7 @@
             "kind": "registry_operation_contract",
             "rationale_code": "registry_declares_normalized_response_field_vocabulary",
             "path": "data/data-go-kr.registry.json",
-            "sha256": "d2876b728684576b0fc8595de691080592cc0c0129addec088998002157efd39",
+            "sha256": "6eb07efbbfa345b0a21ede2ac0a75f3795f8ea3c12781fffc25604d389e719f9",
             "selector": {
               "dataset_id": "15158782",
               "operation_name": "주변지역 기상정보 실시간 데이터 조회",
@@ -441,7 +441,7 @@
             "kind": "registry_operation_contract",
             "rationale_code": "registry_declares_normalized_response_field_vocabulary",
             "path": "data/data-go-kr.registry.json",
-            "sha256": "d2876b728684576b0fc8595de691080592cc0c0129addec088998002157efd39",
+            "sha256": "6eb07efbbfa345b0a21ede2ac0a75f3795f8ea3c12781fffc25604d389e719f9",
             "selector": {
               "dataset_id": "15052669",
               "operation_name": "교통카드충전소정보 조회",
@@ -489,7 +489,7 @@
             "kind": "registry_operation_contract",
             "rationale_code": "registry_declares_normalized_response_field_vocabulary",
             "path": "data/data-go-kr.registry.json",
-            "sha256": "d2876b728684576b0fc8595de691080592cc0c0129addec088998002157efd39",
+            "sha256": "6eb07efbbfa345b0a21ede2ac0a75f3795f8ea3c12781fffc25604d389e719f9",
             "selector": {
               "dataset_id": "15158559",
               "operation_name": "버스 차고지 현황 정보",
@@ -541,7 +541,7 @@
             "kind": "registry_operation_contract",
             "rationale_code": "registry_declares_normalized_response_field_vocabulary",
             "path": "data/data-go-kr.registry.json",
-            "sha256": "d2876b728684576b0fc8595de691080592cc0c0129addec088998002157efd39",
+            "sha256": "6eb07efbbfa345b0a21ede2ac0a75f3795f8ea3c12781fffc25604d389e719f9",
             "selector": {
               "dataset_id": "15029006",
               "operation_name": "대학별 학과정보 조회",

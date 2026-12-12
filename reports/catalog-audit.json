@@ -5,13 +5,13 @@
   "sample_limit": 5,
   "audit": {
     "specs_total": 12462,
-    "operations_total": 21812,
-    "callable_operations": 21670,
+    "operations_total": 21463,
+    "callable_operations": 21321,
     "specs_without_operations": 473,
     "specs_without_callable_operation": 548,
     "operations_without_endpoint": 142,
-    "operations_without_request_params": 8914,
-    "operations_without_response_params": 10044,
+    "operations_without_request_params": 8565,
+    "operations_without_response_params": 9695,
     "specs_missing_organization": 0,
     "specs_missing_source_url": 0,
     "specs_missing_updated_at": 0,
@@ -19,14 +19,14 @@
       "data_go_kr_gateway_operations": 11982,
       "gateway_with_external_guide_specs": 968,
       "external_endpoint_specs": 4716,
-      "external_endpoint_operations": 9646,
+      "external_endpoint_operations": 9297,
       "service_root_only_operations": 19,
       "soap_operations": 35,
       "wms_operations": 123,
       "dev_approval_required_operations": 224,
-      "prod_approval_required_operations": 8217,
+      "prod_approval_required_operations": 8045,
       "malformed_endpoint_url_count": 42,
-      "malformed_guide_url_count": 684,
+      "malformed_guide_url_count": 683,
       "top_endpoint_hosts": [
         {
           "host": "apis.data.go.kr",
@@ -34,7 +34,7 @@
         },
         {
           "host": "data.gg.go.kr",
-          "count": 2207
+          "count": 2204
         },
         {
           "host": "data.gm.go.kr",
@@ -42,7 +42,7 @@
         },
         {
           "host": "www.vworld.kr",
-          "count": 460
+          "count": 459
         },
         {
           "host": "www.safetydata.go.kr",
@@ -58,7 +58,7 @@
         },
         {
           "host": "www.nongsaro.go.kr",
-          "count": 315
+          "count": 313
         },
         {
           "host": "open.law.go.kr",
@@ -66,7 +66,7 @@
         },
         {
           "host": "www.foodsafetykorea.go.kr",
-          "count": 290
+          "count": 289
         },
         {
           "host": "data.ex.co.kr",
@@ -81,24 +81,8 @@
           "count": 245
         },
         {
-          "host": "www.jejudatahub.net",
-          "count": 185
-        },
-        {
-          "host": "www.culture.go.kr",
-          "count": 178
-        },
-        {
-          "host": "www.jeju.go.kr",
-          "count": 171
-        },
-        {
           "host": "www.calspia.go.kr",
           "count": 168
-        },
-        {
-          "host": "data.seoul.go.kr",
-          "count": 156
         },
         {
           "host": "seogu.go.kr",
@@ -107,12 +91,28 @@
         {
           "host": "plus.kipris.or.kr",
           "count": 150
+        },
+        {
+          "host": "www.culture.go.kr",
+          "count": 142
+        },
+        {
+          "host": "data.seoul.go.kr",
+          "count": 136
+        },
+        {
+          "host": "openapi.q-net.or.kr",
+          "count": 104
+        },
+        {
+          "host": "www.safemap.go.kr",
+          "count": 104
         }
       ],
       "top_external_endpoint_hosts": [
         {
           "host": "data.gg.go.kr",
-          "count": 2207
+          "count": 2204
         },
         {
           "host": "data.gm.go.kr",
@@ -120,7 +120,7 @@
         },
         {
           "host": "www.vworld.kr",
-          "count": 460
+          "count": 459
         },
         {
           "host": "www.safetydata.go.kr",
@@ -136,7 +136,7 @@
         },
         {
           "host": "www.nongsaro.go.kr",
-          "count": 315
+          "count": 313
         },
         {
           "host": "open.law.go.kr",
@@ -144,7 +144,7 @@
         },
         {
           "host": "www.foodsafetykorea.go.kr",
-          "count": 290
+          "count": 289
         },
         {
           "host": "data.ex.co.kr",
@@ -159,24 +159,8 @@
           "count": 245
         },
         {
-          "host": "www.jejudatahub.net",
-          "count": 185
-        },
-        {
-          "host": "www.culture.go.kr",
-          "count": 178
-        },
-        {
-          "host": "www.jeju.go.kr",
-          "count": 171
-        },
-        {
           "host": "www.calspia.go.kr",
           "count": 168
-        },
-        {
-          "host": "data.seoul.go.kr",
-          "count": 156
         },
         {
           "host": "seogu.go.kr",
@@ -187,8 +171,24 @@
           "count": 150
         },
         {
+          "host": "www.culture.go.kr",
+          "count": 142
+        },
+        {
+          "host": "data.seoul.go.kr",
+          "count": 136
+        },
+        {
           "host": "openapi.q-net.or.kr",
           "count": 104
+        },
+        {
+          "host": "www.safemap.go.kr",
+          "count": 104
+        },
+        {
+          "host": "www.jeju.go.kr",
+          "count": 87
         }
       ],
       "top_external_guide_hosts": [
@@ -218,7 +218,7 @@
         },
         {
           "host": "www.culture.go.kr",
-          "count": 101
+          "count": 96
         },
         {
           "host": "www.academyinfo.go.kr",
@@ -249,10 +249,6 @@
           "count": 68
         },
         {
-          "host": "www.jeju.go.kr",
-          "count": 63
-        },
-        {
           "host": "openapi.jeonju.go.kr",
           "count": 61
         },
@@ -271,6 +267,10 @@
         {
           "host": "phdata.pohang.go.kr",
           "count": 53
+        },
+        {
+          "host": "soil.rda.go.kr",
+          "count": 51
         }
       ]
     },

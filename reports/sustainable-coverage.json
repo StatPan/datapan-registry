@@ -27,11 +27,11 @@
     "unknown_timestamp_records": 0,
     "stale_records": 0,
     "expired_records": 0,
-    "unbound_evidence_records": 8778,
+    "unbound_evidence_records": 8607,
     "contract_changed_evidence_records": 0,
     "ambiguous_evidence_records": 3,
-    "historical_evidence_records": 0,
-    "unsupported_current_binding_operations": 9060
+    "historical_evidence_records": 171,
+    "unsupported_current_binding_operations": 8711
   },
   "layers": [
     {
@@ -56,8 +56,8 @@
     },
     {
       "id": "operation_routable",
-      "numerator": 21674,
-      "denominator": 21816,
+      "numerator": 21325,
+      "denominator": 21467,
       "percent": 99.3,
       "target_percent": 98.0,
       "meets_target": true,
@@ -97,7 +97,7 @@
     {
       "id": "runtime_evidence_operation",
       "numerator": 0,
-      "denominator": 21816,
+      "denominator": 21467,
       "percent": 0.0,
       "target_percent": 80.0,
       "meets_target": false,
@@ -107,7 +107,7 @@
     {
       "id": "fresh_verified_operation",
       "numerator": 0,
-      "denominator": 21816,
+      "denominator": 21467,
       "percent": 0.0,
       "target_percent": 80.0,
       "meets_target": false,

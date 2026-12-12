@@ -15,11 +15,11 @@
     "provider_index": "data/provider-index.json"
   },
   "coverage": {
-    "operations": 21812,
-    "callable_operations": 21670,
+    "operations": 21463,
+    "callable_operations": 21321,
     "data_go_kr_gateway_operations": 11975,
-    "external_endpoint_operations": 9646,
-    "registered_adapter_operations": 9636,
+    "external_endpoint_operations": 9297,
+    "registered_adapter_operations": 9287,
     "call_capable_adapters": 23
   },
   "evidence": {
@@ -38,16 +38,16 @@
   "growth_target": {
     "target_percent": 10,
     "target_basis": "fresh_verified_current_contract",
-    "target_evidence_total": 2182,
+    "target_evidence_total": 2147,
     "fresh_verified_total": 0,
-    "remaining_to_target": 2182,
+    "remaining_to_target": 2147,
     "status": "below_target"
   },
   "verification_plan": {
-    "planned_batches": 38,
-    "planned_operations": 240,
+    "planned_batches": 37,
+    "planned_operations": 229,
     "uncovered_gateway_candidates": 8707,
-    "uncovered_adapter_candidates": 4543,
+    "uncovered_adapter_candidates": 4365,
     "missing_adapter_hosts": 11,
     "planned_by_kind": [
       {
@@ -56,7 +56,7 @@
       },
       {
         "key": "external_endpoint",
-        "count": 230
+        "count": 219
       }
     ],
     "batches": [
@@ -81,9 +81,9 @@
         "label": "consumer",
         "provider": "consumer",
         "kind": "external_endpoint",
-        "candidates": 36,
-        "uncovered_candidates": 23,
-        "planned_operations": 10,
+        "candidates": 14,
+        "uncovered_candidates": 9,
+        "planned_operations": 9,
         "output": ".datapan/verification/consumer-next.json"
       },
       {
@@ -99,8 +99,8 @@
         "label": "data-gg",
         "provider": "data-gg",
         "kind": "external_endpoint",
-        "candidates": 2207,
-        "uncovered_candidates": 1747,
+        "candidates": 2204,
+        "uncovered_candidates": 1745,
         "planned_operations": 10,
         "output": ".datapan/verification/data-gg-next.json"
       },
@@ -135,7 +135,7 @@
         "label": "foodsafetykorea",
         "provider": "foodsafetykorea",
         "kind": "external_endpoint",
-        "candidates": 290,
+        "candidates": 289,
         "uncovered_candidates": 244,
         "planned_operations": 10,
         "output": ".datapan/verification/foodsafetykorea-next.json"
@@ -148,15 +148,6 @@
         "uncovered_candidates": 1,
         "planned_operations": 1,
         "output": ".datapan/verification/gwanak-next.json"
-      },
-      {
-        "label": "gwangjin",
-        "provider": "gwangjin",
-        "kind": "external_endpoint",
-        "candidates": 2,
-        "uncovered_candidates": 2,
-        "planned_operations": 2,
-        "output": ".datapan/verification/gwangjin-next.json"
       },
       {
         "label": "gwangmyeong",
@@ -189,17 +180,17 @@
         "label": "jeju-air",
         "provider": "jeju-air",
         "kind": "external_endpoint",
-        "candidates": 5,
-        "uncovered_candidates": 4,
-        "planned_operations": 4,
+        "candidates": 2,
+        "uncovered_candidates": 1,
+        "planned_operations": 1,
         "output": ".datapan/verification/jeju-air-next.json"
       },
       {
         "label": "jejudatahub",
         "provider": "jejudatahub",
         "kind": "external_endpoint",
-        "candidates": 185,
-        "uncovered_candidates": 172,
+        "candidates": 79,
+        "uncovered_candidates": 73,
         "planned_operations": 10,
         "output": ".datapan/verification/jejudatahub-next.json"
       },
@@ -216,8 +207,8 @@
         "label": "jeju-www",
         "provider": "jeju-www",
         "kind": "external_endpoint",
-        "candidates": 171,
-        "uncovered_candidates": 117,
+        "candidates": 87,
+        "uncovered_candidates": 65,
         "planned_operations": 10,
         "output": ".datapan/verification/jeju-www-next.json"
       },
@@ -270,7 +261,7 @@
         "label": "mnd-open-data",
         "provider": "mnd-open-data",
         "kind": "external_endpoint",
-        "candidates": 23,
+        "candidates": 18,
         "uncovered_candidates": 2,
         "planned_operations": 2,
         "output": ".datapan/verification/mnd-open-data-next.json"
@@ -297,7 +288,7 @@
         "label": "nongsaro",
         "provider": "nongsaro",
         "kind": "external_endpoint",
-        "candidates": 330,
+        "candidates": 328,
         "uncovered_candidates": 266,
         "planned_operations": 10,
         "output": ".datapan/verification/nongsaro-next.json"
@@ -360,9 +351,9 @@
         "label": "seogwipo",
         "provider": "seogwipo",
         "kind": "external_endpoint",
-        "candidates": 69,
-        "uncovered_candidates": 7,
-        "planned_operations": 7,
+        "candidates": 28,
+        "uncovered_candidates": 2,
+        "planned_operations": 2,
         "output": ".datapan/verification/seogwipo-next.json"
       },
       {
@@ -378,7 +369,7 @@
         "label": "seoul-open-data",
         "provider": "seoul-open-data",
         "kind": "external_endpoint",
-        "candidates": 183,
+        "candidates": 163,
         "uncovered_candidates": 21,
         "planned_operations": 10,
         "output": ".datapan/verification/seoul-open-data-next.json"
@@ -396,8 +387,8 @@
         "label": "vworld",
         "provider": "vworld",
         "kind": "external_endpoint",
-        "candidates": 460,
-        "uncovered_candidates": 395,
+        "candidates": 459,
+        "uncovered_candidates": 394,
         "planned_operations": 10,
         "output": ".datapan/verification/vworld-next.json"
       }
@@ -413,7 +404,7 @@
     {
       "kind": "runtime_evidence_below_target",
       "severity": "warning",
-      "message": "2182 fresh verified current-contract runtime results remain before the success growth target."
+      "message": "2147 fresh verified current-contract runtime results remain before the success growth target."
     }
   ],
   "historical_evidence": {
@@ -446,9 +437,9 @@
     ]
   },
   "evidence_dispositions": {
-    "unbound": 8778,
+    "unbound": 8607,
     "contract_changed": 0,
     "ambiguous": 3,
-    "historical": 0
+    "historical": 171
   }
 }
