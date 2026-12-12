@@ -7,7 +7,7 @@
     "manifest": {
       "path": "manifest.json",
       "generated_at": "2026-10-07T00:00:00Z",
-      "artifact_count": 645,
+      "artifact_count": 646,
       "evidence_contracts": 18
     },
     "readiness": {
@@ -176,7 +176,7 @@
       "kind": "credential_runtime_manual_review_acceptance",
       "schema": "https://schemas.datapan.dev/datapan.credential-runtime-manual-review-acceptance.v1.schema.json",
       "bytes": 8971,
-      "sha256": "c8927c288a56f20ffbc23a279388ba8f8a6a1815f9bd789791a45abd737fb2e8",
+      "sha256": "d179c5b2b8e5027d3c119403f416325ca3648fa4297147fcac5407714fce5383",
       "required": true
     },
     {
@@ -221,7 +221,7 @@
       "kind": "release_distribution_footprint",
       "schema": "https://schemas.datapan.dev/datapan.release-distribution-footprint.v1.schema.json",
       "bytes": 2216,
-      "sha256": "adf3ade6486ae2ef50303e77e0d9c96f333d09e54f15bea7b84995f3722be16f",
+      "sha256": "40def14e0628dc146548b4a9f4b57dc9f20c8bb3f159770308704ec0e7cca92d",
       "required": true
     },
     {
@@ -476,7 +476,7 @@
     ],
     "release_distribution_footprint": "reports/release-distribution-footprint.json",
     "canonical_registry_bytes": 141593962,
-    "manifest_bound_bytes_excluding_self": 314320787,
+    "manifest_bound_bytes_excluding_self": 314326649,
     "large_monolith_threshold_bytes": 100000000,
     "registry_footprint_status": "large_monolith_shard_additive",
     "canonical_registry_required": true,

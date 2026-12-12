@@ -859,7 +859,7 @@
       }
     ],
     "generator_path": "scripts/generate-operation-observation-plan.py",
-    "generator_sha256": "e2102aca8b4feb3d87006d38136eb4848ee3d27f8074d2f988d384e9eaa934b6",
+    "generator_sha256": "7692009d688dcf099a7df95c9cdb8f3ba6339e79991057660a0d6d545b0264b5",
     "legacy_policy": {
       "bytes": 8495,
       "path": "policy/health-probe-canaries.json",
@@ -3267,9 +3267,14 @@
           "sha256": "bba64ddd581b41b77f1b3ae2de36f66261d25d7606e1c13c8146e5030787172d"
         },
         {
-          "bytes": 222494,
+          "bytes": 223417,
           "path": "scripts/generate-operation-observation-plan.py",
-          "sha256": "e2102aca8b4feb3d87006d38136eb4848ee3d27f8074d2f988d384e9eaa934b6"
+          "sha256": "7692009d688dcf099a7df95c9cdb8f3ba6339e79991057660a0d6d545b0264b5"
+        },
+        {
+          "bytes": 4752,
+          "path": "scripts/health_probe_endpoint.py",
+          "sha256": "358859f0150a1ec3da4023246bd7b9f08262b2ce8fcdde89b37ab3970c604a2c"
         },
         {
           "bytes": 216631,

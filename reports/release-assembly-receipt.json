@@ -25,7 +25,7 @@
     "manifest": {
       "path": "manifest.json",
       "generated_at": "2026-10-07T00:00:00Z",
-      "artifact_count": 645,
+      "artifact_count": 646,
       "source_registry": "data/data-go-kr.registry.json"
     },
     "readiness": {
@@ -179,8 +179,8 @@
         },
         {
           "path": "reports/operation-observation-plan/index.json",
-          "bytes": 148208,
-          "sha256": "1d96f4d7d1c2f9d8347a8a3410776c839d2702a6a5bcfcc7acac7470ded09fcc",
+          "bytes": 148395,
+          "sha256": "43f44b3f416f58967689567441a4ac0d48867e1feb81b760b3103f62786e105e",
           "manifest_bound": true,
           "kind": "operation_observation_plan",
           "schema": "https://schemas.datapan.dev/datapan.operation-observation-plan.v1.schema.json"
@@ -510,7 +510,7 @@
         {
           "path": "reports/credential-runtime-manual-review-acceptance.json",
           "bytes": 8971,
-          "sha256": "c8927c288a56f20ffbc23a279388ba8f8a6a1815f9bd789791a45abd737fb2e8",
+          "sha256": "d179c5b2b8e5027d3c119403f416325ca3648fa4297147fcac5407714fce5383",
           "manifest_bound": true,
           "kind": "credential_runtime_manual_review_acceptance",
           "schema": "https://schemas.datapan.dev/datapan.credential-runtime-manual-review-acceptance.v1.schema.json"
@@ -518,7 +518,7 @@
         {
           "path": "reports/credential-runtime-manual-review-acceptance-packet.json",
           "bytes": 4518,
-          "sha256": "fccf2dd91c48fc710c1b92d9f3fae2dff88c239a19dcadcad5993ce359ef72a2",
+          "sha256": "01d9171342d3bead9fd3afa2a6b7ad29a43feab9c1c872bec3f413344fcd7a0f",
           "manifest_bound": true,
           "kind": "credential_runtime_manual_review_acceptance_packet",
           "schema": "https://schemas.datapan.dev/datapan.credential-runtime-manual-review-acceptance-packet.v1.schema.json"
@@ -561,7 +561,7 @@
         {
           "path": "reports/release-distribution-footprint.json",
           "bytes": 2216,
-          "sha256": "adf3ade6486ae2ef50303e77e0d9c96f333d09e54f15bea7b84995f3722be16f",
+          "sha256": "40def14e0628dc146548b4a9f4b57dc9f20c8bb3f159770308704ec0e7cca92d",
           "manifest_bound": true,
           "kind": "release_distribution_footprint",
           "schema": "https://schemas.datapan.dev/datapan.release-distribution-footprint.v1.schema.json"
@@ -569,7 +569,7 @@
         {
           "path": "reports/release-consumer-compatibility.json",
           "bytes": 26719,
-          "sha256": "4acb6060789c014d9c2f67e16b88aee46684e7f6be635eccade14338eaa8a0be",
+          "sha256": "2593407143a59620f4d5a8f71940e21231261cb35f861252a05957a17058fe49",
           "manifest_bound": true,
           "kind": "consumer_compatibility",
           "schema": "https://schemas.datapan.dev/datapan.release-consumer-compatibility.v1.schema.json"
@@ -764,7 +764,7 @@
         {
           "path": "docs/release-ledger-goal-completion-audit.json",
           "bytes": 25642,
-          "sha256": "951ff4594cb48e0758bdff7c06f45dfeedfca1ace6f708b6332f2d7f3c2ccd81",
+          "sha256": "38d7bdaafeceb3a0960582bde41dddccbb12761441c2f0c0ea42ff6f04127893",
           "manifest_bound": false
         },
         {
