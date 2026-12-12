@@ -106,7 +106,7 @@ class ShadowTests(unittest.TestCase):
         self.assertEqual((report["pending"], report["requests_used"], report["dispositions"]),
                          (0, 0, {"unsupported_coverage": 1}))
 
-    def test_retry_after_and_sustained_throttle_stop_global_budget(self):
+    def test_first_throttle_stops_global_budget(self):
         sent = []
         now = [0]
 
@@ -122,7 +122,7 @@ class ShadowTests(unittest.TestCase):
             budget.get(URL, 1024)
         with self.assertRaises(detail.Throttled):
             budget.get("https://www.data.go.kr", 1024)
-        self.assertEqual(sent, [(URL, 0), (URL, 3)])
+        self.assertEqual(sent, [(URL, 0)])
 
     def test_per_host_pacing_for_successful_requests(self):
         now, starts = [0], []
@@ -306,6 +306,7 @@ class ShadowTests(unittest.TestCase):
         self.assertEqual(self.read("candidate.registry.json"), [original])
         shadow.promotion_report(self.root, report, {"1": original})
         self.assertEqual(report["holds_by_class"], {"License / rights": 1})
+        self.assertEqual(report["promotion_counts"], {"added": 0, "changed": 0, "verified": 0, "holds": 1, "pending": 0})
         self.assertEqual(self.read("promotion-diff.json"), {})
         self.assertIn("Retain last-good", (self.root / "holds.md").read_text())
 

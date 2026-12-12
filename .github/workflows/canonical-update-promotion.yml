@@ -50,6 +50,13 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  catalogue-observation-watchdog:
+    if: github.event_name == 'schedule'
+    permissions:
+      actions: write
+      contents: read
+    uses: ./.github/workflows/catalogue-observation-watchdog.yml
+
   reconcile:
     if: >-
       github.event_name == 'schedule' ||

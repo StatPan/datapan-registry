@@ -72,8 +72,11 @@ def exact_run(run_id, workflow, *, branch, event, sha=None):
 
 def read_shadow(run_id, attempt, *, dry_branch=None):
     branch = dry_branch or "main"
-    event = "workflow_dispatch" if dry_branch else "workflow_run"
+    event = "workflow_dispatch"
     initial = exact_run(run_id, SHADOW, branch=branch, event=event)
+    if not dry_branch:
+        require(re.fullmatch(r"Catalogue [1-9][0-9]* / resume [0-9]*", initial["display_title"]),
+                "not_an_automated_reconcile_run")
     eligible = {"success", "failure"} if dry_branch else {"success"}
     require(initial.get("conclusion") in eligible and initial.get("run_attempt") == attempt,
             "reconcile_run_not_successful")
@@ -153,9 +156,9 @@ def compose(archive, baseline, now):
         require(previous_digest == row["before"], "stale_base_conflicting_row")
         new_rows[key] = replacement
     if not new_rows:
-        return identity, None, patch
+        return identity, None, {}
     canonical.update(new_rows)
-    return identity, (json.dumps(list(canonical.values()), ensure_ascii=False, indent=2, sort_keys=True) + "\n").encode(), patch
+    return identity, (json.dumps(list(canonical.values()), ensure_ascii=False, indent=2, sort_keys=True) + "\n").encode(), {key: patch[key] for key in new_rows}
 
 
 def dispatch(workflow, ref, inputs):
@@ -228,7 +231,7 @@ def land(base, head):
     return True
 
 
-def audit_pr(branch, output, identity, sha):
+def audit_pr(branch, output, identity, sha, counts):
     prs = api("pulls", "-X", "GET", "-f", f"head=StatPan:{branch}", "-f", "base=main", "-f", "state=all")
     require(len(prs) <= 1, "promotion_pr_ambiguous")
     if prs:
@@ -236,6 +239,7 @@ def audit_pr(branch, output, identity, sha):
         return prs[0]["number"]
     body = (f"Verified-only data.go.kr promotion for observation `{identity}`.\n\n"
             f"Candidate `{sha}`; exact full release CI is required before a non-force fast-forward.\n\n"
+            + promotion_summary(counts, "Candidate rows") + "\n\n"
             + (output / "holds.md").read_text() + "\n🤖 Generated with [Claude Code](https://claude.com/claude-code)")
     pr = api("pulls", "-X", "POST", "-f", f"head={branch}", "-f", "base=main",
              "-f", "title=Promote verified data.go.kr catalogue deltas", "-f", f"body={body}")
@@ -263,7 +267,7 @@ def build_commit(parent, message, stamp):
         "GIT_AUTHOR_DATE": stamp, "GIT_COMMITTER_DATE": stamp}).strip()
 
 
-def prepare_release(base, stamp, identity, output, cli=None):
+def prepare_release(base, stamp, identity, output, cli=None, *, slice_id=None):
     """Regenerate all evidence and commit the single verified candidate tree."""
     helper = importlib.import_module("refresh-canonical-snapshot-evidence")
     fixture = "1a3088f64c0ff00fbf31e0e28cb37e3fc3d7dc07"
@@ -292,8 +296,10 @@ def prepare_release(base, stamp, identity, output, cli=None):
     subprocess.run(["make", "verify-fast"], check=True, timeout=360)
     manifest = Path("manifest.json").read_bytes()
     attribution = "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
-    message = ("data: promote verified data.go.kr catalogue deltas\n\n"
-               f"{TRAILER}: {identity}\nCatalogue-manifest: {digest(manifest)}\n\n{attribution}")
+    # Exact workflow_dispatch validation is unaffected by the push/PR skip token.
+    slice_trailer = f"Catalogue-slice: {slice_id}\n" if slice_id else ""
+    message = ("data: promote verified data.go.kr catalogue deltas [skip ci]\n\n"
+               f"{TRAILER}: {identity}\n{slice_trailer}Catalogue-manifest: {digest(manifest)}\n\n{attribution}")
     return build_commit(base, message, stamp), manifest
 
 
@@ -317,6 +323,66 @@ def dry_prepare(archive, output):
     print(f"Dry release candidate {head}; no remote candidate or canonical ref written", flush=True)
 
 
+def promotion_counts(report, patch):
+    return {kind: sum(report["per_id"][key]["list_diff"] == kind for key in patch)
+            for kind in ("added", "changed")} | {
+                "verified": len(patch), "holds": report["dispositions"].get("needs_review", 0),
+                "pending": report["pending"],
+            }
+
+
+def promotion_summary(counts, label):
+    return f"{label}: " + ", ".join(f"{key}={value}" for key, value in counts.items())
+
+
+def report_landed(counts):
+    line = promotion_summary(counts, "Promoted rows (verified fast-forward)")
+    print(line, flush=True)
+    if counts["holds"]:
+        print(f"::warning::{counts['holds']} catalogue rows held; inspect the reconcile report or audit PR.", flush=True)
+    if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
+        with Path(summary).open("a", encoding="utf-8") as output:
+            output.write(f"### Catalogue promotion\n\n{line}\n")
+
+
+def continue_reconcile(report, run):
+    if not report["pending"]:
+        return
+    if report["http_429"] or report["stop_reason"] not in {None, "wall_time"}:
+        print("::warning::Catalogue reconciliation stopped on upstream throttling or failure rate; inspect the checkpoint.", flush=True)
+        return
+    if report["list_completeness"] == "incomplete":
+        print("::warning::Incomplete upstream observation; no continuation was attempted.", flush=True)
+        return
+    collector = report["observation"]["producer_run_id"]
+    marker = f"Catalogue {collector} / resume {run}"
+    # Count Actions runs, not requests. Include yesterday to deduplicate a
+    # handoff retried just across UTC midnight.
+    today = dt.datetime.now(dt.timezone.utc).date()
+    rows = api(f"actions/workflows/{SHADOW}/runs", "-X", "GET", "-f", "branch=main",
+               "-f", "event=workflow_dispatch", "-F", "per_page=100",
+               "-f", f"created=>={today - dt.timedelta(days=1)}")
+    require(rows["total_count"] <= len(rows["workflow_runs"]), "continuation_history_incomplete")
+    continuations = [row for row in rows["workflow_runs"]
+                     if re.fullmatch(r"Catalogue [1-9][0-9]* / resume [1-9][0-9]*", row["display_title"])]
+    if any(row["display_title"] == marker for row in continuations):
+        return
+    if sum(dt.datetime.fromisoformat(row["created_at"]).date() == today for row in continuations) >= 8:
+        print("::warning::UTC-day continuation limit reached; pending rows remain in the checkpoint.", flush=True)
+        return
+    dispatch(SHADOW, "main", {"collector_run": collector, "resume_dry_run": str(run),
+                              "previous_shadow_run": str(run)})
+
+
+def await_publication_ack(source):
+    deadline = time.monotonic() + 40 * 60
+    while time.monotonic() < deadline:
+        if remote_tip(ACK_PREFIX + source):
+            return
+        time.sleep(20)
+    raise GateError("catalogue_publication_ack_timeout")
+
+
 def promote(run, attempt, output):
     archive, producer_sha = read_shadow(run, attempt)
     with archive:
@@ -325,33 +391,37 @@ def promote(run, attempt, output):
         report = json.loads(member(archive, "evidence.json", 16 << 20))
         require(len(release_rows) == 1 and release_rows[0]["sha256"] == report["key"]["canonical_sha256"],
                 "reconcile_base_digest_not_bound_to_producer")
-        hold = member(archive, "holds.md", 1 << 20)
-        (output / "holds.md").write_bytes(hold)
+        (output / "holds.md").write_bytes(member(archive, "holds.md", 1 << 20))
         identity = observation_id(archive)
-        if publish_pending():
-            seen = git("log", "--first-parent", "-1", "--format=%H", f"--grep=^{TRAILER}: {identity}$", "origin/main").strip()
-            if seen:
-                return  # a repeat of the already landed event only resumes publication
-            raise GateError("previous_catalogue_publication_not_acknowledged")
+        slice_id = f"{run}{attempt:06d}"
+        publish_pending()
+        seen = git("log", "--first-parent", "-1", "--format=%H", f"--grep=^Catalogue-slice: {slice_id}$", "origin/main").strip()
+        if seen:
+            await_publication_ack(seen)
+            continue_reconcile(report, run)
+            return
+        prior = git("log", "--first-parent", "-1", "--format=%H", f"--grep=^{TRAILER}: ", "origin/main").strip()
+        if prior:
+            await_publication_ack(prior)
         git("lfs", "install", "--local")
         for _ in range(2):
             git("fetch", "--no-tags", "origin", "+refs/heads/main:refs/remotes/origin/main")
             base = git("rev-parse", "origin/main").strip()
             require(subprocess.run(["git", "merge-base", "--is-ancestor", producer_sha, base]).returncode == 0,
                     "reconcile_source_not_in_main_history")
-            seen = git("log", "--first-parent", "-1", "--format=%H", f"--grep=^{TRAILER}: {identity}$", base).strip()
-            if seen:
-                return
             git("checkout", "--force", "--detach", base)
             command("python", "scripts/materialize-canonical-registry.py", timeout=300)
             now = dt.datetime.now(dt.timezone.utc)
             identity, candidate, patch = compose(archive, Path(REGISTRY).read_bytes(), now)
+            counts = promotion_counts(report, patch)
             if candidate is None:
+                report_landed(counts)
+                continue_reconcile(report, run)
                 return
             Path(".datapan").mkdir(exist_ok=True)
             Path(".datapan/catalogue-release-baseline.json").write_bytes(Path(REGISTRY).read_bytes())
             Path(REGISTRY).write_bytes(candidate)
-            head, manifest = prepare_release(base, report["observation"]["observed_at"], identity, output)
+            head, manifest = prepare_release(base, report["observation"]["observed_at"], identity, output, slice_id=slice_id)
             records = [item for item in json.loads(manifest)["artifacts"] if item["path"] == REGISTRY]
             require(len(records) == 1 and records[0]["sha256"] == digest(candidate) and records[0]["bytes"] == len(candidate),
                     "regenerated_manifest_does_not_bind_candidate")
@@ -361,7 +431,7 @@ def promote(run, attempt, output):
             branch = BRANCH_PREFIX + head
             git("lfs", "push", "--object-id", "origin", pointer[0], timeout=600)
             git("push", "origin", f"{head}:refs/heads/{branch}", timeout=300)
-            pr = audit_pr(branch, output, identity, head)
+            pr = audit_pr(branch, output, identity, head, counts)
             exact_release_check(branch, head)
             for row in patch.values():
                 check_fresh(row["verified_at"], dt.datetime.now(dt.timezone.utc))
@@ -369,7 +439,10 @@ def promote(run, attempt, output):
             require(state["state"] == "open" and state["head"]["sha"] == head and state["base"]["ref"] == "main",
                     "promotion_pr_changed_before_landing")
             if land(base, head):
+                report_landed(counts)
                 publish_pending()
+                await_publication_ack(head)
+                continue_reconcile(report, run)
                 return
             api(f"pulls/{pr}", "-X", "PATCH", "-f", "state=closed")
     raise GateError("canonical_base_moved_twice")

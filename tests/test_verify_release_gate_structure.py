@@ -44,7 +44,7 @@ RUNNER_LOCAL_ARCHIVE_CHECKS = {
 def _workflow_checks(workflow: dict) -> list[tuple[str, str | None]]:
     checks = []
     for job in workflow["jobs"].values():
-        for step in job["steps"]:
+        for step in job.get("steps", []):
             run = step.get("run", "").replace("\\\n", "")
             for line in run.splitlines():
                 match = re.match(r"^\s*python(?:3(?:\.\d+)?)?\s+(?:\.\.?/)?scripts/([^\s]+)(.*)$", line)

@@ -90,7 +90,7 @@ class CataloguePromotionTests(unittest.TestCase):
         self.assertEqual(compose(archive, shadow.encode(base), now)[0], identity)
         self.assertEqual(json.loads(compose(archive, shadow.encode(base), now)[1]), [replacement, base[1]])
         base[0] = replacement
-        self.assertIsNone(compose(archive, shadow.encode(base), now)[1])
+        self.assertEqual(compose(archive, shadow.encode(base), now)[1:], (None, {}))
         base[0] = {"id": "1", "value": "conflicting"}
         with self.assertRaisesRegex(GateError, "stale_base_conflicting_row"):
             compose(archive, shadow.encode(base), now)
@@ -116,6 +116,36 @@ class CataloguePromotionTests(unittest.TestCase):
             tip.return_value = "b" * 40
             self.assertFalse(publish_pending())
             tip.assert_called_with(ACK_PREFIX + sha)
+
+
+    def test_continuation_uses_exact_checkpoint_and_honors_stop_signals(self):
+        report = {"pending": 629, "list_completeness": "unknown", "http_429": 0,
+                  "stop_reason": "wall_time", "observation": {"producer_run_id": "42"}}
+        with mock.patch.object(promotion, "api", return_value={"total_count": 0, "workflow_runs": []}) as listing, \
+                mock.patch.object(promotion, "dispatch") as dispatch:
+            promotion.continue_reconcile(report, 100)
+            dispatch.assert_called_once_with(promotion.SHADOW, "main", {
+                "collector_run": "42", "resume_dry_run": "100", "previous_shadow_run": "100",
+            })
+            dispatch.reset_mock()
+            for override in ({"pending": 0}, {"http_429": 1}, {"stop_reason": "high_failure_rate"},
+                             {"list_completeness": "incomplete"}):
+                promotion.continue_reconcile(report | override, 100)
+            listing.assert_called_once()
+            dispatch.assert_not_called()
+            now = dt.datetime.now(dt.timezone.utc).isoformat()
+            recent = [{"display_title": f"Catalogue 42 / resume {r}", "created_at": now} for r in range(100, 108)]
+            listing.return_value = {"total_count": 8, "workflow_runs": recent}
+            promotion.continue_reconcile(report, 100)  # duplicate handoff
+            promotion.continue_reconcile(report, 108)  # ninth continuation today
+            dispatch.assert_not_called()
+
+    def test_report_counts_only_rows_actually_landed(self):
+        report = {"pending": 629, "dispositions": {"needs_review": 20}, "per_id": {
+            "1": {"list_diff": "added"}, "2": {"list_diff": "changed"}, "3": {"list_diff": "added"},
+        }}
+        self.assertEqual(promotion.promotion_counts(report, {"1", "2"}),
+                         {"added": 1, "changed": 1, "verified": 2, "holds": 20, "pending": 629})
 
 
 if __name__ == "__main__":

@@ -3,9 +3,16 @@ name: Canonical update publication acknowledgement
 on:
   schedule:
     - cron: "57 * * * *"
-  workflow_run:
-    workflows: ["Publish Hugging Face Registry distribution"]
-    types: [completed]
+  workflow_dispatch:
+    inputs:
+      publisher_run:
+        description: Exact Hugging Face publication run ID
+        required: true
+        type: string
+      publisher_attempt:
+        description: Exact publication run attempt
+        required: true
+        type: string
 
 permissions:
   actions: read
@@ -18,12 +25,15 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  catalogue-observation-watchdog:
+    if: github.event_name == 'schedule'
+    permissions:
+      actions: write
+      contents: read
+    uses: ./.github/workflows/catalogue-observation-watchdog.yml
+
   reconcile:
-    if: >-
-      github.event_name == 'schedule' ||
-      (github.event.workflow_run.repository.full_name == github.repository &&
-      github.event.workflow_run.head_repository.full_name == github.repository &&
-      github.event.workflow_run.head_branch == github.event.repository.default_branch)
+    if: github.ref_name == github.event.repository.default_branch
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -48,7 +58,8 @@ jobs:
           GITHUB_REPOSITORY: ${{ github.repository }}
           GITHUB_RUN_ID: ${{ github.run_id }}
           GITHUB_RUN_ATTEMPT: ${{ github.run_attempt }}
-          GITHUB_EVENT_NAME: ${{ github.event_name }}
+          PUBLISHER_RUN: ${{ inputs.publisher_run }}
+          PUBLISHER_ATTEMPT: ${{ inputs.publisher_attempt }}
         run: python3 scripts/recover-canonical-publication-ack.py --repository-root .
 
       - name: Upload bounded acknowledgement recovery summary

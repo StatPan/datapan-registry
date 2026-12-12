@@ -135,7 +135,7 @@ class Budget:
             self.failures.append(failed)
             self.throttles += code == 429
             wait = max(2, retry_after_seconds(retry_after))
-            if (attempt and code == 429) or (retry_after and wait > 15):
+            if code == 429 or (retry_after and wait > 15):
                 self.stop_reason = "upstream_throttled"
             elif len(self.failures) == 20 and sum(self.failures) >= 15:
                 self.stop_reason = "high_failure_rate"
