@@ -259,6 +259,7 @@ def validate_workflow_run(
     workflow_id: int,
     default_branch: str,
     required_event: str,
+    allow_failed_dispatch: bool = False,
 ) -> tuple[int, int, str]:
     run_id, attempt = exact_run_identity(run)
     repository_info = run.get("repository")
@@ -274,7 +275,7 @@ def validate_workflow_run(
         or not isinstance(head_repository, Mapping)
         or str(head_repository.get("full_name", "")).casefold() != repository.casefold()
         or run.get("status") != "completed"
-        or run.get("conclusion") != "success"
+        or run.get("conclusion") not in ({"success", "failure"} if allow_failed_dispatch else {"success"})
     ):
         raise RecoveryError("publisher_run_not_trusted")
     if (
@@ -685,7 +686,7 @@ class PublicationAckRecovery:
     def publisher_runs(self, mode: str, event: Mapping[str, Any] | None) -> list[tuple[dict[str, Any], int | None]]:
         if mode == "schedule":
             return [(row, None) for row in self.discover()]
-        if mode != "workflow_run" or not isinstance(event, Mapping):
+        if mode not in {"workflow_run", "workflow_dispatch"} or not isinstance(event, Mapping):
             raise RecoveryError("workflow_run_event_missing")
         publisher = event.get("workflow_run")
         if not isinstance(publisher, Mapping):
@@ -816,12 +817,15 @@ class PublicationAckRecovery:
             raise RecoveryError("publisher_event_missing")
         if event != "workflow_dispatch":
             return None
-        if initial.get("status") != "completed" or initial.get("conclusion") != "success":
+        # The catalogue publisher can fail *after* its successful validate job
+        # and receipt upload (e.g. the downstream acknowledgement dispatch).
+        allow_failed = bool(re.fullmatch(r"Catalogue publication [a-f0-9]{40}", str(initial.get("display_title", ""))))
+        if initial.get("status") != "completed":
             raise RecoveryError("publisher_dispatch_not_successful")
         run_id, attempt, head_sha = validate_workflow_run(
             initial, repository=self.repository, repository_id=self.repository_id,
             workflow_path=PUBLISHER_WORKFLOW_PATH, workflow_id=self.publisher_workflow_id,
-            default_branch=self.default_branch, required_event="workflow_dispatch",
+            default_branch=self.default_branch, required_event="workflow_dispatch", allow_failed_dispatch=allow_failed,
         )
         if expected_attempt is not None and attempt != expected_attempt:
             raise RecoveryError("publisher_event_attempt_mismatch")
@@ -829,7 +833,7 @@ class PublicationAckRecovery:
         exact_identity = validate_workflow_run(
             exact, repository=self.repository, repository_id=self.repository_id,
             workflow_path=PUBLISHER_WORKFLOW_PATH, workflow_id=self.publisher_workflow_id,
-            default_branch=self.default_branch, required_event="workflow_dispatch",
+            default_branch=self.default_branch, required_event="workflow_dispatch", allow_failed_dispatch=allow_failed,
         )
         if exact_identity != (run_id, attempt, head_sha):
             raise RecoveryError("publisher_attempt_identity_mismatch")
@@ -899,7 +903,7 @@ class PublicationAckRecovery:
         after_identity = validate_workflow_run(
             after, repository=self.repository, repository_id=self.repository_id,
             workflow_path=PUBLISHER_WORKFLOW_PATH, workflow_id=self.publisher_workflow_id,
-            default_branch=self.default_branch, required_event="workflow_dispatch",
+            default_branch=self.default_branch, required_event="workflow_dispatch", allow_failed_dispatch=allow_failed,
         )
         if after_identity != (run_id, attempt, head_sha):
             raise RecoveryError("publisher_attempt_changed")
@@ -1440,7 +1444,7 @@ class PublicationAckRecovery:
         current_ack_run_id: int,
         current_ack_attempt: int,
     ) -> dict[str, Any]:
-        if mode not in {"schedule", "workflow_run"}:
+        if mode not in {"schedule", "workflow_run", "workflow_dispatch"}:
             raise RecoveryError("workflow_event_unsupported")
         self.summary["mode"] = mode
         self.initialize()
@@ -1476,7 +1480,7 @@ class PublicationAckRecovery:
             try:
                 verified = self.authenticate_publisher(initial, expected_attempt=event_attempt)
             except RecoveryError as exc:
-                if mode == "workflow_run":
+                if mode != "schedule":
                     raise
                 self.summary["unresolved_candidates"].append({
                     "run_id": initial.get("id"),
@@ -1507,7 +1511,7 @@ class PublicationAckRecovery:
                     verified, snapshot[0], source_claims=source_claims,
                 )
             except RecoveryError as exc:
-                if mode == "workflow_run":
+                if mode != "schedule":
                     raise
                 self.summary["unresolved_candidates"].append({
                     "run_id": initial.get("id"),
@@ -1610,6 +1614,18 @@ def main() -> int:
             if not isinstance(value, Mapping):
                 raise RecoveryError("workflow_run_event_invalid")
             event_payload = value
+        if event_name == "workflow_dispatch":
+            publisher_id = exact_positive_int(int(os.environ["PUBLISHER_RUN"]), "publisher_run_id")
+            publisher_attempt = exact_positive_int(int(os.environ["PUBLISHER_ATTEMPT"]), "publisher_attempt")
+            # Dispatch follows receipt upload, but the caller may still be finalizing.
+            for _ in range(36):
+                publisher = recovery._api_payload(f"actions/runs/{publisher_id}")
+                if publisher.get("status") == "completed":
+                    break
+                time.sleep(5)
+            if publisher.get("run_attempt") != publisher_attempt or publisher.get("status") != "completed":
+                raise RecoveryError("publisher_dispatch_not_successful")
+            event_payload = {"workflow_run": publisher}
         ack_run_id = exact_positive_int(int(os.environ.get("GITHUB_RUN_ID", "0")), "ack_run_id")
         ack_attempt = exact_positive_int(int(os.environ.get("GITHUB_RUN_ATTEMPT", "0")), "ack_run_attempt")
         summary = recovery.run(

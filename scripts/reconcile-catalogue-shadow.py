@@ -134,7 +134,7 @@ def list_diff(base, observed, *, operation_deltas=True):
 
 
 def checkpoint(root, key, *, carry_attempts=False):
-    attempts = {}
+    attempts, review = {}, {}
     path = root / "checkpoint.json"
     if path.exists():
         old = json.loads(path.read_bytes())
@@ -144,8 +144,10 @@ def checkpoint(root, key, *, carry_attempts=False):
             # Prefer previously unattempted delta rows on a new daily observation;
             # do not reuse old dispositions or freshness evidence.
             attempts = old["attempts"]
+            if old["key"].get("observation_id") == key["observation_id"]:
+                review = old["review"]
         path.replace(root / "previous-checkpoint.json")
-    return {"key": key, "requests": 0, "attempts": attempts, "review": {}}
+    return {"key": key, "requests": 0, "attempts": attempts, "review": review}
 
 
 def detail_fingerprint(incoming, action, observation, *, fresh=False):
@@ -516,10 +518,16 @@ def promotion_report(root, report, baseline, previous_report=None):
     prior = {key for key, item in (previous_report or {}).get("per_id", {}).items()
              if item["disposition"] == "retry_pending"}
     still_pending = {key for key, item in report["per_id"].items() if item["disposition"] == "retry_pending"}
+    if previous_report and previous_report.get("key", {}).get("observation_id") == report["key"]["observation_id"]:
+        report["pending_unchanged"] = bool(prior) and prior == still_pending
     report.update(promotion_rows=len(diff), promotion_diff_bytes=(root / "promotion-diff.json").stat().st_size,
                   previous_pending=len(prior), drained_previous_pending=len((prior & report["per_id"].keys()) - still_pending),
                   holds_by_class=dict(Counter(hold_class(item["reason"], item["list_diff"]) for item in report["per_id"].values()
                                               if item["disposition"] == "needs_review")))
+    promoted = Counter(report["per_id"][key]["list_diff"] for key in diff)
+    report["promotion_counts"] = {"added": promoted["added"], "changed": promoted["changed"],
+                                  "verified": len(diff), "holds": sum(map(len, holds.values())),
+                                  "pending": report["pending"]}
     table = ["| Class | Reason | Count | Example dataset IDs | Action |",
              "|---|---|---:|---|---|"]
     for (group, reason), ids in sorted(holds.items()):
@@ -556,13 +564,11 @@ def main():
         baseline = rows_by_id(json.loads(base))
         del base
         stage = "admit_observation"
-        observed, evidence, proof = latest_observation(args.repository, args.default_branch)
+        observed, evidence, proof = latest_observation(args.repository, args.default_branch, os.environ.get("COLLECTOR_RUN_ID"))
         if args.dry_promotion:
             deadline = time.monotonic() + 3600
             hosts = importlib.import_module("generate-batch-link-detail-registry-patches").registered_hosts(
                 json.loads(Path("data/provider-index.json").read_bytes()))
-            if os.environ.get("COLLECTOR_RUN_ID") and str(proof["producer_run_id"]) != os.environ["COLLECTOR_RUN_ID"]:
-                raise ValueError("collector_event_does_not_match_observation")
             stage = "verify_details"
             report = reconcile(args.output, baseline, rows_by_id(repair_unicode(observed)), evidence, proof, base_digest,
                                args.budget, partial(fetch_detail, link_hosts=hosts), fresh=True, link_hosts=hosts,
@@ -605,7 +611,7 @@ def main():
     if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
         summary_fields = {key: value for key, value in report.items() if key != "per_id"}
         with Path(summary).open("a", encoding="utf-8") as output:
-            output.write(f"## Shadow catalogue (no promotion)\n\n`{line}`\n\n```json\n"
+            output.write(f"## Shadow catalogue (verified candidate, not yet landed)\n\n`{line}`\n\n```json\n"
                          f"{json.dumps(summary_fields, indent=2, sort_keys=True)}\n```\n")
             if (args.output / "holds.md").exists():
                 output.write("\n" + (args.output / "holds.md").read_text(encoding="utf-8"))

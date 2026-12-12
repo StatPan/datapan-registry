@@ -39,7 +39,11 @@ class UpstreamCatalogueHealthWorkflowTest(unittest.TestCase):
         self.assertEqual(self.workflow["concurrency"]["cancel-in-progress"], "false")
         self.assertIn("GH_TOKEN: ${{ github.token }}", self.text)
         self.assertNotIn("secrets.", self.text)
-        self.assertNotIn("actions: write", self.text)
+        self.assertNotIn("permissions", self.workflow["jobs"]["inspect"])
+        watchdog = self.workflow["jobs"]["catalogue-observation-watchdog"]
+        self.assertEqual(watchdog["if"], "github.event_name == 'schedule'")
+        self.assertEqual(watchdog["permissions"], {"actions": "write", "contents": "read"})
+        self.assertEqual(watchdog["uses"], "./.github/workflows/catalogue-observation-watchdog.yml")
         self.assertNotIn("pull-requests: write", self.text)
 
     def test_workflow_reads_all_three_durable_inputs_and_runs_checker_and_writer(self) -> None:

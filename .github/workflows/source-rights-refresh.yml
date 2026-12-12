@@ -19,6 +19,13 @@ permissions:
   contents: read
 
 jobs:
+  catalogue-observation-watchdog:
+    if: github.event_name == 'schedule'
+    permissions:
+      actions: write
+      contents: read
+    uses: ./.github/workflows/catalogue-observation-watchdog.yml
+
   observe-source-rights:
     runs-on: ubuntu-latest
     steps:

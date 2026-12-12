@@ -1,11 +1,14 @@
 name: Catalogue reconcile shadow
 
+run-name: ${{ inputs.collector_run && format('Catalogue {0} / resume {1}', inputs.collector_run, inputs.resume_dry_run || '0') || 'Catalogue shadow dry run' }}
+
 on:
-  workflow_run:
-    workflows: [Upstream catalog refresh]
-    types: [completed]
   workflow_dispatch:
     inputs:
+      collector_run:
+        description: Exact collector run ID; supplying this on main enables automated promotion
+        type: string
+        required: false
       resume_dry_run:
         description: Resume the checkpoint from this same-branch interrupted dry run
         type: string
@@ -21,7 +24,7 @@ on:
 
 permissions:
   contents: read
-  actions: read
+  actions: write
 
 concurrency:
   group: catalogue-reconcile-shadow
@@ -30,11 +33,8 @@ concurrency:
 jobs:
   reconcile:
     if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (github.event.workflow_run.conclusion == 'success' &&
-       github.event.workflow_run.repository.full_name == github.repository &&
-       github.event.workflow_run.head_repository.full_name == github.repository &&
-       github.event.workflow_run.head_branch == github.event.repository.default_branch)
+      inputs.collector_run == '' ||
+      (github.ref_name == github.event.repository.default_branch && inputs.replay_dry_run == '')
     runs-on: ubuntu-latest
     env:
       PYTHONDONTWRITEBYTECODE: "1"
@@ -69,7 +69,7 @@ jobs:
           if [[ -n "$RESUME" ]]; then
             [[ "$RESUME" =~ ^[1-9][0-9]*$ ]]
             gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RESUME" \
-              --jq 'select(.event == "workflow_dispatch" and .status == "completed") | .head_branch' | grep -Fx "$GITHUB_REF_NAME"
+              --jq 'select(.status == "completed") | .head_branch' | grep -Fx "$GITHUB_REF_NAME"
             prior=$RESUME
           fi
           restore() {
@@ -92,14 +92,23 @@ jobs:
           if [[ -n "$COMPARE" ]]; then
             restore "$COMPARE" "$RUNNER_TEMP/shadow-compare"
           fi
+      - name: Bind the resumed checkpoint to the collector
+        if: inputs.collector_run != '' && inputs.resume_dry_run != ''
+        env:
+          COLLECTOR_RUN_ID: ${{ inputs.collector_run }}
+        run: jq -e --arg id "$COLLECTOR_RUN_ID" '.observation.producer_run_id == $id' "$RUNNER_TEMP/shadow-prior/evidence.json"
       - name: Build and check the dry promotion patch
         if: inputs.replay_dry_run == ''
         env:
           GH_TOKEN: ${{ github.token }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
-          COLLECTOR_RUN_ID: ${{ github.event.workflow_run.id }}
+          COLLECTOR_RUN_ID: ${{ inputs.collector_run }}
         run: |
           set -euo pipefail
+          if [[ -n "$COLLECTOR_RUN_ID" ]]; then
+            [[ "$COLLECTOR_RUN_ID" =~ ^[1-9][0-9]*$ ]]
+            bash scripts/await-catalogue-workflow.sh "$COLLECTOR_RUN_ID"
+          fi
           args=()
           if [[ -f "$RUNNER_TEMP/shadow-compare/evidence.json" ]]; then
             args+=(--previous-report "$RUNNER_TEMP/shadow-compare/evidence.json")
@@ -107,13 +116,13 @@ jobs:
           python scripts/reconcile-catalogue-shadow.py --dry-promotion \
             --repository "$GITHUB_REPOSITORY" --default-branch "$DEFAULT_BRANCH" --output "$OUTPUT" "${args[@]}"
       - name: Set up uv for exact candidate regeneration
-        if: github.event_name == 'workflow_dispatch'
+        if: inputs.collector_run == ''
         uses: astral-sh/setup-uv@v7
         with:
           version: '0.11.8'
           enable-cache: false
       - name: Regenerate and check release evidence without writing to the remote
-        if: github.event_name == 'workflow_dispatch'
+        if: inputs.collector_run == ''
         env:
           GH_TOKEN: ${{ github.token }}
           REPLAY: ${{ inputs.replay_dry_run }}
@@ -146,3 +155,11 @@ jobs:
           path: ${{ env.OUTPUT }}/
           if-no-files-found: error
           retention-days: 30
+
+      - name: Dispatch verified-only promotion for this checkpoint
+        if: inputs.collector_run != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh workflow run catalogue-verified-promotion.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME" \
+            -f shadow_run="$GITHUB_RUN_ID" -f shadow_attempt="$GITHUB_RUN_ATTEMPT"

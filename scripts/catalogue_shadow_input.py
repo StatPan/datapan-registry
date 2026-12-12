@@ -19,16 +19,23 @@ MAX_ARCHIVE = 256 * 1024 * 1024
 sha256 = hashlib.sha256
 
 
-def latest_observation(repository, branch):
+def latest_observation(repository, branch, collector_run=None):
     now = dt.datetime.now(dt.timezone.utc)
     budget = handoff.GitHubReadBudget(handoff.gh_api_json)
     workflow_id, runs = handoff._run_rows(budget, repository=repository, default_branch=branch, now=now)
     eligible = [row for row in runs if handoff._trusted_completed_summary(
         row, workflow_id=workflow_id, repository=repository, default_branch=branch,
     )]
-    if not eligible:
+    if collector_run:
+        eligible = [row for row in eligible if str(row["id"]) == collector_run]
+    eligible.sort(key=lambda row: (handoff.parse_time(row["run_started_at"]), int(row["id"])), reverse=True)
+    for latest in eligible:
+        name = f"upstream-catalog-refresh-{latest['id']}"
+        artifacts = budget.get(f"repos/{repository}/actions/runs/{latest['id']}/artifacts")["artifacts"]
+        if any(item["name"] == name and not item["expired"] for item in artifacts):
+            break
+    else:
         raise handoff.HandoffError("shadow_no_trusted_collector_run")
-    latest = max(eligible, key=lambda row: (handoff.parse_time(row["run_started_at"]), int(row["id"])))
     exact = handoff._exact_observation(
         budget, latest, workflow_id=workflow_id, repository=repository, default_branch=branch, now=now,
     )
