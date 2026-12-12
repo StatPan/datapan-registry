@@ -15,9 +15,9 @@
     "provider_index": "data/provider-index.json"
   },
   "coverage": {
-    "operations": 21686,
-    "callable_operations": 21544,
-    "data_go_kr_gateway_operations": 11849,
+    "operations": 21805,
+    "callable_operations": 21663,
+    "data_go_kr_gateway_operations": 11968,
     "external_endpoint_operations": 9646,
     "registered_adapter_operations": 9636,
     "call_capable_adapters": 23
@@ -38,15 +38,15 @@
   "growth_target": {
     "target_percent": 10,
     "target_basis": "fresh_verified_current_contract",
-    "target_evidence_total": 2169,
+    "target_evidence_total": 2181,
     "fresh_verified_total": 0,
-    "remaining_to_target": 2169,
+    "remaining_to_target": 2181,
     "status": "below_target"
   },
   "verification_plan": {
     "planned_batches": 38,
     "planned_operations": 240,
-    "uncovered_gateway_candidates": 8581,
+    "uncovered_gateway_candidates": 8700,
     "uncovered_adapter_candidates": 4543,
     "missing_adapter_hosts": 11,
     "planned_by_kind": [
@@ -63,8 +63,8 @@
       {
         "label": "gateway",
         "kind": "data_go_kr_gateway",
-        "candidates": 11849,
-        "uncovered_candidates": 8581,
+        "candidates": 11968,
+        "uncovered_candidates": 8700,
         "planned_operations": 10,
         "output": ".datapan/verification/gateway-next.json"
       },
@@ -413,7 +413,7 @@
     {
       "kind": "runtime_evidence_below_target",
       "severity": "warning",
-      "message": "2169 fresh verified current-contract runtime results remain before the success growth target."
+      "message": "2181 fresh verified current-contract runtime results remain before the success growth target."
     }
   ],
   "historical_evidence": {

@@ -2,12 +2,12 @@
 
 This backlog is generated from the checked-in registry, dependency report, and current-contract runtime evidence projection. Historical verification rows without immutable operation bindings are excluded. It separates APIs with no operation mapping from APIs that have operations but still need runtime evidence collection.
 
-- Generated at: `2026-12-11T23:34:25Z`
+- Generated at: `2026-12-12T10:35:20Z`
 - Institutions: `419`
-- APIs: `12387`
-- APIs with operation mapping: `11914` (`96.2%`)
+- APIs: `12462`
+- APIs with operation mapping: `11989` (`96.2%`)
 - APIs without operation mapping: `473`
-- Operations: `21686`
+- Operations: `21805`
 - Runtime evidence operations: `0` (`0.0%`)
 - Runtime verified operations: `0`
 - Runtime failed operations: `0`
@@ -17,7 +17,7 @@ This backlog is generated from the checked-in registry, dependency report, and c
 - Ambiguous historical rows: `3`
 - Historical rows with no current operation: `0`
 - APIs with runtime evidence: `0`
-- Runtime reactivation APIs: `11914`
+- Runtime reactivation APIs: `11989`
 - Runtime repair APIs: `0`
 
 ## Highest Priority Institutions
@@ -28,13 +28,13 @@ This backlog is generated from the checked-in registry, dependency report, and c
 | 경기도 | 840 | 840 | 0 | 100.0% | 2241 | 0 | 840 | 0 | 840 |
 | 국토교통부 | 395 | 395 | 0 | 100.0% | 1065 | 0 | 395 | 0 | 395 |
 | 식품의약품안전처 | 393 | 393 | 0 | 100.0% | 649 | 0 | 393 | 0 | 393 |
-| 부산광역시 | 329 | 329 | 0 | 100.0% | 406 | 0 | 329 | 0 | 329 |
-| 성평등가족부 | 298 | 298 | 0 | 100.0% | 373 | 0 | 298 | 0 | 298 |
+| 부산광역시 | 339 | 339 | 0 | 100.0% | 416 | 0 | 339 | 0 | 339 |
+| 성평등가족부 | 304 | 304 | 0 | 100.0% | 379 | 0 | 304 | 0 | 304 |
 | 국회 국회사무처 | 277 | 277 | 0 | 100.0% | 277 | 0 | 277 | 0 | 277 |
 | 공정거래위원회 | 257 | 257 | 0 | 100.0% | 360 | 0 | 257 | 0 | 257 |
+| 한국마사회 | 236 | 236 | 0 | 100.0% | 236 | 0 | 236 | 0 | 236 |
 | 한국산업인력공단 | 234 | 234 | 0 | 100.0% | 321 | 0 | 234 | 0 | 234 |
-| 한국마사회 | 233 | 233 | 0 | 100.0% | 233 | 0 | 233 | 0 | 233 |
-| 법제처 | 221 | 221 | 0 | 100.0% | 421 | 0 | 221 | 0 | 221 |
+| 법제처 | 233 | 233 | 0 | 100.0% | 433 | 0 | 233 | 0 | 233 |
 | 국립암센터 | 212 | 212 | 0 | 100.0% | 375 | 0 | 212 | 0 | 212 |
 | 경기도 광명시 | 197 | 197 | 0 | 100.0% | 578 | 0 | 197 | 0 | 197 |
 | 해양수산부 | 173 | 173 | 0 | 100.0% | 277 | 0 | 173 | 0 | 173 |
@@ -43,7 +43,7 @@ This backlog is generated from the checked-in registry, dependency report, and c
 | 경상남도 | 129 | 129 | 0 | 100.0% | 134 | 0 | 129 | 0 | 129 |
 | 대전광역시 서구 | 125 | 125 | 0 | 100.0% | 171 | 0 | 125 | 0 | 125 |
 | 세종특별자치시 | 122 | 122 | 0 | 100.0% | 122 | 0 | 122 | 0 | 122 |
-| 금융위원회 | 114 | 114 | 0 | 100.0% | 353 | 0 | 114 | 0 | 114 |
+| 금융위원회 | 116 | 116 | 0 | 100.0% | 355 | 0 | 116 | 0 | 116 |
 | 전남광주통합특별시 | 112 | 112 | 0 | 100.0% | 186 | 0 | 112 | 0 | 112 |
 | 식품의약품안전처 식품의약품안전평가원 | 106 | 106 | 0 | 100.0% | 154 | 0 | 106 | 0 | 106 |
 | 울산항만공사 | 98 | 6 | 92 | 6.1% | 9 | 0 | 6 | 0 | 98 |

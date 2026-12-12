@@ -2,10 +2,10 @@
 
 This plan is generated from `reports/data-go-kr/coverage-backlog.json` and turns APIs without operation mappings into bounded institution work queues. It is separate from runtime evidence reactivation: these APIs need operation metadata materialized before they can enter verification batches.
 
-- Generated at: `2026-12-11T23:34:25Z`
+- Generated at: `2026-12-12T10:35:20Z`
 - Institutions: `419`
-- APIs: `12387`
-- APIs with operation mapping: `11914` (`96.2%`)
+- APIs: `12462`
+- APIs with operation mapping: `11989` (`96.2%`)
 - APIs without operation mapping: `473`
 - Planned institutions: `10`
 - Planned APIs: `159`
@@ -18,8 +18,8 @@ This plan is generated from `reports/data-go-kr/coverage-backlog.json` and turns
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | 1 | 울산항만공사 | 98 | 6 | 92 | 6.1% | 92 | 0 |
 | 2 | 농림축산식품부 | 87 | 86 | 1 | 98.9% | 1 | 0 |
-| 3 | 한국문화정보원 | 17 | 8 | 9 | 47.1% | 9 | 0 |
-| 4 | 문화체육관광부 국립중앙도서관 | 15 | 7 | 8 | 46.7% | 8 | 0 |
+| 3 | 한국문화정보원 | 18 | 9 | 9 | 50.0% | 9 | 0 |
+| 4 | 문화체육관광부 국립중앙도서관 | 17 | 9 | 8 | 52.9% | 8 | 0 |
 | 5 | 경상북도 안동시 | 15 | 10 | 5 | 66.7% | 5 | 0 |
 | 6 | 서울특별시 서대문구 | 14 | 0 | 14 | 0.0% | 14 | 0 |
 | 7 | 인천관광공사 | 14 | 6 | 8 | 42.9% | 8 | 0 |

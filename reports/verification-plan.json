@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-11T23:34:25Z",
+  "generated_at": "2026-12-12T10:35:20Z",
   "provider": "data.go.kr",
   "registry": "/home/runner/work/datapan-registry/datapan-registry/data/data-go-kr.registry.json",
   "source": "flag",
@@ -7,9 +7,9 @@
   "batch_size": 10,
   "timeout": "10s",
   "summary": {
-    "operations": 21686,
+    "operations": 21805,
     "evidence_total": 8781,
-    "uncovered_gateway_candidates": 8581,
+    "uncovered_gateway_candidates": 8700,
     "uncovered_adapter_candidates": 4543,
     "missing_adapter_hosts": 11,
     "planned_batches": 38,
@@ -19,8 +19,8 @@
     {
       "label": "gateway",
       "kind": "data_go_kr_gateway",
-      "candidates": 11849,
-      "uncovered_candidates": 8581,
+      "candidates": 11968,
+      "uncovered_candidates": 8700,
       "planned_operations": 10,
       "command": "datapan catalog verify --registry /home/runner/work/datapan-registry/datapan-registry/data/data-go-kr.registry.json --kind data_go_kr_gateway --exclude-input /home/runner/work/datapan-registry/datapan-registry/reports/latest-verification.json --limit 10 --timeout 10s --output .datapan/verification/gateway-next.json --json",
       "output": ".datapan/verification/gateway-next.json"

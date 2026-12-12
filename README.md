@@ -23,17 +23,17 @@ redistributing, contributing, or reporting a vulnerability.
 ## Current Snapshot
 
 - Provider: `data.go.kr`
-- Specs: `12387`
-- Operations: `21686`
-- Legacy catalog non-excluded count: `21544` (`99.3%`); this is not probe admission or a provider-call budget.
-- Operation observation plans: `12819` currently known registered API-operation IDs (`12815` source-complete; `4` across `4` partial source inventories with upstream coverage unknown; `19` complete, `0` runtime-bound, `0` admitted).
+- Specs: `12462`
+- Operations: `21805`
+- Legacy catalog non-excluded count: `21663` (`99.3%`); this is not probe admission or a provider-call budget.
+- Operation observation plans: `12938` currently known registered API-operation IDs (`12934` source-complete; `4` across `4` partial source inventories with upstream coverage unknown; `19` complete, `0` runtime-bound, `0` admitted).
 - Operation inventory context: `8871` link operations are separate; `138` provider-index entries are adapters, not API operations.
 - Sustainable coverage decision: `coverage_gaps` (`6` of `9` layers meet
   policy targets). Routable coverage is not treated as total usability.
 - Supported-source denominator coverage: `5` of `5` sources have an explicit
-  operation denominator (`100.0%`), covering `21690` operations in total.
+  operation denominator (`100.0%`), covering `21809` operations in total.
 - Runtime operation evidence: `0` unique operation identities out of
-  `21690` (`0.0%`); fresh successful evidence covers `0` unique operations
+  `21809` (`0.0%`); fresh successful evidence covers `0` unique operations
   (`0.0%`) as of `2026-10-18T23:12:32.540022Z`.
 - Runtime freshness: `0` current operations have fresh verified
   evidence within the `30` day window; `0` have current-bound evidence within the
@@ -60,9 +60,9 @@ redistributing, contributing, or reporting a vulnerability.
   `reports/latest-verification.json` (`3662` verified, `984` failed, `4135`
   skipped)
 - Runtime evidence growth target: `0` fresh verified current-contract results are below
-  the unrounded `10%` release target (`2169` results); `2169` additional results are
+  the unrounded `10%` release target (`2181` results); `2181` additional results are
   required.
-- Institution API overview: `419` organizations, `12387` APIs, and `21686`
+- Institution API overview: `419` organizations, `12462` APIs, and `21805`
   operations in `reports/data-go-kr/institution-api-overview.json`; readable
   tables live in `docs/data-go-kr-institution-api-overview.md`.
 - Missing external host probe: `81` manifest-bound probe records remain in

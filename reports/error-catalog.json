@@ -1,20 +1,20 @@
 {
-  "generated_at": "2026-12-11T23:34:25Z",
+  "generated_at": "2026-12-12T10:35:20Z",
   "provider": "data.go.kr",
   "registry": "/home/runner/work/datapan-registry/datapan-registry/data/data-go-kr.registry.json",
   "limit": 0,
   "truncated": false,
   "summary": {
-    "specs_total": 12387,
-    "operations_total": 21686,
-    "operations_with_status_fields": 5015,
-    "operations_with_result_code": 4956,
-    "operations_with_result_message": 4886,
+    "specs_total": 12462,
+    "operations_total": 21805,
+    "operations_with_status_fields": 5016,
+    "operations_with_result_code": 4957,
+    "operations_with_result_message": 4887,
     "operations_with_reason_code": 2,
     "operations_with_auth_message": 2,
     "operations_with_error_message": 55,
     "distinct_status_field_names": 16,
-    "distinct_status_field_name_roles": 174
+    "distinct_status_field_name_roles": 175
   },
   "status_fields": [
     {
@@ -1062,6 +1062,18 @@
     },
     {
       "name": "resultMsg",
+      "label": "응답 메시지",
+      "role": "result_message",
+      "source": "response_params",
+      "specs": 2,
+      "operations": 2,
+      "sample_ids": [
+        "15098003",
+        "15162042"
+      ]
+    },
+    {
+      "name": "resultMsg",
       "label": "전체 결과 수",
       "role": "result_message",
       "source": "response_params",
@@ -1670,6 +1682,17 @@
     },
     {
       "name": "resultCode",
+      "label": "응답 처리 결과 코드",
+      "role": "result_code",
+      "source": "response_params",
+      "specs": 1,
+      "operations": 1,
+      "sample_ids": [
+        "15162042"
+      ]
+    },
+    {
+      "name": "resultCode",
       "label": "응답 코드",
       "role": "result_code",
       "source": "response_params",
@@ -1941,17 +1964,6 @@
       "operations": 1,
       "sample_ids": [
         "15048846"
-      ]
-    },
-    {
-      "name": "resultMsg",
-      "label": "응답 메시지",
-      "role": "result_message",
-      "source": "response_params",
-      "specs": 1,
-      "operations": 1,
-      "sample_ids": [
-        "15098003"
       ]
     },
     {
@@ -111627,6 +111639,28 @@
         {
           "name": "resultMsg",
           "label": "결과메시지",
+          "role": "result_message",
+          "source": "response_params"
+        }
+      ]
+    },
+    {
+      "dataset_id": "15162042",
+      "title": "재정경제부_보도자료",
+      "operation": "보도·참고·설명·반박",
+      "provider": "data.go.kr",
+      "endpoint_host": "apis.data.go.kr",
+      "dependency_class": "data_go_kr_gateway",
+      "fields": [
+        {
+          "name": "resultCode",
+          "label": "응답 처리 결과 코드",
+          "role": "result_code",
+          "source": "response_params"
+        },
+        {
+          "name": "resultMsg",
+          "label": "응답 메시지",
           "role": "result_message",
           "source": "response_params"
         }

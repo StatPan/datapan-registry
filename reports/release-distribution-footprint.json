@@ -11,9 +11,9 @@
   "summary": {
     "artifact_count": 651,
     "schema_artifacts": 130,
-    "manifest_bound_bytes_excluding_self": 312792388,
+    "manifest_bound_bytes_excluding_self": 314557655,
     "canonical_registry_path": "data/data-go-kr.registry.json",
-    "canonical_registry_bytes": 140578144,
+    "canonical_registry_bytes": 141593376,
     "large_monolith_threshold_bytes": 100000000,
     "registry_footprint_status": "large_monolith_shard_additive",
     "canonical_registry_required": true,
@@ -31,32 +31,32 @@
     {
       "path": "data/data-go-kr.registry.json",
       "kind": "registry",
-      "bytes": 140578144,
-      "sha256": "79c4f5211f9e54e57688f72b3317a7ac900854b2822042f5f75e6b43272568fe"
+      "bytes": 141593376,
+      "sha256": "c4553355ffdd6e4d9d418a7e81c87bf8ed362c3f51148472a65bec1d7458dd76"
     },
     {
       "path": "reports/current-runtime-evidence-projection.json",
       "kind": "current_runtime_evidence_projection",
-      "bytes": 30378248,
-      "sha256": "caea5f68b852e0140255165a3bb03d6bbf5fc60442a0fd90c7ea63cdedfabae9"
+      "bytes": 30513774,
+      "sha256": "b2df065b2ed4665f0e588f9e81f63e3bdd0b7ae242889844dbc8010b087e28dd"
     },
     {
       "path": "reports/data-go-kr/operation-manifest.json",
       "kind": "data_go_kr_operation_manifest",
-      "bytes": 24668767,
-      "sha256": "88bad938d6b1ecf9e23f4d5903517f8f30c5578cec450a92e9feb255dbe03470"
+      "bytes": 24904021,
+      "sha256": "f2ebb79b3b44116be9ddf3b24f45230e042f93a2b457c934aa4388860a60177c"
     },
     {
       "path": "reports/dependencies.json",
       "kind": "dependencies",
-      "bytes": 19288315,
-      "sha256": "293a7e03e3346550b9a996a0e95d63079a91c05f97a06017cd0c2a8e72ace805"
+      "bytes": 19398935,
+      "sha256": "259c4a123353223949cee4801f57d320c97f2f82646b38b1a3ffc1bb89aa63ba"
     },
     {
       "path": "reports/runtime-freshness-queue.json",
       "kind": "runtime_freshness_queue",
-      "bytes": 10833094,
-      "sha256": "50f757a59e57dc5f54220054376920e0c824f8f4694eb2e6bb8ccf84e8c44876"
+      "bytes": 10879136,
+      "sha256": "92d76af26e46e3895c9a3e1db7254f258c4bcf651c4479fc3eb27a9e18d72d60"
     }
   ]
 }

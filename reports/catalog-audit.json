@@ -1,12 +1,12 @@
 {
-  "generated_at": "2026-12-11T23:34:25Z",
+  "generated_at": "2026-12-12T10:35:20Z",
   "provider": "data.go.kr",
   "registry": "/home/runner/work/datapan-registry/datapan-registry/data/data-go-kr.registry.json",
   "sample_limit": 5,
   "audit": {
-    "specs_total": 12387,
-    "operations_total": 21686,
-    "callable_operations": 21544,
+    "specs_total": 12462,
+    "operations_total": 21805,
+    "callable_operations": 21663,
     "specs_without_operations": 473,
     "specs_without_callable_operation": 548,
     "operations_without_endpoint": 142,
@@ -16,21 +16,21 @@
     "specs_missing_source_url": 0,
     "specs_missing_updated_at": 0,
     "dependency": {
-      "data_go_kr_gateway_operations": 11856,
-      "gateway_with_external_guide_specs": 953,
+      "data_go_kr_gateway_operations": 11975,
+      "gateway_with_external_guide_specs": 967,
       "external_endpoint_specs": 4716,
       "external_endpoint_operations": 9646,
       "service_root_only_operations": 19,
       "soap_operations": 35,
       "wms_operations": 123,
-      "dev_approval_required_operations": 226,
-      "prod_approval_required_operations": 8179,
+      "dev_approval_required_operations": 227,
+      "prod_approval_required_operations": 8228,
       "malformed_endpoint_url_count": 42,
-      "malformed_guide_url_count": 683,
+      "malformed_guide_url_count": 684,
       "top_endpoint_hosts": [
         {
           "host": "apis.data.go.kr",
-          "count": 11853
+          "count": 11972
         },
         {
           "host": "data.gg.go.kr",

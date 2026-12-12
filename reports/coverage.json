@@ -1,21 +1,21 @@
 {
-  "generated_at": "2026-12-11T23:34:25Z",
+  "generated_at": "2026-12-12T10:35:20Z",
   "provider": "data.go.kr",
   "registry": "/home/runner/work/datapan-registry/datapan-registry/data/data-go-kr.registry.json",
   "source": "flag",
   "verification": "/home/runner/work/datapan-registry/datapan-registry/reports/latest-verification.json",
   "route_disposition": "/home/runner/work/datapan-registry/datapan-registry/reports/route-disposition.json",
   "summary": {
-    "specs": 12387,
-    "operations": 21686,
-    "callable_operations": 21544,
+    "specs": 12462,
+    "operations": 21805,
+    "callable_operations": 21663,
     "callable_operation_percent": 99.3,
-    "data_go_kr_gateway_operations": 11849,
+    "data_go_kr_gateway_operations": 11968,
     "external_endpoint_operations": 9646,
     "registered_adapter_operations": 9636,
     "missing_adapter_operations": 29,
     "external_adapter_coverage_percent": 99.7,
-    "approval_required_operations": 8285,
+    "approval_required_operations": 8335,
     "no_endpoint_operations": 123,
     "service_root_operations": 19,
     "unsupported_protocol_operations": 158,
@@ -48,7 +48,7 @@
     "skipped": 4135,
     "unknown": 0,
     "verified_percent": 41.7,
-    "evidence_operation_percent": 40.5
+    "evidence_operation_percent": 40.3
   },
   "route_evidence": {
     "present": true,
@@ -3014,7 +3014,7 @@
     ]
   },
   "adapters": {
-    "generated_at": "2026-12-12T00:41:12Z",
+    "generated_at": "2026-12-12T11:42:14Z",
     "datapan_version": "0.1.0-dev",
     "adapter_count": 138,
     "host_count": 173,
