@@ -15,6 +15,9 @@ from urllib.parse import parse_qsl, urlsplit
 
 import jsonschema
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from health_probe_endpoint import SSIS_RESOURCE_CANARY_ID, resolve_source_endpoint
+
 
 ROOT = Path(__file__).resolve().parents[1]
 SCHEMA_PATH = ROOT / "schemas/datapan.operation-observation-plan.v1.schema.json"
@@ -2613,7 +2616,7 @@ def registered_paths_match(documented_path: str, registered_path: str) -> bool:
 
 
 def legacy_policy_record(
-    canary: dict[str, Any], index: int, policy_ref: dict[str, Any]
+    canary: dict[str, Any], index: int, policy_ref: dict[str, Any], operation: dict[str, Any],
 ) -> dict[str, Any]:
     pointer = f"#/canaries/{index}"
     result: dict[str, Any] = {
@@ -2623,6 +2626,22 @@ def legacy_policy_record(
     if isinstance(canary.get("policy_version"), int):
         result["policy_version"] = canary["policy_version"]
     correction = canary.get("endpoint_correction")
+    provenance = operation["provenance"]
+    upstream_seq = str(provenance.get("upstream_operation_key", ""))
+    if canary["operation_id"] == SSIS_RESOURCE_CANARY_ID:
+        try:
+            resolved = resolve_source_endpoint(
+                canary, str(provenance.get("dataset_id", "")), upstream_seq,
+                operation["transport"].get("endpoint") or "",
+            )
+        except ValueError as exc:
+            raise PlanError(f"{canary['operation_id']}: {exc}") from exc
+        if "correction_source" not in resolved:
+            correction = None
+    else:
+        pinned_seq = str(canary.get("upstream_operation_seq", (correction or {}).get("upstream_operation_seq", "")))
+        fail(pinned_seq in {"", upstream_seq},
+             f"legacy canary selector does not match source operation key: {canary['operation_id']}")
     if correction:
         result["endpoint_correction"] = {
             key: correction[key]
@@ -2719,6 +2738,7 @@ def build(root: Path = ROOT) -> tuple[dict[str, Any], dict[str, bytes]]:
     data_go_adapter_id = checked_adapter_id("data_go_kr", "data.go.kr", source_profile)
     policy = load_json(policy_path)
     legacy_map = canary_policy_map(policy)
+    matched_canaries: set[tuple[str, str]] = set()
     provider_index = load_json(provider_index_path)
     adapters = provider_index.get("adapters")
     fail(isinstance(adapters, list), "provider index adapters must be an array")
@@ -2751,6 +2771,7 @@ def build(root: Path = ROOT) -> tuple[dict[str, Any], dict[str, bytes]]:
         policy_path,
         provider_index_path,
         root / "scripts/generate-operation-observation-plan.py",
+        root / "scripts/health_probe_endpoint.py",
         root / "scripts/operation_document_evidence.py",
         root / "schemas/datapan.operation-observation-plan.v1.schema.json",
         root / "schemas/datapan.operation-document-evidence.v1.schema.json",
@@ -2823,14 +2844,12 @@ def build(root: Path = ROOT) -> tuple[dict[str, Any], dict[str, bytes]]:
             identity["registered_endpoint"] = endpoint
         legacy = None
         selector = (str(provenance.get("dataset_id", "")), str(provenance.get("operation_name", "")))
+        fail(selector not in matched_canaries, f"legacy canary selector is ambiguous: {selector}")
         if selector in legacy_map:
-            canary_index, canary = legacy_map[selector]
-            fail(str(canary.get("upstream_operation_seq", canary.get("endpoint_correction", {}).get("upstream_operation_seq", ""))) in {
-                "", str(provenance.get("upstream_operation_key", ""))
-            }, f"legacy canary selector does not match source operation key: {canary['operation_id']}")
+            canary_index, canary = legacy_map.pop(selector)
+            legacy = legacy_policy_record(canary, canary_index, policy_ref, operation)
             identity["legacy_selectors"] = [canary["operation_id"]]
-            legacy = legacy_policy_record(canary, canary_index, policy_ref)
-            legacy_map.pop(selector)
+            matched_canaries.add(selector)
         plan = make_incomplete_plan(
             scope=data_go_scope,
             operation_id=operation_id,

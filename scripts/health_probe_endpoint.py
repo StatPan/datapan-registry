@@ -12,6 +12,8 @@ KORAD_CORRECTION = {
     "upstream_operation_seq": "6836",
 }
 
+SSIS_RESOURCE_CANARY_ID = "dpr-op-00000004"
+SSIS_RESOURCE_DATASET_ID = "15001839"
 SSIS_RESOURCE_SOURCE = "https://www.data.go.kr/data/15001839/openapi.do"
 SSIS_RESOURCE_V1_PATH = "/B554287/resrceInfoInqireService/getPrvateResrcByProvdServiceInfoInqire"
 SSIS_RESOURCE_V2_PATH = "/B554287/resrceInfoInqireService2/getPrvateResrcByProvdServiceInfoInqire2"
@@ -24,8 +26,28 @@ SSIS_RESOURCE_V2_CORRECTION = {
 }
 
 
+def ssis_resource_uses_native_v2(dataset_id: str, upstream_seq: str, raw_endpoint: str) -> bool:
+    """Distinguish the two reviewed SSIS source identities, not just their request path."""
+    if dataset_id == SSIS_RESOURCE_DATASET_ID:
+        # The verified catalogue migration now declares the reviewed request
+        # directly. The exact route is authoritative even if its sequence changes.
+        if raw_endpoint == "https://apis.data.go.kr" + SSIS_RESOURCE_V2_PATH:
+            return True
+        if (upstream_seq, raw_endpoint) == (
+            SSIS_RESOURCE_V2_CORRECTION["upstream_operation_seq"], "http://apis.data.go.kr" + SSIS_RESOURCE_V1_PATH,
+        ):
+            return False
+    raise ValueError("SSIS source operation differs from the reviewed identity")
+
+
 def resolve_endpoint(selection: dict, dataset: dict, operation: dict) -> dict:
-    parsed = urlsplit(operation["endpoint"])
+    return resolve_source_endpoint(
+        selection, dataset["id"], str(operation["source"]["raw"]["operation_seq"]), operation["endpoint"],
+    )
+
+
+def resolve_source_endpoint(selection: dict, dataset_id: str, upstream_seq: str, raw_endpoint: str) -> dict:
+    parsed = urlsplit(raw_endpoint)
     correction = selection.get("endpoint_correction")
     # As in the existing catalog projection, source query values are excluded.
     # Only the separately reviewed bounded parameter policy supplies parameters.
@@ -37,34 +59,39 @@ def resolve_endpoint(selection: dict, dataset: dict, operation: dict) -> dict:
         or not parsed.path.startswith("/")
         or parsed.path.startswith("//")
         or parsed.fragment
-        or any(character in operation["endpoint"] for character in "\\\r\n")
+        or any(character in raw_endpoint for character in "\\\r\n")
     ):
         raise ValueError("Health source endpoint must have an explicit HTTP(S) authority and pure operation path")
     endpoint = {"scheme": parsed.scheme, "host": parsed.hostname, "path": parsed.path}
-    if selection.get("operation_id") == "dpr-op-00000007" and dataset["id"] == "15004206" and parsed.hostname == "www.korad.or.kr" and parsed.path == KORAD_ROOT and correction is None:
+    if selection.get("operation_id") == "dpr-op-00000007" and dataset_id == "15004206" and parsed.hostname == "www.korad.or.kr" and parsed.path == KORAD_ROOT and correction is None:
         raise ValueError("KORAD service-root selection requires its reviewed operation correction")
-    if selection.get("operation_id") == "dpr-op-00000004" and dataset["id"] == "15001839" and parsed.hostname == "apis.data.go.kr" and parsed.path == SSIS_RESOURCE_V1_PATH and correction is None:
-        raise ValueError("SSIS resource v1 selection requires its reviewed v2 operation correction")
+    if selection.get("operation_id") == SSIS_RESOURCE_CANARY_ID:
+        native_v2 = ssis_resource_uses_native_v2(dataset_id, upstream_seq, raw_endpoint)
+        if correction is not None and correction != SSIS_RESOURCE_V2_CORRECTION:
+            raise ValueError("Health endpoint correction differs from the reviewed identity")
+        if native_v2:
+            # Preserve the legacy policy for snapshots still carrying v1, but
+            # never report an applied correction on a native v2 operation.
+            return endpoint
+        if correction is None:
+            raise ValueError("SSIS resource v1 selection requires its reviewed v2 operation correction")
+        return {
+            **endpoint,
+            "scheme": "https",
+            "path": SSIS_RESOURCE_V2_PATH,
+            "source_path": SSIS_RESOURCE_V1_PATH,
+            "correction_source": SSIS_RESOURCE_SOURCE,
+        }
     if correction is not None:
         if (
             correction == KORAD_CORRECTION
             and selection.get("operation_id") == "dpr-op-00000007"
-            and dataset["id"] == "15004206"
-            and str(operation["source"]["raw"]["operation_seq"]) == "6836"
+            and dataset_id == "15004206"
+            and upstream_seq == "6836"
             and parsed.hostname == "www.korad.or.kr"
             and parsed.path in {KORAD_ROOT, KORAD_METHOD}
         ):
             endpoint.update(path=KORAD_METHOD, source_path=parsed.path, correction_source=KORAD_SOURCE)
-            return endpoint
-        if (
-            correction == SSIS_RESOURCE_V2_CORRECTION
-            and selection.get("operation_id") == "dpr-op-00000004"
-            and dataset["id"] == "15001839"
-            and str(operation["source"]["raw"]["operation_seq"]) == "26193"
-            and parsed.hostname == "apis.data.go.kr"
-            and parsed.path in {SSIS_RESOURCE_V1_PATH, SSIS_RESOURCE_V2_PATH}
-        ):
-            endpoint.update(scheme="https", path=SSIS_RESOURCE_V2_PATH, source_path=parsed.path, correction_source=SSIS_RESOURCE_SOURCE)
             return endpoint
         raise ValueError("Health endpoint correction differs from the reviewed identity")
     return endpoint

@@ -69,3 +69,34 @@ class HealthEndpointTest(unittest.TestCase):
         selection.pop("endpoint_correction")
         with self.assertRaisesRegex(ValueError, "requires its reviewed v2 operation correction"):
             MODULE.resolve_endpoint(selection, dataset, operation)
+
+    def test_ssis_native_v2_retires_correction_provenance(self):
+        endpoint = "https://apis.data.go.kr" + MODULE.SSIS_RESOURCE_V2_PATH
+        selection = {"operation_id": "dpr-op-00000004", "endpoint_correction": copy.deepcopy(MODULE.SSIS_RESOURCE_V2_CORRECTION)}
+        dataset = {"id": "15001839"}
+        expected = {"scheme": "https", "host": "apis.data.go.kr", "path": MODULE.SSIS_RESOURCE_V2_PATH}
+        for sequence in ("71297", "99991", "26193"):
+            with self.subTest(sequence=sequence):
+                operation = {"endpoint": endpoint, "source": {"raw": {"operation_seq": sequence}}}
+                self.assertEqual(MODULE.resolve_endpoint(selection, dataset, operation), expected)
+                self.assertEqual(MODULE.resolve_endpoint({"operation_id": selection["operation_id"]}, dataset, operation), expected)
+
+    def test_ssis_rejects_unreviewed_or_mixed_source_identities(self):
+        host = "apis.data.go.kr"
+        v1, v2 = MODULE.SSIS_RESOURCE_V1_PATH, MODULE.SSIS_RESOURCE_V2_PATH
+        for correction in (None, MODULE.SSIS_RESOURCE_V2_CORRECTION):
+            for dataset_id, sequence, endpoint in (
+                ("15001839", "71297", f"http://{host}{v1}"),
+                ("15001839", "71297", f"http://{host}{v2}"),
+                ("15001839", "71297", f"https://{host}{v2}/other"),
+                ("15001839", "71297", f"https://{host}{v2}?key=marker"),
+                ("15001839", "71297", f"https://other.example{v2}"),
+                ("15001840", "71297", f"https://{host}{v2}"),
+            ):
+                with self.subTest(correction=bool(correction), dataset_id=dataset_id, sequence=sequence, endpoint=endpoint):
+                    selection = {"operation_id": "dpr-op-00000004"}
+                    if correction:
+                        selection["endpoint_correction"] = correction
+                    operation = {"endpoint": endpoint, "source": {"raw": {"operation_seq": sequence}}}
+                    with self.assertRaises(ValueError):
+                        MODULE.resolve_endpoint(selection, {"id": dataset_id}, operation)

@@ -2,6 +2,7 @@
 """Generate the static, manifest-bound eight-shard Health execution plan."""
 import hashlib, json, pathlib, sys
 from urllib.parse import urlsplit
+from health_probe_endpoint import ssis_resource_uses_native_v2
 from release_admission_receipts import health_plan_manifest_binding
 
 ROOT=pathlib.Path("."); POLICY=ROOT/"policy/health-runtime-observation-selection.json"; REGISTRY=ROOT/"data/data-go-kr.registry.json"; MANIFEST=ROOT/"manifest.json"; OUTPUT=ROOT/"reports/health-runtime-observation-plan.v1.json"; VERSION_DECISION="reports/release-version-decision.json"
@@ -12,17 +13,28 @@ def key(fields):
  for f in fields: x=f.encode(); b.extend(f"{len(x)}:".encode()); b.extend(x)
  return sha(bytes(b))
 def build():
- p=json.loads(POLICY.read_text()); r=json.loads(REGISTRY.read_text()); m=json.loads(MANIFEST.read_text()); by={(d["id"],o["name"]):(d,o) for d in r for o in d.get("operations",[]) }
+ p=json.loads(POLICY.read_text()); r=json.loads(REGISTRY.read_text()); m=json.loads(MANIFEST.read_text())
+ by={}
+ for d in r:
+  for o in d.get("operations",[]):
+   by.setdefault((d["id"],o["name"]),[]).append((d,o))
  members=[]
  for s in p["members"]:
-  d,o=by.get((s["dataset_id"],s["operation_name"]),(None,None))
-  if not d: raise ValueError("unknown selected operation")
-  u=urlsplit(o.get("endpoint", ""));
+  matches=by.get((s["dataset_id"],s["operation_name"]),[])
+  if len(matches)!=1: raise ValueError("selected operation must resolve exactly once")
+  d,o=matches[0]
+  endpoint=o.get("endpoint", "")
+  seq=str(o["source"]["raw"]["operation_seq"])
+  if s["operation_id"]=="hrop-00000008":
+   # Keep the source route on retained v1 plans, but only admit the reviewed
+   # raw identity when a snapshot declares the replacement operation.
+   ssis_resource_uses_native_v2(d["id"],seq,endpoint)
+  u=urlsplit(endpoint)
   if u.hostname!="apis.data.go.kr" or not u.path or u.query or u.username or u.password: raise ValueError("selected endpoint is not an allowlisted host/path")
   names={str(x.get("name", "")).lower() for x in o.get("request_params",[])}
   if not {"servicekey","pageno","numofrows"}.issubset(names): raise ValueError("selected operation lacks safe contract")
   cli=key([d["provider"],d["id"],o["name"],"data_go_kr_gateway",u.hostname,u.path])
-  members.append({"operation_id":s["operation_id"],"dataset_id":d["id"],"operation_name":o["name"],"upstream_operation_seq":str(o["source"]["raw"]["operation_seq"]),"cli_operation_key":cli,"endpoint":{"host":u.hostname,"path":u.path},"credential_requirement":{"required":True,"type":"service_key","scope":"operation"},"execution":p["execution"]})
+  members.append({"operation_id":s["operation_id"],"dataset_id":d["id"],"operation_name":o["name"],"upstream_operation_seq":seq,"cli_operation_key":cli,"endpoint":{"host":u.hostname,"path":u.path},"credential_requirement":{"required":True,"type":"service_key","scope":"operation"},"execution":p["execution"]})
  if len(members)!=8 or len({x["operation_id"] for x in members})!=8: raise ValueError("selection must have eight unique members")
  shards=[]
  for i,x in enumerate(members):

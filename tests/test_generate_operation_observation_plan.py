@@ -33,6 +33,28 @@ class GenerateOperationObservationPlanTests(unittest.TestCase):
         cls.schema = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
         cls.validator = jsonschema.Draft202012Validator(cls.schema, format_checker=jsonschema.FormatChecker())
 
+    def test_legacy_ssis_selector_binds_native_route_without_legacy_correction(self):
+        policy_path = ROOT / "policy/health-probe-canaries.json"
+        canaries = json.loads(policy_path.read_text(encoding="utf-8"))["canaries"]
+        index, canary = next((i, c) for i, c in enumerate(canaries) if c["operation_id"] == "dpr-op-00000004")
+        ref = self.compiler.artifact_ref(policy_path, ROOT)
+        correction = canary["endpoint_correction"]
+        operation = {
+            "provenance": {"dataset_id": "15001839", "upstream_operation_key": "26193"},
+            "transport": {"endpoint": "http://apis.data.go.kr" + correction["source_path"]},
+        }
+        legacy = self.compiler.legacy_policy_record(canary, index, ref, operation)
+        self.assertEqual(legacy["endpoint_correction"]["upstream_operation_seq"], "26193")
+        operation["transport"]["endpoint"] = "https://apis.data.go.kr" + correction["request_path"]
+        for sequence in ("71297", "99991"):
+            with self.subTest(sequence=sequence):
+                operation["provenance"]["upstream_operation_key"] = sequence
+                native = self.compiler.legacy_policy_record(canary, index, ref, operation)
+                self.assertEqual(native, {key: value for key, value in legacy.items() if key != "endpoint_correction"})
+        operation["transport"]["endpoint"] += "/unreviewed"
+        with self.assertRaisesRegex(self.compiler.PlanError, "differs from the reviewed identity"):
+            self.compiler.legacy_policy_record(canary, index, ref, operation)
+
     def test_current_registered_operation_sets_reconcile_exactly(self):
         index, outputs = self.compiler.build(ROOT)
         summary = index["summary"]
