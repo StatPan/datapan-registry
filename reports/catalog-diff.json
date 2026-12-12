@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-12T10:35:20Z",
+  "generated_at": "2026-12-12T15:44:09Z",
   "provider": "data.go.kr",
   "old": "/home/runner/work/datapan-registry/datapan-registry/.datapan/catalogue-release-baseline.json",
   "new": "/home/runner/work/datapan-registry/datapan-registry/data/data-go-kr.registry.json",
@@ -12,22 +12,2928 @@
   "summary": {
     "added": 0,
     "removed": 0,
-    "changed": 1,
-    "stable": 12461
+    "changed": 260,
+    "stable": 12202
   },
   "added": [],
   "removed": [],
   "changed": [
     {
-      "id": "15134281",
-      "old_title": "인천국제공항공사_여객기 정기운항편 조회(면세점용)",
-      "new_title": "인천국제공항공사_여객기 정기운항편 조회(면세점용)",
+      "id": "15000576",
+      "old_title": "국립중앙의료원_전국 약국 정보 조회 서비스",
+      "new_title": "국립중앙의료원_전국 약국 정보 조회 서비스",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "82f57f254890d404919f2177637d14d854f6fbb12d5cffd23d72ccaa679ad385",
+      "new_digest": "113299c2624e800ccc2349f62793c4d682ac4465d76db45875b5712c7990cc09"
+    },
+    {
+      "id": "15000870",
+      "old_title": "대전광역시 당직의료기관",
+      "new_title": "대전광역시 당직의료기관",
+      "fields": [
+        "source_keywords",
+        "source",
+        "description"
+      ],
+      "old_digest": "1c9d26c7c1dc8cca8e5f9b2700ca816f57275f9f53593d5d152b1b913fdb65e1",
+      "new_digest": "235ace8402cdbdb6faca12d64b4de2be978475942215e52d68392fd6518534e6"
+    },
+    {
+      "id": "15001042",
+      "old_title": "대전광역시 시정소식",
+      "new_title": "대전광역시 시정소식",
       "fields": [
         "source",
         "description"
       ],
-      "old_digest": "93f6b793d28e643dbc6739ae9a3f2f2ffe27e73b537845b5c8713582ed7dc752",
-      "new_digest": "10e64c35410ff7b417cc7db3ad2c911630dd2da3eacd6fae567e4a8f474eb139"
+      "old_digest": "983ba8578da417eb01b5e62339c192f56fc1828ade42b8091ea0ef67ea36f942",
+      "new_digest": "5ced651bc7107adcfcf635158b34571bd53e6fe03999ec5a8fe1821739a777fe"
+    },
+    {
+      "id": "15001043",
+      "old_title": "대전광역시 대전뉴스동영상",
+      "new_title": "대전광역시 대전뉴스동영상",
+      "fields": [
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "26b82ac0fcb5735813968422fd89ab58a2efa0f0ddb52ec33e7ce024a79a4b38",
+      "new_digest": "05b9e136fef7c850c78b02e73268328f7f50cf491ed9b7a11bc475f9bc2a18f5"
+    },
+    {
+      "id": "15001044",
+      "old_title": "대전광역시 시험정보",
+      "new_title": "대전광역시 시험정보",
+      "fields": [
+        "source",
+        "description"
+      ],
+      "old_digest": "984d1f8302dbe20baa57dad3b8db2b846674f72b472a76cc3dd7a4dfcaab6285",
+      "new_digest": "a00ee7be576937529d2fa1c6dd50d322c8679a03a69dce9cd62192a907c9726b"
+    },
+    {
+      "id": "15001838",
+      "old_title": "한국사회보장정보원_후원관리정보서비스 현황",
+      "new_title": "한국사회보장정보원_후원관리정보서비스 현황",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "5f0473d78d0e61eb09dc3b083b10cfaf89513c15ac787607ffbacf5e18b5288b",
+      "new_digest": "a84eeb5a75392d5dccff9b34c5250c07f67587ddd944d69ad10e2f787a248087"
+    },
+    {
+      "id": "15001839",
+      "old_title": "한국사회보장정보원_자원정보서비스 현황",
+      "new_title": "한국사회보장정보원_자원정보서비스 현황",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "c8d110093ab7597007b0816c254b30ac095102739be8f8d6318770d2b2e4eeae",
+      "new_digest": "cccab16ebb45ef23d98e650ba592eea850ba12b82754b5970934b6036df2f22d"
+    },
+    {
+      "id": "15002133",
+      "old_title": "지식재산처_한국전통 용어사전정보",
+      "new_title": "지식재산처_한국전통 용어사전정보",
+      "fields": [
+        "source_keywords",
+        "source",
+        "description"
+      ],
+      "old_digest": "57be49a89d0cd1937f9639b4e6c69bf2c90385c50a37b119e11d85382b098196",
+      "new_digest": "3020736b76ee72bd3c82cc7eb03b38e8b7aa2dbedf4616a06b4ad8712f926521"
+    },
+    {
+      "id": "15002135",
+      "old_title": "지식재산처_한국전통 공예정보",
+      "new_title": "지식재산처_한국전통 공예정보",
+      "fields": [
+        "source_keywords",
+        "source",
+        "description"
+      ],
+      "old_digest": "2f35bb814a72dab4fd66a17bb512f37c3b4b17aedf87cc8cfbfea3754453cb43",
+      "new_digest": "c432b9441330699df4cc957448607a4d663fd319034e492946938b3b44963565"
+    },
+    {
+      "id": "15002136",
+      "old_title": "지식재산처_한국전통 화합물정보",
+      "new_title": "지식재산처_한국전통 화합물정보",
+      "fields": [
+        "source_keywords",
+        "source",
+        "description"
+      ],
+      "old_digest": "596ebf9f27dcab8610e4e717dc71cd97f69f842a169a6c15069f8b6e9de02d59",
+      "new_digest": "9483bf08850825034a2cdc7caa978f3dee2d304e7bc44ca98bfb140ef0ad44bc"
+    },
+    {
+      "id": "15002147",
+      "old_title": "지식재산처_한국전통 논문정보",
+      "new_title": "지식재산처_한국전통 논문정보",
+      "fields": [
+        "source_keywords",
+        "source",
+        "description"
+      ],
+      "old_digest": "a9af3ba10334636a78843b588d68d2540c94b2f67e6a0bcf8ac06c90ae4e1b04",
+      "new_digest": "fc4db19f921405e4e3c350b08c677b0f82089532dcdef31655872ef62d1b7d7b"
+    },
+    {
+      "id": "15002148",
+      "old_title": "지식재산처_한국전통 약재정보",
+      "new_title": "지식재산처_한국전통 약재정보",
+      "fields": [
+        "source_keywords",
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "ffcbee1b03e269293ac647a844ad47a4ec6cfc2ced3e8fbd45b78f22e8ec06e1",
+      "new_digest": "2f6e5717d55cc86492e3ea71a95caf69dc4a4b96309f476868de10c47e5144e4"
+    },
+    {
+      "id": "15002149",
+      "old_title": "지식재산처_한국전통 식품정보",
+      "new_title": "지식재산처_한국전통 식품정보",
+      "fields": [
+        "source_keywords",
+        "source",
+        "description"
+      ],
+      "old_digest": "7f106567b8de7d06fad51deb4d44fd4103cc37bf98ecde28f7359deeef9f3eee",
+      "new_digest": "462dc3375cb5cb6a4a4de0313de27c765feced093b956df76ba73c5e933aeba9"
+    },
+    {
+      "id": "15006354",
+      "old_title": "해양수산부_관제정보",
+      "new_title": "해양수산부_관제정보",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "1dd13a9ae6384c0c4757b00b785791a86e5b005a82324258fd4a869db614cb01",
+      "new_digest": "6ecccccf7ec30721da0ab143ec46924e76adc68fafdf7c63fc587d015606223a"
+    },
+    {
+      "id": "15007270",
+      "old_title": "대전광역시 도시공원정보",
+      "new_title": "대전광역시 도시공원정보",
+      "fields": [
+        "source_keywords",
+        "source",
+        "description"
+      ],
+      "old_digest": "782fa08c6a68f5be796a9e060c27356f553ca6d26301eb5fd842163a3fef413a",
+      "new_digest": "aaf1fc1fb5ea2ec3e97241d7e798f9d428a32667e406a3de9e14d0fefdd453b4"
+    },
+    {
+      "id": "15015153",
+      "old_title": "한국노인인력개발원 노인 구인정보",
+      "new_title": "한국노인인력개발원 노인 구인정보",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "0be816e36e591bc2424ac2b73602fd1b1ec62e8b3a67d4c61829b4a574a5205f",
+      "new_digest": "37378779788623643a6654ec26244677b1dadb0b4dd0492996cb5b94f090f872"
+    },
+    {
+      "id": "15016646",
+      "old_title": "대전광역시 유기동물공고 현황",
+      "new_title": "대전광역시 유기동물공고 현황",
+      "fields": [
+        "source",
+        "description"
+      ],
+      "old_digest": "3f2689ef9507fc7b39445fdc2c03b68f08db7b522b56f98cb4a0967735db5832",
+      "new_digest": "24946b4c16a2f74005fc9581788d2cef6591c4c06488da2d80569658b13bf5c7"
+    },
+    {
+      "id": "15025598",
+      "old_title": "대구경북과학기술원_채용정보",
+      "new_title": "대구경북과학기술원_채용정보",
+      "fields": [
+        "source_keywords",
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "9643c6a1cf1911b74d31a5a50db3c859467212bc97022fa1c45f78822c9f869c",
+      "new_digest": "37559915e2fa709270cb64b7efc43cd4caf957298f0a9e2ed4480336aa5969e5"
+    },
+    {
+      "id": "15028055",
+      "old_title": "대구경북과학기술원_저서정보",
+      "new_title": "대구경북과학기술원_저서정보",
+      "fields": [
+        "source_keywords",
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "8535c4267a4ef43ee7e97ed8d808822e9e8438957d8a41b0509ffe705a37a5db",
+      "new_digest": "0fb93dc2c1318efc054e4ad557648281290e7b2a38431480746ff11ae9d3e4d5"
+    },
+    {
+      "id": "15028056",
+      "old_title": "대구경북과학기술원_특허정보",
+      "new_title": "대구경북과학기술원_특허정보",
+      "fields": [
+        "source_keywords",
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "c876a66d27c820354f04720c3f65ff36504e6101a989f6960ce33a48a331c8da",
+      "new_digest": "d09ccff2924976c0ed39c40e9e4864f6ac67c95e448f669a2b7c0d012150b6db"
+    },
+    {
+      "id": "15028057",
+      "old_title": "대구경북과학기술원_학술발표정보",
+      "new_title": "대구경북과학기술원_학술발표정보",
+      "fields": [
+        "source_keywords",
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "031dc67ea1c8f6106353a3c1b92a54de02ef13ec3d203751c3448a17c6ab60e3",
+      "new_digest": "9540d14a0b8b99c2967f70e2c6d6bc5d6e2e66f52a9898b2479770e29ba38dd4"
+    },
+    {
+      "id": "15028058",
+      "old_title": "대구경북과학기술원_학위논문정보",
+      "new_title": "대구경북과학기술원_학위논문정보",
+      "fields": [
+        "source_keywords",
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "f18307d85a11b71588657ea99b263bbd975f7d0f148ba2821601e9b76f128c92",
+      "new_digest": "380e6231be76ef3b2ddb48d8d6629731fa5bb655581436ba34bd508215efca9f"
+    },
+    {
+      "id": "15035136",
+      "old_title": "대구경북과학기술원_연구인프라교육정보",
+      "new_title": "대구경북과학기술원_연구인프라교육정보",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "da3a961985d6ec1520ed5cdf7d6599d366ca22a5986074275b4b4d575e2a9c74",
+      "new_digest": "d3888bb80ac8848f0063676213dda1e411e31a72b1721cc6773d3b4478084510"
+    },
+    {
+      "id": "15040865",
+      "old_title": "부산광역시_공유재산 현황",
+      "new_title": "부산광역시_공유재산 현황",
+      "fields": [
+        "source_keywords",
+        "source",
+        "description"
+      ],
+      "old_digest": "d9d1502fcfc4cc587db76ffaa8154c61d33e254670008d4d16016a50fd65b75f",
+      "new_digest": "aba5e34f2493a4e73318771af67e8fddcd332cd194a7f909ed4ad7bb498ecfe9"
+    },
+    {
+      "id": "15043603",
+      "old_title": "기상청_고층기상관측자료 조회서비스",
+      "new_title": "기상청_고층기상관측자료 조회서비스",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "7fdb1f3e1c0d00e5798841dc0ec732b88495eee94ed892aacae4814160e037ff",
+      "new_digest": "27a8c7edeb9724f1a98b3378247ba02fe1b21368569cac867a322f74307078a1"
+    },
+    {
+      "id": "15047798",
+      "old_title": "한국식품연구원_전통식품정보 서비스",
+      "new_title": "한국식품연구원_전통식품정보 서비스",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "33e1c0d5cbc76ba452b6b2af170e9c4992cd7863158251f3f0be8c7300836c27",
+      "new_digest": "3a81898cc6a766a456023878e2800e970790951dccde802e9777d31bfdbe78b6"
+    },
+    {
+      "id": "15056516",
+      "old_title": "식품의약품안전처_검사 부적합 식품정보",
+      "new_title": "식품의약품안전처_검사 부적합 식품정보",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "e916f1cbf91155776d211f32bde73ee193ec3780494c63e70c156e9aa74d2cbd",
+      "new_digest": "d7a92b5919f4bf8d7d649218cc0017c24381ee3f61f28baa589e31da127bd6a1"
+    },
+    {
+      "id": "15056518",
+      "old_title": "식품의약품안전처_실험동물제도 및 실험동물 시설정보",
+      "new_title": "식품의약품안전처_실험동물제도 및 실험동물 시설정보",
+      "fields": [
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "28f9a5b1b97a0c4e50c49c054ce5d59dfded8f779ef2f54755652e8959722ee8",
+      "new_digest": "e5c9d0511046dfff2df83c226873bf97b39617ab068709a1d1e51410afbcb0f8"
+    },
+    {
+      "id": "15056611",
+      "old_title": "한국교통안전공단_자동차 종합정보 변경등록정보 서비스",
+      "new_title": "한국교통안전공단_자동차 종합정보 변경등록정보 서비스",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "34ab1b060f3947043d5c8b28c43f57c57d249d40eab4c5310dd0214f9a275544",
+      "new_digest": "255dc3e545b97ae4c0452a8fee40ed46dc61c274c1e4882aaccd7dcf2cea499b"
+    },
+    {
+      "id": "15056785",
+      "old_title": "식품의약품안전처_의료기기 회수·판매중지정보",
+      "new_title": "식품의약품안전처_의료기기 회수·판매중지정보",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "c8d8eb38098cb6ed252f073c4695e3cfa6046b675ca5b87f02b00de51c73724b",
+      "new_digest": "7b874c08e032db5b8f6d2da734a77538893e2b9c0e83d1fd31cf884e454e3439"
+    },
+    {
+      "id": "15056791",
+      "old_title": "해양수산부_품목별 화물처리실적 통계정보",
+      "new_title": "해양수산부_품목별 화물처리실적 통계정보",
+      "fields": [
+        "source",
+        "description"
+      ],
+      "old_digest": "79b4a102e71c75c09024835e753beb7de83ba09582c27df0a6eaae80deca40bf",
+      "new_digest": "3e67d34e4d059eb24dd99eecf0a0bb2009a841c4c1bb7896d0b6257bf3dfb29a"
+    },
+    {
+      "id": "15056939",
+      "old_title": "식품의약품안전처 식품의약품안전평가원_기능성화장품 심사품목 정보",
+      "new_title": "식품의약품안전처 식품의약품안전평가원_기능성화장품 심사품목 정보",
+      "fields": [
+        "source_keywords",
+        "operations",
+        "source"
+      ],
+      "old_digest": "29829809d1b5979f23ddcb5f990c8b91250927a4c5a45d6678117ea04ea97ecd",
+      "new_digest": "139d00394f10c47ea287ccb7cbfc561dbb5e8b6569ea9637413090a2caac4b77"
+    },
+    {
+      "id": "15057075",
+      "old_title": "식품의약품안전처_원료의약품등록(DMF)현황",
+      "new_title": "식품의약품안전처_원료의약품등록(DMF)현황",
+      "fields": [
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "bace89e4c8fe8831cca1822ac9f696f6907bd6580968c8f8e917d3ce29cc0478",
+      "new_digest": "ffbe9d1640d58354aa6ba6c56127ece20df60ee19d28558d5011beb2c74b2e8c"
+    },
+    {
+      "id": "15057166",
+      "old_title": "기상청_레이더관측자료 조회서비스",
+      "new_title": "기상청_레이더관측자료 조회서비스",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "ddeac8b08eda89725c22b173bbeaeeae891ef4195b93807bdc5ff23c157be676",
+      "new_digest": "959534404887ad85a7a182478658f5608e1550248726298100abd8bd660a9103"
+    },
+    {
+      "id": "15057368",
+      "old_title": "농림수산식품교육문화정보원_팜 맵 조회 서비스",
+      "new_title": "농림수산식품교육문화정보원_팜 맵 조회 서비스",
+      "fields": [
+        "source_keywords",
+        "source",
+        "description"
+      ],
+      "old_digest": "1c6e2bc4b81bac7a204c178a38a0010a987598db01442afdec0688a22ad179f1",
+      "new_digest": "d0592388cf65fc9603dc18b78a656cf6bb81e23775d7ac29ae6acac446e476ae"
+    },
+    {
+      "id": "15057382",
+      "old_title": "식품의약품안전처_의약품 재평가 정보",
+      "new_title": "식품의약품안전처_의약품 재평가 정보",
+      "fields": [
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "9414c3454686655b714b67516c5c0b79b4fc087400f72858b83b40bbe34f6c61",
+      "new_digest": "6a3531bfa794f50c0734aa70acb5c7a6509d55002b9eb8004ff6043c1101c20b"
+    },
+    {
+      "id": "15057456",
+      "old_title": "식품의약품안전처_의료기기 품목허가 정보",
+      "new_title": "식품의약품안전처_의료기기 품목허가 정보",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "b0af4809c22906b8be329fc663c16e5407f9ec2578a5eb8e9a2122906300339a",
+      "new_digest": "b17614e4db3761b78d1b2fd2128d36f0e560f0951f258e9a283bbdbe4836c2a1"
+    },
+    {
+      "id": "15057537",
+      "old_title": "지식재산처_한국전통 처방정보",
+      "new_title": "지식재산처_한국전통 처방정보",
+      "fields": [
+        "source_keywords",
+        "source",
+        "description"
+      ],
+      "old_digest": "1787f8101fc229b48ed98a7f5ab9cc5978819452a0ff77c2b0dbddcc4010564d",
+      "new_digest": "e31af0a61fbf086c2b227a3f668eab70266b3f755d888de6f59265eeb42016cd"
+    },
+    {
+      "id": "15057758",
+      "old_title": "국토교통부_공동주택 수의계약 공지 정보제공 서비스",
+      "new_title": "국토교통부_공동주택 수의계약 공지 정보제공 서비스",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "8c76c87cd3bafdac486b158a392b7fc6dbf04bc65324db1eaf9c04ce4c01b5f1",
+      "new_digest": "18a2e28e90cc08613bc2fc65c3f0763e0fa979c1e9f108b4e6bb320fb01ad56a"
+    },
+    {
+      "id": "15057890",
+      "old_title": "식품의약품안전처_의료기기 재평가 정보",
+      "new_title": "식품의약품안전처_의료기기 재평가 정보",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "828794ec676b2f72cc8df830fe4605d7694cdbc739b9f31c9ef1fa816d07b581",
+      "new_digest": "d4d7897465a6fd67b39e4afa76085d3f79b95fbc08b81e5df99afabcdce46eaa"
+    },
+    {
+      "id": "15058034",
+      "old_title": "식품의약품안전처_의약품 재심사 정보",
+      "new_title": "식품의약품안전처_의약품 재심사 정보",
+      "fields": [
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "289d7d526549f27e631a38ba71b1e235fc99c5ed586d8d9e21797df3b20ff988",
+      "new_digest": "558b5079ae2a873bc0a92a3bbe079e2a3b77f0c04795ce0a783caac93ed2b577"
+    },
+    {
+      "id": "15058045",
+      "old_title": "국토교통부_공동주택 유지관리 이력 정보제공 서비스",
+      "new_title": "국토교통부_공동주택 유지관리 이력 정보제공 서비스",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "e3db4a246b0af86a05532c8061127a21781d3587e8fe64a2699005c79c23e457",
+      "new_digest": "2f69d999abe384343811f79635a0a56be1abca5822bc28abfbb519554536efc1"
+    },
+    {
+      "id": "15058129",
+      "old_title": "식품의약품안전처_의약품임상시험 실시기관 정보",
+      "new_title": "식품의약품안전처_의약품임상시험 실시기관 정보",
+      "fields": [
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "4a6d96dab22d7c84e67532b446bc3a4bc4c8c10a6273327233ed139cdd86ec46",
+      "new_digest": "7c25c7ecdba4b7956162fda3cdc797d94e78f5643f09c3835b2ac8b54e1566cd"
+    },
+    {
+      "id": "15058187",
+      "old_title": "식품의약품안전처_식품 이력 정보",
+      "new_title": "식품의약품안전처_식품 이력 정보",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "f7b80e9d906fd8e86b59ad1bc9a483bb5eafcb1ba6ccaad3235fd30779e8b9fc",
+      "new_digest": "63bc962609d027d2d43584fbf56c41fce38c2b572ce9b081c00055dfcfa38075"
+    },
+    {
+      "id": "15058273",
+      "old_title": "식품의약품안전처_수입식품 허가 정보",
+      "new_title": "식품의약품안전처_수입식품 허가 정보",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "529e84ed74af012e904dee0e9a9cff7f10fe24809b3103b1cb39e359eee61ced",
+      "new_digest": "1e5e09ef3e3edeec310993fbab343b83d497ec5483d8b73286d8a7d0e2cda564"
+    },
+    {
+      "id": "15058303",
+      "old_title": "식품의약품안전처_HACCP 지정현황",
+      "new_title": "식품의약품안전처_HACCP 지정현황",
+      "fields": [
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "bc5b9d3da25aacd866921105b4c3fcc19d1913e77c105901732938a917af9131",
+      "new_digest": "e75633cf23c0afee08796850ec4143b71adceda14ad065f4f83871d370eb6606"
+    },
+    {
+      "id": "15058804",
+      "old_title": "기상청_항공기상전문 조회서비스",
+      "new_title": "기상청_항공기상전문 조회서비스",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "8933764ffb37f0da2696e588990a6dfbb82be351ae94c6e65e1aea5f61112ff4",
+      "new_digest": "e13592e932f521d8be238b056da82d53f62bcfc51f0e6c4bc4c174b3a4a0c424"
+    },
+    {
+      "id": "15058930",
+      "old_title": "식품의약품안전처_의료기기 GMP 지정현황",
+      "new_title": "식품의약품안전처_의료기기 GMP 지정현황",
+      "fields": [
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "68971876b623384be8e9dee0272590f8e82b44734be51d08012d27318c43887d",
+      "new_digest": "89bda47feed107eb52a603dd82a4a890d139485584acb6beebac83083e3c5ded"
+    },
+    {
+      "id": "15059087",
+      "old_title": "기상청_서리발생 가능성 예측정보 조회서비스",
+      "new_title": "기상청_서리발생 가능성 예측정보 조회서비스",
+      "fields": [
+        "source_keywords",
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "6caff0ffcfa318caf26733cd7ca1f0e0715aa028bb0b8eb9979350b7a5918fba",
+      "new_digest": "6a1b89157e68fd4b80a8420ca948b6b4daa7b873464dc8cdb520c69bd02d017f"
+    },
+    {
+      "id": "15059094",
+      "old_title": "기상청_해양기상월보 조회서비스",
+      "new_title": "기상청_해양기상월보 조회서비스",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "e509b52092262d90c46b71002d9b463f64dfa9cb3f5addde45c0ec2b6f40a4a0",
+      "new_digest": "68b850dac6c6e81a47e8adb937ef92f4cf1d587c77b80da4219693ec4c50b34a"
+    },
+    {
+      "id": "15059100",
+      "old_title": "기상청_세계공항 항공기상전문 조회서비스",
+      "new_title": "기상청_세계공항 항공기상전문 조회서비스",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "877c0c87a756ded89143e7c4c806b65b894c88bb40fd04a2cc603c0487074d98",
+      "new_digest": "8707df2ccb6c64306492a6e4c4216b51c7fed36176ecbc5b747bc509076d5adc"
+    },
+    {
+      "id": "15059114",
+      "old_title": "식품의약품안전처_의약품 회수·판매중지 정보",
+      "new_title": "식품의약품안전처_의약품 회수·판매중지 정보",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "315c230843f8cdffcd4fb0435d1149d359a13807a840a12d02a48dc6cd0f2cab",
+      "new_digest": "6299d8cd3a2bb11dc36004f8126e1e423b065ed0d62eb7c33c900606628721ac"
+    },
+    {
+      "id": "15059115",
+      "old_title": "국민권익위원회_공모제안조회서비스",
+      "new_title": "국민권익위원회_공모제안조회서비스",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "3bdbb806d16c5293d8e445dec30be14a940c4f2dda0ec0d7673b33434a600dd5",
+      "new_digest": "b1bf5459c8e40bf5ca9f4b10d02c05c43d2b6dd6faebff86e0cc2dc7e9b95e28"
+    },
+    {
+      "id": "15059455",
+      "old_title": "기상청_항공기상전문(IWXXMVer.2.0) 조회서비스",
+      "new_title": "기상청_항공기상전문(IWXXMVer.2.0) 조회서비스",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "f6d39afc1636ce5720a27f8b6f14ff54fbeea42e18d938d6e39ae839f0f7c120",
+      "new_digest": "3c6a34b3ad8e159ece628c4aca84c003e9dcd20c8abc900da7f6e1676cbd698f"
+    },
+    {
+      "id": "15059468",
+      "old_title": "기상청_중기예보 조회서비스",
+      "new_title": "기상청_중기예보 조회서비스",
+      "fields": [
+        "source",
+        "description"
+      ],
+      "old_digest": "1e98ac59a8018cc0ea73dcf34c124a6705715209eb9d58d2345c73ecde012334",
+      "new_digest": "8c5be3bbc4f6ca0895fbbab58ab3fc8a20a59ca7a0140b9bf0717534ae5f9412"
+    },
+    {
+      "id": "15059476",
+      "old_title": "지식재산처_한국전통 병증정보",
+      "new_title": "지식재산처_한국전통 병증정보",
+      "fields": [
+        "source_keywords",
+        "source",
+        "description"
+      ],
+      "old_digest": "839f3131a845f03b8b66fc60ad31d82bf57771633f8ebb294f53fc4cc249597c",
+      "new_digest": "778aac5bcc64f7c2d89d11bda624b892e5c5e6f139aa423d16b68e5ed0ea09c2"
+    },
+    {
+      "id": "15059486",
+      "old_title": "식품의약품안전처_의약품안전사용서비스(DUR)품목정보",
+      "new_title": "식품의약품안전처_의약품안전사용서비스(DUR)품목정보",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "842017fca183e44555ff9be908d2db43889cae4f0a0dca20866e65420e619534",
+      "new_digest": "2118ddaa23b124c6453d1bfac72e1155789dbc4ffa0f0b902e6e4c230f33c91b"
+    },
+    {
+      "id": "15059585",
+      "old_title": "금융위원회_차입투자정보",
+      "new_title": "금융위원회_차입투자정보",
+      "fields": [
+        "source",
+        "description"
+      ],
+      "old_digest": "3f2339339e26a083edbc3888e21d05a8b5338922937971645e5392eabe65c8b6",
+      "new_digest": "14d6dfede4eb161daac190c4291859f2393adc4cc5836bc8fb101ed396fa9e0e"
+    },
+    {
+      "id": "15059597",
+      "old_title": "금융위원회_지배구조정보",
+      "new_title": "금융위원회_지배구조정보",
+      "fields": [
+        "source",
+        "description"
+      ],
+      "old_digest": "c353fe0e19a9209f1c97d440906cc451db4ead1822cc55dab155a058a6e11e93",
+      "new_digest": "5625f04df3bb7642e6ce65eb20fd4c17468a180a28ba3b046ade8042b4e5dbcb"
+    },
+    {
+      "id": "15061195",
+      "old_title": "금융위원회_금융통계공통(신탁)정보",
+      "new_title": "금융위원회_금융통계공통(신탁)정보",
+      "fields": [
+        "source",
+        "description"
+      ],
+      "old_digest": "e2fa30d8e6bec3c03f5e24a1845597e29467fa1eb1e14e5fb8c3c0ffd3f7585b",
+      "new_digest": "23ad6bd1194ec609720e8606c4dbba0d34a9a05152c7618af88b674dab67187f"
+    },
+    {
+      "id": "15061288",
+      "old_title": "금융위원회_금융통계공통(파생상품)정보",
+      "new_title": "금융위원회_금융통계공통(파생상품)정보",
+      "fields": [
+        "source",
+        "description"
+      ],
+      "old_digest": "d8a1016d2368ae0c8db6a09f038e165b1f6e72cdf03a0a8cc1682c2ebe83d8e9",
+      "new_digest": "7d8d8ec47bad3ab0350c759028aa4725b51f6fce2b28d6cc6e72c23077e6c16c"
+    },
+    {
+      "id": "15061304",
+      "old_title": "금융위원회_금융통계국내은행정보",
+      "new_title": "금융위원회_금융통계국내은행정보",
+      "fields": [
+        "source",
+        "description"
+      ],
+      "old_digest": "723bac12acd1d2a027decf38bf2e27403be6be573009aa20a98566d4b39c026e",
+      "new_digest": "7c955660314879a493df2e52a7e6170448242a29f2f962f5d452b6030e349cad"
+    },
+    {
+      "id": "15061306",
+      "old_title": "금융위원회_금융통계생명보험정보",
+      "new_title": "금융위원회_금융통계생명보험정보",
+      "fields": [
+        "source",
+        "description"
+      ],
+      "old_digest": "377430a99e1f19b794cabe586a3f87f74c7a65656268a3fede456f9ab7831ded",
+      "new_digest": "42100dddb187f8c8221bad5df2d168295d3d5e0c7b89fc272dacf9e0b37c0c6c"
+    },
+    {
+      "id": "15061307",
+      "old_title": "금융위원회_금융통계손해보험정보",
+      "new_title": "금융위원회_금융통계손해보험정보",
+      "fields": [
+        "source",
+        "description"
+      ],
+      "old_digest": "c11dc983c826d164b9fd27a79945af4ae65f91afbd0fced16838c4e397f98bcd",
+      "new_digest": "d4f44346e092a41f7ac1b6acdd8757d55292791629b732d8eeb4385ec3727261"
+    },
+    {
+      "id": "15061312",
+      "old_title": "금융위원회_금융통계종합금융회사정보",
+      "new_title": "금융위원회_금융통계종합금융회사정보",
+      "fields": [
+        "source",
+        "description"
+      ],
+      "old_digest": "1b24181c50551a7c6fa8af572bb150cdffd0b59a985be6c128bc4f4d8c86292d",
+      "new_digest": "60413f9f2433225c350628dc660c2f95cfa21532e0488e1fee996820764b0fb7"
+    },
+    {
+      "id": "15061316",
+      "old_title": "금융위원회_금융통계저축은행정보",
+      "new_title": "금융위원회_금융통계저축은행정보",
+      "fields": [
+        "source",
+        "description"
+      ],
+      "old_digest": "80cc1b4a29d9f221bdf3793f4782050395e9b0c958bd1021637a499dfd40f51d",
+      "new_digest": "f40fcc80a5f497c472a455c786250edbccdec6f826496c17a68f921872ce723a"
+    },
+    {
+      "id": "15061320",
+      "old_title": "금융위원회_금융통계증권사정보",
+      "new_title": "금융위원회_금융통계증권사정보",
+      "fields": [
+        "source",
+        "description"
+      ],
+      "old_digest": "1133eda7d8b65c0cc8842b394456b680d647f9f0fd2fb990553825bb17f90a7f",
+      "new_digest": "83f2bab01ae241c07da0dc67b95979e7e0d437a04912baf834487d670256f22a"
+    },
+    {
+      "id": "15061325",
+      "old_title": "금융위원회_금융통계자산운용사정보",
+      "new_title": "금융위원회_금융통계자산운용사정보",
+      "fields": [
+        "source",
+        "description"
+      ],
+      "old_digest": "7bab83ba0568eec7438c8fd40ee0bde5751b1a827edf7e10857e7c09870bf33b",
+      "new_digest": "bab83f84826c9057f1c35b4135fb95bf11aeb3db7bf7f39939842f4d25534eb5"
+    },
+    {
+      "id": "15061329",
+      "old_title": "금융위원회_금융통계외은지점정보",
+      "new_title": "금융위원회_금융통계외은지점정보",
+      "fields": [
+        "source",
+        "description"
+      ],
+      "old_digest": "290fa03cfff605123c419a9a9180dd81d33308f8323979ebbac7bce53600cd70",
+      "new_digest": "266c706c1d9af9dac36e838e74e6cf0f7cdb9013a67a809bb33d340734ce21a8"
+    },
+    {
+      "id": "15061331",
+      "old_title": "금융위원회_금융통계리스사정보",
+      "new_title": "금융위원회_금융통계리스사정보",
+      "fields": [
+        "source",
+        "description"
+      ],
+      "old_digest": "7535b731b2a5de09a5ee40443a1cd31ec1b95decf06eba44781f3c1c121e4117",
+      "new_digest": "f4ae444cab7ba827b373262af49fa2699e77d985962f0d783ad4b93f2449f416"
+    },
+    {
+      "id": "15061333",
+      "old_title": "금융위원회_금융통계금융지주회사정보",
+      "new_title": "금융위원회_금융통계금융지주회사정보",
+      "fields": [
+        "source",
+        "description"
+      ],
+      "old_digest": "9bf48a7781c6165d20412278a3edec180c89e477428e4dddbfbbd13946bd3baf",
+      "new_digest": "d4a0f4660b5227e441c731bb1203be5b22fa5a2a5520c5d6a021d431af613991"
+    },
+    {
+      "id": "15061335",
+      "old_title": "금융위원회_금융통계부동산신탁정보",
+      "new_title": "금융위원회_금융통계부동산신탁정보",
+      "fields": [
+        "source",
+        "description"
+      ],
+      "old_digest": "98e346021eca20cc3d68277328dd6eef43cfad7e19453b306978acd316d6e22c",
+      "new_digest": "2659a3a22462e1d421f2bcdc8dfad3fb35343154aa09d8fb608b94e155c13174"
+    },
+    {
+      "id": "15061336",
+      "old_title": "금융위원회_금융통계신기술금융사정보",
+      "new_title": "금융위원회_금융통계신기술금융사정보",
+      "fields": [
+        "source",
+        "description"
+      ],
+      "old_digest": "1f07d7a2612cf1366a8f8da9a0e55297faa5312a767804255ca0e0eff6ea6a87",
+      "new_digest": "94c7b1e1b059d5556f606dd649a88f68a953240d9ba72f6db5f7c795238b7868"
+    },
+    {
+      "id": "15061337",
+      "old_title": "금융위원회_금융통계신용협동조합정보",
+      "new_title": "금융위원회_금융통계신용협동조합정보",
+      "fields": [
+        "source",
+        "description"
+      ],
+      "old_digest": "9a7d131fb474723c5ba6a08065d140a5b173893ab47eed7a8164d753a913be9e",
+      "new_digest": "c0459756b1664173e8281860e9b5c4b3c48ec31147dbdb5d53159a51fd68947c"
+    },
+    {
+      "id": "15061340",
+      "old_title": "금융위원회_금융통계수산업협동조합정보",
+      "new_title": "금융위원회_금융통계수산업협동조합정보",
+      "fields": [
+        "source",
+        "description"
+      ],
+      "old_digest": "eeccf44d30a0cd8805658240028c1d5166261a1d097ed1196ecbb991f50f00fc",
+      "new_digest": "88f7a4fb563330319ef7bdd799208dfef1ce70c94312306fb093e2e9ac17bbf2"
+    },
+    {
+      "id": "15061344",
+      "old_title": "금융위원회_금융통계농업협동조합정보",
+      "new_title": "금융위원회_금융통계농업협동조합정보",
+      "fields": [
+        "source",
+        "description"
+      ],
+      "old_digest": "35e6f41853a573e337aa05e85371ee6c49ea51ac49b8a36dae87b2518b889208",
+      "new_digest": "037d96a6af800d57ba7d400cdbef62e327107794fdf277e3cee19c649334f125"
+    },
+    {
+      "id": "15061349",
+      "old_title": "금융위원회_금융통계산림조합정보",
+      "new_title": "금융위원회_금융통계산림조합정보",
+      "fields": [
+        "source",
+        "description"
+      ],
+      "old_digest": "f8c2dc1a72bb18e5e3cb8f8cb7852298fce089f18fe46a601aa3a1bda3da13a4",
+      "new_digest": "f83492fe5a468d53030232851484afc25671ebca654be832efc67457e97868a1"
+    },
+    {
+      "id": "15061356",
+      "old_title": "금융위원회_금융통계할부금융사정보",
+      "new_title": "금융위원회_금융통계할부금융사정보",
+      "fields": [
+        "source",
+        "description"
+      ],
+      "old_digest": "0385804ff400beb3a8c0cf530fe2b85c798aae9e10a51c853f36309cf089ce74",
+      "new_digest": "62940142eb2b80424993303bd8b5b8fc4110507e167714c30e8b74bdff0eedfc"
+    },
+    {
+      "id": "15061357",
+      "old_title": "금융위원회_금융통계선물사정보",
+      "new_title": "금융위원회_금융통계선물사정보",
+      "fields": [
+        "source",
+        "description"
+      ],
+      "old_digest": "2c3630badb74f22873fcd89108fce074df65142cf8dd5d908c3df0d6aa0e0110",
+      "new_digest": "9abbd82becf49c8f16afb2fdad3f7debbfa6f21ba29790ec946351de2e0e6650"
+    },
+    {
+      "id": "15061358",
+      "old_title": "금융위원회_금융통계투자자문사정보",
+      "new_title": "금융위원회_금융통계투자자문사정보",
+      "fields": [
+        "source",
+        "description"
+      ],
+      "old_digest": "cf2aecb06c6be73f678278638e8d05af4473eeb9f35e552d118045d6245e749e",
+      "new_digest": "2ff51cb42eb18c2b5f6c23c7f35faba870c8eb82e9e8eb8e4c8078873241fbf3"
+    },
+    {
+      "id": "15062535",
+      "old_title": "경상남도_문화재 현황",
+      "new_title": "경상남도_문화재 현황",
+      "fields": [
+        "source_keywords",
+        "source",
+        "description"
+      ],
+      "old_digest": "993ffb6e76e4284d46ef07579d30b2c2ac7f97ed2c78abd7b213cf0ea1c4a872",
+      "new_digest": "bc7885e872ec7896155dc9a7c6310a32586847a33b1d697a148f0021c6c7f67b"
+    },
+    {
+      "id": "15062562",
+      "old_title": "경상남도_산사태취약지역 지정현황",
+      "new_title": "경상남도_산사태취약지역 지정현황",
+      "fields": [
+        "source_keywords",
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "66e077b0fdf286613e1b26b974ea060b2bed9ceafdf98f609c92e1b6e8cbab09",
+      "new_digest": "bd2adabbbce787bb5bd636954cfdf9130e005441ed75ccc3889492c0ce303311"
+    },
+    {
+      "id": "15068281",
+      "old_title": "식품의약품안전처 식품의약품안전평가원_식품의약품안전처 연구관리 조직코드 조회 서비스",
+      "new_title": "식품의약품안전처 식품의약품안전평가원_식품의약품안전처 연구관리 조직코드 조회 서비스",
+      "fields": [
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "8ca167af377c3a0a714ea00edacf5d206ba528ef6a102437d21ae7f771853f04",
+      "new_digest": "7dc7d757b711170e67dd73d6f09aeb0de645a47a812a93825c54b4311f916217"
+    },
+    {
+      "id": "15068290",
+      "old_title": "식품의약품안전처 식품의약품안전평가원_식품의약품안전처 연구관리 시설 장비 사용 정보 조회 서비스",
+      "new_title": "식품의약품안전처 식품의약품안전평가원_식품의약품안전처 연구관리 시설 장비 사용 정보 조회 서비스",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "087b88d223a661bdfe18232722530c9b7f91f012e3eba8e2524efd4c832fb89a",
+      "new_digest": "bce3686e5e5af10796e9e039601b8bfbe5f56e52282162110d739ac143626826"
+    },
+    {
+      "id": "15068991",
+      "old_title": "대구경북과학기술원_대학 입시전형 정보",
+      "new_title": "대구경북과학기술원_대학 입시전형 정보",
+      "fields": [
+        "source_keywords",
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "33cb40db6c9cc8f41c2f104ff0aaec42e61e070433b2681c0017a015eee4509c",
+      "new_digest": "cc1b608b1c14122762676ba412fb37866bb866de7f7dcbbe30b7e0981cf4895a"
+    },
+    {
+      "id": "15068999",
+      "old_title": "대구경북과학기술원_대학원 입시전형 정보",
+      "new_title": "대구경북과학기술원_대학원 입시전형 정보",
+      "fields": [
+        "source_keywords",
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "24b1b03df3ddd2505e31c7d936e6fd41a8128a40808f87ec60702c2bdbaffa7d",
+      "new_digest": "6f4b562641e2a0192dd1f1f25ef2a33a173195274a9c281807abc7c7d986f13e"
+    },
+    {
+      "id": "15072442",
+      "old_title": "기후에너지환경부 화학물질안전원_화학물질안전관리정보",
+      "new_title": "기후에너지환경부 화학물질안전원_화학물질안전관리정보",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "ce77e1ab6c38b10413fd00727a42b9628713ab8db638b35c86b98c6d1ae0143e",
+      "new_digest": "e84e41810639d8eb7b965e41115865db182bc22fcbecdb0ade876b939b1e421a"
+    },
+    {
+      "id": "15073262",
+      "old_title": "한국산업안전보건공단_이륜차 교육영상추천 조회서비스",
+      "new_title": "한국산업안전보건공단_이륜차 교육영상추천 조회서비스",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "3863a01fcfc7bfb9bbe22548c1072f31cd4360e5eeda8be4da2b17ba2a627acb",
+      "new_digest": "05d38e4ed25db17e89a7003e96cad48f5eb7a537e41602d289b4b027d92ee56b"
+    },
+    {
+      "id": "15073328",
+      "old_title": "한국농수산식품유통공사_공공급식 전자조달 서비스",
+      "new_title": "한국농수산식품유통공사_공공급식 전자조달 서비스",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "31151e265f2af1eab335033ce0a829100c4ac3769c55dcabf69d4d217f8997a4",
+      "new_digest": "f8554f25c7af41aee614ca8dca8a0af49fa67010468632409ad0df2cd2814a14"
+    },
+    {
+      "id": "15073868",
+      "old_title": "식품의약품안전처_의료기기 표준코드별 제조수입업자 정보",
+      "new_title": "식품의약품안전처_의료기기 표준코드별 제조수입업자 정보",
+      "fields": [
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "266c1cdc4b2d26640850270192cea21c628ba654332985ae440a00cc8a114f63",
+      "new_digest": "d43551fff10ad0f0593ddbae842e9ded8dca37896debc72b7d946ae0debec59e"
+    },
+    {
+      "id": "15073881",
+      "old_title": "식품의약품안전처_의료기기 자발적보고",
+      "new_title": "식품의약품안전처_의료기기 자발적보고",
+      "fields": [
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "21c23be04faf4b9537fe471878b95fa6a88f22bb699db099ac972396e6089c4f",
+      "new_digest": "9fd5313faa8002a0b69d8365ff1bb236500fcbb8fe2dac34d3e9b15e57167dc8"
+    },
+    {
+      "id": "15073883",
+      "old_title": "식품의약품안전처_의료기기 회수폐기계획",
+      "new_title": "식품의약품안전처_의료기기 회수폐기계획",
+      "fields": [
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "0f3d72dc1ea27ac368c9c31c50ffda2fd89c8532877559497eb03921b021dbab",
+      "new_digest": "c5db411283c79e163a72a91900e1637216d83791ab14b8ca5602dd77fc6ac8b6"
+    },
+    {
+      "id": "15073886",
+      "old_title": "식품의약품안전처_의료기기 회수폐기종료보고",
+      "new_title": "식품의약품안전처_의료기기 회수폐기종료보고",
+      "fields": [
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "92872648812ebb0dcae71aef87154fddbdf524284469f304672949d49fd42f5e",
+      "new_digest": "41bb8408aed562cd23529ea93e38f76c9c732c5f97a8c641b61376b1376c692e"
+    },
+    {
+      "id": "15073887",
+      "old_title": "식품의약품안전처_의료기기 회수폐기방법별결과",
+      "new_title": "식품의약품안전처_의료기기 회수폐기방법별결과",
+      "fields": [
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "0ced841fbbcd4f6d0c41d10e5500a23050651b3575d36f1821cca23320d55d74",
+      "new_digest": "ce22b5a64110bdeb798ce1eea8e1b907f7ff08759145be72438fbd2353b2bdb6"
+    },
+    {
+      "id": "15073891",
+      "old_title": "식품의약품안전처_의료기기 유해사례별 조치방법",
+      "new_title": "식품의약품안전처_의료기기 유해사례별 조치방법",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "0370d10f083a51906cac56856437d8018aff408be394454ca802fb762d9f28de",
+      "new_digest": "27a2fc8a703032af66bb2ef1c0b75e19a35a7ed4ad2876d81efb73ccfca957da"
+    },
+    {
+      "id": "15073914",
+      "old_title": "식품의약품안전처_의료기기 GMP 대체교부 기본정보",
+      "new_title": "식품의약품안전처_의료기기 GMP 대체교부 기본정보",
+      "fields": [
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "c3644c771ddab62fa08ff11b4d2edcf3a7bd21d29706c3af3c49235cdea846fe",
+      "new_digest": "8d143c8cbe83a37a682b099768cec38c52913868f8a0e5fcaa4e499357453efd"
+    },
+    {
+      "id": "15073917",
+      "old_title": "식품의약품안전처_의료기기 GMP 품질심사신청 기본정보",
+      "new_title": "식품의약품안전처_의료기기 GMP 품질심사신청 기본정보",
+      "fields": [
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "d4f8bca6aafca9a78401a5e68e1b9625dcae43a4eef395f7bff6d1eaf05b997a",
+      "new_digest": "e7a83d1f63b88332203976000b1b24185ca5ea463f3a4fbd2d92e0eced82cafb"
+    },
+    {
+      "id": "15073938",
+      "old_title": "식품의약품안전처_수입식품 해외수출업소대장 정보",
+      "new_title": "식품의약품안전처_수입식품 해외수출업소대장 정보",
+      "fields": [
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "881e6eac39e8ff37fc65c5d6e6221bba6194e573e294828c2b46650ad54ed5a8",
+      "new_digest": "eae3fb353b9bd5d2229abee399ac154af17ffaf99e212f5f8e9bf73dc27e7ba0"
+    },
+    {
+      "id": "15074205",
+      "old_title": "식품의약품안전처_마약류 생산(수출입)실적 정보",
+      "new_title": "식품의약품안전처_마약류 생산(수출입)실적 정보",
+      "fields": [
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "5d2c9a3cf58c1c67007ca44fcbd06d8fbd6c00e366b87d03e2d84ce3f2c95bce",
+      "new_digest": "07f1841caa327cea506cccda343bd750b868b444fd53b206987e92ee4feeba7f"
+    },
+    {
+      "id": "15074217",
+      "old_title": "식품의약품안전처_마약류 취급완료보고 정보",
+      "new_title": "식품의약품안전처_마약류 취급완료보고 정보",
+      "fields": [
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "679bc43f4c28f4347b254bf3746b6f7f970ea970d6fc93120ba97cbf8b2e6c7e",
+      "new_digest": "9783063e7349e3d86586aa39d5f78ee29e83260b9c5aa7e2c4c7ded99163bee8"
+    },
+    {
+      "id": "15074871",
+      "old_title": "해양수산부_전남-특성평가격자",
+      "new_title": "해양수산부_전남-특성평가격자",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "4783226afcdfb21d542612ec72f3f46070ca3241d1dd341cd3b19cca7ff5f500",
+      "new_digest": "f6b0fea8c3d5d2171d6579dd807e4df1c9422b68d03be4a7399a3741c6847998"
+    },
+    {
+      "id": "15075776",
+      "old_title": "해양수산부_국가어항 10KM 인구분포",
+      "new_title": "해양수산부_국가어항 10KM 인구분포",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "db920f58e53d3593420debb1e45e275194f67b3b9b497a40fa46976ab2be7582",
+      "new_digest": "69adcdd113d79ff47c351701b7d77417ccb5cb81ecbed8d5b3e29fc253dea005"
+    },
+    {
+      "id": "15076239",
+      "old_title": "외교부_국가∙지역별 안전공지",
+      "new_title": "외교부_국가∙지역별 안전공지",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "a159ba058c12ed81f4b9fb58916ce598682e5776ded3dc3c352176481ef7ec48",
+      "new_digest": "e8efc0c3345f0d73447b56d8d863e6f04440dfdb8fdb4bbde5cbc3c8c99fff8a"
+    },
+    {
+      "id": "15077072",
+      "old_title": "전라남도 광양시_향토문화유적",
+      "new_title": "전남광주통합특별시 광양시_향토문화유적",
+      "fields": [
+        "title",
+        "organization",
+        "operations",
+        "source"
+      ],
+      "old_digest": "edaef796a336f18b31b2ae6e4c62b5246fd6e283c5692e37c39429b25ebf475f",
+      "new_digest": "63750028c5c8bc8910f9fc7b7ce3e620bb7c48b20e00e358cdb499feea1085d5"
+    },
+    {
+      "id": "15077589",
+      "old_title": "부산광역시_갈맷길 편의시설 안내",
+      "new_title": "부산광역시_갈맷길 편의시설 안내",
+      "fields": [
+        "source_keywords",
+        "source",
+        "description"
+      ],
+      "old_digest": "721bbefa308f3ad22f4588cae9119b3344e956dc206c39284e897de01b114b72",
+      "new_digest": "d3f60aeddce1141ff0c38f78306b6fedf9ba325e03e369823257e0e4c8df0d05"
+    },
+    {
+      "id": "15077593",
+      "old_title": "부산광역시_갈맷길 안내 시설 안내",
+      "new_title": "부산광역시_갈맷길 안내 시설 안내",
+      "fields": [
+        "source_keywords",
+        "source",
+        "description"
+      ],
+      "old_digest": "91c1716020d507c130f9cd60c980e153918d5b8bdff5ccfc7b2f032598518769",
+      "new_digest": "0476405c147fae64a8deb4b93f2183e50d3e95d5a29192a96b79d18967e618d0"
+    },
+    {
+      "id": "15078202",
+      "old_title": "성평등가족부_전국다문화가족실태조사 마이크로데이터 정보 서비스",
+      "new_title": "성평등가족부_전국다문화가족실태조사 마이크로데이터 정보 서비스",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "88efeeeabef40b1ec130077857e6f25f14abc6dd89bc5e4de7f8166ae1090512",
+      "new_digest": "7bbb25413553c3680762e578dff6f23e044823fefc05bcca047dde613c3437b3"
+    },
+    {
+      "id": "15079284",
+      "old_title": "통일부_통일부 보도자료 조회 서비스",
+      "new_title": "통일부_통일부 보도자료 조회 서비스",
+      "fields": [
+        "operations",
+        "source"
+      ],
+      "old_digest": "20cf9cdad07537eb25a57e57c2f14c8f0897bfb402a4403c1c04315707913d78",
+      "new_digest": "58d18f0d35c06ca8594ba068d038a419c1ed636e2d1f157ba9f956b9fd9db191"
+    },
+    {
+      "id": "15080254",
+      "old_title": "행정안전부_정책연구 과제정보",
+      "new_title": "행정안전부_정책연구 과제정보",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "9e68dbd4d58f1ca3bf1dca6ba55fd7adebf98efe5ec610971b1a93d9724dab23",
+      "new_digest": "dea1032db4fac9517b0b4403b55ea19ff529fdbe55d73154edd34ff18b4fb75e"
+    },
+    {
+      "id": "15085495",
+      "old_title": "충청북도 괴산군_종량제봉투가격",
+      "new_title": "충청북도 괴산군_종량제봉투가격",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "9039bc5302800ec4d189950fb4e39734c34ea78a8d20cf73cb5a204f45f8f0ae",
+      "new_digest": "f61a9420f61b095d48c7139414007e1f28b74582c9c04ba09fe5a49b7b0c1480"
+    },
+    {
+      "id": "15085525",
+      "old_title": "한국연구재단_KCI DOI 정보서비스",
+      "new_title": "한국연구재단_KCI DOI 정보서비스",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "7bd519c29990ff7b3bf561695daae6510a83c3ad7b11e3650732b1c4074e0f77",
+      "new_digest": "efe185f1279626d743428879ccce23ade65586508de150dfe15671d5bbbad06d"
+    },
+    {
+      "id": "15088738",
+      "old_title": "국민권익위원회_전자공청회조회서비스",
+      "new_title": "국민권익위원회_전자공청회조회서비스",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "fe919fca467d89e2cbdc073463cc528923ff6237e1933beeed4ad2aacc7d4ded",
+      "new_digest": "06085957b657b2c54a47882d0a9820fa767053392b0ad71265e2b6a1130371f2"
+    },
+    {
+      "id": "15090368",
+      "old_title": "식품의약품안전처_의약품 임상시험 계획 선정기준 정보",
+      "new_title": "식품의약품안전처_의약품 임상시험 계획 선정기준 정보",
+      "fields": [
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "b58b6dc15913c41744256de46cfe3bf34af13a5a4b46b0efbb0ee9ba6aed08ae",
+      "new_digest": "28ae34c0b5f5a616f5916638e97d7be1416434c6b6b6f84854656dd8eac1a6aa"
+    },
+    {
+      "id": "15090376",
+      "old_title": "식품의약품안전처_의약품 임상시험 계획 제외기준 정보",
+      "new_title": "식품의약품안전처_의약품 임상시험 계획 제외기준 정보",
+      "fields": [
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "dbab7cf451246802a1c6e134417188f5b6f715e70665003f2b090061f6fc5180",
+      "new_digest": "12d868ce85e0919ab24158185b7875837269aa3ad6c2adbf2287381c54a4d654"
+    },
+    {
+      "id": "15090384",
+      "old_title": "식품의약품안전처_의약품 임상시험 계획 시험책임자 정보",
+      "new_title": "식품의약품안전처_의약품 임상시험 계획 시험책임자 정보",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "53b6c2c571710faf727c6196f70250a5a26286f4f3c53cf9c67783e35beca4f7",
+      "new_digest": "790e7574401688b35296f87c803e06e17a88116414a17858ff9ddd56ba993d18"
+    },
+    {
+      "id": "15090388",
+      "old_title": "식품의약품안전처_코로나 관련 의약품 임상시험 계획 상세 정보",
+      "new_title": "식품의약품안전처_코로나 관련 의약품 임상시험 계획 상세 정보",
+      "fields": [
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "75a675d088ad24c226ebcd188f9029c0de9b630cb7c29adb18357ebdb4e8f332",
+      "new_digest": "9db40aadba18eb4a04d0e521c2214f29e3f78962b75af03918041fa448cd1e62"
+    },
+    {
+      "id": "15094800",
+      "old_title": "식품의약품안전처_체외진단의료기기 보유업체 현황",
+      "new_title": "식품의약품안전처_체외진단의료기기 보유업체 현황",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "7e59b844c3f3ebf985f4a490a99b687c961de79a78b379dff5c986637d905427",
+      "new_digest": "b41e7b0f08401c675730e6f4917947d7bad478da5c0cd60328082755b92b5743"
+    },
+    {
+      "id": "15094802",
+      "old_title": "금융위원회_파생상품시세정보",
+      "new_title": "금융위원회_파생상품시세정보",
+      "fields": [
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "a6dbaab1cb1d33a2efa3fd10d118c35d9dd775e451da270e6fb8760d31b21efd",
+      "new_digest": "a53271ab5ea8fe9119de198e1be0c2f8c828f095e863aed6779ee6a5b765eb38"
+    },
+    {
+      "id": "15095043",
+      "old_title": "인천국제공항공사_상업 시설 정보 서비스",
+      "new_title": "인천국제공항공사_상업 시설 정보 서비스",
+      "fields": [
+        "source",
+        "description"
+      ],
+      "old_digest": "2e03bd7f57dbd1f2bf45b8e2aadef51b6d4044ba7c1ad6b48b61744a1d8524d6",
+      "new_digest": "9bb37ae4c0e27ecf2bffc5f2b7082e903f91e3d926ab572998b704a7ce4f5131"
+    },
+    {
+      "id": "15095051",
+      "old_title": "인천국제공항공사_화물기 정기운항편 일정 정보",
+      "new_title": "인천국제공항공사_화물기 정기운항편 일정 정보",
+      "fields": [
+        "source",
+        "description"
+      ],
+      "old_digest": "84bf85a3ffe24416a977deec9afc6ccbae59482ae1bfa99bab6f521b30457cc8",
+      "new_digest": "978918c223ee787c6fad6c4da46ec343e5e195791938249b4c0e3a0ff514107a"
+    },
+    {
+      "id": "15095059",
+      "old_title": "인천국제공항공사_여객기 정기운항편 일정 정보",
+      "new_title": "인천국제공항공사_여객기 정기운항편 일정 정보",
+      "fields": [
+        "source",
+        "description"
+      ],
+      "old_digest": "0adefc06fabc6ae2e89a8b76431760bda95537782ec369fcc22817d47c8e0927",
+      "new_digest": "6a00d3f84036cc14b34d1f0b3cd7f288019fc8a4f28f23427d1cff9727acdf29"
+    },
+    {
+      "id": "15095068",
+      "old_title": "인천국제공항공사_화물편 운항현황(다국어)",
+      "new_title": "인천국제공항공사_화물편 운항현황(다국어)",
+      "fields": [
+        "source_keywords",
+        "source"
+      ],
+      "old_digest": "87982f613d7d13abf128b239a84884607ad0a3d59f048e0dffdf4cd59a163bfe",
+      "new_digest": "4eef58aab21b45ed530b8a5441400ecfd44693274493a2071160d7580e25e1dc"
+    },
+    {
+      "id": "15095074",
+      "old_title": "인천국제공항공사_여객편 주간 운항 현황",
+      "new_title": "인천국제공항공사_여객편 주간 운항 현황",
+      "fields": [
+        "source",
+        "description"
+      ],
+      "old_digest": "606ba37c020637b2857228e9f90df5a896f4a7e5ad0aa2cb009a41468b12b790",
+      "new_digest": "1369ff122459a1bd624727b20537891bcbd94d0e0318017f4b4baa6926ff0796"
+    },
+    {
+      "id": "15095093",
+      "old_title": "인천국제공항공사_여객편 운항현황(다국어)",
+      "new_title": "인천국제공항공사_여객편 운항현황(다국어)",
+      "fields": [
+        "source",
+        "description"
+      ],
+      "old_digest": "d1842b1b07b4db7c99b4cd124c9fe59bace4cf244810f76b3d3f06a0671c8b7f",
+      "new_digest": "b8fb18d2db6456be849fa212033d8ec9281216e7ad4fa467cb021cc3c52ece78"
+    },
+    {
+      "id": "15095677",
+      "old_title": "식품의약품안전처_의약품 제품 허가정보",
+      "new_title": "식품의약품안전처_의약품 제품 허가정보",
+      "fields": [
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "e5b7f52932e29427b5201076b88f6c667b97a5ded941032ce34e710ec5173d30",
+      "new_digest": "6752061425337e122562bfc6ff95265588a3d42d057e9f957a279c85ff41daf2"
+    },
+    {
+      "id": "15096645",
+      "old_title": "한국산업안전보건공단_택배기사 교육영상추천 조회서비스",
+      "new_title": "한국산업안전보건공단_택배기사 교육영상추천 조회서비스",
+      "fields": [
+        "source_keywords",
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "ccbd665478a9d741a9c6908d80a2132f166c9b5fa52f34a568ffafb12dd1f63a",
+      "new_digest": "8555c28715a2afad5aa48d9e4c4dcc4ccc1a9f9f7c1e0ee97189a30df32e0f83"
+    },
+    {
+      "id": "15097729",
+      "old_title": "해양수산부_시도생태경관보전지역",
+      "new_title": "해양수산부_시도생태경관보전지역",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "c3677e71b86fa755af56adea7d8eeed1924be572bb4ef99ca0633c1c6690e550",
+      "new_digest": "47689cb7c5685364ab844653f2ccaea794a59bc914f7cb9e692e0b23df1f196a"
+    },
+    {
+      "id": "15097943",
+      "old_title": "울산광역시_대기질",
+      "new_title": "울산광역시_대기질",
+      "fields": [
+        "source_keywords",
+        "source",
+        "description"
+      ],
+      "old_digest": "6b7fc60cc7225972efaf1b6167de05e86419531948ff18abdeb290d46f54ae06",
+      "new_digest": "4f91822e6531135966e1e17dceec1ce191547785fcf140c5b96669fee85fe13b"
+    },
+    {
+      "id": "15097950",
+      "old_title": "울산광역시_도로정보",
+      "new_title": "울산광역시_도로정보",
+      "fields": [
+        "source_keywords",
+        "source",
+        "description"
+      ],
+      "old_digest": "daa7696846cdc99a911381b4eaaa64a12208f82be67757be893834a75f2258be",
+      "new_digest": "e4cdddc3d26e99318e3b5ef8513a885d3e0b57fe850935e5344a472dfac8f217"
+    },
+    {
+      "id": "15097959",
+      "old_title": "울산광역시_강좌정보",
+      "new_title": "울산광역시_강좌정보",
+      "fields": [
+        "source_keywords",
+        "source",
+        "description"
+      ],
+      "old_digest": "40d7067dc4e68b8f1bc4da2f5aabce4c245f189ab5eac5b31eaa4fcdd9cdbc10",
+      "new_digest": "ed3a9d8b89a1201645f2fff18a5fa03e99e1363e35b920bea4941ad45c6a4715"
+    },
+    {
+      "id": "15098000",
+      "old_title": "울산광역시_명산_현황",
+      "new_title": "울산광역시_명산_현황",
+      "fields": [
+        "source_keywords",
+        "source",
+        "description"
+      ],
+      "old_digest": "f2b78d7d248e44234558856fd56ad70b625319e0674b8a5f3d3dd0b7341cfc97",
+      "new_digest": "482f785835ba112e7efd0ab6ba3eb93a55e04630d4940c094754c1c2a01aaeb3"
+    },
+    {
+      "id": "15098009",
+      "old_title": "울산광역시_호텔_정보",
+      "new_title": "울산광역시_호텔_정보",
+      "fields": [
+        "source_keywords",
+        "source",
+        "description"
+      ],
+      "old_digest": "f64eb768738e7db56ae72ed73f647a333da67433f9df489bca7841d1ff910064",
+      "new_digest": "bef1047d1d516d6f26ee8cad4585b027882f389c7d870502b0bbd7aa39c30fbc"
+    },
+    {
+      "id": "15098014",
+      "old_title": "울산광역시_전시관/박물관_현황",
+      "new_title": "울산광역시_전시관/박물관_현황",
+      "fields": [
+        "source_keywords",
+        "source",
+        "description"
+      ],
+      "old_digest": "3ba608c5145a25669215e9454f4e01eb3b3f2647cb1c17817a7be442095f4b58",
+      "new_digest": "128dbb4b5ff94121dbb349cdced10513737732458ef9c4394864f77c4afd8b60"
+    },
+    {
+      "id": "15098019",
+      "old_title": "울산광역시_도서_정보",
+      "new_title": "울산광역시_도서_정보",
+      "fields": [
+        "source_keywords",
+        "source",
+        "description"
+      ],
+      "old_digest": "bc64ec67410271da9708b067b0d009f73e60cedf8128b2858a9fdad4e17cd0fa",
+      "new_digest": "362e2caf5295d9e427757756081026d70ca82a81920b5e408c65e38e5cacbaef"
+    },
+    {
+      "id": "15098021",
+      "old_title": "울산광역시_게스트하우스/한옥스테이_정보",
+      "new_title": "울산광역시_게스트하우스/한옥스테이_정보",
+      "fields": [
+        "source_keywords",
+        "source",
+        "description"
+      ],
+      "old_digest": "1a433ac9c3d054714ea2f8e29deddc4a06cbdcda1caaf4dfda9af1b07484ca33",
+      "new_digest": "2f449738abaa9890a45b6d82da02eaa592de7322a3b936e7f95cefaf3dc91351"
+    },
+    {
+      "id": "15098025",
+      "old_title": "울산광역시_휴양림_현황",
+      "new_title": "울산광역시_휴양림_현황",
+      "fields": [
+        "source_keywords",
+        "source",
+        "description"
+      ],
+      "old_digest": "ce7c0102afa14dcdbbd979b0a6213b703c4988ad260766ae52336d41b92fc45d",
+      "new_digest": "7905109c46efdc3e67d94457fe113ac8d5a6cd211c1164276c8c02564a6225fc"
+    },
+    {
+      "id": "15098027",
+      "old_title": "울산광역시_농어촌_체험마을",
+      "new_title": "울산광역시_농어촌_체험마을",
+      "fields": [
+        "source_keywords",
+        "source",
+        "description"
+      ],
+      "old_digest": "9977f9436ef86f6f8f92a6bdd2d12ce98d5100695a161cfe2799f086751a514b",
+      "new_digest": "da89457e46b466758f1749560d4c96691e6dca0cfac0052eceb7049ff5ef0680"
+    },
+    {
+      "id": "15098030",
+      "old_title": "울산광역시_문화축제",
+      "new_title": "울산광역시_문화축제",
+      "fields": [
+        "source_keywords",
+        "source",
+        "description"
+      ],
+      "old_digest": "8530dbfecd61081a9bc5bea9f00dfaa1863877f750307874e153bb6350221164",
+      "new_digest": "fa93cbc1c48137549a0b6255ff6eba7fe3f3989915383ee019b50f2ff0ac9363"
+    },
+    {
+      "id": "15098898",
+      "old_title": "울산광역시_전자도서 정보",
+      "new_title": "울산광역시_전자도서 정보",
+      "fields": [
+        "source_keywords",
+        "source",
+        "description"
+      ],
+      "old_digest": "1f7c6246b8b4e8d06d4cce58fb63eff9ea55bdfaf6f03ee7d7b7b13b64e0b71d",
+      "new_digest": "6f0868576de9b5cd40878947e78dd4de549091aa83ea598476524f33ee692499"
+    },
+    {
+      "id": "15099883",
+      "old_title": "한국교통안전공단_주차정보 제공 API",
+      "new_title": "한국교통안전공단_주차정보 제공 API",
+      "fields": [
+        "operations",
+        "source"
+      ],
+      "old_digest": "b9a992435d6bb7d3e2a9d92d90fd82519880bbd8527df4a9f11dc1213e30ffcd",
+      "new_digest": "db03884967bf0b305e511bd974a7d945f30c14fe3caac0424443e5723db24a66"
+    },
+    {
+      "id": "15102076",
+      "old_title": "농촌진흥청 국립축산과학원_가축사육기상정보_가축 더위지수",
+      "new_title": "농촌진흥청 국립축산과학원_가축사육기상정보_가축 더위지수",
+      "fields": [
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "0530f44a33b1cfeb3b3b20a84c8e741d42aea122e01a89a963f1d28b7735f916",
+      "new_digest": "98bc476a7c3447316d7df125949dd46ede87e6ec46e8759e5165de713057aa5d"
+    },
+    {
+      "id": "15105492",
+      "old_title": "식품의약품안전처_식품소분업 인허가 대장",
+      "new_title": "식품의약품안전처_식품소분업 인허가 대장",
+      "fields": [
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "20691dde744855edaf85e6c0aef16975dbe9ca8b9c343bafdab879bda6dc729b",
+      "new_digest": "6a8e1d51b77180c83d76e52faa5aa2e67e6bdbf852b6f241f2a0b1e36318f4ad"
+    },
+    {
+      "id": "15105508",
+      "old_title": "식품의약품안전처_식품보존업 폐업정보",
+      "new_title": "식품의약품안전처_식품보존업 폐업정보",
+      "fields": [
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "b07f6f83eaf8c28e864690caddb21c84afb9f4158960894a47b281abad4ebddc",
+      "new_digest": "1ad1382586fa510da1a33563df89bd9c00be7b1375ec55df6dce708a1faae5f6"
+    },
+    {
+      "id": "15105514",
+      "old_title": "식품의약품안전처_식품첨가물제조업 폐업정보",
+      "new_title": "식품의약품안전처_식품첨가물제조업 폐업정보",
+      "fields": [
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "504779792b7ec3314a8ca16ba379b358c187ee85d8b0d295c4b5226a8737e8c6",
+      "new_digest": "3417a2fa0041581007f130213e71970bc7849d2b7fcecf25356733b7b64a19c5"
+    },
+    {
+      "id": "15105522",
+      "old_title": "식품의약품안전처_식육즉석판매가공업 폐업정보",
+      "new_title": "식품의약품안전처_식육즉석판매가공업 폐업정보",
+      "fields": [
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "6dc35d7a8e6058701a0acdc8490e6998fc3f815b1728d6202edf670f682ac000",
+      "new_digest": "b4e56e8f90d828c76a1a5c82eecb1744281824a59d9bc53e55d6cd8554dfc0a3"
+    },
+    {
+      "id": "15105524",
+      "old_title": "식품의약품안전처_축산물 판매업 폐업정보",
+      "new_title": "식품의약품안전처_축산물 판매업 폐업정보",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "72a5ae895cab005b405e8b48dcf4bb33f88d1288d79d4053cd8e6b3fa21e52bf",
+      "new_digest": "e02e0ee38694b0d93d597183fe8172f00aaf28654f59ec08c4e5d3e0dfd56730"
+    },
+    {
+      "id": "15105538",
+      "old_title": "식품의약품안전처_축산물 식육포장처리업 폐업정보",
+      "new_title": "식품의약품안전처_축산물 식육포장처리업 폐업정보",
+      "fields": [
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "1987be1c36cdc101e149393d29cff8632214bb1df1be3f91ff71fe61999157ac",
+      "new_digest": "3295be140ba16644c3e945c225dcc8020f7e514cde9062639341e724956d57ba"
+    },
+    {
+      "id": "15105543",
+      "old_title": "식품의약품안전처_위생용품 폐업정보",
+      "new_title": "식품의약품안전처_위생용품 폐업정보",
+      "fields": [
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "e9b6ef543bcf696057bbe9436cd224e13f55eb94912f926a01818c745bb72a9f",
+      "new_digest": "2b318d96b774fc359a06c9d68a41aa46b9f40e8b25ca40def222ebfe8a4cf5d4"
+    },
+    {
+      "id": "15105551",
+      "old_title": "식품의약품안전처_건강기능식품 폐업정보",
+      "new_title": "식품의약품안전처_건강기능식품 폐업정보",
+      "fields": [
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "35930c1eab6e4b8729b1ef91b75ef717a34a9559d95a07ff5340e5bd82ccc442",
+      "new_digest": "b68d1b318ba0cc989d15fe37e6ba3cfa0256b1fdf2a2f6771d42d659bff1f726"
+    },
+    {
+      "id": "15105560",
+      "old_title": "식품의약품안전처_나트륨 줄이기 실천음식점 지정업체 대장",
+      "new_title": "식품의약품안전처_나트륨 줄이기 실천음식점 지정업체 대장",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "f8bc731d7655f64a9c1cbbdb831cc9e9d71e2f63019eeef69f9dcafdbfca7aaa",
+      "new_digest": "c24f6168bd5684520d06e465e6882fd24c41750dbdf07a540c4229fab1ca4172"
+    },
+    {
+      "id": "15107363",
+      "old_title": "식품의약품안전처_식용란선별포장업 인허가 대장 조회",
+      "new_title": "식품의약품안전처_식용란선별포장업 인허가 대장 조회",
+      "fields": [
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "8aa5364320102f42ef86d4440aab5c8b8d86c49047ae30b2ae99cbbe236c5cc3",
+      "new_digest": "8413a093aaf1e01df207664d17fe9bd59c0a797daf80705b3c59a8864b6a0287"
+    },
+    {
+      "id": "15107365",
+      "old_title": "식품의약품안전처_식육즉석판매가공업 인허가 대장 조회",
+      "new_title": "식품의약품안전처_식육즉석판매가공업 인허가 대장 조회",
+      "fields": [
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "d5f4367a57230c20132d2a73d748972ba1a0936f6869dc7c8e9d76937a802b82",
+      "new_digest": "b8ec2d422bf6a3b18dd86d0c7b95e113d5de6ff49821b6dff95eb326ac760178"
+    },
+    {
+      "id": "15107368",
+      "old_title": "식품의약품안전처_식품냉동.냉장업 인허가 대장 조회",
+      "new_title": "식품의약품안전처_식품냉동.냉장업 인허가 대장 조회",
+      "fields": [
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "fb63673e2e18aabc53f5c0081accb6a235fb3d00983be371166c89b4af39302f",
+      "new_digest": "eb190703ea0b2fac0d3ded911ce00e42bbf02202a5b570d69df4fd98c5a1cbee"
+    },
+    {
+      "id": "15107371",
+      "old_title": "식품의약품안전처_식품접객업 폐업정보 조회",
+      "new_title": "식품의약품안전처_식품접객업 폐업정보 조회",
+      "fields": [
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "9433a578ed5590d6bf55eeaf79bd2ff2fd223112d62c8a603667f98c4117a153",
+      "new_digest": "58c6478a1dd941f371be6858d74f9469495fb380cc92652ff67e5a8c4cdf3ff2"
+    },
+    {
+      "id": "15107373",
+      "old_title": "식품의약품안전처_식품판매업 인허가 대장 조회",
+      "new_title": "식품의약품안전처_식품판매업 인허가 대장 조회",
+      "fields": [
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "57f0201385e9080555ca5e7404a1bbed2380e17cff76441136e18247f9e0eb05",
+      "new_digest": "29564fcc223c957db3d79163c0a81f24344effd5032fad88234e1d921cc6a5bf"
+    },
+    {
+      "id": "15107374",
+      "old_title": "식품의약품안전처_용기.포장류제조업 폐업정보 조회",
+      "new_title": "식품의약품안전처_용기.포장류제조업 폐업정보 조회",
+      "fields": [
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "c4028a041a84ce8b9076f2b278dca6c36a1e24162cb8f1ec1a6bfca60ef68b3a",
+      "new_digest": "ca7a605c9997dd4cd0ec507af250e72d6c2a1ece665d39eef2519e32ae68c51d"
+    },
+    {
+      "id": "15107376",
+      "old_title": "식품의약품안전처_즉석판매제조가공업 인허가 대장 조회",
+      "new_title": "식품의약품안전처_즉석판매제조가공업 인허가 대장 조회",
+      "fields": [
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "80fc5b98e92df66d758de04c4c0da6a3eabd430157439602aa3c75e6225f017d",
+      "new_digest": "4da009b85bb59fd97fc32db06d58753812bb8c1d9f144ec26e79d3f4ea1e7a5e"
+    },
+    {
+      "id": "15107862",
+      "old_title": "화성도시공사_제부도이용관광객현황",
+      "new_title": "화성도시공사_제부도이용관광객현황",
+      "fields": [
+        "source_keywords",
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "191647c8c0bfd048dbbe4f161f66f12b4d1d6fa7712eee69aaed1ce47faf66d2",
+      "new_digest": "3df382a31844470878227fc7a12137e0311078732f0160b311af54a1c1fa3068"
+    },
+    {
+      "id": "15108951",
+      "old_title": "전북특별자치도_문화유산정보",
+      "new_title": "전북특별자치도_문화유산정보",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "a0b2f961b32d82e419930c4660b316ea29c076056f33ec2360b62ad4900b7b49",
+      "new_digest": "4a492196eb6f87f29b608be880e7909e5675768b6e099b514ffd781ac9591ea1"
+    },
+    {
+      "id": "15108959",
+      "old_title": "전북특별자치도_문화유산 VR 정보",
+      "new_title": "전북특별자치도_문화유산 VR 정보",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "6437a66512c569e5f7939ef7ed36081b610c4f9e636cd9243c244a0fdc606959",
+      "new_digest": "ef64a7ccb0ba94effda0e9094bf44347d5b43127ab3bc66218a9c8bbac8c1a63"
+    },
+    {
+      "id": "15110207",
+      "old_title": "행정안전부_관보_공직자등의 병역사항 공개",
+      "new_title": "행정안전부_관보_공직자등의 병역사항 공개",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "963b065ed291aab63e7fffb0ba7d0792422afd22ebac3975eeb486e32b61c027",
+      "new_digest": "9747ef9f45de89913dba3051d89061c526526a19f698e77b6bdb428d90bf091e"
+    },
+    {
+      "id": "15110250",
+      "old_title": "경상남도_어린이 통학로 교통안전 어린이보호구역 정보",
+      "new_title": "경상남도_어린이 통학로 교통안전 어린이보호구역 정보",
+      "fields": [
+        "source_keywords",
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "7819959a3a6a7ed0775da7e56729d240ef10807d7a13dcbd14fe0d552843b2d6",
+      "new_digest": "bc4d69957140df097baa3430edb2fff2c4d568b6958efbe51df52caa60e27035"
+    },
+    {
+      "id": "15110251",
+      "old_title": "경상남도_어린이 통학로 교통안전 어린이통학로 정보",
+      "new_title": "경상남도_어린이 통학로 교통안전 어린이통학로 정보",
+      "fields": [
+        "source_keywords",
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "01fac544cdc22c18cc0b87e4e5a30ceefe9b50e849d1f8f0562300927879ab6c",
+      "new_digest": "e16484ae14f200e485e1f97728b31a96eda803a0d4411d9c021df9e77157276d"
+    },
+    {
+      "id": "15110253",
+      "old_title": "경상남도_어린이 통학로 교통안전 횡단보도신호기 정보",
+      "new_title": "경상남도_어린이 통학로 교통안전 횡단보도신호기 정보",
+      "fields": [
+        "source_keywords",
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "57694b8683a5a66952a490572d241bb5474f2dcfba23001f11c6dc88c0b52aea",
+      "new_digest": "6af6a07ad9f874d429eb49f548945a640744b4a5c141e4ce0918bf0b9b5bf351"
+    },
+    {
+      "id": "15110254",
+      "old_title": "경상남도_어린이 통학로 교통안전 무인단속기 정보",
+      "new_title": "경상남도_어린이 통학로 교통안전 무인단속기 정보",
+      "fields": [
+        "source_keywords",
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "abeb875b6ac2cda5f8ed7079b8984b846c9bf2d8d893131433f134b92f1d6c92",
+      "new_digest": "d88e7c52f1dc7b2b7e5b84627e3264de3d0f37f2808cd28bf5a47a1148484a70"
+    },
+    {
+      "id": "15110256",
+      "old_title": "경상남도_어린이 통학로 교통안전 과속방지시설 정보",
+      "new_title": "경상남도_어린이 통학로 교통안전 과속방지시설 정보",
+      "fields": [
+        "source_keywords",
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "a9ad5151bd7a01cef6cbd61d762e6294ffbcd8f2d0c353030b4a49987f609ba2",
+      "new_digest": "f0fa024e70626f514e7b13aadfbdb20132d1912f0d4b3b2322a72ab949625c22"
+    },
+    {
+      "id": "15110257",
+      "old_title": "경상남도_어린이 통학로 교통안전 방호울타리 정보",
+      "new_title": "경상남도_어린이 통학로 교통안전 방호울타리 정보",
+      "fields": [
+        "source_keywords",
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "9e1db39e21cc1d67fdc9cfe7beff7c312d3c2c9fb9c0007459a6a4bfa660e75b",
+      "new_digest": "2bd8f44bb101b773498e3a7c435d4adf5b660236bcd0d03a9d9e2005a3e3091d"
+    },
+    {
+      "id": "15110259",
+      "old_title": "경상남도_어린이 통학로 교통안전 도로반사경 정보",
+      "new_title": "경상남도_어린이 통학로 교통안전 도로반사경 정보",
+      "fields": [
+        "source_keywords",
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "1e65fed141ce5b0ebf4cbb78826a2e8e3a6c2442c90a2435ea7dbdb2ec798114",
+      "new_digest": "5ce44bc2632b625d8116c85813352dfb7c26bf354edbdae1a0dc7d2569d25992"
+    },
+    {
+      "id": "15110260",
+      "old_title": "경상남도_어린이 통학로 교통안전 보차도미분리 정보",
+      "new_title": "경상남도_어린이 통학로 교통안전 보차도미분리 정보",
+      "fields": [
+        "source_keywords",
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "d3e284b8d3ff2e9ed088ecc22342e466f03919bdaf2936870027f988c1c35a6a",
+      "new_digest": "6efaefb038708a3caae780b95607c3f87f32d79102e968d8ab31d7c7451b24ea"
+    },
+    {
+      "id": "15110262",
+      "old_title": "경상남도_어린이 통학로 교통안전 정문 정보",
+      "new_title": "경상남도_어린이 통학로 교통안전 정문 정보",
+      "fields": [
+        "source_keywords",
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "2d27acd4b08358fd1ad109a1fa4c5400dc19dba761e4ad9827321e05b0d7799c",
+      "new_digest": "2a8c1e984554d0da2fc17f4164dcd779eff4940f69f2a8eecba1d6ed6f0434bb"
+    },
+    {
+      "id": "15110263",
+      "old_title": "경상남도_어린이 통학로 교통안전 후문 정보",
+      "new_title": "경상남도_어린이 통학로 교통안전 후문 정보",
+      "fields": [
+        "source_keywords",
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "4c7bb0e0fb7cbc82483bfc1cc9a5f90454d40f248b83da794dd59c5bfd7f3ae3",
+      "new_digest": "2fa20a49f95f5863f809b95e8ca39be7a29a62a719d22f851e0f24cc85877cc2"
+    },
+    {
+      "id": "15111778",
+      "old_title": "식품의약품안전처_의료기기 수리업체정보",
+      "new_title": "식품의약품안전처_의료기기 수리업체정보",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "78542d3d6fbc97de74dad62d09070893fb684c225073dc36becb477d4c4c767a",
+      "new_digest": "5be573fcf1bbecba4c07e7f96ec02a04158f20a9cb6da37eeedc7c47bffa5ae3"
+    },
+    {
+      "id": "15111975",
+      "old_title": "식품의약품안전처_식품이력추적 관리품목 등록정보 조회",
+      "new_title": "식품의약품안전처_식품이력추적 관리품목 등록정보 조회",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "680375e15d87c0f26e79e8b8b5ba2ebe65d9562b5ba2d3997e363cd87a3307bc",
+      "new_digest": "76f586fcb718fc7d836d26b03f6f91abce6cee3e547cac6a82a917ce6209cc6f"
+    },
+    {
+      "id": "15111982",
+      "old_title": "식품의약품안전처_푸드트럭지정현황조회",
+      "new_title": "식품의약품안전처_푸드트럭지정현황조회",
+      "fields": [
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "b64a22ca787688b62aec0e6160cd18a130da6bbd25d64624899873dfff859ebc",
+      "new_digest": "5f12daab52289467fc945d436faaf191af1a46833927d91be1cc3a1973d982d6"
+    },
+    {
+      "id": "15111983",
+      "old_title": "식품의약품안전처_식품검사기관별 시험항목정보조회",
+      "new_title": "식품의약품안전처_식품검사기관별 시험항목정보조회",
+      "fields": [
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "3b6191f85aa22667637bd07aba568718b067d511cdcf3a87ecb28b741d7871bc",
+      "new_digest": "421ab1ca8bc1cbd557f4b285f64bc31ce213c44f1e172289fb245445e48ae4a8"
+    },
+    {
+      "id": "15111984",
+      "old_title": "식품의약품안전처_축산물(도축업,보관업,운반업,집유업,식용란선별포장업) 폐업정보 조회",
+      "new_title": "식품의약품안전처_축산물(도축업,보관업,운반업,집유업,식용란선별포장업) 폐업정보 조회",
+      "fields": [
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "2b86f55b10b845dbb6f1c0f4c3e06e0e27ecd2286621bf3b0e237a328a13791c",
+      "new_digest": "0c6d8e35c3983ad58509bbf6a1d322fa74417d3e17b43006468b2ef789be220f"
+    },
+    {
+      "id": "15111985",
+      "old_title": "식품의약품안전처_축산물 가공업 폐업정보 조회",
+      "new_title": "식품의약품안전처_축산물 가공업 폐업정보 조회",
+      "fields": [
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "6479f4fd69f08b28325282b0c6ba71bb58a38b0b58aa221852ff6b49805102ae",
+      "new_digest": "9ec5ae1b3f866376ebc6d601dd0f1f1d2592a4e787c7d0a2aaa73373b9d075ef"
+    },
+    {
+      "id": "15111986",
+      "old_title": "식품의약품안전처_식품운반업 인허가 대장 조회",
+      "new_title": "식품의약품안전처_식품운반업 인허가 대장 조회",
+      "fields": [
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "9607e9ae0cee010aeeef643f1eaa7f29e248840f5eb8d75a13e0fadaec419b9e",
+      "new_digest": "6cece576c63757947ce340fe07105952cf377fb08ec33d0c6307ff0110f45339"
+    },
+    {
+      "id": "15111987",
+      "old_title": "식품의약품안전처_건강기능식품 GMP 지정현황 조회",
+      "new_title": "식품의약품안전처_건강기능식품 GMP 지정현황 조회",
+      "fields": [
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "1bb17294e2d26d183facaee262fd1c38f7f83223aaee19bad42c3c374697d7e0",
+      "new_digest": "b9fc745681d0431e459f9d1fabf2b1cd0206d7bd908b122d0e91e36618b70647"
+    },
+    {
+      "id": "15111988",
+      "old_title": "식품의약품안전처_어린이기호식품 우수판매업소 지정현황 조회",
+      "new_title": "식품의약품안전처_어린이기호식품 우수판매업소 지정현황 조회",
+      "fields": [
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "4548b1af129d16418fac9b6737c25813518c99dac5bfc8d3b74c0e20374360aa",
+      "new_digest": "e27ec67f7a1c8291c4a65ec2a12d97ce36256c0d522b0439ea7debbb88dfa24d"
+    },
+    {
+      "id": "15112325",
+      "old_title": "한국산업안전보건공단_한국산업안전보건공단_방문기사 교육영상추천 조회서비스",
+      "new_title": "한국산업안전보건공단_대여제품 방문점검원 교육영상추천 조회서비스",
+      "fields": [
+        "title",
+        "source_keywords",
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "8a4c0cacfaafb78a5c306d32c62013b827ba9354fc797b0733a0ad42e84f40d1",
+      "new_digest": "2ed3c57437044b144a1bdc81996507b65b12f53c391f1c956916a7f8661a5c97"
+    },
+    {
+      "id": "15113321",
+      "old_title": "식품의약품안전처_검사부적합 현황(농산물)",
+      "new_title": "식품의약품안전처_검사부적합 현황(농산물)",
+      "fields": [
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "952ce51c26279e63e0ee88cf0f17532ebb59062e658be9024584416d944096cd",
+      "new_digest": "75cb5bd1cd10cb48bedf8388a37ef50fb9d0e3662fcb99654c7ec712d00d8cd9"
+    },
+    {
+      "id": "15116554",
+      "old_title": "한국산업안전보건공단_택시기사 교육영상추천 조회서비스",
+      "new_title": "한국산업안전보건공단_택시기사 교육영상추천 조회서비스",
+      "fields": [
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "8d984d88d8729a912aceb4607519afd5f3fab1e117ea639e14c4b85485a4949d",
+      "new_digest": "49315914d39e27f1e655b3c0a016b104d2f61d0b36eaef6ce99836f7d4537c64"
+    },
+    {
+      "id": "15116556",
+      "old_title": "한국산업안전보건공단_가전제품설치 및 수리원 교육영상추천 조회서비스",
+      "new_title": "한국산업안전보건공단_가전제품설치 및 수리원 교육영상추천 조회서비스",
+      "fields": [
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "741af768c5db9152f423843dfa0afb10d97da27739b835887b985aea578e8a71",
+      "new_digest": "3e9f8a816e4614fb32c0a8a58016d91f1191373a4a2978389eb6be822334c84a"
+    },
+    {
+      "id": "15117159",
+      "old_title": "식품의약품안전처_의료기기 체외임상적성능시험기관 지정현황",
+      "new_title": "식품의약품안전처_의료기기 체외임상적성능시험기관 지정현황",
+      "fields": [
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "1fb66e126adb4c018814b65dc1f59c7860551df153b0ccf22fd8d0b7676a832d",
+      "new_digest": "4dcaa102d9aec111823a4cc549b9f65b9e18ffa0d058cee5e38962ca246119b0"
+    },
+    {
+      "id": "15117692",
+      "old_title": "한국장애인고용공단_장애인 구인 실시간 현황",
+      "new_title": "한국장애인고용공단_장애인 구인 실시간 현황",
+      "fields": [
+        "operations",
+        "source"
+      ],
+      "old_digest": "2ce3cfd377b59cafdf0f6c8aa275f823451aee25c1e3cb1d8df53b78b0403fe3",
+      "new_digest": "e5159293090a9b4a3a7416a62e64f3655dc33c90fa59d0876c1d3b5ecf260f57"
+    },
+    {
+      "id": "15121016",
+      "old_title": "부산광역시_돌발정보",
+      "new_title": "부산광역시_돌발정보",
+      "fields": [
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "88ea594fa027fa31463f687c543e830e6193c24b9754af450875f875735e6db2",
+      "new_digest": "2de33d16949c5302669b746f0ff60bf37d1cf056cfca5737bcab479a6e9b705b"
+    },
+    {
+      "id": "15124559",
+      "old_title": "식품의약품안전처_행정처분결과(식품판매업)",
+      "new_title": "식품의약품안전처_행정처분결과(식품판매업)",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "62d1d2044edc65818392b077e3cc91846b7e97a404db4d17a9fa463647cfe419",
+      "new_digest": "7f6c710e0d7e23e4681a40b2bdb9efdf405f6c07f267d6b73e5ce77196ea6583"
+    },
+    {
+      "id": "15124560",
+      "old_title": "식품의약품안전처_행정처분결과(식품제조가공업)",
+      "new_title": "식품의약품안전처_행정처분결과(식품제조가공업)",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "169546391c3e4b71e0205ae5c93e9f32086575e183d0cd10e61be7761404a3e8",
+      "new_digest": "72dc3c01628f4ab10fc0ffeb27b506af4b9e5e9c5d383726970d23776c011673"
+    },
+    {
+      "id": "15124847",
+      "old_title": "금융위원회_사회적채권정보",
+      "new_title": "금융위원회_사회적채권정보",
+      "fields": [
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "585cd8863125008f60c2e51f9bb37ddf0ea1c8017a96ac9310c68186f8040b8d",
+      "new_digest": "150f6a8839cdf502c86515565aff7545daa578dc06b3a5e06a530227f0b85fb7"
+    },
+    {
+      "id": "15125092",
+      "old_title": "한국에너지기술연구원_태양에너지 시공간 자원정보 서비스",
+      "new_title": "한국에너지기술연구원_태양에너지 시공간 자원정보 서비스",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "32f4d61903ff17867b7a2b2d1cb77b35507be63dee4af4f9ee074e1ee37844c9",
+      "new_digest": "8c02a7f1feca558852a101c25132ace47037964d5a69dd78e8129b891254f46b"
+    },
+    {
+      "id": "15125093",
+      "old_title": "한국에너지기술연구원_풍력 시공간 자원정보 서비스",
+      "new_title": "한국에너지기술연구원_풍력 시공간 자원정보 서비스",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "b07c5435f55f8bf32185b41b34bc49a9eb21324e2b8521440765022206e897c5",
+      "new_digest": "22e4bee1cfb185ba8c360b3a4da45fe9a0308dabf7dd57a142b9a5257dc37d1f"
+    },
+    {
+      "id": "15125111",
+      "old_title": "식품의약품안전처_행정처분결과(수입식품업)",
+      "new_title": "식품의약품안전처_행정처분결과(수입식품업)",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "75b53d79016c7a3af35e4a2172c975916cba7ca4ee59016b9cf8bcfc1ce758ce",
+      "new_digest": "f12e385cffe1e6b978de0a599d73c7953c0a0a0e21c9db3099f20f27980faf1e"
+    },
+    {
+      "id": "15125362",
+      "old_title": "창업진흥원_창업기업확인서발급기업정보_조회서비스",
+      "new_title": "창업진흥원_창업기업확인서발급기업정보_조회서비스",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "ef6484f549e4b82910367b066dc725852b9c92e0004cb68eded01a320c215bd6",
+      "new_digest": "60be6e6f282b032714f7626903836324422c7802d497d2f1f8a87510b79a2dfc"
+    },
+    {
+      "id": "15125364",
+      "old_title": "창업진흥원_K-Startup(사업소개,사업공고,콘텐츠 등)_조회서비스",
+      "new_title": "창업진흥원_K-Startup(사업소개,사업공고,콘텐츠 등)_조회서비스",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "c87679ef1ff606129c5f89aae5d784c4d78d650f12046086b2a739b5446241b0",
+      "new_digest": "8b3d36bfcb9d27a89e00ce87281613f1c6501a37d43d36248617f44a2b754e46"
+    },
+    {
+      "id": "15125450",
+      "old_title": "공정거래위원회_가맹정보_가맹본부 일반 정보 상세 제공 서비스",
+      "new_title": "공정거래위원회_가맹정보_가맹본부 일반 정보 상세 제공 서비스",
+      "fields": [
+        "source_keywords",
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "605593ddabd91c59e4aba5f82e395c4460f415f4ea94d39866148edd576ca8c2",
+      "new_digest": "362cde774cf5b814927ee32a396ddde23fa08741870802933069741613c71a55"
+    },
+    {
+      "id": "15125456",
+      "old_title": "공정거래위원회_가맹정보_가맹본부 재무정보 제공 서비스",
+      "new_title": "공정거래위원회_가맹정보_가맹본부 재무정보 제공 서비스",
+      "fields": [
+        "source_keywords",
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "5912766f60f993a22e956afb4258c758df586a838e57eecbd2f334cc51a64de9",
+      "new_digest": "1392097123a64d27356285862100e1536487e9826213378e6918d4f49d683895"
+    },
+    {
+      "id": "15125490",
+      "old_title": "공정거래위원회_가맹정보_브랜드 가맹점 및 직영점정보 제공 서비스",
+      "new_title": "공정거래위원회_가맹정보_브랜드 가맹점 및 직영점정보 제공 서비스",
+      "fields": [
+        "source_keywords",
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "40fc1a8723f9fdd53042abf3e071615ecff0523886f62d44e3c7877fb3d65fd9",
+      "new_digest": "b2b54ec27c256cef2ea43cd7eda594d321f9350de725d1303fba49e4e8aebfce"
+    },
+    {
+      "id": "15125494",
+      "old_title": "공정거래위원회_가맹정보_브랜드 가맹점 단위면적당 평균 매출액정보 제공 서비스",
+      "new_title": "공정거래위원회_가맹정보_브랜드 가맹점 단위면적당 평균 매출액정보 제공 서비스",
+      "fields": [
+        "source_keywords",
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "e9ffb1f4e4844ae4b66b2eea2198504fb7359abd617a2df1e0c7a144cde07452",
+      "new_digest": "1b73aee46a663cfe652101bdfe5343c91fc95b38e8541728f2172de3e828ce59"
+    },
+    {
+      "id": "15125733",
+      "old_title": "한국철도공사_열차수송통계정보",
+      "new_title": "한국철도공사_열차수송통계정보",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "7508e8c50e59ecffe792ea75e4246222e93388b9624da13661606be19fabebd1",
+      "new_digest": "46435524c6bbbb999d4b04db3117066eee65f02e134caa265aa86d64b360936e"
+    },
+    {
+      "id": "15126315",
+      "old_title": "공정거래위원회_통신판매사업자 등록상세 제공 서비스",
+      "new_title": "공정거래위원회_통신판매사업자 등록상세 제공 서비스",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "48af988447db8f26305c1397db6bffc342797666ee05d70c8a3d87027d6f742c",
+      "new_digest": "406fef0501a5bc2a6192ba802047a30eaafa83107d755be7521433de2db56d9d"
+    },
+    {
+      "id": "15126467",
+      "old_title": "국토교통부_연립다세대 매매 실거래가 자료",
+      "new_title": "국토교통부_연립다세대 매매 실거래가 자료",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "30bc6b8f7c3738dbb7cfdfb69c6d7d1e92b21bb4df3e7067ecce83d0cfb36b24",
+      "new_digest": "24363b3b9b7d54abd041d58324005f8b2e84cab7ed0149f639a9a021f8ec810b"
+    },
+    {
+      "id": "15126639",
+      "old_title": "행정안전부 한국지역정보개발원_(전국 통합데이터) 전국 공영자전거 실시간 정보",
+      "new_title": "행정안전부 한국지역정보개발원_(전국 통합데이터) 전국 공영자전거 실시간 정보",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "19a7bf355ab7482a59101343f8bca679580ca051c187e44a48959ecf8b79dd43",
+      "new_digest": "6c8ec790e38284c6a08fd7be8e57d578668aa8a3e8dfc495070b62bb92d2186d"
+    },
+    {
+      "id": "15127578",
+      "old_title": "식품의약품안전처_식품영양성분DB정보",
+      "new_title": "식품의약품안전처_식품영양성분DB정보",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "78e0200d2a0b3693a9e764965096319072deb146a6c1386e625f8a431307e642",
+      "new_digest": "e3967fbfd2204dabf28727de41a21d54a22635b8408f6617eedf6b1110418c08"
+    },
+    {
+      "id": "15128096",
+      "old_title": "식품의약품안전처_도축업 인허가 대장",
+      "new_title": "식품의약품안전처_도축업 인허가 대장",
+      "fields": [
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "1d3d9efb549fdd8180199d7643507c75d3caf82a377035b9ba73f883600d5e0d",
+      "new_digest": "c14e995b09d69c6e580d195cc0973f25a1f4603a1b36fd6380c0d322b7dc57f0"
+    },
+    {
+      "id": "15134116",
+      "old_title": "한국산업인력공단_SQF(산업별역량체계) 분야 및 직종 정보",
+      "new_title": "한국산업인력공단_SQF(산업별역량체계) 분야 및 직종 정보",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "705dcc728765595c122df0a874921ab5a9adc01417fa74c7f52286185cb12d6a",
+      "new_digest": "2aac8134b5094533ba43cd17a1cfffc4e61e16f26a1f5ea32b6a34ceddbf3daa"
+    },
+    {
+      "id": "15139178",
+      "old_title": "질병관리청_전수신고 감염병 발생현황",
+      "new_title": "질병관리청_전수신고 감염병 발생현황",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "09c88bab9bafbc2e0a8da93046ce5329de02ec900ac7e543fcff81131192d92d",
+      "new_digest": "195aa7b3dee9b52173c4ea035d77e0a67c3d36c2dd04dd0cdba59ec1672d183f"
+    },
+    {
+      "id": "15139497",
+      "old_title": "한국산업안전보건공단_보호구 안전인증 현황",
+      "new_title": "한국산업안전보건공단_보호구 안전인증 현황",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "9837f4422a1636520551da30ebc9de14ee62a8bf3caf79def6bcec80ff882e7d",
+      "new_digest": "a652bb23148175e1df1635b35fe9479e489f05dcbc861fa34c8e67f588c4eafd"
+    },
+    {
+      "id": "15140143",
+      "old_title": "식품의약품안전처 식품의약품안전평가원_통합위해성평가 오염도 자료",
+      "new_title": "식품의약품안전처 식품의약품안전평가원_통합위해성평가 오염도 자료",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "d5ef282d1bb561d9e49c23276cfcc37c36ce30e6b8309f70afc3c7a9adfd4e5f",
+      "new_digest": "2cb5b2d9b25f44664e2cfee67c6cdcb10a9bd64f3903a2f3298c865a825e6afb"
+    },
+    {
+      "id": "15140825",
+      "old_title": "행정안전부 한국지역정보개발원_(전국 통합데이터) 교통약자 이동지원 현황 실시간 정보",
+      "new_title": "행정안전부 한국지역정보개발원_(전국 통합데이터) 교통약자 이동지원 현황 실시간 정보",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "d3fe8dfaa9937202e262956a8dff3218ca9512290a5093b73ce62f7129d52de8",
+      "new_digest": "3dd94af7a76e416c8e6b244682e0b1c0f8a15982f83f321878293dc20ba4dec5"
+    },
+    {
+      "id": "15141564",
+      "old_title": "외교부_보도자료",
+      "new_title": "외교부_보도자료",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "5056109a66f5af355439d2f0a51983e8bd9fce4652b904d71a8c0098046f3a67",
+      "new_digest": "2aae104539ae52e72c53c6cc169c076c544577f0fc2a0ace979038c2fcdf8f5f"
+    },
+    {
+      "id": "15141892",
+      "old_title": "농촌진흥청 국립식량과학원_농식품 우리술 성분 정보",
+      "new_title": "농촌진흥청 국립식량과학원_농식품 우리술 성분 정보",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "510ed42a3bd3247593d36b3db771a7863b0cf6b97c9664bcd0fa0063a9525c58",
+      "new_digest": "52bf4ae7267e060ac6d2da794ac86fa81f8304c798aeb956bf359cbe2d206f9f"
+    },
+    {
+      "id": "15141900",
+      "old_title": "농촌진흥청 국립식량과학원_농식품 식단관리 음식정보 제공",
+      "new_title": "농촌진흥청 국립식량과학원_농식품 식단관리 음식정보 제공",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "9101a9f40e0cffe9ee3ce410d79dcbb30c972802f54a378127441e949b16e527",
+      "new_digest": "c825cee5ce5c3e10e6165f7d688467078a605f30ac392a26a0b958c05d7a4285"
+    },
+    {
+      "id": "15142290",
+      "old_title": "한국해양교통안전공단_여객선 제원 정보",
+      "new_title": "한국해양교통안전공단_여객선 제원 정보",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "8200b817607c40adaf8c1a3445166fc2f8334c55ef37116114dfcf488d87aec7",
+      "new_digest": "bb5dce6cf099cf86cb3c2935b6a46b292bf62da4e64b8414eae3dfe1478a8dc1"
+    },
+    {
+      "id": "15142299",
+      "old_title": "한국해양교통안전공단_면허항로 정보",
+      "new_title": "한국해양교통안전공단_면허항로 정보",
+      "fields": [
+        "source_keywords",
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "023858999a6bf80b9dcc1929efb173864a468e139f4ab5da2b2a136c6bef6205",
+      "new_digest": "fade2d9a34a818d883c446ec10b8f52789eee407643b9bd43cf323b3d6bd23a7"
+    },
+    {
+      "id": "15142469",
+      "old_title": "행정안전부 한국지역정보개발원_(전국 통합데이터) 공영 물품보관함 현황 실시간 정보",
+      "new_title": "행정안전부 한국지역정보개발원_(전국 통합데이터) 공영 물품보관함 현황 실시간 정보",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "2cc31edda4b7cc6ac4b00e0addb1e0d0c08087ad7f632fd6418ab7e04eef68df",
+      "new_digest": "312bad6653e9cd4eabea438dd5fbfa65b90582675a458e18d1aec91d6312e3fb"
+    },
+    {
+      "id": "15142580",
+      "old_title": "행정안전부 한국지역정보개발원_(전국 통합데이터) 공공도서관 열람실 현황 실시간 정보",
+      "new_title": "행정안전부 한국지역정보개발원_(전국 통합데이터) 공공도서관 열람실 현황 실시간 정보",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "78d7914e91377f1cb308d9fce744f3fdb440867f0448bf9dbd126eaaac6f01d1",
+      "new_digest": "1dbf2d94c84c7ab04e8ba407b76cdff44ada92681bb3cf08d688ea79e09f7beb"
+    },
+    {
+      "id": "15142729",
+      "old_title": "산림청 국립수목원_국가표준버섯목록 조회 서비스",
+      "new_title": "산림청 국립수목원_국가표준버섯목록 조회 서비스",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "4b114619b4e5399f1281b53c6bd304d938df44a15012d272fb0aa0f99e32fd20",
+      "new_digest": "dcaec7ce744702629d2ca2371bd919591bab7b2fa2e9523f737ec49ddd9819f5"
+    },
+    {
+      "id": "15143461",
+      "old_title": "농촌진흥청 국립식량과학원_농식품 식단관리 음식별 영양성분 정보",
+      "new_title": "농촌진흥청 국립식량과학원_농식품 식단관리 음식별 영양성분 정보",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "9e3bdae0f0a1253503b5171745e8aa68f0242a8c90851055b4a62cf69ffe7e58",
+      "new_digest": "d9da49621b4ff4954ed340de73b2d9dcf451bb9a72c97ee75ebd9a8866d30705"
+    },
+    {
+      "id": "15143464",
+      "old_title": "농촌진흥청 국립식량과학원_농식품 식단관리(메뉴젠)음식 및 이미지 정보",
+      "new_title": "농촌진흥청 국립식량과학원_농촌진흥청 국립식량과학원_농식품 식단관리(메뉴젠) 음식 및 이미지 정보",
+      "fields": [
+        "title",
+        "operations",
+        "source"
+      ],
+      "old_digest": "de5524c4a68f233933c2383c5bb6f13a4c7299309d6154ee50a3a881d595feb2",
+      "new_digest": "ed222cc803b11b1e50a0db7380fdb541b00a8dd4bc43d2e93569e4890475a573"
+    },
+    {
+      "id": "15143468",
+      "old_title": "농촌진흥청 국립식량과학원_농식품 식단관리(메뉴젠) 음식 및 조리정보",
+      "new_title": "농촌진흥청 국립식량과학원_농식품 식단관리(메뉴젠) 음식 및 조리정보",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "eed47baae91637f5d56cd0e2d47e454a2b6a5146077252993205225ba527a3c1",
+      "new_digest": "5152bd8f0d2fed3dd59860d0b27c7709d5e86db7662a4138ef30f4c98fe6f11b"
+    },
+    {
+      "id": "15143471",
+      "old_title": "농촌진흥청 국립식량과학원_농식품 식단관리(메뉴젠) 음식, 재료, 조리 및 이미지 정보",
+      "new_title": "농촌진흥청 국립식량과학원_농식품 식단관리(메뉴젠) 음식, 재료, 조리 및 이미지 정보",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "6a63dfa993db252a71f2a45c03fada62085fae68edfce5866ca933ae729a6061",
+      "new_digest": "7dcadd3ef12212d70170d29226635035957561240004be761086a85c684a7e6e"
+    },
+    {
+      "id": "15143500",
+      "old_title": "농촌진흥청 국립식량과학원_농식품 식단관리(메뉴젠) 음식 및 재료 정보",
+      "new_title": "농촌진흥청 국립식량과학원_농식품 식단관리(메뉴젠) 음식 및 재료 정보",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "c6cb0463e6d447bb334031ea29d6a6b60dc890b24824b6e1ee2d802fbe51de51",
+      "new_digest": "786a89e9374c50f7e37eecfcfb4ee0774e7be77ef325225802d863ab97941862"
+    },
+    {
+      "id": "15143502",
+      "old_title": "농촌진흥청 국립식량과학원_농식품 식단관리(메뉴젠) 음식, 재료 및 조리 정보",
+      "new_title": "농촌진흥청 국립식량과학원_농식품 식단관리(메뉴젠) 음식, 재료 및 조리 정보",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "62a461c4fc5a7041dcf52cf8e324fdf3e6d1a01009a7a35d657964d4b5eb99fc",
+      "new_digest": "326e8169b2f620b58b247ef5f28b57390b1f052839fb8ce52d99a828515fdbd7"
+    },
+    {
+      "id": "15143598",
+      "old_title": "농촌진흥청 국립식량과학원_국가표준식품성분DB",
+      "new_title": "농촌진흥청 국립식량과학원_국가표준식품성분DB",
+      "fields": [
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "84cdd7920cb2df31b85209ab6d73be22059df48fd4ba78b1ab87c56dad127f36",
+      "new_digest": "f23564abe8707da4042ea0cf4e3fd8a83873db70d88c981e396cb652f77c65a2"
+    },
+    {
+      "id": "15143599",
+      "old_title": "농촌진흥청 국립식량과학원_농식품 기능성 페놀산 성분 정보",
+      "new_title": "농촌진흥청 국립식량과학원_농식품 기능성 페놀산 성분 정보",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "dc97eea110ed80b4ad2e6ab3fa07b832ff6b891b266148dd2133eb290765cbfc",
+      "new_digest": "3cfa6948dd02e5641745d2e490c166753517edc1cb48cd73d084c24661ca85c9"
+    },
+    {
+      "id": "15143604",
+      "old_title": "농촌진흥청 국립식량과학원_농식품 기능성 사포닌 성분정보 조회 서비스",
+      "new_title": "농촌진흥청 국립식량과학원_농식품 기능성 사포닌 성분정보 조회 서비스",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "329b89122f93ff5ac93d4af97ab9e6c338bfd81ce50e28edfbe390cc03f7f8a0",
+      "new_digest": "70a03978df51a14db94c50aa09bd17be611484d1924395ac6318521367a90bf4"
+    },
+    {
+      "id": "15143614",
+      "old_title": "농촌진흥청 국립식량과학원_농산물 효능 정보 서비스",
+      "new_title": "농촌진흥청 국립식량과학원_농산물 효능 정보 서비스",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "6db2936fe05e08c63c9ee90202b9083daa18f8abf94e7229c420b98a34c4d227",
+      "new_digest": "88ca3ddfbe3abf910fc07b005b82eec2264e40bb89b5e19d9435d1c7d4ea8c50"
+    },
+    {
+      "id": "15143798",
+      "old_title": "식품의약품안전처_푸드QR 정보 서비스",
+      "new_title": "식품의약품안전처_푸드QR 정보 서비스",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "d1b87cecd4e9b3752e03e0b8db1bd010d45c8c661e2a5a0d4dbf60651f1e1898",
+      "new_digest": "9f79f615f9df7d72b7652e65ccac7fa7bf131f42eb320dfb56892ffb2c491ba6"
+    },
+    {
+      "id": "15143914",
+      "old_title": "농촌진흥청 국립식량과학원_농식품 기능성 플라보노이드 성분 정보",
+      "new_title": "농촌진흥청 국립식량과학원_농식품 기능성 플라보노이드 성분 정보",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "c42db31ee57a5aabcd76506ead67b2eff358ec41b776c6af2b060783ee6a7b6a",
+      "new_digest": "538800a88f4e4ce37049ffc606c7cecfe90cd2284b7cc3aca1547e2a500223b5"
+    },
+    {
+      "id": "15144101",
+      "old_title": "건강보험심사평가원_자동차보험진료(청구)기관조회서비스",
+      "new_title": "건강보험심사평가원_자동차보험진료(청구)기관조회서비스",
+      "fields": [
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "0dd142d40991ea1e0c823c1fee28ebd901a3068605a9c805a3bae800c075bb26",
+      "new_digest": "4de02e6021e219f35f6364a0c84af361eb05b9956783090b568f8e11ee3bb661"
+    },
+    {
+      "id": "15145159",
+      "old_title": "식품의약품안전처_건강기능식품업소 인허가 변경 정보",
+      "new_title": "식품의약품안전처_건강기능식품업소 인허가 변경 정보",
+      "fields": [
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "07101d48b8f8cb49259b0cbc2db71d7e7c100432f9e85f8c704de153ee884b46",
+      "new_digest": "262aa3e3beceff04a435f9013b0c4a0f301019a1f890e7195b60988f5dc9747a"
+    },
+    {
+      "id": "15145167",
+      "old_title": "식품의약품안전처_음식점 업소 인허가 변경 정보",
+      "new_title": "식품의약품안전처_음식점 업소 인허가 변경 정보",
+      "fields": [
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "9999c41920ee62d00e79064e55b439f357b135443521514a3dac12292da3e3e8",
+      "new_digest": "0bb8b2961f7f97bba96fde52cb938cb1e79dcc7ffd786dda9cae9f35a28a403a"
+    },
+    {
+      "id": "15145168",
+      "old_title": "식품의약품안전처_식품업소 인허가 변경 정보",
+      "new_title": "식품의약품안전처_식품업소 인허가 변경 정보",
+      "fields": [
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "9fa4e89717f400c8c37c66e9491500f16239912c81b37fd19c89356db95b91a7",
+      "new_digest": "53b90f4ec3e907084447c0e156846cb6a7f788e2f7d16685db24e3dd8d222733"
+    },
+    {
+      "id": "15149725",
+      "old_title": "인천도시공사_분양임대 관련 공고문 조회 서비스",
+      "new_title": "인천도시공사_분양임대 관련 공고문 조회 서비스",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "457913a154a98eac64b149fc31840bf9fef51f74f02042e63bcfc98c5e48015b",
+      "new_digest": "a6558a0b8e6c67f4e5ed6b77ecc56b3e9ff70912ef35a5fbf2e979c1c26ff2b6"
+    },
+    {
+      "id": "15149881",
+      "old_title": "한국장애인고용공단_보조공학센터 전시장 제품 현황",
+      "new_title": "한국장애인고용공단_보조공학센터 전시장 제품 현황",
+      "fields": [
+        "operations",
+        "source"
+      ],
+      "old_digest": "595965a8c44b77e7a5553c4202bc59a5dbe15dca42cb9cf1582aeb181e77d6d5",
+      "new_digest": "44049c070fe412ea9bfa74d958bc3f1333026b3547e0316252af05263124af18"
+    },
+    {
+      "id": "15151180",
+      "old_title": "금융위원회_ESG지수정보",
+      "new_title": "금융위원회_ESG지수정보",
+      "fields": [
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "312f62537fc87c2df8da13651b47e643e81cc5496594ecda5a0fd7ec7811365e",
+      "new_digest": "1b93986533f0a10dfaedac63ea3c780da7bc1a7cbfa649d708498f1a3123d6a1"
+    },
+    {
+      "id": "15151192",
+      "old_title": "금융위원회_ESG증권상품 정보",
+      "new_title": "금융위원회_ESG증권상품 정보",
+      "fields": [
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "e0074d46d0c880c9115b271dfc10a95c478b2e73f1759b9b4e01502f4514d9a0",
+      "new_digest": "e2a43bc595880389d446f0b52a30b1c9c406b9c2d687ba5d736c0e5632bfd826"
+    },
+    {
+      "id": "15152096",
+      "old_title": "한국에너지기술연구원_실시간 일사량 데이터 제공 서비스",
+      "new_title": "한국에너지기술연구원_실시간 일사량 데이터 제공 서비스",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "ce1f3d58dee97a9f6db6bc7eec5505c5a4a503b7bb44d1395d08b87ca02d91fb",
+      "new_digest": "8411f44db04092ee190746f78c6587ae473c745cf6c58fcba2eff65487024756"
+    },
+    {
+      "id": "15152116",
+      "old_title": "한국에너지기술연구원_실시간 홍반자외선 데이터 제공 서비스",
+      "new_title": "한국에너지기술연구원_실시간 홍반자외선 데이터 제공 서비스",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "a609a4f01eb9981ddae242f67602620be2f83dcb8ee05688ac5fad45abb05bd4",
+      "new_digest": "e8aa2e88475f0eefa19ac8dc55ea870c93f94bb8e589215473e403b0dfbb5b53"
+    },
+    {
+      "id": "15154419",
+      "old_title": "국민건강보험공단_검진기관 찾기 조회",
+      "new_title": "국민건강보험공단_검진기관 찾기 조회",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "f2147badb2abeabf395839de57d806a28d31303e64a62790526216f02861876e",
+      "new_digest": "95ce2d8d1f3257ee8902042beb2dc6555e962b77074753035546c05bea67bcaf"
+    },
+    {
+      "id": "15155089",
+      "old_title": "행정안전부_동물_가축사육업 조회서비스",
+      "new_title": "행정안전부_동물_가축사육업 조회서비스",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "cb2117b075c6e8b07c696870262e11246c5354741af7dffd0041355fce0b8473",
+      "new_digest": "44adf15e302cc8cf5c7b933fc90507ec68ef6a4d54d08ac6dd5a6f048ceaaf6d"
+    },
+    {
+      "id": "15155112",
+      "old_title": "행정안전부_동물_부화업 조회서비스",
+      "new_title": "행정안전부_동물_부화업 조회서비스",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "51fee514c287b2e2edc6dbb1dc541ef698245adacbf9d6f876e7164afe615f42",
+      "new_digest": "8763bd2f0e8071f3f49a4a38045b2663c20790f13fd1b7a3e776f49abd886a68"
+    },
+    {
+      "id": "15155118",
+      "old_title": "행정안전부_동물_종축업 조회서비스",
+      "new_title": "행정안전부_동물_종축업 조회서비스",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "355fc1c31e8700770abb2622f772a49ca314a89e2dfccc044e2dfbbad788f78c",
+      "new_digest": "f48464aa135bb4d361d896cef96a2c72a9bd53306e1f19f646d81379232f6beb"
+    },
+    {
+      "id": "15156266",
+      "old_title": "행정안전부_공공데이터 제공표준 조회 서비스",
+      "new_title": "행정안전부_공공데이터 제공표준 조회 서비스",
+      "fields": [
+        "source_keywords",
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "e3c3f82cdceb8d303e2e1cb612e40f6699e5e1d3fb51bcf6a31e4d05ee40b681",
+      "new_digest": "418d0feb25d6f11cbf16dd50401d625b6733d68f3ecd0d21c5aa5dfecbb8f6d9"
+    },
+    {
+      "id": "15157215",
+      "old_title": "해양수산부_무인도서 정보 조회 서비스",
+      "new_title": "해양수산부_무인도서 정보 조회 서비스",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "c68baa39cfb605879befc13a07ea3f3b11dc479a27b86712bc6941975cf89790",
+      "new_digest": "a56375ca2e1bd185233c045d0324e9cfe73d1a7d7440769266e8341799e08732"
+    },
+    {
+      "id": "15157366",
+      "old_title": "한국가스공사_입찰정보",
+      "new_title": "한국가스공사_입찰정보",
+      "fields": [
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "ac5890c87c88d0e5a34919d7f9740a794e2c84760a1b6b4067a81ae9b92d430d",
+      "new_digest": "78b6e82f33607f70ef17f61539a630d5115431abc32753a3ae9d76728682a486"
+    },
+    {
+      "id": "15157567",
+      "old_title": "대구공공시설관리공단_음식물쓰레기 현황_GW",
+      "new_title": "대구공공시설관리공단_음식물쓰레기 현황_GW",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "71a93bdeed990b292733f329f27b17ead9793affa27cdc6aad91ef60e6730f96",
+      "new_digest": "802540e288b53437f2203c37f59fd15cec6b5fe6b334fd65b8b6bc795ab5849f"
+    },
+    {
+      "id": "15157612",
+      "old_title": "한국산업안전보건공단_물질안전보건자료 조회 서비스",
+      "new_title": "한국산업안전보건공단_물질안전보건자료 조회 서비스",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "7b3a4bf042d446202e8c620d1c2daa090b175e415d2071bfc9defc5397f2a0a6",
+      "new_digest": "c1cdd5849144c736e9e04c142fd02260589cb83e2e2ef029737f8ca5da4f21a2"
+    },
+    {
+      "id": "15157637",
+      "old_title": "인천항만공사_아이컨홈페이지 터미널 정보 조회 서비스",
+      "new_title": "인천항만공사_아이컨홈페이지 터미널 정보 조회 서비스",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "7528f262784f517e73e5369961c06e57d6dbe9fdd8e6125d369f8a5c3a53c3b4",
+      "new_digest": "9349b71f6fe5f093fd03b6d5e69f91502e60cc164ae0266a07bf0be527776960"
+    },
+    {
+      "id": "15157708",
+      "old_title": "인천항만공사_인천항 선박 제원 정보 조회 서비스",
+      "new_title": "인천항만공사_인천항 선박 제원 정보 조회 서비스",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "811e6330f2e4d9636ce2277aefcecddb0ed1ebf35554ade0ba0b4b59c1afd1c4",
+      "new_digest": "bde5637a1f11ec5df9af5fe787ff03681f60b2b00696eb360d6fc6076025dcb7"
+    },
+    {
+      "id": "15158687",
+      "old_title": "경상북도 경주시_버스 관련 정보_GW",
+      "new_title": "경상북도 경주시_버스 관련 정보_GW",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "6b0be9dbe91ca8a52514ce21c30174bc486363a38a68035e906a97b4f6a76fbc",
+      "new_digest": "fdd832f7f40a027534bdecde8f5c2c5f7eaec56eac84e856666b9fa65187333c"
+    },
+    {
+      "id": "15160010",
+      "old_title": "부산광역시_구군 1인당 지방세 부담액",
+      "new_title": "부산광역시_구군 1인당 지방세 부담액 조회 서비스",
+      "fields": [
+        "title",
+        "operations",
+        "source"
+      ],
+      "old_digest": "c763b4be819f809ed378a3c8049810f4e39bc87856579bd368c1312d684070ab",
+      "new_digest": "ead1ac8b7953b3ec422446a548d3a8a79abc6fb52d6bceece4a620824f85af5e"
+    },
+    {
+      "id": "15160022",
+      "old_title": "부산광역시_구군 지방세 납부 현황",
+      "new_title": "부산광역시_구군 지방세 납부 현황조회 서비스",
+      "fields": [
+        "title",
+        "operations",
+        "source"
+      ],
+      "old_digest": "acf886fc1a6c27a5891286e442d556364c7803c15ec3e70aaaad7d9db8114cc4",
+      "new_digest": "3d1c43ef28728d915ca0dcf560e446983c02b4cf240a1d70d4ef77628b48894a"
+    },
+    {
+      "id": "15162746",
+      "old_title": "한국무역보험공사_기업규모별 업종별 국외기업 경영분석 조회서비스",
+      "new_title": "한국무역보험공사_기업규모별 업종별 국외기업 경영분석 조회서비스",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "c161c2b07ac6c25a8c8bd7b0a6204ed41e650717a38f9a0ca98daa7b8bf07ce0",
+      "new_digest": "ee20909c1883042e93ed7b09f219c66801be219a58c645d64f32738fc94ace6a"
+    },
+    {
+      "id": "3037352",
+      "old_title": "예금보험공사 예금자보호 금융상품",
+      "new_title": "예금보험공사 예금자보호 금융상품",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "e45565ad7331ea9123c7bac029ac839f957d37115a68090d4cf2c0b7303fe169",
+      "new_digest": "eb96f01383d6875b6de71002d4bca6ea6901aadfa1950deb3c77a0e7204cf383"
+    },
+    {
+      "id": "3049365",
+      "old_title": "대구경북과학기술원_세미나행사정보",
+      "new_title": "대구경북과학기술원_세미나행사정보",
+      "fields": [
+        "source_keywords",
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "87097e93a8ed617c40969635319eaf00c3c86d392d71ca4b4307e25ae6b40c90",
+      "new_digest": "558dbe175c92676acf824bb92a3fec1c6149f7847181578c5f092e78301efaea"
+    },
+    {
+      "id": "3049368",
+      "old_title": "대구경북과학기술원_저널논문정보",
+      "new_title": "대구경북과학기술원_저널논문정보",
+      "fields": [
+        "source_keywords",
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "0b8157222f1ec1f317a40950d1dfe429561fa9859ab510183e045cfbbde95d49",
+      "new_digest": "7302657a4f6586ed429fdd9077974d3e4f36bb821aaa2fc5e962c5d0bf5b5764"
+    },
+    {
+      "id": "3056955",
+      "old_title": "해양수산부_항만시설사용정보",
+      "new_title": "해양수산부_항만시설사용정보",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "1da59407b4cdf0e57cceab23d1459c9e4a231eef522995893156766a06c401b0",
+      "new_digest": "9cc0a8b3d60ef5d930416502e15e7bdd7e0dc6776193267c69cf70257cdcf93f"
+    },
+    {
+      "id": "3076473",
+      "old_title": "부산광역시 아동 복지 및 시설 정보",
+      "new_title": "부산광역시 아동 복지 및 시설 정보",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "9a5fbcacf4a51569e710378695c7bbd7257c9c5a2951624102b6fc239c45f95c",
+      "new_digest": "099be76f20d336084427903d3d4c3f5848573cb14482fbe94e95364a9bee310b"
     }
   ]
 }

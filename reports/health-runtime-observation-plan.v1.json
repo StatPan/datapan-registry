@@ -5,11 +5,11 @@
   "registry_revision": "4458003e1490e70d2efc538df93aeaa3addc90ef",
   "source_registry": {
     "path": "data/data-go-kr.registry.json",
-    "sha256": "6d0f872538b799be8a2a07478d3da49f4f06b8ff31b5f31f3f1297b3d410663e"
+    "sha256": "26f8f5eaee8d9ce6a0fbbffcf3b20c9af434bb92eb03bb80f65e2bd741216594"
   },
   "manifest_binding": {
     "path": "manifest.json",
-    "sha256": "1dd92023f6011d54bce6d22d9d56b10bd300527fa701a229e67e38a98ac9e45d",
+    "sha256": "8fb8c6cb4557cc8c7138ebb6a3c8a6791ffa13e330e4b93f7027a5a5376a49db",
     "excluded_fields": [
       "bytes",
       "sha256"
@@ -315,17 +315,17 @@
     {
       "index": 7,
       "operation_count": 1,
-      "membership_digest": "b52086de2f28d11e4dc252ed48e40c67fe31ab5c3ccc6c175b1d4931d5f2354d",
+      "membership_digest": "a0c4b8a1e3741d2338411994de82dbf5d7007c4f4a029641ef8410ff0520ba79",
       "members": [
         {
           "operation_id": "hrop-00000008",
           "dataset_id": "15001839",
           "operation_name": "민간 자원별 제공서비스 정보 조회",
-          "upstream_operation_seq": "26193",
-          "cli_operation_key": "7bf9c6e3212e1efe3de0d042860ea33c3b756348d93a2f9e632a9c3fd75ad754",
+          "upstream_operation_seq": "71297",
+          "cli_operation_key": "756005c3dc48abf59c4a2dc98717004ec584db567811fa6f5f52117e40f2dedb",
           "endpoint": {
             "host": "apis.data.go.kr",
-            "path": "/B554287/resrceInfoInqireService/getPrvateResrcByProvdServiceInfoInqire"
+            "path": "/B554287/resrceInfoInqireService2/getPrvateResrcByProvdServiceInfoInqire2"
           },
           "credential_requirement": {
             "required": true,

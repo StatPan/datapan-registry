@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-12T10:35:20Z",
+  "generated_at": "2026-12-12T15:44:09Z",
   "provider": "data.go.kr",
   "registry": "/home/runner/work/datapan-registry/datapan-registry/data/data-go-kr.registry.json",
   "limit": 0,
@@ -17,7 +17,7 @@
     "needs_adapter_operations": 29,
     "service_root_operations": 19,
     "unsupported_protocol_operations": 158,
-    "approval_required_operations": 8335,
+    "approval_required_operations": 8325,
     "malformed_source_url_count": 726
   },
   "providers": [
@@ -3345,6 +3345,21 @@
       ]
     },
     {
+      "host": "portal.kosha.or.kr",
+      "kinds": [
+        "external_guide"
+      ],
+      "adapter_status": "guide_only",
+      "specs": 9,
+      "operations": 0,
+      "external_guide_specs": 9,
+      "sample_ids": [
+        "15073262",
+        "15096645",
+        "15112325"
+      ]
+    },
+    {
       "host": "open.mma.go.kr",
       "kinds": [
         "external_guide"
@@ -3480,21 +3495,6 @@
       ]
     },
     {
-      "host": "service.kosha.or.kr",
-      "kinds": [
-        "external_guide"
-      ],
-      "adapter_status": "guide_only",
-      "specs": 6,
-      "operations": 0,
-      "external_guide_specs": 6,
-      "sample_ids": [
-        "15073263",
-        "15096645",
-        "15096663"
-      ]
-    },
-    {
       "host": "www.academyinfo.go.kr",
       "kinds": [
         "external_guide"
@@ -3522,6 +3522,21 @@
         "15130342",
         "3066488",
         "3066489"
+      ]
+    },
+    {
+      "host": "www.nics.go.kr",
+      "kinds": [
+        "external_guide"
+      ],
+      "adapter_status": "guide_only",
+      "specs": 6,
+      "operations": 0,
+      "external_guide_specs": 6,
+      "sample_ids": [
+        "15136077",
+        "15136089",
+        "15136091"
       ]
     },
     {
@@ -3646,21 +3661,6 @@
       ]
     },
     {
-      "host": "www.nics.go.kr",
-      "kinds": [
-        "external_guide"
-      ],
-      "adapter_status": "guide_only",
-      "specs": 5,
-      "operations": 0,
-      "external_guide_specs": 5,
-      "sample_ids": [
-        "15136077",
-        "15136089",
-        "15136091"
-      ]
-    },
-    {
       "host": "www.q-net.or.kr",
       "provider": "q-net",
       "kinds": [
@@ -3749,21 +3749,6 @@
         "15013060",
         "15013068",
         "15013070"
-      ]
-    },
-    {
-      "host": "portal.kosha.or.kr",
-      "kinds": [
-        "external_guide"
-      ],
-      "adapter_status": "guide_only",
-      "specs": 4,
-      "operations": 0,
-      "external_guide_specs": 4,
-      "sample_ids": [
-        "15150176",
-        "15178896",
-        "15179000"
       ]
     },
     {
@@ -3869,21 +3854,6 @@
         "15062581",
         "15099792",
         "15099836"
-      ]
-    },
-    {
-      "host": "api.w4c.go.kr",
-      "kinds": [
-        "external_guide"
-      ],
-      "adapter_status": "guide_only",
-      "specs": 3,
-      "operations": 0,
-      "external_guide_specs": 3,
-      "sample_ids": [
-        "15001838",
-        "15001839",
-        "15001848"
       ]
     },
     {
@@ -4022,6 +3992,20 @@
       ]
     },
     {
+      "host": "api.ssis.go.kr",
+      "kinds": [
+        "external_guide"
+      ],
+      "adapter_status": "guide_only",
+      "specs": 2,
+      "operations": 0,
+      "external_guide_specs": 2,
+      "sample_ids": [
+        "15001838",
+        "15001839"
+      ]
+    },
+    {
       "host": "kipo-api.ipmarket.or.kr",
       "kinds": [
         "external_guide"
@@ -4117,6 +4101,20 @@
       "sample_ids": [
         "15001698",
         "15001699"
+      ]
+    },
+    {
+      "host": "service.kosha.or.kr",
+      "kinds": [
+        "external_guide"
+      ],
+      "adapter_status": "guide_only",
+      "specs": 2,
+      "operations": 0,
+      "external_guide_specs": 2,
+      "sample_ids": [
+        "15073263",
+        "15096663"
       ]
     },
     {
@@ -4309,6 +4307,19 @@
       "external_guide_specs": 1,
       "sample_ids": [
         "15143367"
+      ]
+    },
+    {
+      "host": "api.w4c.go.kr",
+      "kinds": [
+        "external_guide"
+      ],
+      "adapter_status": "guide_only",
+      "specs": 1,
+      "operations": 0,
+      "external_guide_specs": 1,
+      "sample_ids": [
+        "15001848"
       ]
     },
     {
@@ -4559,19 +4570,6 @@
       "external_guide_specs": 1,
       "sample_ids": [
         "15166328"
-      ]
-    },
-    {
-      "host": "koreanfood.rda.go.kr",
-      "kinds": [
-        "external_guide"
-      ],
-      "adapter_status": "guide_only",
-      "specs": 1,
-      "operations": 0,
-      "external_guide_specs": 1,
-      "sample_ids": [
-        "15141892"
       ]
     },
     {
@@ -5089,9 +5087,9 @@
       ],
       "adapter_status": "builtin",
       "specs": 7180,
-      "operations": 11972,
+      "operations": 11979,
       "wms_operations": 7,
-      "approval_required_operations": 4156,
+      "approval_required_operations": 4146,
       "sample_ids": [
         "15000115",
         "15000415",
