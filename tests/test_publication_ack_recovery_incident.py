@@ -23,6 +23,8 @@ from unittest import mock
 ROOT = pathlib.Path(__file__).parents[1].resolve()
 FIXTURE = ROOT / "tests/fixtures/canonical-publication-ack/incident-37199628001-1"
 REPOSITORY = "StatPan/datapan-registry"
+ACTIVE_PROMOTION_PATH = ".github/workflows/catalogue-verified-promotion.yml"
+ACTIVE_PROMOTION_ID = 450246501
 INCIDENT_NOW = dt.datetime(2026, 10, 10, 0, 0, tzinfo=dt.timezone.utc)
 
 
@@ -93,7 +95,7 @@ class IncidentGitHub:
         self.pr_record = target
         self.workflow_ids = {
             RECOVERY.PUBLISHER_WORKFLOW_PATH: self.publisher["workflow_id"],
-            RECOVERY.PROMOTION_WORKFLOW_PATH: 373708872,
+            ACTIVE_PROMOTION_PATH: ACTIVE_PROMOTION_ID,
             RECOVERY.ACK_WORKFLOW_PATH: read_json(FIXTURE / "failed-ack-run.json")["workflow_id"],
         }
 
@@ -112,6 +114,8 @@ class IncidentGitHub:
             return self.response({"id": self.repository_id, "full_name": REPOSITORY, "default_branch": "main"})
         if path.startswith(prefix + "/actions/workflows/") and path.endswith(".yml"):
             workflow_path = ".github/workflows/" + pathlib.PurePosixPath(path).name
+            if workflow_path not in self.workflow_ids:
+                return RECOVERY.HttpResponse(404, {}, b"{}")
             return self.response({"id": self.workflow_ids[workflow_path], "path": workflow_path, "state": "active"})
         if path == prefix + "/git/ref/heads/main":
             return self.response({"object": {"sha": self.remote_main_sha}})
@@ -133,7 +137,7 @@ class IncidentGitHub:
         if path.startswith(prefix + "/actions/workflows/") and path.endswith("/runs"):
             if query.get("event") == ["workflow_dispatch"]:
                 return self.response({"total_count": len(self.publisher_runs), "workflow_runs": self.publisher_runs}, {"Link": ""})
-            if str(self.workflow_ids[RECOVERY.PROMOTION_WORKFLOW_PATH]) == pathlib.PurePosixPath(path).parts[-2]:
+            if str(ACTIVE_PROMOTION_ID) == pathlib.PurePosixPath(path).parts[-2]:
                 return self.response({"total_count": len(self.active_promotion_runs), "workflow_runs": self.active_promotion_runs}, {"Link": ""})
             return self.response({"total_count": 0, "workflow_runs": []}, {"Link": ""})
         if path == prefix + "/contents/reports/canonical-update-promotion-receipt.json":
@@ -380,7 +384,7 @@ class PublicationAckRecoveryIncidentTests(unittest.TestCase):
             git("commit", "--allow-empty", "-m", "base")
             base = git("rev-parse", "HEAD")
             git("push", "origin", "HEAD:refs/heads/main")
-            for number, mode in ((1, "workflow_run"), (2, "schedule")):
+            for number, mode in ((1, "workflow_dispatch"), (2, "schedule")):
                 manifest = json.dumps({"release": number}).encode()
                 (checkout / "manifest.json").write_bytes(manifest)
                 manifest_sha = hashlib.sha256(manifest).hexdigest()
@@ -394,7 +398,7 @@ class PublicationAckRecoveryIncidentTests(unittest.TestCase):
                 run = self.github.add_publisher(run_id=41100000000 + number, artifact_id=11200000000 + number,
                     source_sha=sha, created_at="2026-10-04T10:00:00Z", git_root=checkout, workflow_head=sha)
                 run["display_title"] = f"Catalogue publication {sha}"
-                if mode == "workflow_run":
+                if mode == "workflow_dispatch":
                     # Simulate failure of the ACK-dispatch job after the verify
                     # job persisted an authenticated publication receipt.
                     run["conclusion"] = "failure"
