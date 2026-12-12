@@ -79,13 +79,7 @@ def run_pipeline(
         execute([python, "scripts/materialize-canonical-registry.py"], cwd=worktree)
         execute([python, "scripts/generate-current-runtime-evidence-projection.py"], cwd=worktree)
         execute([python, "scripts/generate-runtime-evidence-growth.py"], cwd=worktree)
-        for script in (
-            "generate-coverage-backlog.py", "generate-operation-materialization-plan.py",
-            "generate-institution-api-overview.py", "generate-institution-runtime-plan.py",
-        ):
-            execute([python, f"scripts/{script}"], cwd=worktree)
         execute([python, "scripts/refresh-release-ledger-evidence.py", "--write"], cwd=worktree)
-        execute([python, "scripts/generate-readme-runtime-snapshot.py"], cwd=worktree)
         execute([python, "scripts/refresh-release-ledger-evidence.py", "--check"], cwd=worktree)
         execute([python, "scripts/validate-runtime-evidence-growth.py"], cwd=worktree)
         execute([python, "scripts/project-runtime-freshness-recovery.py", "--report", str(report), "--run-receipt", str(run_receipt), "--receipt-output", import_receipt.as_posix(), "--check"], cwd=worktree)

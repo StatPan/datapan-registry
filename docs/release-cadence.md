@@ -402,13 +402,8 @@ Recommended evidence before tagging:
 ```bash
 datapan catalog verify --registry data/data-go-kr.registry.json --limit 100 --output reports/latest-verification.json --json
 datapan catalog verify summary --input reports/latest-verification.json --output reports/latest-verification-summary.json --json
-python scripts/generate-coverage-backlog.py
-python scripts/generate-external-adapter-backlog.py
-python scripts/generate-operation-materialization-plan.py
 python scripts/generate-safetydata-operation-candidates.py
 python scripts/generate-safetydata-registry-patches.py
-python scripts/generate-institution-api-overview.py
-python scripts/generate-institution-runtime-plan.py
 python scripts/generate-source-report-inventory.py
 python scripts/generate-source-contract-rollup.py
 python scripts/generate-source-runtime-readiness.py
@@ -490,29 +485,16 @@ fails closed on API errors and closed-unmerged PRs; when auto-merge is enabled,
 it requests only `--auto --squash` and dispatches the next phase only after
 observing `MERGED`.
 
-Institution-scoped runtime reactivation batches should follow the priority
-order in `docs/data-go-kr-coverage-backlog.md` and
-`docs/data-go-kr-institution-api-overview.md`. Start with the largest
-institution/runtime gap, run a bounded batch with `--org`, merge the batch into
-`reports/latest-verification.json`, then regenerate the backlog and overview:
+Run runtime verification in bounded institution-scoped batches with `--org`,
+then merge and summarize the verified results:
 
 ```bash
 datapan catalog verify --registry data/data-go-kr.registry.json --org 행정안전부 --kind data_go_kr_gateway --limit 100 --timeout 20s --output reports/data-go-kr/mois-verification.json --json
 datapan catalog verify merge --input reports/latest-verification.json --input reports/data-go-kr/mois-verification.json --output reports/latest-verification.json --json
 datapan catalog verify summary --input reports/latest-verification.json --output reports/latest-verification-summary.json --json
-python scripts/generate-coverage-backlog.py
-python scripts/generate-operation-materialization-plan.py
-python scripts/generate-institution-api-overview.py
-python scripts/generate-institution-runtime-plan.py
-python scripts/validate-coverage-backlog.py
-python scripts/validate-operation-materialization-plan.py
-python scripts/validate-institution-api-overview.py
-python scripts/validate-institution-runtime-plan.py
 ```
 
-The first queue is `행정안전부`: the current backlog lists `1252` APIs,
-`618` APIs with operation mappings, `634` uncovered APIs, and `618` runtime
-reactivation APIs. Gateway verification requires a data.go.kr service key in
+Gateway verification requires a data.go.kr service key in
 the local or CI environment; without it, the same command can only produce
 `missing_auth` boundary evidence and should not replace live runtime evidence.
 
@@ -527,13 +509,6 @@ non-secret metadata as an artifact. After inspecting the artifact, merge the
 completed report into `reports/latest-verification.json` with the commands
 above and regenerate the derived reports.
 
-Operation materialization should follow
-`docs/data-go-kr-operation-materialization-plan.md`. That plan is generated
-from `reports/data-go-kr/coverage-backlog.json` and keeps APIs without
-operation mappings separate from runtime reactivation work. Start with the
-largest institution surface, materialize the planned API metadata into registry
-operation mappings, then regenerate the coverage backlog, operation
-materialization plan, institution API overview, and institution runtime plan.
 For Safety Data linked APIs, refresh operation candidates with:
 
 ```bash

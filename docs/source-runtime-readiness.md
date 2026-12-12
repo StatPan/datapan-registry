@@ -54,7 +54,6 @@ Required CLI capabilities:
 
 Required source reports:
 
-- `reports/data-go-kr/coverage-backlog.json`
 - `reports/data-go-kr/runtime-candidates.json`
 - `reports/credential-runtime-evidence-policy.json`
 - `reports/latest-verification.json`

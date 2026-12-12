@@ -158,21 +158,15 @@ data.go.kr mastery should produce or preserve:
 - `reports/error-catalog.json`
 - `reports/adapter-targets.json`
 - `reports/route-disposition.json`
-- `reports/data-go-kr/external-coverage-summary.json`
-- `reports/data-go-kr/external-adapter-backlog.json`
 - `reports/latest-verification.json`
 - `reports/latest-verification-summary.json`
 - `reports/data-go-kr/error-action-catalog.json`
 - `reports/data-go-kr/registry-impact-plan.json`
 - `reports/registry-impact-plan.json`
 - `reports/data-go-kr/runtime-evidence-growth.json`
-- `reports/data-go-kr/operation-materialization-plan.json`
 - `reports/data-go-kr/safetydata-operation-candidates.json`
 - `reports/data-go-kr/safetydata-registry-patches.json`
 - `reports/data-go-kr/link-detail-registry-patches.json`
-- `reports/data-go-kr/institution-api-overview.json`
-- `reports/data-go-kr/institution-runtime-plan.json`
-- `docs/data-go-kr-external-adapter-backlog.md`
 
 ## Source-Scoped Generation Contract
 
@@ -182,18 +176,13 @@ match those roots.
 
 | Source-scoped artifact | Required generation inputs | CI gate |
 | --- | --- | --- |
-| `reports/data-go-kr/external-coverage-summary.json` | `sources/data_go_kr.json`, `reports/coverage.json`, `reports/adapter-targets.json`, `reports/route-disposition.json`, `data/provider-index.json` | `scripts/generate-external-coverage-summary.py` regenerates the report, and `scripts/validate-external-coverage.py` validates schema and cross-checks source identity, raw coverage metrics, route evidence counts, adapter target counts, provider-index host count, and missing host counts. |
-| `reports/data-go-kr/external-adapter-backlog.json` | `sources/data_go_kr.json`, `reports/route-disposition.json`, `reports/adapter-targets.json`, `reports/coverage.json` | `scripts/generate-external-adapter-backlog.py` regenerates the host/API implementation backlog, and `scripts/validate-external-adapter-backlog.py` fails if adapter candidates, excluded dead/transient routes, host counts, or markdown drift from route-disposition evidence. |
 | `reports/data-go-kr/error-action-catalog.json` | `sources/data_go_kr.json`, `reports/error-catalog.json`, `reports/route-disposition.json`, provider verification reports | `scripts/validate-error-action-catalogs.py` validates checked-in action rules; future generation should also fail on unmapped known error signatures. |
 | `reports/data-go-kr/registry-impact-plan.json` | `sources/data_go_kr.json`, catalog diff, verification evidence, route disposition, error action catalog, promoted dataset mappings | `scripts/validate-impact-plans.py` validates schema, summary counts, target counts, identity fields, and promoted/served dataset boundaries before client/server consumers act on it. |
 | `reports/registry-impact-plan.json` | checked-in `reports/*/registry-impact-plan.json` source plans | `scripts/generate-impact-plan-rollup.py` generates the release-wide rollup, and `scripts/validate-impact-plans.py` validates mixed-source release scope while preserving strict source scope for source-specific plans. |
 | `reports/data-go-kr/runtime-evidence-growth.json` | `reports/coverage.json`, `reports/latest-verification.json`, `reports/latest-verification-summary.json`, `reports/verification-plan.json`, `data/provider-index.json` | `scripts/validate-runtime-evidence-growth.py` validates current evidence totals, evidence coverage percent, 10% target gap, provider split readiness, and next planned verification batches. |
-| `reports/data-go-kr/operation-materialization-plan.json` | `reports/data-go-kr/coverage-backlog.json` | `scripts/validate-operation-materialization-plan.py` regenerates the institution-scoped materialization queue and fails CI when APIs without operation mappings drift from the coverage backlog. |
 | `reports/data-go-kr/safetydata-operation-candidates.json` | `reports/data-go-kr/operation-materialization-batches/institution-01.json`, public data.go.kr and safetydata.go.kr metadata | `scripts/validate-safetydata-operation-candidates.py` validates the checked-in candidate evidence schema and batch linkage; refresh is manual or workflow-dispatched because it depends on live public metadata. |
 | `reports/data-go-kr/safetydata-registry-patches.json` | `reports/data-go-kr/safetydata-operation-candidates.json`, `data/data-go-kr.registry.json` | `scripts/validate-safetydata-registry-patches.py` validates exact operation payloads before registry mutation and keeps already-applied Safety Data mappings reproducible after mutation. |
 | `reports/data-go-kr/link-detail-registry-patches.json` | bounded `datapan catalog enrich link-details` output, `data/data-go-kr.registry.json`, `data/provider-index.json` | `scripts/validate-link-detail-registry-patches.py` validates that every materialized link-detail operation targets an already registered adapter host before registry mutation. |
-| `reports/data-go-kr/institution-api-overview.json` | `data/data-go-kr.registry.json`, `reports/dependencies.json`, `reports/latest-verification.json`, `reports/coverage.json`, `data/provider-index.json` | `scripts/validate-institution-api-overview.py` regenerates the overview and fails CI when institution API counts, operation counts, adapter status counts, or runtime evidence counts drift from checked-in artifacts. |
-| `reports/data-go-kr/institution-runtime-plan.json` | `reports/data-go-kr/coverage-backlog.json`, `data/data-go-kr.registry.json`, `reports/latest-verification.json` | `scripts/validate-institution-runtime-plan.py` regenerates the executable institution batch plan and fails CI when the next `datapan catalog verify --org` queue drifts from the coverage backlog. |
 
 This contract keeps `data/data-go-kr.registry.json` as the compatibility
 registry path while moving generated evidence toward `reports/data-go-kr/`.
@@ -202,33 +191,12 @@ CI should fail rather than treating the checked-in summary as authoritative.
 
 ## Institution-Scoped Coverage Loop
 
-The registry now tracks API and runtime coverage at the institution level with
-two generated views:
+Institution-specific batches can be run with `datapan catalog verify --org <기관명>`.
+Merge the evidence into `reports/latest-verification.json` and regenerate
+`reports/latest-verification-summary.json`. The generated institution overview,
+materialization plan, and runtime backlog are no longer release gates.
 
-- `docs/data-go-kr-institution-api-overview.md` shows each institution's API
-  count, operation count, runtime evidence count, evidence percentage, and
-  top hosts/categories.
-- `docs/data-go-kr-coverage-backlog.md` ranks institutions by uncovered API
-  and runtime reactivation gaps.
-- `docs/data-go-kr-operation-materialization-plan.md` turns APIs without
-  operation mappings into bounded institution work queues.
-- `docs/data-go-kr-institution-runtime-plan.md` turns the top runtime gaps into
-  bounded `datapan catalog verify --org` commands.
-
-Use those views as the runtime reactivation queue. For each selected
-institution:
-
-1. Run a bounded verification batch with `datapan catalog verify --org <기관명>`.
-2. Merge the batch into `reports/latest-verification.json`.
-3. Regenerate `reports/latest-verification-summary.json`.
-4. Regenerate `reports/data-go-kr/coverage-backlog.json` and
-   `reports/data-go-kr/institution-api-overview.json`.
-5. Regenerate `reports/data-go-kr/institution-runtime-plan.json`.
-6. Run `scripts/validate-coverage-backlog.py`,
-   `scripts/validate-institution-runtime-plan.py`, and
-   `scripts/validate-institution-api-overview.py`.
-
-The current operation materialization queue still starts at `울산항만공사`: `98`
+The former operation materialization queue started at `울산항만공사`: `98`
 APIs, `6` APIs with operation mappings, and `92` uncovered APIs. The July 2026
 portal pages and catalog JSON for that queue return error/not-found responses,
 so it should be tracked as a materialization blocker while the next viable
@@ -254,9 +222,7 @@ KEIS/YouthCenter, `18` NIHC, `30` Ulsan WWW, `49` NAQS, `70` Seogwipo, and
 `10` 경찰청, `40` 기획예산처, `29` 국방부, `16` 한국은행, `15` 인천광역시,
 `8` 한국수목원정원관리원, `4` 한국도로교통공단, and `2` 국민권익위원회
 link-detail operations.
-The next viable materialization queue after the current upstream blockers is
-`한국문화정보원`.
-The runtime reactivation queue starts at `행정안전부`: `1252`
+The former runtime reactivation queue started at `행정안전부`: `1252`
 APIs, `1252` APIs with
 operation mappings, `1767` mapped operations, `96` checked runtime evidence
 records, and `1202` APIs still needing runtime reactivation. Gateway calls need
@@ -271,8 +237,7 @@ readiness, not to advance verified runtime coverage.
 4. Connect route-disposition reasons to error/action classifications. Started
    in `reports/data-go-kr/error-action-catalog.json`.
 5. Add an evidence-adjusted external coverage summary. Done in PR #4 and made
-   reproducible with `scripts/generate-external-coverage-summary.py` in Gira
-   #91.
+   reproducible in Gira #91; the generated summary was subsequently retired.
 6. Add source-scoped generation input cross-checks for data.go.kr external
    coverage. Done in PR #4 and extended with generator-backed maintenance in
    Gira #91.
@@ -284,12 +249,8 @@ readiness, not to advance verified runtime coverage.
 9. Add a runtime evidence growth summary that measures current evidence
    coverage against the 10% target and validates the next planned batches.
    Tracked by Gira #15.
-10. Maintain institution-scoped coverage and runtime reactivation queues from
-    the generated overview/backlog artifacts. The first operation
-    materialization queue is `울산항만공사`, while the first runtime
-    reactivation queue is `행정안전부`, using institution-scoped
-    `datapan catalog verify --org` batches after data.go.kr credentials are
-    available.
+10. Run bounded institution-scoped verification as needed; generated
+    overview and backlog artifacts are no longer maintained.
 11. Execute the next runtime verification batches for gateway and registered
    external adapters. Started by Gira #19 with `epost` and `ulsan`
    excluded-from-latest external endpoint batches. This grows checked runtime

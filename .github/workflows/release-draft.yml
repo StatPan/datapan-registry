@@ -225,8 +225,6 @@ jobs:
           python scripts/refresh-release-ledger-evidence.py --self-test
           python scripts/refresh-release-ledger-evidence.py --check
           python scripts/generate-release-assembly-receipt.py --check
-          python scripts/validate-coverage-backlog.py
-          python scripts/validate-external-adapter-backlog.py
           python scripts/validate-source-profiles.py
           python scripts/validate-source-refresh-policy.py
           python -m unittest tests/test_run_upstream_refresh.py
@@ -247,7 +245,6 @@ jobs:
           python -m unittest tests/test_generate_failure_recovery_rollup.py
           python -m unittest tests/test_convert_source_verification_receipt.py
           python -m unittest tests/test_generate_source_runtime_remediation_map.py
-          python scripts/validate-external-coverage.py
           python scripts/generate-impact-plan-rollup.py --check
           python scripts/validate-impact-plans.py
           python scripts/validate-source-reference-drift.py
@@ -263,12 +260,9 @@ jobs:
           python scripts/validate-completeness-proof.py --check
           python scripts/validate-completeness-proof.py --self-test
           python -m unittest tests/test_validate_completeness_proof.py
-          python scripts/validate-operation-materialization-plan.py
           python scripts/validate-safetydata-operation-candidates.py
           python scripts/validate-safetydata-registry-patches.py
           python scripts/validate-link-detail-registry-patches.py
-          python scripts/validate-institution-api-overview.py
-          python scripts/validate-institution-runtime-plan.py
           python scripts/generate-source-runtime-remediation-map.py --check
           python scripts/generate-credential-runtime-evidence-policy.py --check
           python scripts/generate-credential-runtime-collection-preflight.py --check

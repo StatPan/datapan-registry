@@ -7,7 +7,7 @@
     "manifest": {
       "path": "manifest.json",
       "generated_at": "2026-10-07T00:00:00Z",
-      "artifact_count": 651,
+      "artifact_count": 645,
       "evidence_contracts": 18
     },
     "readiness": {
@@ -95,7 +95,7 @@
       "kind": "source_runtime_evidence_rollup",
       "schema": "https://schemas.datapan.dev/datapan.source-runtime-evidence-rollup.v1.schema.json",
       "bytes": 4085,
-      "sha256": "20bd39c36c83a0f40f8a88390c8e1fb9c9fd804c439df01b6ee5ff4a1048e8b8",
+      "sha256": "b1bcb31df539d0bfc3171d6eebe15bd5a1045be4bc6625184e9d5f4e9428bbc2",
       "required": true
     },
     {
@@ -104,7 +104,7 @@
       "kind": "source_runtime_remediation_map",
       "schema": "https://schemas.datapan.dev/datapan.source-runtime-remediation-map.v1.schema.json",
       "bytes": 8075,
-      "sha256": "e8f65b3c0f120020c050c1bd20f0d242165ca1c4001f3b76e4c0ccca4842b1f5",
+      "sha256": "babdd001628b3087cf1873755c1025a61a03d38385cbd3c1b052cde40157b76f",
       "required": true
     },
     {
@@ -176,7 +176,7 @@
       "kind": "credential_runtime_manual_review_acceptance",
       "schema": "https://schemas.datapan.dev/datapan.credential-runtime-manual-review-acceptance.v1.schema.json",
       "bytes": 8971,
-      "sha256": "2e196d8452faeff61ed6bc8a24e729eca74d942a7318d8b4d96c6696c5885256",
+      "sha256": "c8927c288a56f20ffbc23a279388ba8f8a6a1815f9bd789791a45abd737fb2e8",
       "required": true
     },
     {
@@ -194,7 +194,7 @@
       "kind": "registry_impact_plan",
       "schema": "https://schemas.datapan.dev/datapan.registry-impact-plan.v1.schema.json",
       "bytes": 11519,
-      "sha256": "dc978b58f70e0925538e64ad7ece8d952dba1a43d915dbbe54d9c9d8dc6bed57",
+      "sha256": "83456fd9e88b18b5418f433a242c51a9f0a886e3381c679398e63e6b441715b6",
       "required": true
     },
     {
@@ -211,8 +211,8 @@
       "path": "reports/source-report-inventory.json",
       "kind": "source_report_inventory",
       "schema": "https://schemas.datapan.dev/datapan.source-report-inventory.v1.schema.json",
-      "bytes": 62598,
-      "sha256": "61acce0e98c822f551698e91e0af741d7a7f4949e37c8ef732a588ba4e893130",
+      "bytes": 59018,
+      "sha256": "c3fc5a810930641cd4e2d1c1896d2aef3b96af94fdb36d941e0ec40ae079e0d3",
       "required": true
     },
     {
@@ -221,7 +221,7 @@
       "kind": "release_distribution_footprint",
       "schema": "https://schemas.datapan.dev/datapan.release-distribution-footprint.v1.schema.json",
       "bytes": 2216,
-      "sha256": "7ea61011fee0f6e67b9f79d23074e074c38ff4fcf39c0eb0227b93bf0684a21e",
+      "sha256": "adf3ade6486ae2ef50303e77e0d9c96f333d09e54f15bea7b84995f3722be16f",
       "required": true
     },
     {
@@ -476,7 +476,7 @@
     ],
     "release_distribution_footprint": "reports/release-distribution-footprint.json",
     "canonical_registry_bytes": 141593962,
-    "manifest_bound_bytes_excluding_self": 314373587,
+    "manifest_bound_bytes_excluding_self": 314320787,
     "large_monolith_threshold_bytes": 100000000,
     "registry_footprint_status": "large_monolith_shard_additive",
     "canonical_registry_required": true,

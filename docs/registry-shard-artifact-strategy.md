@@ -66,16 +66,9 @@ data/
       registry-shards.json
 ```
 
-Institution is the first key because current registry operations are already
-planned and measured at that level:
-
-- `reports/data-go-kr/coverage-backlog.json` ranks institution gaps.
-- `reports/data-go-kr/institution-api-overview.json` is the main API and
-  operation surface overview.
-- `reports/data-go-kr/institution-runtime-plan.json` turns gaps into bounded
-  `datapan catalog verify --org` batches.
-- Link-detail and operation materialization work already lands as
-  institution-focused batches.
+Institution is the first key because it matches existing registry work:
+bounded `datapan catalog verify --org` calls and institution-scoped link-detail
+and operation materialization batches.
 
 Provider or host shards are useful for external adapter work, but they are not
 the right primary split for the first phase. The same institution can involve
