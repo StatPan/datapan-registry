@@ -22,6 +22,8 @@ from unittest import mock
 
 ROOT = pathlib.Path(__file__).parents[1]
 SCRIPT = ROOT / "scripts" / "process-upstream-catalogue-candidate.py"
+# Frozen from origin/main 2cedc458; declaration tests require its historical prefix.
+HISTORICAL_REGISTRY = ROOT / "tests/fixtures/link_detail_resolver/historical-registry-rows.json"
 ACTUAL_COMPOSER = pathlib.Path(os.environ.get(
     "DATAPAN_TEST_COMPOSER", str(ROOT / "scripts/compose-upstream-catalogue-candidate.py"),
 ))
@@ -545,7 +547,7 @@ receipt={"status":status,"inputs":{"baseline_sha256":digest(pathlib.Path(a.basel
     def test_seoul_oa109_declaration_flows_through_worker_resume_and_composer(self) -> None:
         import importlib.util
 
-        subject = json.loads((ROOT / "data/data-go-kr.registry.json").read_text(encoding="utf-8"))
+        subject = json.loads(HISTORICAL_REGISTRY.read_text(encoding="utf-8"))
         subject = next(row for row in subject if row["id"] == "15056854")
         # This is a newly seen source row, so use an empty baseline: the
         # processor deliberately spends no HTTP detail budget for an unchanged
@@ -941,7 +943,7 @@ receipt={"status":status,"inputs":{"baseline_sha256":digest(pathlib.Path(a.basel
     def test_seoul_operationless_baseline_preserves_pinned_prefix_in_real_composer_and_c(self) -> None:
         import importlib.util
 
-        subject = json.loads((ROOT / "data/data-go-kr.registry.json").read_text(encoding="utf-8"))
+        subject = json.loads(HISTORICAL_REGISTRY.read_text(encoding="utf-8"))
         candidate = next(row for row in subject if row["id"] == "15056854")
         self.write_real_composer_inputs([], [candidate], self.now)
         self.provider_index_path.write_bytes((ROOT / "data/provider-index.json").read_bytes())
@@ -1128,7 +1130,7 @@ receipt={"status":status,"inputs":{"baseline_sha256":digest(pathlib.Path(a.basel
         # A mixed output has a real, separately authenticated composition
         # baseline. The declared Seoul row remains unchanged while an unrelated
         # API changes; the local cache is reused without fresh HTTP attempts.
-        full_registry = json.loads((ROOT / "data/data-go-kr.registry.json").read_text(encoding="utf-8"))
+        full_registry = json.loads(HISTORICAL_REGISTRY.read_text(encoding="utf-8"))
         other_baseline = copy.deepcopy(next(row for row in full_registry if row["id"] == "15000021"))
         other_candidate = copy.deepcopy(other_baseline)
         other_candidate["priority"] = "P1" if other_candidate["priority"] != "P1" else "P2"
@@ -1226,7 +1228,7 @@ receipt={"status":status,"inputs":{"baseline_sha256":digest(pathlib.Path(a.basel
     def test_seoul_cached_declaration_uses_no_http_or_retry_budget_and_keeps_source_cursor(self) -> None:
         import importlib.util
 
-        subject = json.loads((ROOT / "data/data-go-kr.registry.json").read_text(encoding="utf-8"))
+        subject = json.loads(HISTORICAL_REGISTRY.read_text(encoding="utf-8"))
         subject = next(row for row in subject if row["id"] == "15056854")
         baseline = copy.deepcopy(subject)
         candidate = copy.deepcopy(subject)
@@ -3341,7 +3343,7 @@ receipt={"status":status,"inputs":{"baseline_sha256":digest(pathlib.Path(a.basel
         self.assertEqual(completed["output_artifact"]["run_id"], "101")
 
     def test_seoul_cancellation_after_page_keeps_reserved_budget_and_cas_replay_cannot_refund(self) -> None:
-        subject = json.loads((ROOT / "data/data-go-kr.registry.json").read_text(encoding="utf-8"))
+        subject = json.loads(HISTORICAL_REGISTRY.read_text(encoding="utf-8"))
         candidate = next(row for row in subject if row["id"] == "15056854")
         self.write_real_composer_inputs([], [candidate], self.now)
         self.provider_index_path.write_bytes((ROOT / "data/provider-index.json").read_bytes())

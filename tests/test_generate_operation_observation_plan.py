@@ -69,7 +69,8 @@ class GenerateOperationObservationPlanTests(unittest.TestCase):
         self.assertEqual(summary["not_admitted"], total)
         self.assertEqual(summary["inventory_unknown_scopes"], 4)
         self.assertEqual(index["inventory_context"]["separate_link_operations"], manifest["exclusions"]["link_operations"])
-        self.assertEqual(index["inventory_context"]["provider_index_adapter_entries"], 138)
+        provider_index = json.loads((ROOT / "data/provider-index.json").read_text(encoding="utf-8"))
+        self.assertEqual(index["inventory_context"]["provider_index_adapter_entries"], len(provider_index["adapters"]))
         self.assertFalse(index["inventory_context"]["provider_index_entries_counted_as_operations"])
         self.assertEqual(
             [(scope["source_id"], scope["registered_operations"], scope["inventory_status"], scope["inventory_unknown"]) for scope in index["source_scopes"]],
@@ -386,7 +387,14 @@ class GenerateOperationObservationPlanTests(unittest.TestCase):
             ("15001808", "16811", "655adc96663128905bf0f778af0b4e00311abce240bb5d7d09f0a6a40ce81e03"),
         }
         document_inputs = index["generation_inputs"]["document_evidence"]
-        self.assertEqual(len(document_inputs), 171)
+        evidence_dir = ROOT / "reports/operation-document-evidence"
+        evidence_paths = {
+            path.relative_to(ROOT).as_posix()
+            for directory in (evidence_dir, evidence_dir / "v2", evidence_dir / "source-scopes")
+            for path in directory.glob("*.json")
+            if not path.name.startswith(("queue.", "reconciliation."))
+        }
+        self.assertEqual({item["path"] for item in document_inputs}, evidence_paths)
         self.assertTrue(any(item["path"].endswith("15001697-24807.json") for item in document_inputs))
         self.assertTrue(any(item["path"].endswith("15001808-16811.json") for item in document_inputs))
         self.assertTrue(all(item["bytes"] > 0 and len(item["sha256"]) == 64 for item in document_inputs))
