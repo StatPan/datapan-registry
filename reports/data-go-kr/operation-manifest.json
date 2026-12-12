@@ -3,8 +3,8 @@
   "authority": "datapan-registry",
   "source_snapshot": {
     "path": "data/data-go-kr.registry.json",
-    "bytes": 141718150,
-    "sha256": "26f8f5eaee8d9ce6a0fbbffcf3b20c9af434bb92eb03bb80f65e2bd741216594"
+    "bytes": 141724371,
+    "sha256": "d2876b728684576b0fc8595de691080592cc0c0129addec088998002157efd39"
   },
   "identity_contract": {
     "algorithm": "sha256-length-prefixed-utf8-v1",
@@ -110362,6 +110362,75 @@
       }
     },
     {
+      "operation_id": "229a2d3e3353b6605d20e45ea9eb995dd2569de44dfc4bb74a2b67bca813cc09",
+      "protocol": "REST",
+      "provenance": {
+        "provider": "data.go.kr",
+        "dataset_id": "15113763",
+        "operation_name": "공유주방운영업 인허가 대장 조회",
+        "source_system": "data.go.kr",
+        "source_url": "https://www.data.go.kr/catalog/15113763/openapi.json",
+        "upstream_operation_key": "70495"
+      },
+      "transport": {
+        "endpoint": "https://apis.data.go.kr/1471000/ShrKitcOperPrmtRgstrService01/getShrKitcOperPrmtRgstrList01",
+        "method": "GET",
+        "action": null,
+        "method_evidence": "registry_default_get"
+      },
+      "call_readiness": {
+        "status": "approval_required",
+        "reason": "non_auth_request_parameters_require_explicit_value_approval"
+      },
+      "requirements": {
+        "auth_parameter_names": [
+          "serviceKey"
+        ],
+        "approval_parameter_names": [
+          "BSSH_NM",
+          "LCNS_NO",
+          "MDFCN_DT",
+          "numOfRows",
+          "pageNo",
+          "type"
+        ],
+        "all_request_parameters": [
+          {
+            "name": "serviceKey",
+            "label": "공공데이터포털에서 발급 받은 인증키"
+          },
+          {
+            "name": "pageNo",
+            "label": "페이지 번호"
+          },
+          {
+            "name": "numOfRows",
+            "label": "한 페이지 결과수"
+          },
+          {
+            "name": "type",
+            "label": "응답데이터 형식(xml/json) default : xml"
+          },
+          {
+            "name": "LCNS_NO",
+            "label": "인허가번호"
+          },
+          {
+            "name": "BSSH_NM",
+            "label": "업소명"
+          },
+          {
+            "name": "MDFCN_DT",
+            "label": "변경일시"
+          }
+        ]
+      },
+      "eligibility": {
+        "status": "approval_required",
+        "excluded_reason": "required_parameter_approval"
+      }
+    },
+    {
       "operation_id": "229ae6685c10fbfb6063a5e9a4bf66cb6068401f3a9466336daf89928e6263d7",
       "protocol": "REST",
       "provenance": {
@@ -180533,65 +180602,6 @@
       }
     },
     {
-      "operation_id": "38f3e3ad8e7b6fd28923d0ea368cc8231f51ba1b76b05e9f90ffe3abc63fc215",
-      "protocol": "REST",
-      "provenance": {
-        "provider": "data.go.kr",
-        "dataset_id": "15143525",
-        "operation_name": "식단관리(메뉴젠) 음식, 재료 및 이미지 정보 조회",
-        "source_system": "data.go.kr",
-        "source_url": "https://www.data.go.kr/catalog/15143525/openapi.json",
-        "upstream_operation_key": "62597"
-      },
-      "transport": {
-        "endpoint": "http://apis.data.go.kr/1390803/AgriFood/FdFoodImage/getKoreanFoodFdFoodImageList",
-        "method": "GET",
-        "action": null,
-        "method_evidence": "registry_default_get"
-      },
-      "call_readiness": {
-        "status": "approval_required",
-        "reason": "non_auth_request_parameters_require_explicit_value_approval"
-      },
-      "requirements": {
-        "auth_parameter_names": [
-          "serviceKey"
-        ],
-        "approval_parameter_names": [
-          "Page_No",
-          "Page_Size",
-          "food_Name",
-          "service_Type"
-        ],
-        "all_request_parameters": [
-          {
-            "name": "serviceKey",
-            "label": "공공데이터포털에서 받은 인증키"
-          },
-          {
-            "name": "service_Type",
-            "label": "응답 데이터  형식"
-          },
-          {
-            "name": "Page_No",
-            "label": "페이지 번호"
-          },
-          {
-            "name": "Page_Size",
-            "label": "한 페이지 결과 수"
-          },
-          {
-            "name": "food_Name",
-            "label": "음식 명"
-          }
-        ]
-      },
-      "eligibility": {
-        "status": "approval_required",
-        "excluded_reason": "required_parameter_approval"
-      }
-    },
-    {
       "operation_id": "38f5d6ed4951db4538ed0490afa9edd587a28037d58bbd10fcf79797c566c152",
       "protocol": "REST",
       "provenance": {
@@ -198169,6 +198179,75 @@
           {
             "name": "salesScale",
             "label": "매출 규모. 01: 0~3000만원/년, 02: 3000~5000만원/년, 03: 5000~1억/년, 04: 1억~3억/년, 05: 3억~5억/년, 06: 5억~10억/년, 07: 10억~30억/년, 08: 30억~50억/년, 09: 50억~100억/년, 10: 100억 이상/년"
+          }
+        ]
+      },
+      "eligibility": {
+        "status": "approval_required",
+        "excluded_reason": "required_parameter_approval"
+      }
+    },
+    {
+      "operation_id": "3e911a53f65eba3abedb24bf59b6e5e4f98cf58e3629f6f7b2b0703829538144",
+      "protocol": "REST",
+      "provenance": {
+        "provider": "data.go.kr",
+        "dataset_id": "15110252",
+        "operation_name": "노면표시 정보",
+        "source_system": "data.go.kr",
+        "source_url": "https://www.data.go.kr/catalog/15110252/openapi.json",
+        "upstream_operation_key": "72679"
+      },
+      "transport": {
+        "endpoint": "https://apis.data.go.kr/6480000/getKidRoadRoadMarkService/roadMarkList",
+        "method": "GET",
+        "action": null,
+        "method_evidence": "registry_default_get"
+      },
+      "call_readiness": {
+        "status": "approval_required",
+        "reason": "non_auth_request_parameters_require_explicit_value_approval"
+      },
+      "requirements": {
+        "auth_parameter_names": [
+          "serviceKey"
+        ],
+        "approval_parameter_names": [
+          "numOfRows",
+          "pageNo",
+          "resultType",
+          "road_nm_addr",
+          "schl_nm",
+          "sgg_nm"
+        ],
+        "all_request_parameters": [
+          {
+            "name": "schl_nm",
+            "label": "학교명 검색"
+          },
+          {
+            "name": "sgg_nm",
+            "label": "시군구명 검색"
+          },
+          {
+            "name": "road_nm_addr",
+            "label": "도로명주소 검색"
+          },
+          {
+            "name": "serviceKey",
+            "label": "공공데이터포털에서 받은 인증키"
+          },
+          {
+            "name": "pageNo",
+            "label": "페이지번호"
+          },
+          {
+            "name": "numOfRows",
+            "label": "한 페이지 결과 수"
+          },
+          {
+            "name": "resultType",
+            "label": "출력 형식 (XML / JSON) Default : XML"
           }
         ]
       },
@@ -242356,6 +242435,70 @@
           {
             "name": "ServiceKey",
             "label": "공공데이터포털에서 받은 인증키"
+          }
+        ]
+      },
+      "eligibility": {
+        "status": "approval_required",
+        "excluded_reason": "required_parameter_approval"
+      }
+    },
+    {
+      "operation_id": "4c8aa8872301a055c21590856be8276d17831970e2f815e4c4fddecf7761e56b",
+      "protocol": "REST",
+      "provenance": {
+        "provider": "data.go.kr",
+        "dataset_id": "15095682",
+        "operation_name": "의약품업체 상세정보",
+        "source_system": "data.go.kr",
+        "source_url": "https://www.data.go.kr/catalog/15095682/openapi.json",
+        "upstream_operation_key": "70843"
+      },
+      "transport": {
+        "endpoint": "https://apis.data.go.kr/1471000/DrugEtcBsshBspmStusService01/getDrugBsshItemInq01",
+        "method": "GET",
+        "action": null,
+        "method_evidence": "registry_default_get"
+      },
+      "call_readiness": {
+        "status": "approval_required",
+        "reason": "non_auth_request_parameters_require_explicit_value_approval"
+      },
+      "requirements": {
+        "auth_parameter_names": [
+          "serviceKey"
+        ],
+        "approval_parameter_names": [
+          "Bizrno",
+          "Prmisn_no",
+          "numOfRows",
+          "pageNo",
+          "type"
+        ],
+        "all_request_parameters": [
+          {
+            "name": "serviceKey",
+            "label": "공공데이터포털에서 발급 받은 인증키"
+          },
+          {
+            "name": "pageNo",
+            "label": "페이지 번호"
+          },
+          {
+            "name": "numOfRows",
+            "label": "한 페이지 결과수"
+          },
+          {
+            "name": "type",
+            "label": "응답데이터 형식(xml/json) default : xml"
+          },
+          {
+            "name": "Prmisn_no",
+            "label": "업체허가번호"
+          },
+          {
+            "name": "Bizrno",
+            "label": "사업자등록번호"
           }
         ]
       },
@@ -316525,6 +316668,75 @@
           {
             "name": "pageNo",
             "label": "페이지번호"
+          }
+        ]
+      },
+      "eligibility": {
+        "status": "approval_required",
+        "excluded_reason": "required_parameter_approval"
+      }
+    },
+    {
+      "operation_id": "6419ff543d3b0643a077bdeee3da862afb06727443213e68f01001d93846364d",
+      "protocol": "REST",
+      "provenance": {
+        "provider": "data.go.kr",
+        "dataset_id": "15096663",
+        "operation_name": "교육영상추천조회",
+        "source_system": "data.go.kr",
+        "source_url": "https://www.data.go.kr/catalog/15096663/openapi.json",
+        "upstream_operation_key": "70861"
+      },
+      "transport": {
+        "endpoint": "https://apis.data.go.kr/B552468/driverVidoService02/getDriver02",
+        "method": "GET",
+        "action": null,
+        "method_evidence": "registry_default_get"
+      },
+      "call_readiness": {
+        "status": "approval_required",
+        "reason": "non_auth_request_parameters_require_explicit_value_approval"
+      },
+      "requirements": {
+        "auth_parameter_names": [
+          "serviceKey"
+        ],
+        "approval_parameter_names": [
+          "dataType",
+          "la",
+          "legaldongCode",
+          "lo",
+          "numOfRows",
+          "pageNo"
+        ],
+        "all_request_parameters": [
+          {
+            "name": "serviceKey",
+            "label": "공공데이터포털에서 받은 인증키"
+          },
+          {
+            "name": "pageNo",
+            "label": "페이지번호"
+          },
+          {
+            "name": "numOfRows",
+            "label": "한 페이지 결과 수"
+          },
+          {
+            "name": "dataType",
+            "label": "결과형식(XML/JSON) Default: XML"
+          },
+          {
+            "name": "legaldongCode",
+            "label": "검색을 원하는 법정동 코드 *별첨 엑셀 자료 참조"
+          },
+          {
+            "name": "lo",
+            "label": "검색을 원하는 위치의 경도(위도와 함께 요청)"
+          },
+          {
+            "name": "la",
+            "label": "검색을 원하는 위치의 위도(경도와 함께 요청)"
           }
         ]
       },
@@ -396400,75 +396612,6 @@
       }
     },
     {
-      "operation_id": "7c65fc794be91a69c743641544b57d20fad25f8e3a31daaca6aee7f56ca68c80",
-      "protocol": "REST",
-      "provenance": {
-        "provider": "data.go.kr",
-        "dataset_id": "15113763",
-        "operation_name": "공유주방운영업 인허가 대장 조회",
-        "source_system": "data.go.kr",
-        "source_url": "https://www.data.go.kr/catalog/15113763/openapi.json",
-        "upstream_operation_key": "52241"
-      },
-      "transport": {
-        "endpoint": "http://apis.data.go.kr/1471000/ShrKitcOperPrmtRgstrService/getShrKitcOperPrmtRgstrList",
-        "method": "GET",
-        "action": null,
-        "method_evidence": "registry_default_get"
-      },
-      "call_readiness": {
-        "status": "approval_required",
-        "reason": "non_auth_request_parameters_require_explicit_value_approval"
-      },
-      "requirements": {
-        "auth_parameter_names": [
-          "serviceKey"
-        ],
-        "approval_parameter_names": [
-          "BSSH_NM",
-          "LCNS_NO",
-          "MDFCN_DT",
-          "numOfRows",
-          "pageNo",
-          "type"
-        ],
-        "all_request_parameters": [
-          {
-            "name": "serviceKey",
-            "label": "공공데이터포털에서 발급 받은 인증키"
-          },
-          {
-            "name": "pageNo",
-            "label": "페이지 번호"
-          },
-          {
-            "name": "numOfRows",
-            "label": "한 페이지 결과수"
-          },
-          {
-            "name": "type",
-            "label": "응답데이터 형식(xml/json) default : xml"
-          },
-          {
-            "name": "LCNS_NO",
-            "label": "인허가번호"
-          },
-          {
-            "name": "BSSH_NM",
-            "label": "업소명"
-          },
-          {
-            "name": "MDFCN_DT",
-            "label": "변경일시"
-          }
-        ]
-      },
-      "eligibility": {
-        "status": "approval_required",
-        "excluded_reason": "required_parameter_approval"
-      }
-    },
-    {
       "operation_id": "7c69f718a074006044b08b186a5493dd9e7115b11f4fa3f058949f3ab522f085",
       "protocol": "REST",
       "provenance": {
@@ -419288,6 +419431,65 @@
           {
             "name": "STDMT",
             "label": "담배소비세 과세현황의 기준월"
+          }
+        ]
+      },
+      "eligibility": {
+        "status": "approval_required",
+        "excluded_reason": "required_parameter_approval"
+      }
+    },
+    {
+      "operation_id": "83245b6d48891f065958f91bd23c681c9d6dc53439c3dd32735f65ed8c33ccdb",
+      "protocol": "REST",
+      "provenance": {
+        "provider": "data.go.kr",
+        "dataset_id": "15143525",
+        "operation_name": "식단관리(메뉴젠) 음식, 재료 및 이미지 정보 조회",
+        "source_system": "data.go.kr",
+        "source_url": "https://www.data.go.kr/catalog/15143525/openapi.json",
+        "upstream_operation_key": "70121"
+      },
+      "transport": {
+        "endpoint": "https://apis.data.go.kr/1390803/AgriFood/FdFoodImage1/getKoreanFoodFdFoodImageList1",
+        "method": "GET",
+        "action": null,
+        "method_evidence": "registry_default_get"
+      },
+      "call_readiness": {
+        "status": "approval_required",
+        "reason": "non_auth_request_parameters_require_explicit_value_approval"
+      },
+      "requirements": {
+        "auth_parameter_names": [
+          "serviceKey"
+        ],
+        "approval_parameter_names": [
+          "Page_No",
+          "Page_Size",
+          "food_Name",
+          "service_Type"
+        ],
+        "all_request_parameters": [
+          {
+            "name": "Page_No",
+            "label": "페이지 번호"
+          },
+          {
+            "name": "Page_Size",
+            "label": "한 페이지 결과 수"
+          },
+          {
+            "name": "food_Name",
+            "label": "음식 명"
+          },
+          {
+            "name": "serviceKey",
+            "label": "공공데이터포털에서 받은 인증키"
+          },
+          {
+            "name": "service_Type",
+            "label": "응답 데이터  형식"
           }
         ]
       },
@@ -500350,75 +500552,6 @@
       }
     },
     {
-      "operation_id": "9ba070c68d719e9138f438e50375594ccf94e90d79c4076c68e1326e65b1574c",
-      "protocol": "REST",
-      "provenance": {
-        "provider": "data.go.kr",
-        "dataset_id": "15096663",
-        "operation_name": "교육영상추천조회",
-        "source_system": "data.go.kr",
-        "source_url": "https://www.data.go.kr/catalog/15096663/openapi.json",
-        "upstream_operation_key": "64203"
-      },
-      "transport": {
-        "endpoint": "http://apis.data.go.kr/B552468/driverVidoService01/getDriver",
-        "method": "GET",
-        "action": null,
-        "method_evidence": "registry_default_get"
-      },
-      "call_readiness": {
-        "status": "approval_required",
-        "reason": "non_auth_request_parameters_require_explicit_value_approval"
-      },
-      "requirements": {
-        "auth_parameter_names": [
-          "serviceKey"
-        ],
-        "approval_parameter_names": [
-          "dataType",
-          "la",
-          "legaldongCode",
-          "lo",
-          "numOfRows",
-          "pageNo"
-        ],
-        "all_request_parameters": [
-          {
-            "name": "serviceKey",
-            "label": "공공데이터포털에서 받은 인증키"
-          },
-          {
-            "name": "pageNo",
-            "label": "페이지번호"
-          },
-          {
-            "name": "numOfRows",
-            "label": "한 페이지 결과 수"
-          },
-          {
-            "name": "dataType",
-            "label": "결과형식(XML/JSON) Default: XML"
-          },
-          {
-            "name": "legaldongCode",
-            "label": "검색을 원하는 법정동 코드 *별첨 엑셀 자료 참조"
-          },
-          {
-            "name": "lo",
-            "label": "검색을 원하는 위치의 경도(위도와 함께 요청)"
-          },
-          {
-            "name": "la",
-            "label": "검색을 원하는 위치의 위도(경도와 함께 요청)"
-          }
-        ]
-      },
-      "eligibility": {
-        "status": "approval_required",
-        "excluded_reason": "required_parameter_approval"
-      }
-    },
-    {
       "operation_id": "9ba8cf1b1f048e2a0ab9699213128b2bad7d4a0bd3d0db362a0a6e45046a2590",
       "protocol": "REST",
       "provenance": {
@@ -532447,6 +532580,75 @@
           {
             "name": "pageNo",
             "label": "페이지번호"
+          }
+        ]
+      },
+      "eligibility": {
+        "status": "approval_required",
+        "excluded_reason": "required_parameter_approval"
+      }
+    },
+    {
+      "operation_id": "a5bb22fdf074a885cc33ef54d6d89d13ffad9e8806c4b0e75e0efe9e33492448",
+      "protocol": "REST",
+      "provenance": {
+        "provider": "data.go.kr",
+        "dataset_id": "15095682",
+        "operation_name": "의약품업체 목록",
+        "source_system": "data.go.kr",
+        "source_url": "https://www.data.go.kr/catalog/15095682/openapi.json",
+        "upstream_operation_key": "70841"
+      },
+      "transport": {
+        "endpoint": "https://apis.data.go.kr/1471000/DrugEtcBsshBspmStusService01/getDrugBsshListInq01",
+        "method": "GET",
+        "action": null,
+        "method_evidence": "registry_default_get"
+      },
+      "call_readiness": {
+        "status": "approval_required",
+        "reason": "non_auth_request_parameters_require_explicit_value_approval"
+      },
+      "requirements": {
+        "auth_parameter_names": [
+          "serviceKey"
+        ],
+        "approval_parameter_names": [
+          "Entrps",
+          "Induty",
+          "Prmisn_dt",
+          "numOfRows",
+          "pageNo",
+          "type"
+        ],
+        "all_request_parameters": [
+          {
+            "name": "serviceKey",
+            "label": "공공데이터포털에서 발급 받은 인증키"
+          },
+          {
+            "name": "pageNo",
+            "label": "페이지 번호"
+          },
+          {
+            "name": "numOfRows",
+            "label": "한 페이지 결과 수"
+          },
+          {
+            "name": "type",
+            "label": "응답데이터 형식(xml/json) default : xml"
+          },
+          {
+            "name": "Induty",
+            "label": "업종"
+          },
+          {
+            "name": "Entrps",
+            "label": "업체명"
+          },
+          {
+            "name": "Prmisn_dt",
+            "label": "업체허가일자"
           }
         ]
       },
@@ -614793,6 +614995,90 @@
       }
     },
     {
+      "operation_id": "bf5bf7659ee07d65e3c515c1ac5cedd6e0d032a09bd5a4da771dbf7c630ae8fc",
+      "protocol": "REST",
+      "provenance": {
+        "provider": "data.go.kr",
+        "dataset_id": "15090589",
+        "operation_name": "임상시험 계획 상세 정보조회",
+        "source_system": "data.go.kr",
+        "source_url": "https://www.data.go.kr/catalog/15090589/openapi.json",
+        "upstream_operation_key": "70631"
+      },
+      "transport": {
+        "endpoint": "https://apis.data.go.kr/1471000/ClncExamPlanDtlService03/getClncExamPlanDtlInq03",
+        "method": "GET",
+        "action": null,
+        "method_evidence": "registry_default_get"
+      },
+      "call_readiness": {
+        "status": "approval_required",
+        "reason": "non_auth_request_parameters_require_explicit_value_approval"
+      },
+      "requirements": {
+        "auth_parameter_names": [
+          "serviceKey"
+        ],
+        "approval_parameter_names": [
+          "clnc_test_sn",
+          "clst_aprv_end_dt",
+          "clst_aprv_start_dt",
+          "gnrl_cd_nm",
+          "numOfRows",
+          "orgn_dev_bssh_nm",
+          "pageNo",
+          "prdt_nm",
+          "type"
+        ],
+        "all_request_parameters": [
+          {
+            "name": "serviceKey",
+            "label": "공공데이터포털에서 발급 받은 인증키"
+          },
+          {
+            "name": "pageNo",
+            "label": "페이지 번호"
+          },
+          {
+            "name": "numOfRows",
+            "label": "한 페이지 결과수"
+          },
+          {
+            "name": "type",
+            "label": "응답데이터 형식(xml/json) default : xml"
+          },
+          {
+            "name": "orgn_dev_bssh_nm",
+            "label": "원개발사 명칭(업체)"
+          },
+          {
+            "name": "prdt_nm",
+            "label": "임상시험용의약품 제품명(코드명)"
+          },
+          {
+            "name": "gnrl_cd_nm",
+            "label": "임상시험용의약품  성분명(코드명)"
+          },
+          {
+            "name": "clnc_test_sn",
+            "label": "임상시험정보일련번호"
+          },
+          {
+            "name": "clst_aprv_start_dt",
+            "label": "임상시험정보  승인일자"
+          },
+          {
+            "name": "clst_aprv_end_dt",
+            "label": "임상시험정보  승인일자"
+          }
+        ]
+      },
+      "eligibility": {
+        "status": "approval_required",
+        "excluded_reason": "required_parameter_approval"
+      }
+    },
+    {
       "operation_id": "bf62510213c26108c455bcd64d7b06fca9a7a0316f65e8dc70e13c4046ccc1b0",
       "protocol": "REST",
       "provenance": {
@@ -621819,65 +622105,6 @@
           {
             "name": "STDG_CD",
             "label": "법정동코드"
-          }
-        ]
-      },
-      "eligibility": {
-        "status": "approval_required",
-        "excluded_reason": "required_parameter_approval"
-      }
-    },
-    {
-      "operation_id": "c223bd299740c773f485bea7ab1a3b63b4daa795faa07cc6d23290baa0975654",
-      "protocol": "REST",
-      "provenance": {
-        "provider": "data.go.kr",
-        "dataset_id": "15095682",
-        "operation_name": "의약품업체 상세정보",
-        "source_system": "data.go.kr",
-        "source_url": "https://www.data.go.kr/catalog/15095682/openapi.json",
-        "upstream_operation_key": "37565"
-      },
-      "transport": {
-        "endpoint": "http://apis.data.go.kr/1471000/DrugEtcBsshBspmStusService/getDrugBsshItemInq",
-        "method": "GET",
-        "action": null,
-        "method_evidence": "registry_default_get"
-      },
-      "call_readiness": {
-        "status": "approval_required",
-        "reason": "non_auth_request_parameters_require_explicit_value_approval"
-      },
-      "requirements": {
-        "auth_parameter_names": [
-          "serviceKey"
-        ],
-        "approval_parameter_names": [
-          "Prmisn_no",
-          "numOfRows",
-          "pageNo",
-          "type"
-        ],
-        "all_request_parameters": [
-          {
-            "name": "serviceKey",
-            "label": "공공데이터포털에서 발급 받은 인증키"
-          },
-          {
-            "name": "pageNo",
-            "label": "페이지 번호"
-          },
-          {
-            "name": "numOfRows",
-            "label": "한 페이지 결과 수"
-          },
-          {
-            "name": "type",
-            "label": "응답데이터 형식(xml/json) default : xml"
-          },
-          {
-            "name": "Prmisn_no",
-            "label": "업체허가번호"
           }
         ]
       },
@@ -637693,75 +637920,6 @@
           {
             "name": "serviceKey",
             "label": "공공데이터포털에서 받은 인증키"
-          }
-        ]
-      },
-      "eligibility": {
-        "status": "approval_required",
-        "excluded_reason": "required_parameter_approval"
-      }
-    },
-    {
-      "operation_id": "c6f357ac53e8704d4ceb2167ddcb82facf54d168969aa445660078d0d66543c6",
-      "protocol": "REST",
-      "provenance": {
-        "provider": "data.go.kr",
-        "dataset_id": "15095682",
-        "operation_name": "의약품업체 목록",
-        "source_system": "data.go.kr",
-        "source_url": "https://www.data.go.kr/catalog/15095682/openapi.json",
-        "upstream_operation_key": "37564"
-      },
-      "transport": {
-        "endpoint": "http://apis.data.go.kr/1471000/DrugEtcBsshBspmStusService/getDrugBsshListInq",
-        "method": "GET",
-        "action": null,
-        "method_evidence": "registry_default_get"
-      },
-      "call_readiness": {
-        "status": "approval_required",
-        "reason": "non_auth_request_parameters_require_explicit_value_approval"
-      },
-      "requirements": {
-        "auth_parameter_names": [
-          "serviceKey"
-        ],
-        "approval_parameter_names": [
-          "Entrps",
-          "Induty",
-          "Prmisn_dt",
-          "numOfRows",
-          "pageNo",
-          "type"
-        ],
-        "all_request_parameters": [
-          {
-            "name": "serviceKey",
-            "label": "공공데이터포털에서 발급 받은 인증키"
-          },
-          {
-            "name": "pageNo",
-            "label": "페이지 번호"
-          },
-          {
-            "name": "numOfRows",
-            "label": "한 페이지 결과 수"
-          },
-          {
-            "name": "type",
-            "label": "응답데이터 형식(xml/json) default : xml"
-          },
-          {
-            "name": "Induty",
-            "label": "업종"
-          },
-          {
-            "name": "Entrps",
-            "label": "업체명"
-          },
-          {
-            "name": "Prmisn_dt",
-            "label": "업체허가일자"
           }
         ]
       },
@@ -758068,55 +758226,6 @@
       }
     },
     {
-      "operation_id": "ee406acc08c1dbdd767e8f32d500c76d0a0199ee17886672e27935c854d52a3e",
-      "protocol": "REST",
-      "provenance": {
-        "provider": "data.go.kr",
-        "dataset_id": "15025595",
-        "operation_name": "DGIST 입찰정보 목록",
-        "source_system": "data.go.kr",
-        "source_url": "https://www.data.go.kr/catalog/15025595/openapi.json",
-        "upstream_operation_key": "22283"
-      },
-      "transport": {
-        "endpoint": "http://apis.data.go.kr/B552467/BidListService/getBidList",
-        "method": "GET",
-        "action": null,
-        "method_evidence": "registry_default_get"
-      },
-      "call_readiness": {
-        "status": "approval_required",
-        "reason": "non_auth_request_parameters_require_explicit_value_approval"
-      },
-      "requirements": {
-        "auth_parameter_names": [
-          "ServiceKey"
-        ],
-        "approval_parameter_names": [
-          "numOfRows",
-          "pageNo"
-        ],
-        "all_request_parameters": [
-          {
-            "name": "ServiceKey",
-            "label": "서비스키"
-          },
-          {
-            "name": "pageNo",
-            "label": "페이지번호"
-          },
-          {
-            "name": "numOfRows",
-            "label": "한 페이지 결과 수"
-          }
-        ]
-      },
-      "eligibility": {
-        "status": "approval_required",
-        "excluded_reason": "required_parameter_approval"
-      }
-    },
-    {
       "operation_id": "ee42e048979a1e97c6217dc05a5cf12a3e8ac755c1c37f63bf4a6f8c0558de72",
       "protocol": "REST",
       "provenance": {
@@ -795536,80 +795645,6 @@
       }
     },
     {
-      "operation_id": "f987268771c92de02e18fa05e445cb1bdfe292fab8a1578d4fe86a3e85b25e1f",
-      "protocol": "REST",
-      "provenance": {
-        "provider": "data.go.kr",
-        "dataset_id": "15090589",
-        "operation_name": "임상시험 계획 상세 정보조회",
-        "source_system": "data.go.kr",
-        "source_url": "https://www.data.go.kr/catalog/15090589/openapi.json",
-        "upstream_operation_key": "43728"
-      },
-      "transport": {
-        "endpoint": "http://apis.data.go.kr/1471000/ClncExamPlanDtlService2/getClncExamPlanDtlInq2",
-        "method": "GET",
-        "action": null,
-        "method_evidence": "registry_default_get"
-      },
-      "call_readiness": {
-        "status": "approval_required",
-        "reason": "non_auth_request_parameters_require_explicit_value_approval"
-      },
-      "requirements": {
-        "auth_parameter_names": [
-          "ServiceKey"
-        ],
-        "approval_parameter_names": [
-          "CLNC_TEST_SN",
-          "GNRL_CD_NM",
-          "ORGN_DEV_BSSH_NM",
-          "PRDT_NM",
-          "numOfRows",
-          "pageNo",
-          "type"
-        ],
-        "all_request_parameters": [
-          {
-            "name": "ServiceKey",
-            "label": "공공데이터포털에서 받은 인증키"
-          },
-          {
-            "name": "pageNo",
-            "label": "페이지번호"
-          },
-          {
-            "name": "numOfRows",
-            "label": "한 페이지 결과 수"
-          },
-          {
-            "name": "type",
-            "label": "응답데이터 형식(xml/json) Default: xml"
-          },
-          {
-            "name": "ORGN_DEV_BSSH_NM",
-            "label": "원개발사 명칭(업체)"
-          },
-          {
-            "name": "PRDT_NM",
-            "label": "임상시험용의약품 제품명(코드명)"
-          },
-          {
-            "name": "GNRL_CD_NM",
-            "label": "임상시험용의약품 성분명(코드명)"
-          },
-          {
-            "name": "CLNC_TEST_SN",
-            "label": "임상시험정보일련번호"
-          }
-        ]
-      },
-      "eligibility": {
-        "status": "approval_required",
-        "excluded_reason": "required_parameter_approval"
-      }
-    },
-    {
       "operation_id": "f99986087e7e9c2cccb0e41463ba1146d4e7e284dcfb635bfa2bf6b9609a8662",
       "protocol": "REST",
       "provenance": {
@@ -804908,75 +804943,6 @@
       }
     },
     {
-      "operation_id": "fc0924512a2a59988032bc7f4807022048ee6d615da2924b58efdf99fdd67f6d",
-      "protocol": "REST",
-      "provenance": {
-        "provider": "data.go.kr",
-        "dataset_id": "15110252",
-        "operation_name": "노면표시 정보",
-        "source_system": "data.go.kr",
-        "source_url": "https://www.data.go.kr/catalog/15110252/openapi.json",
-        "upstream_operation_key": "47946"
-      },
-      "transport": {
-        "endpoint": "https://apis.data.go.kr/6480000/getKidRoadRoadMark/getRoadMarkList",
-        "method": "GET",
-        "action": null,
-        "method_evidence": "registry_default_get"
-      },
-      "call_readiness": {
-        "status": "approval_required",
-        "reason": "non_auth_request_parameters_require_explicit_value_approval"
-      },
-      "requirements": {
-        "auth_parameter_names": [
-          "serviceKey"
-        ],
-        "approval_parameter_names": [
-          "ROAD_NM_ADDR",
-          "SCHL_NM",
-          "SGG_NM",
-          "numOfRows",
-          "pageNo",
-          "resultType"
-        ],
-        "all_request_parameters": [
-          {
-            "name": "serviceKey",
-            "label": "공공데이터포털에서 받은 인증키"
-          },
-          {
-            "name": "pageNo",
-            "label": "페이지번호"
-          },
-          {
-            "name": "numOfRows",
-            "label": "한 페이지 결과 수"
-          },
-          {
-            "name": "resultType",
-            "label": "출력 형식 (XML / JSON) Default : XML"
-          },
-          {
-            "name": "SCHL_NM",
-            "label": "학교명 검색"
-          },
-          {
-            "name": "SGG_NM",
-            "label": "시군구명 검색"
-          },
-          {
-            "name": "ROAD_NM_ADDR",
-            "label": "도로명주소 검색"
-          }
-        ]
-      },
-      "eligibility": {
-        "status": "approval_required",
-        "excluded_reason": "required_parameter_approval"
-      }
-    },
-    {
       "operation_id": "fc0a33efb5d5f0e96e3962fbc3b22761f6d716c9fa9d0d2ff3e9fa1dbc5e75fb",
       "protocol": "REST",
       "provenance": {
@@ -809950,6 +809916,60 @@
           {
             "name": "initBrtClass",
             "label": "확장번호(예 1)"
+          }
+        ]
+      },
+      "eligibility": {
+        "status": "approval_required",
+        "excluded_reason": "required_parameter_approval"
+      }
+    },
+    {
+      "operation_id": "fdbbe1a840aea64f87c06ebd6a03ceb43a01305033b844273847121092c4fbe1",
+      "protocol": "REST",
+      "provenance": {
+        "provider": "data.go.kr",
+        "dataset_id": "15025595",
+        "operation_name": "DGIST 입찰정보 목록",
+        "source_system": "data.go.kr",
+        "source_url": "https://www.data.go.kr/catalog/15025595/openapi.json",
+        "upstream_operation_key": "70113"
+      },
+      "transport": {
+        "endpoint": "https://apis.data.go.kr/B552467/BidListService01/getBidList01",
+        "method": "GET",
+        "action": null,
+        "method_evidence": "registry_default_get"
+      },
+      "call_readiness": {
+        "status": "approval_required",
+        "reason": "non_auth_request_parameters_require_explicit_value_approval"
+      },
+      "requirements": {
+        "auth_parameter_names": [
+          "serviceKey"
+        ],
+        "approval_parameter_names": [
+          "numOfRows",
+          "pageNo",
+          "type"
+        ],
+        "all_request_parameters": [
+          {
+            "name": "pageNo",
+            "label": "페이지번호"
+          },
+          {
+            "name": "numOfRows",
+            "label": "한 페이지 결과 수"
+          },
+          {
+            "name": "type",
+            "label": "출력타입 (xml 추후 제공)"
+          },
+          {
+            "name": "serviceKey",
+            "label": "서비스키"
           }
         ]
       },

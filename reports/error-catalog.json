@@ -7,9 +7,9 @@
   "summary": {
     "specs_total": 12462,
     "operations_total": 21812,
-    "operations_with_status_fields": 4978,
-    "operations_with_result_code": 4919,
-    "operations_with_result_message": 4849,
+    "operations_with_status_fields": 4975,
+    "operations_with_result_code": 4916,
+    "operations_with_result_message": 4846,
     "operations_with_reason_code": 2,
     "operations_with_auth_message": 2,
     "operations_with_error_message": 55,
@@ -22,8 +22,8 @@
       "label": "결과코드",
       "role": "result_code",
       "source": "response_params",
-      "specs": 2532,
-      "operations": 4095,
+      "specs": 2530,
+      "operations": 4092,
       "sample_ids": [
         "15000017",
         "15000063",
@@ -37,8 +37,8 @@
       "label": "결과메시지",
       "role": "result_message",
       "source": "response_params",
-      "specs": 2273,
-      "operations": 3711,
+      "specs": 2271,
+      "operations": 3708,
       "sample_ids": [
         "15000017",
         "15000063",
@@ -9249,28 +9249,6 @@
       "provider": "data.go.kr",
       "endpoint_host": "openapi.jeonju.go.kr",
       "dependency_class": "external_endpoint",
-      "fields": [
-        {
-          "name": "resultCode",
-          "label": "결과코드",
-          "role": "result_code",
-          "source": "response_params"
-        },
-        {
-          "name": "resultMsg",
-          "label": "결과메시지",
-          "role": "result_message",
-          "source": "response_params"
-        }
-      ]
-    },
-    {
-      "dataset_id": "15025595",
-      "title": "대구경북과학기술원_입찰정보",
-      "operation": "DGIST 입찰정보 목록",
-      "provider": "data.go.kr",
-      "endpoint_host": "apis.data.go.kr",
-      "dependency_class": "data_go_kr_gateway",
       "fields": [
         {
           "name": "resultCode",
@@ -75227,50 +75205,6 @@
       "dataset_id": "15095681",
       "title": "식품의약품안전처_의약품 국가출하승인정보",
       "operation": "의약품 국가출하승인 정보 조회",
-      "provider": "data.go.kr",
-      "endpoint_host": "apis.data.go.kr",
-      "dependency_class": "data_go_kr_gateway",
-      "fields": [
-        {
-          "name": "resultCode",
-          "label": "결과코드",
-          "role": "result_code",
-          "source": "response_params"
-        },
-        {
-          "name": "resultMsg",
-          "label": "결과메시지",
-          "role": "result_message",
-          "source": "response_params"
-        }
-      ]
-    },
-    {
-      "dataset_id": "15095682",
-      "title": "식품의약품안전처_의약품 등 업체허가현황",
-      "operation": "의약품업체 목록",
-      "provider": "data.go.kr",
-      "endpoint_host": "apis.data.go.kr",
-      "dependency_class": "data_go_kr_gateway",
-      "fields": [
-        {
-          "name": "resultCode",
-          "label": "결과코드",
-          "role": "result_code",
-          "source": "response_params"
-        },
-        {
-          "name": "resultMsg",
-          "label": "결과메시지",
-          "role": "result_message",
-          "source": "response_params"
-        }
-      ]
-    },
-    {
-      "dataset_id": "15095682",
-      "title": "식품의약품안전처_의약품 등 업체허가현황",
-      "operation": "의약품업체 상세정보",
       "provider": "data.go.kr",
       "endpoint_host": "apis.data.go.kr",
       "dependency_class": "data_go_kr_gateway",

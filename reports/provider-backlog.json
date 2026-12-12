@@ -17,7 +17,7 @@
     "needs_adapter_operations": 29,
     "service_root_operations": 19,
     "unsupported_protocol_operations": 158,
-    "approval_required_operations": 8325,
+    "approval_required_operations": 8324,
     "malformed_source_url_count": 726
   },
   "providers": [
@@ -3284,6 +3284,21 @@
       ]
     },
     {
+      "host": "portal.kosha.or.kr",
+      "kinds": [
+        "external_guide"
+      ],
+      "adapter_status": "guide_only",
+      "specs": 10,
+      "operations": 0,
+      "external_guide_specs": 10,
+      "sample_ids": [
+        "15073262",
+        "15096645",
+        "15096663"
+      ]
+    },
+    {
       "host": "www.daejeon.go.kr",
       "kinds": [
         "external_guide"
@@ -3342,21 +3357,6 @@
         "15008887",
         "15017664",
         "15017665"
-      ]
-    },
-    {
-      "host": "portal.kosha.or.kr",
-      "kinds": [
-        "external_guide"
-      ],
-      "adapter_status": "guide_only",
-      "specs": 9,
-      "operations": 0,
-      "external_guide_specs": 9,
-      "sample_ids": [
-        "15073262",
-        "15096645",
-        "15112325"
       ]
     },
     {
@@ -4104,20 +4104,6 @@
       ]
     },
     {
-      "host": "service.kosha.or.kr",
-      "kinds": [
-        "external_guide"
-      ],
-      "adapter_status": "guide_only",
-      "specs": 2,
-      "operations": 0,
-      "external_guide_specs": 2,
-      "sample_ids": [
-        "15073263",
-        "15096663"
-      ]
-    },
-    {
       "host": "www.code.go.kr",
       "kinds": [
         "external_guide"
@@ -4677,6 +4663,19 @@
       ]
     },
     {
+      "host": "service.kosha.or.kr",
+      "kinds": [
+        "external_guide"
+      ],
+      "adapter_status": "guide_only",
+      "specs": 1,
+      "operations": 0,
+      "external_guide_specs": 1,
+      "sample_ids": [
+        "15073263"
+      ]
+    },
+    {
       "host": "tradifood.net",
       "kinds": [
         "external_guide"
@@ -5089,7 +5088,7 @@
       "specs": 7180,
       "operations": 11979,
       "wms_operations": 7,
-      "approval_required_operations": 4146,
+      "approval_required_operations": 4145,
       "sample_ids": [
         "15000115",
         "15000415",

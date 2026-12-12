@@ -14,7 +14,7 @@
     "malformed_endpoint_operations": 42,
     "soap_operations": 35,
     "wms_operations": 123,
-    "approval_required_operations": 8325,
+    "approval_required_operations": 8324,
     "registered_adapter_operations": 9636,
     "missing_adapter_operations": 29
   },
@@ -203080,18 +203080,18 @@
       "source_category": "교육",
       "operation": "DGIST 입찰정보 목록",
       "provider": "data.go.kr",
-      "endpoint": "http://apis.data.go.kr/B552467/BidListService/getBidList",
+      "endpoint": "https://apis.data.go.kr/B552467/BidListService01/getBidList01",
       "endpoint_host": "apis.data.go.kr",
       "dependency_class": "data_go_kr_gateway",
       "adapter_status": "builtin",
       "provider_family": "data.go.kr",
       "api_type": "REST",
-      "data_format": "JSON+XML",
+      "data_format": "JSON",
       "dev_approval": "자동승인",
       "prod_approval": "자동승인",
       "approval_required": false,
-      "request_params_count": 3,
-      "response_params_count": 16
+      "request_params_count": 4,
+      "response_params_count": 2
     },
     {
       "dataset_id": "15025598",
@@ -288574,7 +288574,7 @@
       "source_category": "식품건강",
       "operation": "임상시험 계획 상세 정보조회",
       "provider": "data.go.kr",
-      "endpoint": "http://apis.data.go.kr/1471000/ClncExamPlanDtlService2/getClncExamPlanDtlInq2",
+      "endpoint": "https://apis.data.go.kr/1471000/ClncExamPlanDtlService03/getClncExamPlanDtlInq03",
       "endpoint_host": "apis.data.go.kr",
       "guide_host": "data.mfds.go.kr",
       "dependency_class": "data_go_kr_gateway",
@@ -288586,13 +288586,15 @@
       "prod_approval": "심의승인",
       "approval_required": true,
       "skip_reason": "approval_required",
-      "request_params_count": 8,
+      "request_params_count": 10,
       "response_params_count": 2,
       "missing_params": [
-        "ORGN_DEV_BSSH_NM",
-        "PRDT_NM",
-        "GNRL_CD_NM",
-        "CLNC_TEST_SN"
+        "orgn_dev_bssh_nm",
+        "prdt_nm",
+        "gnrl_cd_nm",
+        "clnc_test_sn",
+        "clst_aprv_start_dt",
+        "clst_aprv_end_dt"
       ]
     },
     {
@@ -296820,7 +296822,7 @@
       "source_category": "식품건강",
       "operation": "의약품업체 목록",
       "provider": "data.go.kr",
-      "endpoint": "http://apis.data.go.kr/1471000/DrugEtcBsshBspmStusService/getDrugBsshListInq",
+      "endpoint": "https://apis.data.go.kr/1471000/DrugEtcBsshBspmStusService01/getDrugBsshListInq01",
       "endpoint_host": "apis.data.go.kr",
       "dependency_class": "data_go_kr_gateway",
       "adapter_status": "builtin",
@@ -296832,7 +296834,7 @@
       "approval_required": true,
       "skip_reason": "approval_required",
       "request_params_count": 7,
-      "response_params_count": 11,
+      "response_params_count": 2,
       "missing_params": [
         "Induty",
         "Entrps",
@@ -296846,7 +296848,7 @@
       "source_category": "식품건강",
       "operation": "의약품업체 상세정보",
       "provider": "data.go.kr",
-      "endpoint": "http://apis.data.go.kr/1471000/DrugEtcBsshBspmStusService/getDrugBsshItemInq",
+      "endpoint": "https://apis.data.go.kr/1471000/DrugEtcBsshBspmStusService01/getDrugBsshItemInq01",
       "endpoint_host": "apis.data.go.kr",
       "dependency_class": "data_go_kr_gateway",
       "adapter_status": "builtin",
@@ -296857,10 +296859,11 @@
       "prod_approval": "심의승인",
       "approval_required": true,
       "skip_reason": "approval_required",
-      "request_params_count": 5,
-      "response_params_count": 15,
+      "request_params_count": 6,
+      "response_params_count": 2,
       "missing_params": [
-        "Prmisn_no"
+        "Prmisn_no",
+        "Bizrno"
       ]
     },
     {
@@ -304382,14 +304385,14 @@
     },
     {
       "dataset_id": "15096663",
-      "title": "한국산업안전보건공단_대리택시기사 교육영상추천 조회서비스",
+      "title": "한국산업안전보건공단_대리기사 교육영상추천 조회서비스",
       "organization": "한국산업안전보건공단",
       "source_category": "재난안전",
       "operation": "교육영상추천조회",
       "provider": "data.go.kr",
-      "endpoint": "http://apis.data.go.kr/B552468/driverVidoService01/getDriver",
+      "endpoint": "https://apis.data.go.kr/B552468/driverVidoService02/getDriver02",
       "endpoint_host": "apis.data.go.kr",
-      "guide_host": "service.kosha.or.kr",
+      "guide_host": "portal.kosha.or.kr",
       "dependency_class": "data_go_kr_gateway",
       "adapter_status": "builtin",
       "provider_family": "data.go.kr",
@@ -353844,7 +353847,7 @@
       "source_category": "교통물류",
       "operation": "노면표시 정보",
       "provider": "data.go.kr",
-      "endpoint": "https://apis.data.go.kr/6480000/getKidRoadRoadMark/getRoadMarkList",
+      "endpoint": "https://apis.data.go.kr/6480000/getKidRoadRoadMarkService/roadMarkList",
       "endpoint_host": "apis.data.go.kr",
       "dependency_class": "data_go_kr_gateway",
       "adapter_status": "builtin",
@@ -353852,15 +353855,15 @@
       "api_type": "REST",
       "data_format": "JSON+XML",
       "dev_approval": "자동승인",
-      "prod_approval": "심의승인",
-      "approval_required": true,
-      "skip_reason": "approval_required",
+      "prod_approval": "자동승인",
+      "approval_required": false,
+      "skip_reason": "missing_required_params",
       "request_params_count": 7,
       "response_params_count": 2,
       "missing_params": [
-        "SCHL_NM",
-        "SGG_NM",
-        "ROAD_NM_ADDR"
+        "schl_nm",
+        "sgg_nm",
+        "road_nm_addr"
       ]
     },
     {
@@ -366631,7 +366634,7 @@
       "source_category": "식품건강",
       "operation": "공유주방운영업 인허가 대장 조회",
       "provider": "data.go.kr",
-      "endpoint": "http://apis.data.go.kr/1471000/ShrKitcOperPrmtRgstrService/getShrKitcOperPrmtRgstrList",
+      "endpoint": "https://apis.data.go.kr/1471000/ShrKitcOperPrmtRgstrService01/getShrKitcOperPrmtRgstrList01",
       "endpoint_host": "apis.data.go.kr",
       "dependency_class": "data_go_kr_gateway",
       "adapter_status": "builtin",
@@ -424642,7 +424645,7 @@
       "source_category": "농축수산",
       "operation": "식단관리(메뉴젠) 음식, 재료 및 이미지 정보 조회",
       "provider": "data.go.kr",
-      "endpoint": "http://apis.data.go.kr/1390803/AgriFood/FdFoodImage/getKoreanFoodFdFoodImageList",
+      "endpoint": "https://apis.data.go.kr/1390803/AgriFood/FdFoodImage1/getKoreanFoodFdFoodImageList1",
       "endpoint_host": "apis.data.go.kr",
       "dependency_class": "data_go_kr_gateway",
       "adapter_status": "builtin",
@@ -424654,10 +424657,10 @@
       "approval_required": false,
       "skip_reason": "missing_required_params",
       "request_params_count": 5,
-      "response_params_count": 0,
+      "response_params_count": 2,
       "missing_params": [
-        "service_Type",
-        "food_Name"
+        "food_Name",
+        "service_Type"
       ]
     },
     {
