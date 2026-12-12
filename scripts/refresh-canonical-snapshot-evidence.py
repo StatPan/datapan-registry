@@ -169,8 +169,8 @@ def build_commands(
         py("generate-diagnostic-publication.py", "--check"),
         py(
             "generate-coverage-backlog.py",
-            "--registry", str(registry_abs),
-            "--latest-verification", str(verification_abs),
+            "--registry", runtime_plan_registry,
+            "--latest-verification", runtime_plan_verification,
         ),
         py("validate-coverage-backlog.py"),
         py("generate-external-adapter-backlog.py"),
@@ -179,8 +179,8 @@ def build_commands(
         py("validate-operation-materialization-plan.py"),
         py(
             "generate-institution-api-overview.py",
-            "--registry", str(registry_abs),
-            "--latest-verification", str(verification_abs),
+            "--registry", runtime_plan_registry,
+            "--latest-verification", runtime_plan_verification,
         ),
         py("validate-institution-api-overview.py"),
         py(
