@@ -1,6 +1,6 @@
 {
   "schema_version": "datapan.source-report-inventory.v1",
-  "generated_at": "2026-12-11T23:34:25Z",
+  "generated_at": "2026-12-12T11:06:25.198100Z",
   "provider": "multi-source",
   "generation_inputs": {
     "source_profiles_glob": "sources/*.json",
@@ -200,7 +200,7 @@
           "name": "coverage-backlog.json",
           "path": "reports/data-go-kr/coverage-backlog.json",
           "bytes": 14005753,
-          "sha256": "444be45b79e64ae7b6df4dbf662d77ffe3fc103a3bd81535fb48fdcd6a465153",
+          "sha256": "c3f183b01f2960f8df560a2b709eddabfbfbb9957cd80f35b0b8082395b311b3",
           "schema_version": "datapan.coverage-backlog.v1",
           "expected_schema_id": "https://schemas.datapan.dev/datapan.coverage-backlog.v1.schema.json",
           "expected_schema_path": "schemas/datapan.coverage-backlog.v1.schema.json",
@@ -408,7 +408,7 @@
           "name": "institution-api-overview.json",
           "path": "reports/data-go-kr/institution-api-overview.json",
           "bytes": 420762,
-          "sha256": "6f530b40e41eeafade4949a6b31a5cbc7aeef12a7d38e4261e386d3860cebbce",
+          "sha256": "d804bf4ef90828010338dc9fa4e3cd7757edb63e9df155f1747201b81fad1380",
           "schema_version": "datapan.institution-api-overview.v1",
           "expected_schema_id": "https://schemas.datapan.dev/datapan.institution-api-overview.v1.schema.json",
           "expected_schema_path": "schemas/datapan.institution-api-overview.v1.schema.json",
@@ -811,8 +811,8 @@
         {
           "name": "runtime-evidence-growth.json",
           "path": "reports/data-go-kr/runtime-evidence-growth.json",
-          "bytes": 13191,
-          "sha256": "613b6e6519d2141651ceddb1aaebbe57da815ed63905001285704169f530badb",
+          "bytes": 13250,
+          "sha256": "d2c26a75125578bbb03d0b114ef46b60e6cfdd27f3e1c4ed2591afc417f38e76",
           "schema_version": "datapan.runtime-evidence-growth.v1",
           "expected_schema_id": "https://schemas.datapan.dev/datapan.runtime-evidence-growth.v1.schema.json",
           "expected_schema_path": "schemas/datapan.runtime-evidence-growth.v1.schema.json",
@@ -983,14 +983,14 @@
         {
           "name": "latest-verification-summary.json",
           "path": "reports/latest-verification-summary.json",
-          "bytes": 61774,
-          "sha256": "2ebcf4242b7111f026057777a8b1cc267f47c379c95d05b4965c01a7a14ef2ba"
+          "bytes": 62228,
+          "sha256": "00eaf487e8491e358139b53ca9ac7774e48581e220977f14859541c0112ca6df"
         },
         {
           "name": "latest-verification.json",
           "path": "reports/latest-verification.json",
-          "bytes": 5175087,
-          "sha256": "5a419c1e4e09590935eb8b61530f6fcc8a4d99145d48d64ca5545c4f209116f1"
+          "bytes": 5725025,
+          "sha256": "40b8ec363e14925a1eb7d882dc433cedcc2f9f75f2f4b8b8dcaef071e957facf"
         },
         {
           "name": "provider-backlog.json",
