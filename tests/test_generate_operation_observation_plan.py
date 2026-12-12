@@ -60,7 +60,7 @@ class GenerateOperationObservationPlanTests(unittest.TestCase):
             ],
         )
         self.validator.validate(index)
-        self.assertEqual(index["registry_revision"], self.compiler.current_revision(ROOT))
+        self.assertEqual(index["registry_revision"], self.compiler.LEGACY_REGISTRY_REVISION)
         seoul_plan = next(
             record
             for path, raw in outputs.items()
@@ -343,6 +343,8 @@ class GenerateOperationObservationPlanTests(unittest.TestCase):
             if path.is_file()
         }
         self.assertTrue(evidence_paths.issubset(paths))
+        pin = self.compiler.SOURCE_PIN
+        self.assertEqual(next(row for row in rows if row["path"] == pin)["sha256"], self.compiler.sha256((ROOT / pin).read_bytes()))
         self.assertIn("scripts/generate-operation-observation-plan.py", paths)
         self.assertIn("scripts/operation_document_evidence.py", paths)
         self.assertIn("policy/operation-observation-policies.v1.json", paths)
@@ -583,119 +585,47 @@ class GenerateOperationObservationPlanTests(unittest.TestCase):
         with self.assertRaises(jsonschema.ValidationError):
             jsonschema.Draft202012Validator(old_assertion_schema).validate(assertion)
 
-    def test_source_revision_rejects_changed_legacy_and_provider_index_inputs(self):
+    def test_source_pin_binds_input_path_size_and_bytes_without_git_history(self):
         with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            paths = [
-                "scripts/generate-operation-observation-plan.py",
-                "scripts/operation_document_evidence.py",
-                "schemas/datapan.operation-observation-plan.v1.schema.json",
-                "schemas/datapan.operation-document-evidence.v1.schema.json",
-                "schemas/datapan.operation-observation-policy.v1.schema.json",
-                "schemas/datapan.operation-response-assertion.v2.schema.json",
-                "reports/data-go-kr/operation-manifest.json",
-                "reports/data-go-kr/operation-document.json",
-                "reports/ecos/operation-denominator.json",
-                "policy/health-probe-canaries.json",
-                "policy/operation-observation-policies.v1.json",
-                "data/provider-index.json",
-            ]
-            for index, relative in enumerate(paths):
-                path = root / relative
-                path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_text(f"pinned input {index}\n", encoding="utf-8")
-            subprocess.run(["git", "-C", str(root), "init", "-q"], check=True)
-            subprocess.run(["git", "-C", str(root), "config", "user.email", "test@example.invalid"], check=True)
-            subprocess.run(["git", "-C", str(root), "config", "user.name", "Test"], check=True)
-            subprocess.run(["git", "-C", str(root), "add", "."], check=True)
-            subprocess.run(["git", "-C", str(root), "commit", "-qm", "pinned source fixture"], check=True)
-            revision = subprocess.run(
-                ["git", "-C", str(root), "rev-parse", "HEAD"], check=True, capture_output=True, text=True
-            ).stdout.strip()
-            refs = [{"path": relative} for relative in paths]
-            by_path = {ref["path"]: ref for ref in refs}
-            index = {
-                "registry_revision": revision,
-                "generation_inputs": {
-                    "generator_path": paths[0],
-                    "operation_manifest": by_path["reports/data-go-kr/operation-manifest.json"],
-                    "operation_denominators": [by_path["reports/ecos/operation-denominator.json"]],
-                    "legacy_policy": by_path["policy/health-probe-canaries.json"],
-                    "provider_index": by_path["data/provider-index.json"],
-                    "document_evidence": [by_path["reports/data-go-kr/operation-document.json"]],
-                },
-                "source_scopes": [{"source_artifacts": refs}],
-            }
-            self.compiler.verify_source_revision(index, root)
-            for relative in (
-                "policy/health-probe-canaries.json",
-                "data/provider-index.json",
-                "policy/operation-observation-policies.v1.json",
-                "schemas/datapan.operation-observation-policy.v1.schema.json",
-                "schemas/datapan.operation-response-assertion.v2.schema.json",
-            ):
-                current = root / relative
-                current.write_text("changed after pinned source revision\n", encoding="utf-8")
-                with self.assertRaisesRegex(self.compiler.PlanError, "release tree differs from pinned source commit input"):
-                    self.compiler.verify_source_revision(index, root)
-                current.write_text(subprocess.run(
-                    ["git", "-C", str(root), "show", f"{revision}:{relative}"], check=True, capture_output=True
-                ).stdout.decode("utf-8"), encoding="utf-8")
+            root = Path(directory)  # No Git repository or PR commits.
+            inputs = ("generator.py", "schema.json", "denominator.json", "registry.json")
+            for name in inputs:
+                (root / name).write_text(name + "\n", encoding="utf-8")
 
-    def test_source_revision_ancestor_check_works_after_bounded_shallow_checkout_deepen(self):
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            origin = root / "origin"
-            bare = root / "origin.git"
-            checkout = root / "ci-checkout"
-            origin.mkdir()
-            paths = {
-                "scripts/generator.py": "pinned generator\n",
-                "schemas/datapan.operation-observation-plan.v1.schema.json": "pinned schema\n",
-                "manifest.json": "pinned manifest\n",
-                "denominators/operations.json": "pinned denominator\n",
-                "policy/legacy.json": "pinned policy\n",
-                "data/provider-index.json": "pinned provider index\n",
-            }
-            for relative, value in paths.items():
-                path = origin / relative
-                path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_text(value, encoding="utf-8")
-            subprocess.run(["git", "-C", str(origin), "init", "-q", "--initial-branch=main"], check=True)
-            subprocess.run(["git", "-C", str(origin), "config", "user.email", "test@example.invalid"], check=True)
-            subprocess.run(["git", "-C", str(origin), "config", "user.name", "Test"], check=True)
+            def index():
+                refs = {name: self.compiler.artifact_ref(root / name, root) for name in inputs}
+                return {
+                    "registry_revision": self.compiler.LEGACY_REGISTRY_REVISION,
+                    "generation_inputs": {
+                        "generator_path": "generator.py", "generator_sha256": refs["generator.py"]["sha256"],
+                        "operation_denominators": [refs["denominator.json"]],
+                    },
+                    "source_scopes": [{"source_id": "example", "source_artifacts": [refs["schema.json"], refs["registry.json"]]}],
+                }
 
-            def commit(message: str) -> str:
-                subprocess.run(["git", "-C", str(origin), "add", "."], check=True)
-                subprocess.run(["git", "-C", str(origin), "commit", "-qm", message], check=True)
-                return subprocess.run(["git", "-C", str(origin), "rev-parse", "HEAD"], check=True, capture_output=True, text=True).stdout.strip()
-
-            source_revision = commit("pinned operation-plan source")
-            for commit_index in range(5):
-                (origin / "progress.txt").write_text(f"release commit {commit_index}\n", encoding="utf-8")
-                release_head = commit(f"release update {commit_index}")
-            subprocess.run(["git", "clone", "-q", "--bare", str(origin), str(bare)], check=True)
-            subprocess.run(["git", "clone", "-q", "--depth=1", "--branch", "main", f"file://{bare}", str(checkout)], check=True)
-            subprocess.run(["git", "-C", str(checkout), "fetch", "--no-tags", "--depth=1", "origin", source_revision], check=True)
-
-            by_path = {relative: {"path": relative} for relative in paths}
-            index = {
-                "registry_revision": source_revision,
-                "generation_inputs": {
-                    "generator_path": "scripts/generator.py",
-                    "operation_manifest": by_path["manifest.json"],
-                    "operation_denominators": [by_path["denominators/operations.json"]],
-                    "legacy_policy": by_path["policy/legacy.json"],
-                    "provider_index": by_path["data/provider-index.json"],
-                    "document_evidence": [],
-                },
-                "source_scopes": [{"source_artifacts": []}],
-            }
-            with self.assertRaisesRegex(self.compiler.PlanError, "not an ancestor"):
-                self.compiler.verify_source_revision(index, checkout)
-
-            subprocess.run(["git", "-C", str(checkout), "fetch", "--no-tags", "--depth=128", "origin", release_head], check=True)
-            self.compiler.verify_source_revision(index, checkout)
+            pin = root / self.compiler.SOURCE_PIN
+            pin.parent.mkdir(parents=True)
+            expected = self.compiler.source_pin_bytes(index())
+            with self.assertRaisesRegex(self.compiler.PlanError, "source-input digest mismatch"):
+                self.compiler.validate_source_pin(root, expected)
+            pin.write_bytes(expected)
+            self.compiler.validate_source_pin(root, expected)
+            for name in inputs:
+                with self.subTest(name=name):
+                    path = root / name
+                    original = path.read_bytes()
+                    path.write_bytes(original.upper())  # Same length, different content.
+                    with self.assertRaisesRegex(self.compiler.PlanError, "source-input digest mismatch"):
+                        self.compiler.validate_source_pin(root, self.compiler.source_pin_bytes(index()))
+                    path.write_bytes(original)
+            revised = index()
+            revised["registry_revision"] = "a" * 40
+            self.assertEqual(self.compiler.source_pin_bytes(revised), expected)
+            revised["source_scopes"][0]["source_artifacts"][0]["path"] = "other.json"
+            self.assertNotEqual(self.compiler.source_pin_bytes(revised), expected)
+            pin.write_bytes(b"0" * 64 + b"\n")
+            with self.assertRaisesRegex(self.compiler.PlanError, "source-input digest mismatch"):
+                self.compiler.validate_source_pin(root, expected)
 
     def test_partial_source_denominator_must_match_profile_and_candidate_ids(self):
         profile = {"source_id": "ecos", "provider": "ECOS", "adapter": {"name": "ecos", "status": "registered"}}

@@ -38,10 +38,10 @@ Admission requires a complete request plan and bound runtime policy plus admissi
 
 ## Regeneration and verification
 
+The compiler writes `reports/operation-observation-plan/source-inputs.sha256`: a SHA-256 of the compact, key-sorted UTF-8 JSON object containing `generation_inputs` and a map from `source_id` to that scope's `source_artifacts`, prefixed by `datapan.operation-observation-plan.source-inputs.v1` and a NUL byte. Those references bind the compiler, schemas, evidence, and materialized source file bytes. The release manifest binds the sidecar alongside the index and shards; `make verify-fast` and the compiler's `--check` rebuild from the checkout and reject drift. The index's v1 `registry_revision` is retained as a fixed, landed legacy compatibility identifier and is not the source pin for new plans. No pre-squash commit needs to be retained.
+
 ```sh
-# First commit the compiler, schemas, parser, and sanitized document evidence.
-# Then generate output against that immutable source commit:
-python scripts/generate-operation-observation-plan.py --source-revision <compiler-source-commit-sha>
+python scripts/generate-operation-observation-plan.py
 python scripts/register-operation-observation-plan-artifacts.py --write
 python scripts/sync-release-schema-artifacts.py --write
 python scripts/generate-operation-observation-plan.py --check

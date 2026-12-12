@@ -215,10 +215,7 @@ def publish_pending():
 
 def land(base, head):
     parents = git("show", "-s", "--format=%P", head).split()
-    require(bool(parents) and parents[0] == base and len(parents) <= 2, "candidate_parent_mismatch")
-    if len(parents) == 2:
-        require(git("show", "-s", "--format=%P", parents[1]).strip() == base,
-                "candidate_input_pin_parent_mismatch")
+    require(parents == [base], "candidate_parent_mismatch")
     try:
         git("push", "origin", f"{head}:refs/heads/main")
     except subprocess.CalledProcessError:
@@ -256,11 +253,9 @@ def stage_generated():
         git("add", "-A", "--", *changed, *untracked)
 
 
-def build_commit(parents, message, stamp):
+def build_commit(parent, message, stamp):
     tree = git("write-tree").strip()
-    args = ["git", "commit-tree", tree, "-m", message]
-    for parent in parents:
-        args.extend(("-p", parent))
+    args = ["git", "commit-tree", tree, "-p", parent, "-m", message]
     return subprocess.check_output(args, text=True, env={**os.environ,
         "GIT_AUTHOR_NAME": "github-actions[bot]", "GIT_COMMITTER_NAME": "github-actions[bot]",
         "GIT_AUTHOR_EMAIL": "41898282+github-actions[bot]@users.noreply.github.com",
@@ -269,7 +264,7 @@ def build_commit(parents, message, stamp):
 
 
 def prepare_release(base, stamp, identity, output, cli=None):
-    """Keep the plan's immutable input pin in the same fast-forward PR."""
+    """Regenerate all evidence and commit the single verified candidate tree."""
     helper = importlib.import_module("refresh-canonical-snapshot-evidence")
     fixture = "1a3088f64c0ff00fbf31e0e28cb37e3fc3d7dc07"
     if subprocess.run(["git", "cat-file", "-e", f"{fixture}^{{commit}}"], capture_output=True).returncode:
@@ -290,23 +285,16 @@ def prepare_release(base, stamp, identity, output, cli=None):
                               previous_registry=Path(".datapan/catalogue-release-baseline.json"), stable_generated_at=stamp)
     command("python", "scripts/operation_document_evidence.py", "--reconcile", "--preserve-prior-queue", timeout=360)
     command("python", "scripts/generate-operation-assertion-policies.py")
+    # Scratch regeneration copies tracked paths only; include new source evidence.
     stage_generated()
-    attribution = "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
-    seed = build_commit((base,), f"data: pin exact catalogue observation-plan inputs\n\n{attribution}", stamp)
-    # The seed makes source-dependent hashes committed before the plan compiler
-    # validates them. It is a second parent of the final PR head, not a second PR.
-    git("reset", "--soft", seed)
-    index = Path("reports/operation-observation-plan/index.json")
-    plan = json.loads(index.read_bytes())
-    plan["registry_revision"] = seed
-    index.write_text(json.dumps(plan, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     subprocess.run(["make", "regen"], check=True, timeout=1000)
     stage_generated()
     subprocess.run(["make", "verify-fast"], check=True, timeout=360)
     manifest = Path("manifest.json").read_bytes()
+    attribution = "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
     message = ("data: promote verified data.go.kr catalogue deltas\n\n"
                f"{TRAILER}: {identity}\nCatalogue-manifest: {digest(manifest)}\n\n{attribution}")
-    return build_commit((base, seed), message, stamp), manifest
+    return build_commit(base, message, stamp), manifest
 
 
 def dry_prepare(archive, output):

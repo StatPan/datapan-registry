@@ -15,6 +15,7 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = ROOT / "manifest.json"
 INDEX_PATH = ROOT / "reports/operation-observation-plan/index.json"
+SOURCE_PIN = "reports/operation-observation-plan/source-inputs.sha256"
 SHARD_ROOT = ROOT / "reports/operation-observation-plan/shards"
 DOCUMENT_EVIDENCE_ROOT = ROOT / "reports/operation-document-evidence"
 SCHEMA_ID = "https://schemas.datapan.dev/datapan.operation-observation-plan.v1.schema.json"
@@ -142,6 +143,7 @@ def expected_manifest(current: dict[str, Any]) -> dict[str, Any]:
     assertion_root = ROOT / ASSERTION_PREFIX
     referenced_paths.update(path.relative_to(ROOT).as_posix() for path in assertion_root.glob("*.json"))
     referenced_paths.add(INDEX_PATH.relative_to(ROOT).as_posix())
+    referenced_paths.add(SOURCE_PIN)
     referenced_paths.add("schemas/index.json")
     referenced_paths.update(path.relative_to(ROOT).as_posix() for path in shards)
     referenced_paths.add("schemas/datapan.operation-observation-plan.v1.schema.json")

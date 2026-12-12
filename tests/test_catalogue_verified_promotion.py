@@ -44,12 +44,18 @@ class CataloguePromotionTests(unittest.TestCase):
             rebuilt = git("rev-parse", "HEAD").strip()
             self.assertTrue(land(moved, rebuilt))
             self.assertTrue(land(moved, rebuilt))  # duplicate delivery is idempotent
-            git("commit", "--allow-empty", "-m", "immutable compiler inputs")
-            pin = git("rev-parse", "HEAD").strip()
+            git("commit", "--allow-empty", "-m", "unexpected second parent")
+            second_parent = git("rev-parse", "HEAD").strip()
             tree = git("rev-parse", "HEAD^{tree}").strip()
-            final = git("commit-tree", tree, "-p", rebuilt, "-p", pin, "-m", "release").strip()
-            self.assertTrue(land(rebuilt, final))
-            self.assertEqual(promotion.remote_tip(), final)
+            final = git("commit-tree", tree, "-p", rebuilt, "-p", second_parent, "-m", "release").strip()
+            with self.assertRaisesRegex(GateError, "parent_mismatch"):
+                land(rebuilt, final)
+            self.assertEqual(promotion.remote_tip(), rebuilt)
+            stamp = "2026-12-12T00:00:00+00:00"
+            exact = promotion.build_commit(rebuilt, "content-bound release", stamp)
+            self.assertEqual(git("show", "-s", "--format=%P", exact).strip(), rebuilt)
+            self.assertTrue(land(rebuilt, exact))
+            self.assertEqual(promotion.remote_tip(), exact)
 
     def archive(self, now):
         base = [{"id": "1", "value": "old"}, {"id": "2", "value": "held"}]

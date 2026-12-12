@@ -74,7 +74,7 @@ PHASES: list[dict[str, Any]] = [
         "id": "sync_manifest_artifacts",
         "coverage": ["registry_artifacts", "evidence"],
         "operator_commands": [
-            "python3 scripts/generate-operation-observation-plan.py --source-revision <compiler-source-commit-sha>",
+            "python3 scripts/generate-operation-observation-plan.py",
             "python3 scripts/register-operation-observation-plan-artifacts.py --write",
             "python3 scripts/sync-release-schema-artifacts.py --write",
             "python3 scripts/sync-release-manifest-artifacts.py --write",
