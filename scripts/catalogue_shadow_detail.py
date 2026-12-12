@@ -162,6 +162,16 @@ def probe_url_allowed(url):
         return False
 
 
+def gateway_https(url):
+    """Use HTTPS for default-port routes on the public data.go.kr gateway."""
+    if probe_url_allowed(url):
+        parts = urllib.parse.urlsplit(url)
+        default_port = 80 if parts.scheme == "http" else 443
+        if parts.hostname == "apis.data.go.kr" and parts.port in {None, default_port}:
+            return parts._replace(scheme="https", netloc=parts.hostname).geturl()
+    return url
+
+
 class RequestAddress(HTMLParser):
     """Read the labelled request address of the displayed portal operation only."""
 
@@ -244,7 +254,7 @@ def fetch_link(identity, page, budget, hosts):
     return {"kind": "link", "urls": urls, "resolver_sha256": evidence.get("response_sha256")}
 
 
-def fetch_detail(identity, kind, absence, budget, *, link_hosts=frozenset()):
+def fetch_detail(identity, kind, absence, budget, *, link_hosts=frozenset(), list_operations=()):
     if not re.fullmatch(r"[0-9]+", identity):
         raise Unverified("catalog_identity_invalid")
     code, text = budget.get(f"{PORTAL}/catalog/{identity}/openapi.json", 1024 * 1024)
@@ -280,8 +290,21 @@ def fetch_detail(identity, kind, absence, budget, *, link_hosts=frozenset()):
         service, candidates = reconciler.extract_candidate_operations(page)
     except (TypeError, ValueError, AttributeError, KeyError):
         raise Unverified("malformed_detail_operations") from None
-    if not candidates:
+    displayed_only = not candidates
+    if displayed_only:
         service, candidates = "", displayed_operation(page)
+        if candidates and len(list_operations) > 1:
+            anchor = candidates[0]
+            displayed = gateway_https(anchor["url"])
+            base, _, _ = displayed.rpartition("/")
+            urls = [gateway_https(url) for _, url in list_operations]
+            if (urllib.parse.urlsplit(displayed).netloc == "apis.data.go.kr"
+                    and displayed in urls and len(set(urls)) == len(urls)
+                    and all(method == "GET" and probe_url_allowed(url)
+                            and url.rpartition("/")[0] == base and url.rpartition("/")[2]
+                            for (method, _), url in zip(list_operations, urls))):
+                candidates = [anchor if url == displayed else
+                              {"method": "GET", "url": url, "evidence_type": "list_same_service"} for url in urls]
     if not candidates:
         raise Unverified("no_detail_operations")
     if any(not probe_url_allowed(item["url"]) for item in candidates):
@@ -291,10 +314,11 @@ def fetch_detail(identity, kind, absence, budget, *, link_hosts=frozenset()):
         if not probe_url_allowed(url):
             raise Unverified("unsupported_probe_target")
         code, body = budget.get(url, 1024)
-        if candidates[0].get("evidence_type") == "portal_request_address" and code == 405:
-            return 404, body  # The displayed URL alone does not override a rejected GET.
+        if displayed_only and code == 405:
+            return 404, body  # No Swagger declaration overrides a rejected GET.
         return code, body
 
+    candidates = [{**item, "url": gateway_https(item["url"])} for item in candidates]
     verified = reconciler.verify_and_resolve_operations(service, candidates, probe)
     if len(verified) != len(candidates):
         raise Unverified("detail_operations_not_fully_verified")

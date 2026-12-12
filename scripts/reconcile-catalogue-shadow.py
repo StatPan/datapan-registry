@@ -19,10 +19,12 @@ import unicodedata
 from urllib.parse import urlsplit
 import zipfile
 
-from catalogue_shadow_detail import Budget, OutOfBudget, Throttled, Transient, Unverified, fetch_detail, probe_url_allowed
+from catalogue_shadow_detail import (
+    Budget, OutOfBudget, Throttled, Transient, Unverified, fetch_detail, gateway_https, probe_url_allowed,
+)
 from catalogue_shadow_input import latest_observation
 
-POLICY = "catalogue-reconcile-v4"
+POLICY = "catalogue-reconcile-v5"
 RIGHTS_FIELDS = ("ownership_grounds", "share_scope_nm", "license", "lic", "third_party_rights",
                  "license_type", "rights", "is_charged")
 FRESH = dt.timedelta(hours=24)
@@ -101,10 +103,13 @@ def list_view(row):
     return [list_field(row, field) for field in LIST_FIELDS]
 
 
+def operation_address(op):
+    return (str(op.get("http_method") or op.get("method") or "GET").upper(),
+            normalized(op.get("endpoint") or raw(op).get("operation_url") or ""))
+
+
 def operation_urls(row):
-    return sorted((str(op.get("http_method") or op.get("method") or "GET").upper(),
-                   normalized(op.get("endpoint") or raw(op).get("operation_url") or ""))
-                  for op in row.get("operations", []))
+    return sorted(map(operation_address, row.get("operations", [])))
 
 
 def parameters(op, field):
@@ -194,11 +199,11 @@ def load_details(directory, now, *, ttl=CACHE_TTL, link_hosts=frozenset()):
 
 
 def route(url):
-    parts = urlsplit(url)
+    parts = urlsplit(gateway_https(url))
     return parts.scheme, parts.hostname, parts.port or (443 if parts.scheme == "https" else 80), parts.path or "/", parts.query
 
 
-def apply_detail(previous, observed, detail):
+def apply_detail(previous, observed, detail, *, result=None):
     if any(raw(observed).get(k) == "Y" for k in ("is_deleted", "is_list_deleted")):
         raise Unverified("upstream_tombstone_requires_review")
     if previous and any((rights_view(previous, k) != rights_view(observed, k)
@@ -259,50 +264,87 @@ def apply_detail(previous, observed, detail):
     if detail["kind"] != "rest":
         raise Unverified("list_detail_conflict")
 
-    def indexed(group):
+    def indexed(group, *, observed=False):
         operations = {}
         for op in group:
-            url = op.get("endpoint") or raw(op).get("operation_url") or ""
-            # The operation manifest interprets a missing REST verb as GET.
-            verb = str(op.get("http_method") or op.get("method") or "GET").upper()
-            try:
-                matches = [(item["method"], item["verified_url"]) for item in detail["operations"]
-                           if verb == item["method"]
-                           and route(url) in (route(item["url"]), route(item["verified_url"]))]
-            except ValueError:
-                raise Unverified("operation_route_invalid") from None
-            if len(matches) != 1 or matches[0] in operations:
+            verb, url = operation_address(op)
+            if observed and not probe_url_allowed(url):
                 raise Unverified("operation_identity_unmatched_or_ambiguous")
-            operations[matches[0]] = op
+            key = verb, route(url)
+            if key in operations:
+                raise Unverified("operation_identity_unmatched_or_ambiguous")
+            operations[key] = op
         return operations
 
     try:
         old = indexed(previous.get("operations", [])) if previous else {}
-        new = indexed(observed.get("operations", []))
-    except Unverified as exc:
-        if (str(exc) == "operation_identity_unmatched_or_ambiguous" and previous
-                and operation_urls(previous) == operation_urls(observed)):
-            raise Unverified("incomplete_detail_verification") from None
-        raise
-    if old.keys() - new.keys() or set(new) != {(item["method"], item["verified_url"]) for item in detail["operations"]}:
-        raise Unverified("verified_operation_missing_list_spec")
-    operations = {}
-    for key in dict.fromkeys([*old, *new]):
+        new = indexed(observed.get("operations", []), observed=True)
+        verified = {(item["method"], route(item["verified_url"])): item for item in detail["operations"]}
+    except ValueError:
+        raise Unverified("operation_route_invalid") from None
+    if not verified or len(verified) != len(detail["operations"]):
+        raise Unverified("operation_identity_unmatched_or_ambiguous")
+
+    # A migration requires agreement with the probed URLs, not just a match
+    # against unverified Swagger aliases. Keep legacy alias matching only when
+    # it does not authorize a change to an existing route inventory.
+    exact = new.keys() == verified.keys()
+    migrating = previous is not None and old.keys() != new.keys()
+    if not exact:
+        if migrating:
+            raise Unverified("operation_identity_unmatched_or_ambiguous")
+        aliases, matched_old = {}, {}
+        for key, op in new.items():
+            matches = [target for target, item in verified.items()
+                       if key in (target, (item["method"], route(item["url"])))]
+            if len(matches) != 1 or matches[0] in aliases:
+                raise Unverified("incomplete_detail_verification" if previous else
+                                 "operation_identity_unmatched_or_ambiguous")
+            target, = matches
+            aliases[target] = op
+            if key in old:
+                matched_old[target] = old[key]
+        if aliases.keys() != verified.keys():
+            raise Unverified("verified_operation_missing_list_spec")
+        old, new = matched_old, aliases
+
+    if migrating:
+        removed, added = old.keys() - new.keys(), new.keys() - old.keys()
+        # Do not treat a scheme-only change on another host as a route migration.
+        if any(verb == method and before[0] != after[0] and before[1] == after[1] and before[3:] == after[3:]
+               for verb, before in removed for method, after in added):
+            raise Unverified("operation_identity_unmatched_or_ambiguous")
+    operations = []
+    scheme_upgrade = False
+    order = new if migrating else dict.fromkeys([*old, *new])
+    for key in order:
         upstream = new[key]
         prior = old.get(key)
-        if key[0] != "GET":  # The current registry schema cannot represent REST POST.
+        method, url = key[0], verified[key]["verified_url"]
+        if method != "GET":  # The current registry schema cannot represent REST POST.
             raise Unverified("operation_method_not_representable")
         if prior and any(parameters(prior, field) != parameters(upstream, field)
                          for field in ("request_params", "response_params")):
             # The gateway probe proves a route, not parameter compatibility.
             raise Unverified("operation_parameter_contract_requires_review")
-        op = deepcopy(prior or upstream)
-        op["endpoint"] = key[1]
+        if gateway_https(url) != url:
+            raise Unverified("incomplete_detail_verification")
+        if prior:
+            _, before = operation_address(prior)
+            if before != url:
+                if exact and gateway_https(before) == url:
+                    scheme_upgrade = True
+                elif exact:
+                    raise Unverified("operation_route_or_identity_change")
+        op = deepcopy(upstream if migrating else prior or upstream)
+        op["endpoint"] = url
         if upstream.get("http_method"):
-            op["http_method"] = key[0]
-        raw(op)["operation_url"] = key[1]
-        operations[key] = op
-    row["operations"] = list(operations.values())
+            op["http_method"] = method
+        raw(op)["operation_url"] = url
+        operations.append(op)
+    row["operations"] = operations
+    if result is not None and (migrating or scheme_upgrade):
+        result["route_migration"] = {"before": operation_urls(previous), "after": operation_urls(row)}
     return row
 
 
@@ -392,7 +434,8 @@ def reconcile(root, base, observed, evidence, proof, base_digest, maximum, fetch
                 if budget.throttled:
                     raise Throttled
                 state["attempts"][identity] = state["attempts"].get(identity, 0) + 1
-                detail = fetch(identity, kind, absent, budget)
+                detail = fetch(identity, kind, absent, budget,
+                               list_operations=operation_urls(incoming) if kind == "REST" else ())
                 checked = dt.datetime.now(dt.timezone.utc)
                 record_value = {"identity": identity, "fingerprint": fingerprint, "detail": detail,
                                 "verified_at": checked.isoformat()}
@@ -409,10 +452,9 @@ def reconcile(root, base, observed, evidence, proof, base_digest, maximum, fetch
                               reason=detail["kind"])
                 continue
             previous = base.get(identity)
-            updated = apply_detail(previous, incoming, detail)
-            if fresh and previous and detail["kind"] == "rest":
-                # Verified aliases are useful shadow evidence, but rewriting any
-                # existing endpoint changes a consumer contract.
+            updated = apply_detail(previous, incoming, detail, result=result)
+            if fresh and previous and detail["kind"] == "rest" and "route_migration" not in result:
+                # An unverified Swagger alias alone cannot rewrite canonical routes.
                 if any(old.get("endpoint") != new.get("endpoint") or old.get("name") != new.get("name")
                        for old, new in zip(previous["operations"], updated["operations"])):
                     raise Unverified("operation_route_or_identity_change")
@@ -532,6 +574,14 @@ def promotion_report(root, report, baseline, previous_report=None):
              "|---|---|---:|---|---|"]
     for (group, reason), ids in sorted(holds.items()):
         table.append(f"| {group} | `{reason}` | {len(ids)} | {', '.join(sorted(ids)[:5])} | Retain last-good |")
+    migrations = [identity for identity in sorted(changed) if "route_migration" in report["per_id"][identity]]
+    if migrations:
+        # The audit PR embeds this summary; keep full URLs in evidence.json so
+        # a large batch of long routes cannot exceed GitHub's PR body limit.
+        ids = ", ".join(migrations)
+        table.extend(["", f"### Verified route migrations ({len(migrations)})", "",
+                      ids if len(ids) <= 8000 else ids[:8000].rsplit(", ", 1)[0] + ", …",
+                      "", "Full before/after routes: `evidence.json` (`per_id.*.route_migration`)."])
     (root / "holds.md").write_text("\n".join(table) + "\n", encoding="utf-8")
     write(root / "evidence.json", report)
 

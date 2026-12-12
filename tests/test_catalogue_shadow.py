@@ -26,13 +26,13 @@ class ShadowTests(unittest.TestCase):
         self.root = Path(root.name)
         self.calls = []
 
-    def fetch(self, identity, kind, absent, budget):
+    def fetch(self, identity, kind, absent, budget, **_):
         budget.get(URL, 0)
         self.calls.append(identity)
         return {"kind": "upstream_present"} if absent else {"kind": "rest", "operations": [
             {"url": URL, "verified_url": URL, "method": "GET"}]}
 
-    def run_shadow(self, base, incoming, *, observation="a", digest="base", complete=True, budget=20, count=None, previous_count=0):
+    def run_shadow(self, base, incoming, *, observation="a", digest="base", complete=True, budget=20, count=None, previous_count=0, fresh=False):
         def setup_budget(maximum, debit):
             return detail.Budget(maximum, debit, lambda *_: (200, "", None), sleep=lambda _: None)
 
@@ -41,7 +41,7 @@ class ShadowTests(unittest.TestCase):
                                     {"snapshot": {"records": len(incoming) if count is None else count},
                                      "collection": {"complete": complete}, "baseline": {"records": previous_count}},
                                     {"observation_id": observation, "observed_at": "2026-12-09T04:49:10Z"},
-                                    digest, budget, self.fetch)
+                                    digest, budget, self.fetch, fresh=fresh)
 
     def read(self, name):
         return json.loads((self.root / name).read_bytes())
@@ -91,7 +91,7 @@ class ShadowTests(unittest.TestCase):
         self.assertEqual(shadow.list_diff({"1": baseline}, {"1": updated}), {"1": "changed"})
 
     def test_count_match_cannot_establish_completeness_or_delete(self):
-        def marker(*_):
+        def marker(*_, **__):
             return {"kind": "upstream_missing"}
 
         self.fetch = marker
@@ -106,7 +106,7 @@ class ShadowTests(unittest.TestCase):
     def test_replay_drains_actionable_work_without_repeating_review_or_retention(self):
         live = self.fetch
 
-        def fetch(identity, kind, absent, budget):
+        def fetch(identity, kind, absent, budget, **_):
             if identity == "3":
                 budget.get(URL, 0)
                 self.calls.append(identity)
@@ -176,11 +176,9 @@ class ShadowTests(unittest.TestCase):
         upstream = deepcopy(base)
         upstream["operations"][0]["http_method"] = "POST"
         live = {"kind": "rest", "operations": [{"method": "POST", "url": URL, "verified_url": URL}]}
-        with self.assertRaisesRegex(detail.Unverified, "identity"):
+        with self.assertRaisesRegex(detail.Unverified, "not_representable"):
             shadow.apply_detail(base, upstream, live)
         del base["operations"][0]["http_method"]
-        with self.assertRaisesRegex(detail.Unverified, "identity"):
-            shadow.apply_detail(base, upstream, live)
         with self.assertRaisesRegex(detail.Unverified, "not_representable"):
             shadow.apply_detail(None, upstream, live)
         live["operations"][0]["method"] = upstream["operations"][0]["http_method"] = "GET"
@@ -189,18 +187,80 @@ class ShadowTests(unittest.TestCase):
             shadow.apply_detail(base, upstream, live)
         self.assertEqual(base["operations"][0]["request_params"], [])
 
-    def test_equal_route_leaf_on_different_services_is_not_equal(self):
+    def test_fresh_route_and_count_migration_uses_upstream_specs_and_audits(self):
         baseline = row("1")
-        alternate = URL.replace("/service/", "/other/")
         upstream = deepcopy(baseline)
-        upstream["operations"][0]["endpoint"] = alternate
-        live = {"kind": "rest", "operations": [{"method": "GET", "url": alternate, "verified_url": alternate}]}
+        alternate = URL.replace("/service/", "/other/")
+        upstream["operations"] = [
+            {"endpoint": alternate, "name": "replacement", "request_params": [{"name": "new"}],
+             "response_params": [{"name": "result"}]},
+            {"endpoint": alternate + "List", "name": "second"},
+        ]
+        live = {"kind": "rest", "operations": [
+            {"method": "GET", "url": op["endpoint"], "verified_url": op["endpoint"]}
+            for op in upstream["operations"]]}
+
+        def fetch(*_, list_operations):
+            self.assertEqual(list_operations, shadow.operation_urls(upstream))
+            return live
+
+        self.fetch = fetch
+        report = self.run_shadow([baseline], [upstream], fresh=True)
+        candidate, = self.read("candidate.registry.json")
+        self.assertEqual(candidate["operations"], upstream["operations"])
+        self.assertEqual(report["per_id"]["1"]["disposition"], "verified_update")
+        self.assertEqual(report["per_id"]["1"]["route_migration"], {
+            "before": [("GET", URL)], "after": [("GET", alternate), ("GET", alternate + "List")],
+        })
+        shadow.promotion_report(self.root, report, {"1": baseline})
+        self.assertIn("Verified route migrations (1)", (self.root / "holds.md").read_text())
+        self.assertIn("1", self.read("promotion-diff.json"))
+
+        # A matching alias is not the same as an actually probed new URL.
+        live["operations"][0]["verified_url"] += "Unlisted"
         with self.assertRaisesRegex(detail.Unverified, "identity"):
             shadow.apply_detail(baseline, upstream, live)
-        live["operations"].append({"method": "GET", "url": URL, "verified_url": URL})
-        upstream["operations"].append(deepcopy(baseline["operations"][0]))
-        candidate = shadow.apply_detail(baseline, upstream, live)
-        self.assertEqual({op["endpoint"] for op in candidate["operations"]}, {URL, alternate})
+        live["operations"][0]["verified_url"] = alternate
+        live["operations"].pop()
+        with self.assertRaisesRegex(detail.Unverified, "identity"):
+            shadow.apply_detail(baseline, upstream, live)
+
+    def test_scheme_upgrade_is_gateway_only_and_keeps_same_route_review(self):
+        for host in ("apis.data.go.kr", "openapi.epost.go.kr"):
+            with self.subTest(host=host):
+                before, after = f"http://{host}/service/getStuff1", f"https://{host}/service/getStuff1"
+                baseline, upstream = row("1"), row("1")
+                baseline["operations"][0]["endpoint"] = before
+                upstream["operations"][0]["endpoint"] = after
+                live = {"kind": "rest", "operations": [{"method": "GET", "url": after, "verified_url": after}]}
+                if host != "apis.data.go.kr":
+                    with self.assertRaisesRegex(detail.Unverified, "identity"):
+                        shadow.apply_detail(baseline, upstream, live)
+                    continue
+                self.fetch = lambda *_, **__: live
+                report = self.run_shadow([baseline], [upstream], fresh=True)
+                self.assertEqual(report["per_id"]["1"]["route_migration"], {
+                    "before": [("GET", before)], "after": [("GET", after)],
+                })
+                self.assertEqual(self.read("candidate.registry.json")[0]["operations"][0]["endpoint"], after)
+                upstream["operations"][0]["request_params"] = [{"name": "new", "required": True}]
+                with self.assertRaisesRegex(detail.Unverified, "parameter_contract"):
+                    shadow.apply_detail(baseline, upstream, live)
+
+    def test_duplicate_gateway_routes_are_not_one_to_one(self):
+        baseline, upstream = row("1"), row("1")
+        migrated = URL + "New"
+        upstream["operations"] = [{"endpoint": migrated}, {"endpoint": migrated.replace("https:", "http:")}]
+        live = {"kind": "rest", "operations": [{"method": "GET", "url": migrated, "verified_url": migrated}]}
+        with self.assertRaisesRegex(detail.Unverified, "identity"):
+            shadow.apply_detail(baseline, upstream, live)
+
+    def test_wadl_descriptor_is_not_an_operation_inventory(self):
+        baseline, upstream = row("1"), row("1")
+        upstream["operations"][0]["endpoint"] = URL.rsplit("/", 1)[0] + "?_wadl&type=xml"
+        live = {"kind": "rest", "operations": [{"method": "GET", "url": URL, "verified_url": URL}]}
+        with self.assertRaisesRegex(detail.Unverified, "identity"):
+            shadow.apply_detail(baseline, upstream, live)
 
     def test_incomplete_list_leaves_candidate_unchanged(self):
         for flag, count, previous in ((False, 1, 0), (True, 12, 0)):
@@ -285,6 +345,25 @@ class ShadowTests(unittest.TestCase):
         self.assertEqual(emitted["description"], "curated description")
         self.assertEqual(shadow.raw(emitted)["desc"], "upstream new")
 
+    def test_swagger_gateway_url_is_probed_over_https(self):
+        requests = []
+
+        def read(target, _limit):
+            if target.endswith("openapi.json"):
+                return 200, json.dumps({"@type": "Dataset", "identifier": "1"}), None
+            if target.endswith("openapi.do"):
+                return 200, "Swagger fixture", None
+            requests.append(target)
+            return 401, "", None
+
+        http = URL.replace("https:", "http:")
+        budget = detail.Budget(3, lambda: None, read, sleep=lambda _: None)
+        with patch.object(detail.reconciler, "extract_candidate_operations",
+                          return_value=(http.rsplit("/", 1)[0], [{"method": "GET", "url": http}])):
+            observed = detail.fetch_detail("1", "REST", False, budget)
+        self.assertEqual(requests, [URL])
+        self.assertEqual(observed["operations"][0]["verified_url"], URL)
+
     def test_portal_request_address_fixtures_are_probed_not_service_urls(self):
         cases = {"15000445": "https://apis.data.go.kr/B552657/CodeMast/info",
                  "15000870": "https://apis.data.go.kr/6300000/hospitalDataService/hospitalDataListJson"}
@@ -309,6 +388,39 @@ class ShadowTests(unittest.TestCase):
                 self.assertEqual(detail.displayed_operation(page.replace('id="apiDetailFunctionDiv"', 'id="other"')), [])
                 with self.assertRaisesRegex(detail.Unverified, "unsupported_displayed"):
                     detail.displayed_operation(page.replace(url, "https://invalid.example/route"))
+
+    def test_non_swagger_list_probes_each_same_service_route(self):
+        identity = "15000445"
+        page = (Path(__file__).parent / "fixtures" / "catalogue-shadow" / f"{identity}.html").read_text()
+        displayed = "https://apis.data.go.kr/B552657/CodeMast/info"
+        alternate = displayed.rsplit("/", 1)[0] + "/list"
+
+        for endpoint, status, expected in (
+            (alternate.replace("https:", "http:"), 401, [displayed, alternate]),
+            (alternate, 404, [displayed, alternate]),
+            (alternate, 405, [displayed, alternate]),
+            (alternate.replace("/CodeMast/", "/CodeMast2/"), 401, [displayed]),
+        ):
+            with self.subTest(endpoint=endpoint, status=status):
+                requests = []
+
+                def read(target, _limit):
+                    if target.endswith("openapi.json"):
+                        return 200, json.dumps({"@type": "Dataset", "identifier": identity}), None
+                    if target.endswith("openapi.do"):
+                        return 200, page, None
+                    requests.append(target)
+                    return (status if target == alternate else 401), "", None
+
+                budget = detail.Budget(4, lambda: None, read, sleep=lambda _: None)
+                ops = [("GET", displayed), ("GET", endpoint)]
+                if status in {404, 405}:
+                    with self.assertRaisesRegex(detail.Unverified, "detail_operations_not_fully_verified"):
+                        detail.fetch_detail(identity, "REST", False, budget, list_operations=ops)
+                else:
+                    result = detail.fetch_detail(identity, "REST", False, budget, list_operations=ops)
+                    self.assertEqual([op["verified_url"] for op in result["operations"]], expected)
+                self.assertEqual(requests, expected)
 
     def test_category_name_only_selects_and_preserves_curated_labels(self):
         original = row("1")
