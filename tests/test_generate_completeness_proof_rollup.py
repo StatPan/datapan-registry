@@ -270,6 +270,8 @@ class ProcessorExpiryFingerprintTest(unittest.TestCase):
         processor = MODULE.import_module("expiry_processor_fixture", _REPO_ROOT / "scripts/process-upstream-catalogue-candidate.py")
         head = "a" * 40
         expiry = "scripts/upstream_catalogue_expiry.py"
+        retired_workflow = ".github/workflows/upstream-catalogue-process.yml"
+        self.assertFalse((_REPO_ROOT / retired_workflow).exists())
         provenance = {
             key: hashlib.sha256((_REPO_ROOT / path).read_bytes()).hexdigest()
             for key, path in promotion.PROCESSOR_INPUT_PROVENANCE.items()
@@ -282,14 +284,15 @@ class ProcessorExpiryFingerprintTest(unittest.TestCase):
             self.assertEqual(args[0], "show")
             revision, path = args[1].split(":", 1)
             self.assertEqual(revision, head)
-            raw = (root / path).read_bytes()
+            # The synthetic producer still has the workflow removed from main.
+            raw = b"name: Historical processor\n" if path == retired_workflow else (root / path).read_bytes()
             return raw + b"\n# changed historical expiry bytes\n" if changed_expiry and path == expiry else raw
 
         with mock.patch.object(MODULE, "git_read_only", side_effect=git_at_head):
             self.assertEqual(MODULE.validate_processor_generation_inputs(
                 root=_REPO_ROOT, promotion=promotion, checkpoint=checkpoint,
                 processor_head_sha=head, composition_receipt=None,
-            ), (True, []))
+            ), (False, [retired_workflow]))
             changed_expiry = True
             with self.assertRaisesRegex(ValueError, "generator revision does not match"):
                 MODULE.validate_processor_generation_inputs(
