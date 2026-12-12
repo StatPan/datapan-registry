@@ -97,10 +97,7 @@ WORKFLOW_EXACT_DUPLICATE_FAST_CHECKS = (
     "python3 scripts/generate-current-runtime-evidence-projection.py --check",
     "python3 scripts/generate-runtime-freshness-queue.py --check",
     "python3 scripts/generate-sustainable-coverage.py --check",
-    "python3 scripts/validate-coverage-backlog.py",
-    "python3 scripts/validate-institution-api-overview.py",
     "python3 scripts/generate-runtime-evidence-growth.py --check",
-    "python3 scripts/generate-readme-runtime-snapshot.py --check",
     "python3 scripts/generate-release-shard-consumer-proof.py --check",
     "python3 scripts/generate-release-operational-pressure.py --check",
 )
@@ -204,14 +201,9 @@ class VerifyReleaseGateStructureTests(unittest.TestCase):
         # Several full checks regenerate byte-comparable outputs without a
         # literal --check flag (or from a unit test).
         for write in (
-            "generate-external-adapter-backlog.py",
-            "generate-external-coverage-summary.py",
             "generate-source-report-inventory.py",
             "generate-source-runtime-evidence-rollup.py",
-            "generate-operation-materialization-plan.py",
-            "generate-institution-runtime-plan.py",
             "generate-operation-observation-plan-fixtures.py",
-            "generate-readme-runtime-snapshot.py",
         ):
             self.assertIn(write, writes)
 

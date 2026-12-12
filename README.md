@@ -22,58 +22,6 @@ redistributing, contributing, or reporting a vulnerability.
 
 ## Current Snapshot
 
-- Provider: `data.go.kr`
-- Specs: `12462`
-- Operations: `21805`
-- Legacy catalog non-excluded count: `21663` (`99.3%`); this is not probe admission or a provider-call budget.
-- Operation observation plans: `12938` currently known registered API-operation IDs (`12934` source-complete; `4` across `4` partial source inventories with upstream coverage unknown; `19` complete, `0` runtime-bound, `0` admitted).
-- Operation inventory context: `8871` link operations are separate; `138` provider-index entries are adapters, not API operations.
-- Sustainable coverage decision: `coverage_gaps` (`6` of `9` layers meet
-  policy targets). Routable coverage is not treated as total usability.
-- Supported-source denominator coverage: `5` of `5` sources have an explicit
-  operation denominator (`100.0%`), covering `21809` operations in total.
-- Runtime operation evidence: `0` unique operation identities out of
-  `21809` (`0.0%`); fresh successful evidence covers `0` unique operations
-  (`0.0%`) as of `2026-10-18T23:12:32.540022Z`.
-- Runtime freshness: `0` current operations have fresh verified
-  evidence within the `30` day window; `0` have current-bound evidence within the
-  `90` day expiry window (`0` stale, `0` recent non-verified).
-  `0` are expired and `0` have unknown timestamps. The projection retains
-  `8781` historical input rows separately (`8778` unbound, `3` ambiguous).
-- Required consumer proof: `3` of `3` required consumers (`datapan-cli`,
-  `release-operator`, `studio`) are proven (`100.0%`).
-- Prepared snapshot version: `0.1.1-dev` (from `manifest.json`); published releases: [GitHub Releases](https://github.com/StatPan/datapan-registry/releases/latest).
-- Registered external adapters: `airport`, `andong`, `anyang`, `atfis`, `calspia`, `car`, `car365`, `childcare-info`, `chungbuk-tour`, `chungnam`, `codil`, `consumer`, `culture`, `daegu`, `daejeon`, `data-gg`,
-  `dgfca`, `dongjak`, `ecos`, `ecvam`, `ekape`, `emuseum`, `epost`, `eshare`, `ex`, `fairdata`, `folk`, `foodsafetykorea`, `forest`,
-  `franchise-ftc`, `garak`, `gblib`, `geoje`, `gicoms`, `gimhae`, `gims`, `gogung`, `gwanak`, `gwangjin`, `gwangmyeong`, `happysd`, `hrfco`, `hug`, `humetro`,
-  `i815`, `icheon`, `incheon`, `ins24`, `ip-navi`, `itfind`, `its`, `iwest`, `jeju`, `jeju-air`, `jeju-www`, `jejudatahub`, `jejuits`, `jeonju`, `jeonnam-redtable`, `jongno`, `juso`,
-  `keit`, `kipris-plus`, `khoa`, `kistep`, `kisti`, `kma-apihub`, `koagi`, `kofpi`, `kopis`, `korad`, `koreapost`, `koroad`, `kosis`, `kosmes`, `kpx`, `kric`, `lh-ebid`, `lofin365`, `mafra`, `mafra-legacy`, `milipass`, `mnd-open-data`, `mpva-egonghun`, `much`, `myhome`, `naa`, `nabic`, `naqs`, `ncpms`, `nfqs`, `nie-ecobank`,
-  `nier-nesc`, `nihc`, `nrich`, `nrf`, `nongsaro`, `nosc`, `oneclick-law`, `open-assembly`, `open-law`, `openfiscaldata`, `opendart`, `pqis`, `psis`, `q-net`, `qia`, `recycling-info`, `safemap`, `safetydata`,
-  `safe182`, `seogu`, `seogwipo`, `seoul-bus`, `seoul-map`, `seoul-open-data`, `seoul-tdata`, `sexoffender`, `sgis`, `sisul`, `sisul-www`, `smartfarm-korea`, `stcis`, `tashu`, `tour`, `uiryeong`, `ulsan`, `ulsan-www`, `unipass`, `utic`, `vworld`,
-  `wamis`, `work`, `work24`, `worldjob`, `youthcenter`, `yuseong`, `cancer`
-- External adapter coverage: `9636` registered-adapter operations out of `9646`
-  external endpoint operations (`99.7%`)
-- Missing external adapter hosts: `11`
-- Provider split readiness: `ready`
-  (`138` adapters, `138` verification-capable, `23` call-capable)
-- Runtime verification evidence: `8781` bounded checks merged into
-  `reports/latest-verification.json` (`3662` verified, `984` failed, `4135`
-  skipped)
-- Runtime evidence growth target: `0` fresh verified current-contract results are below
-  the unrounded `10%` release target (`2181` results); `2181` additional results are
-  required.
-- Institution API overview: `419` organizations, `12462` APIs, and `21805`
-  operations in `reports/data-go-kr/institution-api-overview.json`; readable
-  tables live in `docs/data-go-kr-institution-api-overview.md`.
-- Missing external host probe: `81` manifest-bound probe records remain in
-  `reports/unadapted-external-probe.json`; current route disposition consumes
-  the `29` routes that are still missing adapters after registered hosts are
-  excluded
-- Route disposition: `29` missing external routes in
-  `reports/route-disposition.json` (`14` dead-route candidates, `15`
-  transient failures, `0` remaining adapter candidates)
-- Coverage route evidence: `reports/coverage.json` now carries the same route
-  evidence and reports `0` evidence-adjusted adapter candidates
 - Release manifest: `manifest.json`
 - Sustainable coverage policy: `policy/sustainable-coverage.json`
 - Sustainable coverage report: `reports/sustainable-coverage.json`
@@ -361,17 +309,6 @@ reports/
   latest-verification-summary.json
   latest-release-verification.json
   latest-release-readiness.json
-  data-go-kr/
-    institution-api-overview.json
-    institution-runtime-plan.json
-    coverage-backlog.json
-    external-coverage-summary.json
-    external-adapter-backlog.json
-docs/
-  data-go-kr-institution-api-overview.md
-  data-go-kr-institution-runtime-plan.md
-  data-go-kr-coverage-backlog.md
-  data-go-kr-external-adapter-backlog.md
 provenance/
   data-go-kr.md
 manifest.json

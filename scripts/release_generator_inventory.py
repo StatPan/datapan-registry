@@ -32,10 +32,7 @@ WRITE_COMMANDS: tuple[Command, ...] = (
     Command(("python3", "scripts/generate-current-runtime-evidence-projection.py")),
     Command(("python3", "scripts/generate-runtime-freshness-queue.py")),
     Command(("python3", "scripts/generate-sustainable-coverage.py")),
-    Command(("python3", "scripts/generate-coverage-backlog.py")),
-    Command(("python3", "scripts/generate-institution-api-overview.py")),
     Command(("python3", "scripts/generate-runtime-evidence-growth.py")),
-    Command(("python3", "scripts/generate-readme-runtime-snapshot.py")),
     Command(("python3", "scripts/generate-source-report-inventory.py")),
     Command(("python3", "scripts/generate-source-runtime-evidence-rollup.py")),
     Command(("python3", "scripts/generate-source-runtime-readiness.py")),
@@ -80,15 +77,13 @@ WRITE_COMMANDS: tuple[Command, ...] = (
 
 # The release-refresh tool has transaction callers which intentionally reuse
 # the pinned observation plan. Only the repository-wide gate rebuilds it and
-# the other separately verified artifacts. Keep the 49 ledger writes in order.
+# the other separately verified artifacts. Keep the ledger writes in order.
 FAST_PRELUDE = (
     Command(("python3", "scripts/validate-external-checkout-refs.py")),
     Command(("python3", "scripts/generate-diagnostic-release-candidate.py")),
     Command(("python3", "scripts/generate-diagnostic-publication.py", "--write")),
     Command(("python3", "scripts/generate-health-probe-catalog.py")),
     Command(("python3", "scripts/generate-operation-assertion-policies.py")),
-    Command(("python3", "scripts/generate-external-adapter-backlog.py")),
-    Command(("python3", "scripts/generate-external-coverage-summary.py", "--preserve-generated-at")),
     Command(("python3", "scripts/generate-operation-observation-plan-fixtures.py")),
 )
 
@@ -98,13 +93,9 @@ FAST_PRELUDE = (
 _plan_regen = Command(("python3", "scripts/regen-pinned-observation-plan.py"))
 _plan_register = Command(("python3", "scripts/register-operation-observation-plan-artifacts.py", "--write"))
 _completeness = WRITE_COMMANDS.index(Command(("python3", "scripts/generate-completeness-proof-rollup.py", "--write")))
-_backlog = WRITE_COMMANDS.index(Command(("python3", "scripts/generate-coverage-backlog.py"))) + 1
 FAST_WRITE_BATCHES: tuple[tuple[Command, ...], ...] = (
     *((command,) for command in (*FAST_PRELUDE, *WRITE_COMMANDS[:_completeness])),
     (WRITE_COMMANDS[_completeness], _plan_regen),
     (_plan_register,),
-    *((command,) for command in WRITE_COMMANDS[_completeness + 1:_backlog]),
-    (Command(("python3", "scripts/generate-operation-materialization-plan.py")),),
-    (Command(("python3", "scripts/generate-institution-runtime-plan.py")),),
-    *((command,) for command in WRITE_COMMANDS[_backlog:]),
+    *((command,) for command in WRITE_COMMANDS[_completeness + 1:]),
 )

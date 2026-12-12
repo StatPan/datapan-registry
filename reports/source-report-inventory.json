@@ -46,9 +46,9 @@
   ],
   "schema_index_input": {
     "path": "schemas/index.json",
-    "schemas": 130,
-    "bytes": 53990,
-    "sha256": "5ef6c65b3e4422a97e453fe9026a9ef262b12c1767bd7711f2b1817319199ea7"
+    "schemas": 124,
+    "bytes": 51601,
+    "sha256": "f75c83823bb5b80180820a31d7f49cf348e2f7d5b9d2f4844c3f31a6da12d691"
   },
   "recommended_reports": [
     "adapter-targets.json",
@@ -68,13 +68,13 @@
   "summary": {
     "sources": 5,
     "source_report_dirs": 5,
-    "report_total": 157,
+    "report_total": 151,
     "recommended_report_slots": 65,
     "present_recommended_reports": 21,
     "missing_recommended_reports": 44,
     "source_report_coverage_percent": 32.3,
-    "schema_backed_reports": 32,
-    "schema_indexed_reports": 32,
+    "schema_backed_reports": 26,
+    "schema_indexed_reports": 26,
     "schema_missing_reports": 0
   },
   "sources": [
@@ -98,7 +98,7 @@
         "reports/verification-plan.json"
       ],
       "report_dir_exists": true,
-      "report_count": 141,
+      "report_count": 135,
       "present_reports": [
         {
           "name": "adapter-targets.json",
@@ -197,16 +197,6 @@
           "sha256": "6b68df9b0be6c85a9a21675aa476281ea1f595fda450e2d042b4415c69bccaef"
         },
         {
-          "name": "coverage-backlog.json",
-          "path": "reports/data-go-kr/coverage-backlog.json",
-          "bytes": 14092395,
-          "sha256": "d3cebd622ac09495b56806de705c7af8830a768c47b96059adca9fd19ab010bd",
-          "schema_version": "datapan.coverage-backlog.v1",
-          "expected_schema_id": "https://schemas.datapan.dev/datapan.coverage-backlog.v1.schema.json",
-          "expected_schema_path": "schemas/datapan.coverage-backlog.v1.schema.json",
-          "schema_indexed": true
-        },
-        {
           "name": "culture-ministry-verification-summary.json",
           "path": "reports/data-go-kr/culture-ministry-verification-summary.json",
           "bytes": 3396,
@@ -301,26 +291,6 @@
           "schema_indexed": true
         },
         {
-          "name": "external-adapter-backlog.json",
-          "path": "reports/data-go-kr/external-adapter-backlog.json",
-          "bytes": 22862,
-          "sha256": "36240df78b4a1e11f01664d9939911c408280e216eb2df1d5d036dad2d1c2760",
-          "schema_version": "datapan.external-adapter-backlog.v1",
-          "expected_schema_id": "https://schemas.datapan.dev/datapan.external-adapter-backlog.v1.schema.json",
-          "expected_schema_path": "schemas/datapan.external-adapter-backlog.v1.schema.json",
-          "schema_indexed": true
-        },
-        {
-          "name": "external-coverage-summary.json",
-          "path": "reports/data-go-kr/external-coverage-summary.json",
-          "bytes": 3952,
-          "sha256": "5f0ae73d4c85ce510349af5f3e4effb62c2e86dcc0a60a13ce920ef7bdd524e9",
-          "schema_version": "datapan.external-coverage.v1",
-          "expected_schema_id": "https://schemas.datapan.dev/datapan.external-coverage.v1.schema.json",
-          "expected_schema_path": "schemas/datapan.external-coverage.v1.schema.json",
-          "schema_indexed": true
-        },
-        {
           "name": "fss-verification-summary.json",
           "path": "reports/data-go-kr/fss-verification-summary.json",
           "bytes": 991,
@@ -403,26 +373,6 @@
           "path": "reports/data-go-kr/incheon-verification.json",
           "bytes": 9251,
           "sha256": "bd78c841a25c9d16521eb737579d87eb413f733d3846cb6dca35d5be7a755f63"
-        },
-        {
-          "name": "institution-api-overview.json",
-          "path": "reports/data-go-kr/institution-api-overview.json",
-          "bytes": 421289,
-          "sha256": "6a7ddbaacaf84bf78c19c99d73086931d278a9e6ae50c00a0ab6843c66b70569",
-          "schema_version": "datapan.institution-api-overview.v1",
-          "expected_schema_id": "https://schemas.datapan.dev/datapan.institution-api-overview.v1.schema.json",
-          "expected_schema_path": "schemas/datapan.institution-api-overview.v1.schema.json",
-          "schema_indexed": true
-        },
-        {
-          "name": "institution-runtime-plan.json",
-          "path": "reports/data-go-kr/institution-runtime-plan.json",
-          "bytes": 10532,
-          "sha256": "24220386537785e3660c7d7e0585dd64b879750f813feeacd2ff88e394f3883d",
-          "schema_version": "datapan.institution-runtime-plan.v1",
-          "expected_schema_id": "https://schemas.datapan.dev/datapan.institution-runtime-plan.v1.schema.json",
-          "expected_schema_path": "schemas/datapan.institution-runtime-plan.v1.schema.json",
-          "schema_indexed": true
         },
         {
           "name": "keco-verification-summary.json",
@@ -755,16 +705,6 @@
           "schema_indexed": true
         },
         {
-          "name": "operation-materialization-plan.json",
-          "path": "reports/data-go-kr/operation-materialization-plan.json",
-          "bytes": 160759,
-          "sha256": "57d73a92cb3f67b7f61d80d12d94ac524fb07c77232d58ce82c400c43a65518f",
-          "schema_version": "datapan.operation-materialization-plan.v1",
-          "expected_schema_id": "https://schemas.datapan.dev/datapan.operation-materialization-plan.v1.schema.json",
-          "expected_schema_path": "schemas/datapan.operation-materialization-plan.v1.schema.json",
-          "schema_indexed": true
-        },
-        {
           "name": "police-verification-summary.json",
           "path": "reports/data-go-kr/police-verification-summary.json",
           "bytes": 1048,
@@ -821,8 +761,8 @@
         {
           "name": "runtime-evidence-plan.json",
           "path": "reports/data-go-kr/runtime-evidence-plan.json",
-          "bytes": 2383,
-          "sha256": "a1779eb27da8155cf32ed4d9be1da6a23711726b0ca753bd6c248eb51ee0f6be",
+          "bytes": 2333,
+          "sha256": "1301fd244d4a6e3bf10a125d4352893aa402cbfcc2d3c6a14fb39c242b77e7ee",
           "schema_version": "datapan.source-runtime-evidence-plan.v1",
           "expected_schema_id": "https://schemas.datapan.dev/datapan.source-runtime-evidence-plan.v1.schema.json",
           "expected_schema_path": "schemas/datapan.source-runtime-evidence-plan.v1.schema.json",
@@ -1040,7 +980,6 @@
         "childcare-info-verification.json",
         "chungbuk-verification-summary.json",
         "chungbuk-verification.json",
-        "coverage-backlog.json",
         "culture-ministry-verification-summary.json",
         "culture-ministry-verification.json",
         "daegu-verification-summary.json",
@@ -1056,8 +995,6 @@
         "epis-verification-summary.json",
         "epis-verification.json",
         "error-action-catalog.json",
-        "external-adapter-backlog.json",
-        "external-coverage-summary.json",
         "fss-verification-summary.json",
         "fss-verification.json",
         "garak-corp-temp-verification-summary.json",
@@ -1072,8 +1009,6 @@
         "hug-verification.json",
         "incheon-verification-summary.json",
         "incheon-verification.json",
-        "institution-api-overview.json",
-        "institution-runtime-plan.json",
         "keco-verification-summary.json",
         "keco-verification.json",
         "keis-verification-summary.json",
@@ -1127,7 +1062,6 @@
         "openfiscaldata-verification.json",
         "operation-denominator.json",
         "operation-manifest.json",
-        "operation-materialization-plan.json",
         "police-verification-summary.json",
         "police-verification.json",
         "qia-verification-summary.json",

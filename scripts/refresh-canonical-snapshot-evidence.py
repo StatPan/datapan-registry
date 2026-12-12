@@ -81,12 +81,8 @@ def build_commands(
     cli = datapan_cli.resolve()
     registry_abs = registry.resolve()
     verification_abs = verification.resolve()
-    runtime_plan_registry = repository_relative_input(
-        registry_abs, root, "data/data-go-kr.registry.json",
-    )
-    runtime_plan_verification = repository_relative_input(
-        verification_abs, root, "reports/latest-verification.json",
-    )
+    repository_relative_input(registry_abs, root, "data/data-go-kr.registry.json")
+    repository_relative_input(verification_abs, root, "reports/latest-verification.json")
     generated = root / "reports"
     native = ("go", "run", "./cmd/datapan")
     commands = [
@@ -167,30 +163,7 @@ def build_commands(
         py("validate-diagnostic-release-candidate.py"),
         py("generate-diagnostic-publication.py", "--write"),
         py("generate-diagnostic-publication.py", "--check"),
-        py(
-            "generate-coverage-backlog.py",
-            "--registry", runtime_plan_registry,
-            "--latest-verification", runtime_plan_verification,
-        ),
-        py("validate-coverage-backlog.py"),
-        py("generate-external-adapter-backlog.py"),
-        py("validate-external-adapter-backlog.py"),
-        py("generate-operation-materialization-plan.py"),
-        py("validate-operation-materialization-plan.py"),
-        py(
-            "generate-institution-api-overview.py",
-            "--registry", runtime_plan_registry,
-            "--latest-verification", runtime_plan_verification,
-        ),
-        py("validate-institution-api-overview.py"),
-        py(
-            "generate-institution-runtime-plan.py",
-            "--registry", runtime_plan_registry,
-            "--latest-verification", runtime_plan_verification,
-        ),
-        py("validate-institution-runtime-plan.py"),
         py("generate-sustainable-coverage.py"),
-        py("generate-readme-runtime-snapshot.py"),
         completeness_rollup,
         py("sync-release-schema-artifacts.py", "--write"),
         py("sync-release-manifest-artifacts.py", "--write"),

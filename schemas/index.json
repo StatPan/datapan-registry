@@ -2,7 +2,7 @@
   "schema_version": "datapan.schema-index.v1",
   "generated_at": "2026-10-07T00:00:00Z",
   "datapan_version": "0.1.0-dev",
-  "count": 130,
+  "count": 124,
   "schemas": [
     {
       "path": "schemas/datapan.adapter-targets.v1.schema.json",
@@ -66,15 +66,6 @@
       "version": "v1",
       "bytes": 4269,
       "sha256": "3fc8d86ea97f1462184c409b288af90b58d0cc4fa2ab4da3616b5145455130aa"
-    },
-    {
-      "path": "schemas/datapan.external-coverage.v1.schema.json",
-      "id": "https://schemas.datapan.dev/datapan.external-coverage.v1.schema.json",
-      "title": "Datapan External Coverage v1",
-      "contract": "external-coverage",
-      "version": "v1",
-      "bytes": 5249,
-      "sha256": "874be75ce42d355ce4956315cc1b9548ec1bda300e222d009a8d2e29fd1c9131"
     },
     {
       "path": "schemas/datapan.provider-index.v1.schema.json",
@@ -338,33 +329,6 @@
       "sha256": "ffe74a26fda304d79bd810ef7f4992b3990f868fd0e27d62b235bdfefd0bc4ed"
     },
     {
-      "path": "schemas/datapan.institution-runtime-plan.v1.schema.json",
-      "id": "https://schemas.datapan.dev/datapan.institution-runtime-plan.v1.schema.json",
-      "title": "Datapan Institution Runtime Plan v1",
-      "contract": "institution-runtime-plan",
-      "version": "v1",
-      "bytes": 6311,
-      "sha256": "7fd591ee6e0607ed8ad0791a32180fd812716766af3cb24261cc78296ac99984"
-    },
-    {
-      "path": "schemas/datapan.external-adapter-backlog.v1.schema.json",
-      "id": "https://schemas.datapan.dev/datapan.external-adapter-backlog.v1.schema.json",
-      "title": "Datapan External Adapter Backlog v1",
-      "contract": "external-adapter-backlog",
-      "version": "v1",
-      "bytes": 8376,
-      "sha256": "0f0585e9240cef48fc9bcc44c8ca2140347ba81937b9ef27ba8fad00ba09f2f6"
-    },
-    {
-      "path": "schemas/datapan.operation-materialization-plan.v1.schema.json",
-      "id": "https://schemas.datapan.dev/datapan.operation-materialization-plan.v1.schema.json",
-      "title": "Datapan Operation Materialization Plan v1",
-      "contract": "operation-materialization-plan",
-      "version": "v1",
-      "bytes": 7308,
-      "sha256": "d4eb239ab8bda07f0a69fe9e06a34757d00b16e1a4eabd48c0c90428a1520f90"
-    },
-    {
       "path": "schemas/datapan.safetydata-registry-patches.v1.schema.json",
       "id": "https://schemas.datapan.dev/datapan.safetydata-registry-patches.v1.schema.json",
       "title": "Datapan Safety Data Registry Patches v1",
@@ -374,15 +338,6 @@
       "sha256": "b1cee166a864d660ceab0d5da14705fa9642714398ed957bc1295b39b18b2bc7"
     },
     {
-      "path": "schemas/datapan.institution-api-overview.v1.schema.json",
-      "id": "https://schemas.datapan.dev/datapan.institution-api-overview.v1.schema.json",
-      "title": "Datapan Institution API Overview v1",
-      "contract": "institution-api-overview",
-      "version": "v1",
-      "bytes": 7923,
-      "sha256": "465a564b959476c69fd8a9d38252d85b394cda773488372d2891a90d6fabc872"
-    },
-    {
       "path": "schemas/datapan.safetydata-operation-candidates.v1.schema.json",
       "id": "https://schemas.datapan.dev/datapan.safetydata-operation-candidates.v1.schema.json",
       "title": "Datapan Safety Data Operation Candidates v1",
@@ -390,15 +345,6 @@
       "version": "v1",
       "bytes": 10248,
       "sha256": "0b3fbe67bd0d237f4e34d621cc218b14fc300fc6cca26c1640a11231abfa5512"
-    },
-    {
-      "path": "schemas/datapan.coverage-backlog.v1.schema.json",
-      "id": "https://schemas.datapan.dev/datapan.coverage-backlog.v1.schema.json",
-      "title": "Datapan Coverage Backlog v1",
-      "contract": "coverage-backlog",
-      "version": "v1",
-      "bytes": 11664,
-      "sha256": "6fcaddc8f029d300f50a898b533ef842001ef339ccf4184c9fdf971d55d48d78"
     },
     {
       "path": "schemas/datapan.release-assembly-receipt.v1.schema.json",

@@ -125,11 +125,6 @@ GENERATED_FILE_ALLOWLIST = frozenset({
     "reports/diagnostic-consumer-compatibility/datapan-cli.v1.json",
     "reports/diagnostic-consumer-compatibility/datapan-health.v1.json",
     "reports/diagnostic-consumer-compatibility/datapan-web.v1.json",
-    "reports/data-go-kr/coverage-backlog.json", "docs/data-go-kr-coverage-backlog.md",
-    "reports/data-go-kr/external-adapter-backlog.json", "docs/data-go-kr-external-adapter-backlog.md",
-    "reports/data-go-kr/operation-materialization-plan.json", "docs/data-go-kr-operation-materialization-plan.md",
-    "reports/data-go-kr/institution-api-overview.json", "docs/data-go-kr-institution-api-overview.md",
-    "reports/data-go-kr/institution-runtime-plan.json", "docs/data-go-kr-institution-runtime-plan.md",
     "reports/sustainable-coverage.json", "README.md",
     "reports/source-contract-rollup.json", "reports/error-action-routing-rollup.json",
     "reports/failure-recovery-rollup.json", "reports/source-report-inventory.json",
@@ -2220,27 +2215,6 @@ def candidate_generated_file_allowlist(root: pathlib.Path, generation_id: str) -
         (pathlib.Path("examples/diagnostic-envelope") / path.name).as_posix()
         for path in (root / "drafts/diagnostic-envelope/fixtures").glob("*.json")
     )
-    for plan_name, expected_parent in (
-        ("reports/data-go-kr/operation-materialization-plan.json", "reports/data-go-kr/operation-materialization-batches"),
-        ("reports/data-go-kr/institution-runtime-plan.json", "reports/data-go-kr/institution-batches"),
-    ):
-        plan_path = root / plan_name
-        if not plan_path.is_file():
-            continue
-        plan = load_object(plan_path)
-        batches = plan.get("batches", [])
-        if not isinstance(batches, list):
-            raise PromotionError(f"generated batch plan is malformed: {plan_name}")
-        for batch in batches:
-            if not isinstance(batch, dict) or not isinstance(batch.get("output"), str):
-                raise PromotionError(f"generated batch path is malformed: {plan_name}")
-            output = pathlib.PurePosixPath(batch["output"])
-            if (
-                output.parent.as_posix() != expected_parent
-                or not re.fullmatch(r"institution-[0-9]{2}\.json", output.name)
-            ):
-                raise PromotionError(f"generated batch path is outside its declared output inventory: {plan_name}")
-            allowed.add(output.as_posix())
     return allowed
 
 
@@ -2788,7 +2762,6 @@ def run_bound_validation(root: pathlib.Path, datapan_cli: pathlib.Path, candidat
             ("python3", "scripts/generate-operation-denominator-rollup.py", "--check"),
         ],
         "adapter": [
-            ("python3", "scripts/validate-external-adapter-backlog.py"),
             ("python3", "scripts/validate-source-profiles.py"),
         ],
         "ledger": [("python3", "scripts/refresh-release-ledger-evidence.py", "--check")],

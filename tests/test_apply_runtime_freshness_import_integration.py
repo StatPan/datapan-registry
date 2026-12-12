@@ -907,7 +907,7 @@ else:
     def _datapan_command(self) -> str:
         return f"{sys.executable} {self.adapter}"
 
-    def _run_old_order_until_coverage(self) -> subprocess.CompletedProcess[str]:
+    def _run_old_order_until_freshness_queue(self) -> subprocess.CompletedProcess[str]:
         worktree = self.temp_root / "old-order-worktree"
         self._git("-c", "core.hooksPath=/dev/null", "worktree", "add", "--detach", str(worktree), "HEAD")
         proposal = pathlib.Path(".datapan/runtime-freshness/import-proposal.json")
@@ -942,13 +942,13 @@ else:
             self.assertEqual(growth.returncode, 0, growth.stderr)
             materialized = run([sys.executable, "scripts/materialize-canonical-registry.py"], cwd=worktree)
             self.assertEqual(materialized.returncode, 0, materialized.stderr)
-            return run([sys.executable, "scripts/generate-coverage-backlog.py"], cwd=worktree)
+            return run([sys.executable, "scripts/generate-runtime-freshness-queue.py"], cwd=worktree)
         finally:
             self._git("-c", "core.hooksPath=/dev/null", "worktree", "remove", "--force", str(worktree))
 
     def test_real_entrypoint_orders_projection_before_consumers_and_preserves_transaction(self) -> None:
-        old_order = self._run_old_order_until_coverage()
-        self.assertIn("current runtime evidence projection and latest verification evaluation times differ", old_order.stderr)
+        old_order = self._run_old_order_until_freshness_queue()
+        self.assertIn("current-evidence projection and latest verification evaluation times differ", old_order.stderr)
         self.assertEqual(self._git("status", "--porcelain").stdout.strip(), "")
 
         registry = self.repo / "data/data-go-kr.registry.json"
@@ -958,13 +958,6 @@ else:
             for path in (self.repo / "reports/runtime-freshness-imports").glob("*.json")
         }
         self.assertTrue(historical_receipts)
-        unchanged_plans = {
-            name: (self.repo / name).read_bytes()
-            for name in (
-                "reports/data-go-kr/operation-materialization-plan.json",
-                "reports/data-go-kr/institution-runtime-plan.json",
-            )
-        }
         worktrees_before = self._git("worktree", "list", "--porcelain").stdout
         real_execute = APPLY.execute
 
@@ -1027,13 +1020,10 @@ else:
             "reports/latest-verification-summary.json",
             "reports/current-runtime-evidence-projection.json",
             "reports/data-go-kr/runtime-evidence-growth.json",
-            "reports/data-go-kr/coverage-backlog.json",
-            "reports/data-go-kr/institution-api-overview.json",
         }
         self.assertTrue(expected_changed.issubset(set(result["changed_files"]),), result["changed_files"])
         self.assertEqual(hashlib.sha256(registry.read_bytes()).hexdigest(), registry_sha)
         self.assertEqual({name: (self.repo / name).read_bytes() for name in historical_receipts}, historical_receipts)
-        self.assertEqual({name: (self.repo / name).read_bytes() for name in unchanged_plans}, unchanged_plans)
         source_registry_blob = subprocess.run(
             ["git", "show", f"{self.source_revision}:{CANONICAL_REGISTRY_PATH}"], cwd=self.source_root,
             stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=True,
@@ -1089,14 +1079,11 @@ else:
         })
 
         growth_path = self.repo / "reports/data-go-kr/runtime-evidence-growth.json"
-        backlog_path = self.repo / "reports/data-go-kr/coverage-backlog.json"
         growth = json.loads(growth_path.read_text(encoding="utf-8"))
-        backlog = json.loads(backlog_path.read_text(encoding="utf-8"))
         self.assertEqual(growth["generated_at"], latest["generated_at"])
         self.assertEqual(growth["evidence"]["fresh_verified"], 0)
-        self.assertEqual(backlog["generation_inputs"]["latest_verification"], "reports/latest-verification.json")
 
-        stable_files = [projection_path, growth_path, backlog_path, self.repo / "reports/latest-verification-summary.json"]
+        stable_files = [projection_path, growth_path, self.repo / "reports/latest-verification-summary.json"]
         stable_hashes = {path: sha256_bytes(path.read_bytes()) for path in stable_files}
         check = run(
             [sys.executable, "scripts/refresh-release-ledger-evidence.py", "--check"],

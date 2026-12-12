@@ -94,9 +94,6 @@ Current strengths:
 - `reports/data-go-kr/runtime-evidence-growth.json` measures current runtime
   evidence against the 10% target and validates the next planned verification
   batches.
-- `reports/data-go-kr/coverage-backlog.json` tracks `473` data.go.kr APIs
-  without operation mappings, `9,284` operation-mapped APIs without runtime
-  evidence, and `237` APIs with failed runtime evidence that need repair.
 - `reports/kosis/runtime-evidence-plan.json`,
   `reports/ecos/runtime-evidence-plan.json`,
   `reports/open-assembly/runtime-evidence-plan.json`, and
@@ -859,7 +856,7 @@ Use this order unless a production failure changes priority:
     blocker on credentialed bounded runs.
 29. Add a generated data.go.kr coverage backlog. Tracked by Gira #89; this
     turns uncovered APIs and runtime reactivation targets into
-    `reports/data-go-kr/coverage-backlog.json` work queues that validate in CI.
+    generated work queues, since retired from release verification.
 30. Add a generated data.go.kr external adapter backlog. Tracked by Gira #95;
     this turned `47` route-disposition adapter-candidate operations into
     `12` host-scoped adapter implementation queues while keeping dead and
