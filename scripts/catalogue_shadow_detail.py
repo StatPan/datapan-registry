@@ -226,6 +226,14 @@ def displayed_operation(page):
     return [{"method": "GET", "url": url, "evidence_type": "portal_request_address"}]
 
 
+def validate_link_url(url):
+    helper = importlib.import_module("generate-batch-link-detail-registry-patches")
+    try:
+        return helper._validated_resolved_url(url)
+    except helper.LinkDetailContractError:
+        raise Unverified("link_identity_or_url_invalid") from None
+
+
 def fetch_link(identity, page, budget, hosts):
     helper = importlib.import_module("generate-batch-link-detail-registry-patches")
     try:

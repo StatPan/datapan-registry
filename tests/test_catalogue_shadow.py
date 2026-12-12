@@ -467,6 +467,10 @@ class ShadowTests(unittest.TestCase):
         candidate = shadow.apply_detail(original, updated, evidence)
         self.assertEqual(candidate["title"], "New title")
         self.assertEqual(candidate["operations"], original["operations"])
+        original["operations"].append({"name": "obsolete", "endpoint": "https://agency.example/old"})
+        shadow.raw(updated)["list_id"] = "42"
+        converged = shadow.apply_detail(original, updated, evidence)
+        self.assertEqual(converged["operations"], original["operations"][:1])
         updated["operations"][0]["name"] = "other"
         with self.assertRaisesRegex(detail.Unverified, "contract"):
             shadow.apply_detail(original, updated, evidence)
@@ -486,6 +490,93 @@ class ShadowTests(unittest.TestCase):
         for prior, urls in ((None, [URL]), (canonical, [URL + "Changed"])):
             with self.assertRaisesRegex(detail.Unverified, "link_operation_identity_unmatched"):
                 shadow.apply_detail(prior, observed, {"kind": "link", "urls": urls})
+
+    def link_convergence_rows(self):
+        canonical = row("42")
+        shadow.raw(canonical).update(api_type="LINK", list_id="42")
+        canonical["operations"].insert(0, {"endpoint": "https://agency.example/obsolete", "name": "legacy"})
+        canonical["operations"][1]["enrichment"] = "preserve the complete operation"
+        observed = deepcopy(canonical)
+        observed["operations"] = []
+        shadow.raw(observed).update(list_title="changed", operation_url="", end_point_url=" ",
+                                    guide_url="https://agency.example/reference-manual")
+        evidence = {"kind": "link", "urls": [URL], "resolver_sha256": "a" * 64}
+        return canonical, observed, evidence
+
+    def test_link_convergence_reconciles_with_collector_url_absent(self):
+        canonical, observed, evidence = self.link_convergence_rows()
+        original = deepcopy(canonical)
+        self.fetch = lambda *args, **kwargs: evidence
+        report = self.run_shadow([canonical], [observed], fresh=True)
+        candidate, = self.read("candidate.registry.json")
+        self.assertEqual(candidate["operations"], original["operations"][1:])
+        self.assertEqual(canonical, original)
+        item = report["per_id"]["42"]
+        self.assertEqual(item["disposition"], "verified_update")
+        self.assertIn("operation_contract", item["consumer_impact"])
+        self.assertEqual(self.read("evidence.json")["per_id"]["42"]["link_convergence"], {
+            "before": [["GET", "https://agency.example/obsolete"], ["GET", URL]],
+            "after": [["GET", URL]],
+            "collector_url_absent": True,
+        })
+        shadow.promotion_report(self.root, report, {"42": canonical})
+        holds = (self.root / "holds.md").read_text()
+        self.assertIn("### Verified LINK convergences (1)", holds)
+        self.assertIn("| 42 | 2 | 1 | absent |", holds)
+
+    def test_link_convergence_accepts_an_explicit_matching_collector_operation(self):
+        canonical, observed, evidence = self.link_convergence_rows()
+        observed["operations"] = deepcopy(canonical["operations"][1:])
+        shadow.raw(observed).update(operation_url=URL, end_point_url=URL)
+        result = {}
+        self.assertEqual(shadow.apply_detail(canonical, observed, evidence, result=result)["operations"],
+                         canonical["operations"][1:])
+        self.assertFalse(result["link_convergence"]["collector_url_absent"])
+        observed["operations"][0]["name"] = "changed contract"
+        with self.assertRaisesRegex(detail.Unverified, "link_operation_contract_requires_review"):
+            shadow.apply_detail(canonical, observed, evidence)
+
+    def test_link_convergence_holds_conflicts_and_non_authoritative_details(self):
+        for change in ("empty", "many", "legacy", "nonmatch", "invalid_url", "duplicate", "collector_many",
+                       "collector_conflict", "collector_raw_conflict", "collector_invalid",
+                       "wrong_id", "missing_id", "wrong_type", "no_canonical_operations"):
+            with self.subTest(change=change):
+                canonical, observed, evidence = self.link_convergence_rows()
+                if change == "empty":
+                    evidence["urls"] = []
+                elif change == "many":
+                    evidence["urls"] *= 2
+                elif change == "legacy":
+                    evidence["resolver_sha256"] = None
+                elif change == "nonmatch":
+                    evidence["urls"] = [URL + "?other"]
+                elif change == "invalid_url":
+                    url = "https://agency.example/path?api_key=placeholder"
+                    evidence["urls"] = [url]
+                    canonical["operations"][1]["endpoint"] = url
+                elif change == "duplicate":
+                    canonical["operations"].append(deepcopy(canonical["operations"][1]))
+                elif change == "collector_many":
+                    observed["operations"] = deepcopy(canonical["operations"])
+                elif change == "collector_conflict":
+                    shadow.raw(observed)["end_point_url"] = URL + "?other"
+                elif change == "collector_raw_conflict":
+                    observed["operations"] = deepcopy(canonical["operations"][1:])
+                    observed["operations"][0]["source"] = {"raw": {"operation_url": URL + "?other"}}
+                elif change == "collector_invalid":
+                    shadow.raw(observed)["operation_url"] = [URL]
+                elif change == "wrong_id":
+                    shadow.raw(observed)["list_id"] = "43"
+                elif change == "missing_id":
+                    shadow.raw(observed).pop("list_id")
+                elif change == "wrong_type":
+                    shadow.raw(observed)["api_type"] = "REST"
+                elif change == "no_canonical_operations":
+                    canonical["operations"] = []
+                result = {}
+                with self.assertRaises(detail.Unverified):
+                    shadow.apply_detail(canonical, observed, evidence, result=result)
+                self.assertNotIn("link_convergence", result)
 
     def test_provenance_fill_and_free_equivalence_do_not_authorize_rights_changes(self):
         canonical = row("42")
