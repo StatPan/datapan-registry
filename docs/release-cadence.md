@@ -447,19 +447,25 @@ the producer repository, revision, workflow run, sanitized artifact and run
 receipt digests, recovery receipt, selected identity-set digest, and exact
 before/selected/after status arithmetic.
 
-An import run is not complete when auto-merge is merely requested. The import
-workflow waits for the import PR to reach `MERGED`, then uses an explicit
-non-recursive repository dispatch to generate
-`reports/runtime-freshness-import-attestations/<run_id>.json` from current
-`main`. The attestation binds the actual import PR and merge commit, the
-admission and recovery receipt digests, `manifest.json`, and
-`reports/release-assembly-receipt.json`. A second merged PR places that
-attestation on `main`; final verification reads it back from `main`, proves both
-merge commits are reachable and contain the expected files, and rechecks the
-release-ledger fixed point. A closed-unmerged PR, missing or changed receipt,
-stale manifest or release ledger, and a merely requested auto-merge all fail.
-Replaying the same run and artifact returns the byte-identical prior admission
-without a new branch or PR; reusing a run ID with different bytes fails.
+The import workflow writes an immutable content proof under
+`reports/runtime-freshness-import-proofs/<run_id>.json` in the same commit as
+its admission and recovery receipt. It binds the exact producer attempt,
+artifact digest, receipt/admission bytes, and candidate parent. The workflow
+checks this binding, explicitly verifies the exact candidate SHA, then pushes
+that SHA to `main` without force. If `main` advances, it rebuilds the import
+against the new tip and verifies the new candidate. No import or attestation
+PR is created. A byte-identical replay of an admitted run is a no-op; reusing
+its run ID with different bytes fails. Historical PR attestations remain
+readable under their original contract.
+
+To replay a successful `main` producer run with a retained consolidated artifact:
+
+```bash
+gh workflow run runtime-freshness-import.yml --ref main -f producer_run_id=<run_id>
+```
+
+For multiple replays, wait for each import to complete before dispatching the
+next; GitHub Actions concurrency keeps at most one pending import.
 
 Historical manual-review decisions remain historical records; they do not
 automatically approve a changed source snapshot or changed operation risk.
@@ -469,21 +475,6 @@ semantic and expiry repair has passed, do not rebind an artifact-only manual
 acceptance to changed source or risk. Runtime evidence projection does not
 replace the #592 release-admission and publication gates, and cannot authorize
 canonical or Hugging Face publication by itself.
-
-The shared PR handoff checks the repository's `allow_auto_merge` setting before
-requesting an automatic merge. If auto-merge is disabled, or the merge is still
-pending when the wait expires, the workflow leaves the PR open and records a
-`pending` status plus an exact run/PR-bound resume command in its step summary.
-That workflow step exits successfully to preserve the human handoff, but the
-evidence delivery remains incomplete and no next-phase dispatch is sent. After
-the normal review and merge, run the summary's `gh api .../dispatches` command
-with the same run ID and PR number. An imported runtime-evidence PR resumes
-with `runtime-freshness-import-attest`; an attestation PR resumes with
-`runtime-freshness-import-attestation-verify`. Process pending runs one at a
-time so each attestation is checked against the current `main`. The helper
-fails closed on API errors and closed-unmerged PRs; when auto-merge is enabled,
-it requests only `--auto --squash` and dispatches the next phase only after
-observing `MERGED`.
 
 Run runtime verification in bounded institution-scoped batches with `--org`,
 then merge and summarize the verified results:

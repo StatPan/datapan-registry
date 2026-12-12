@@ -19,6 +19,8 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 from urllib.parse import urljoin, urlsplit
 
+import runtime_freshness_import_proof as fast_forward_proof
+
 
 SCHEMA_VERSION = "datapan.current-runtime-evidence-projection.v1"
 BINDING_SCHEMA_VERSION = "datapan.runtime-evidence-contract-binding.v1"
@@ -59,14 +61,12 @@ def file_sha256(path: pathlib.Path) -> str:
 
 
 def immutable_import_binding_index(root: pathlib.Path) -> tuple[dict[tuple[str, str], tuple[str, str]], dict[str, int]]:
-    """Return row-binding digests proven by immutable, post-merge receipts.
+    """Return row-binding digests proven by legacy or exact-verify imports.
 
-    An admission alone is insufficient: the matching main attestation must
-    bind that admission and import receipt. Legacy receipts remain readable;
-    rows without the optional binding digest simply contribute no proof.
+    An admission alone is insufficient: a matching proof must bind that
+    admission and import receipt. Legacy attestations remain readable.
     """
     admissions_dir = root / "reports/runtime-freshness-import-admissions"
-    imports_dir = root / "reports/runtime-freshness-imports"
     attestations_dir = root / "reports/runtime-freshness-import-attestations"
     bindings: dict[tuple[str, str], tuple[str, str]] = {}
     conflicted: set[tuple[str, str]] = set()
@@ -103,24 +103,29 @@ def immutable_import_binding_index(root: pathlib.Path) -> tuple[dict[tuple[str, 
                 raise ValueError("import receipt does not match admission lineage")
             counts["admitted_runs"] += 1
             attestation_path = attestations_dir / f"{run_id}.json"
-            if not attestation_path.is_file():
+            # The legacy historical fixtures can have non-numeric run IDs.
+            proof_path = root / fast_forward_proof.path_for(run_id) if re.fullmatch(r"[1-9][0-9]*", run_id) else None
+            if proof_path is not None and proof_path.exists():
+                fast_forward_proof.validate(proof_path.read_bytes(), admission_bytes, receipt_bytes)
+            elif attestation_path.is_file():
+                attestation_bytes = attestation_path.read_bytes()
+                attestation = json.loads(attestation_bytes)
+                lineage = attestation.get("lineage")
+                attested_admission = lineage.get("admission") if isinstance(lineage, dict) else None
+                attested_receipt = lineage.get("import_receipt") if isinstance(lineage, dict) else None
+                if (
+                    attestation.get("run_id") != run_id
+                    or not isinstance(attested_admission, dict)
+                    or attested_admission.get("sha256") != hashlib.sha256(admission_bytes).hexdigest()
+                    or not isinstance(attested_receipt, dict)
+                    or attested_receipt.get("sha256") != import_ref.get("sha256")
+                    or lineage.get("sanitized_report_sha256") != inputs.get("sanitized_report_sha256")
+                    or lineage.get("run_receipt_sha256") != inputs.get("run_receipt_sha256")
+                ):
+                    raise ValueError("post-merge attestation does not match admission lineage")
+            else:
                 counts["pending_attestation_runs"] += 1
                 continue
-            attestation_bytes = attestation_path.read_bytes()
-            attestation = json.loads(attestation_bytes)
-            lineage = attestation.get("lineage")
-            attested_admission = lineage.get("admission") if isinstance(lineage, dict) else None
-            attested_receipt = lineage.get("import_receipt") if isinstance(lineage, dict) else None
-            if (
-                attestation.get("run_id") != run_id
-                or not isinstance(attested_admission, dict)
-                or attested_admission.get("sha256") != hashlib.sha256(admission_bytes).hexdigest()
-                or not isinstance(attested_receipt, dict)
-                or attested_receipt.get("sha256") != import_ref.get("sha256")
-                or attestation.get("lineage", {}).get("sanitized_report_sha256") != inputs.get("sanitized_report_sha256")
-                or attestation.get("lineage", {}).get("run_receipt_sha256") != inputs.get("run_receipt_sha256")
-            ):
-                raise ValueError("post-merge attestation does not match admission lineage")
             counts["attested_runs"] += 1
             result_rows = receipt.get("results")
             if not isinstance(result_rows, list):
@@ -149,7 +154,7 @@ def immutable_import_binding_index(root: pathlib.Path) -> tuple[dict[tuple[str, 
                 if key not in conflicted:
                     bindings[key] = proof
             counts["proven_row_bindings"] = len(bindings)
-        except (OSError, json.JSONDecodeError, ValueError, TypeError):
+        except (OSError, ValueError, TypeError, KeyError):
             counts["invalid_runs"] += 1
     return bindings, counts
 

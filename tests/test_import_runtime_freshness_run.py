@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import importlib.util
 import json
+import os
 import pathlib
 import tempfile
 import unittest
@@ -141,6 +142,41 @@ class ImportRuntimeFreshnessRunTest(unittest.TestCase):
             })
             self.assertEqual(proposal["selected_identity_set"]["count"], 1)
             self.assertTrue(summary.is_file())
+
+    def test_pinned_cli_merge_round_trip_retains_exact_registry_result_rows(self) -> None:
+        cli = os.environ.get("DATAPAN_CI_BIN")
+        if not cli:
+            self.skipTest("set DATAPAN_CI_BIN to the policy-pinned CLI (required in full verify)")
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            report, receipt, current, summary = self.fixture(root)
+            baseline = json.loads(current.read_bytes())
+            incoming = json.loads(report.read_bytes())["results"]
+            raw_merge = root / "cli-merge.json"
+            MODULE.run([cli, "catalog", "verify", "merge", "--input", str(current),
+                        "--input", str(report), "--output", str(raw_merge), "--json"])
+            raw_rows = json.loads(raw_merge.read_bytes())["results"]
+            self.assertEqual(len(raw_rows), len(baseline["results"]) + len(incoming))
+            self.assertNotIn("identity_key", raw_rows[-1])
+            self.assertNotIn("contract_binding", raw_rows[-1])
+
+            proposal = MODULE.import_run(report_path=report, receipt_path=receipt, current_path=current,
+                                         summary_path=summary, datapan_command=[cli], apply=True)
+            exact_rows = [*baseline["results"], *(MODULE.importable_result(row) for row in incoming)]
+            self.assertEqual(json.loads(current.read_bytes())["results"], exact_rows)
+            self.assertEqual(proposal["after"], MODULE.counts({"results": raw_rows}))
+            self.assertEqual(json.loads(summary.read_bytes())["summary"], proposal["after"])
+
+    def test_replaying_an_older_slice_does_not_rewind_evaluation_time(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            report, receipt, current, summary = self.fixture(pathlib.Path(directory))
+            latest = json.loads(current.read_bytes())
+            latest["generated_at"] = "2026-07-12T00:00:00Z"
+            self.write_json(current, latest)
+            with mock.patch.object(MODULE, "run", side_effect=self.fake_datapan):
+                MODULE.import_run(report_path=report, receipt_path=receipt, current_path=current,
+                                  summary_path=summary, datapan_command=["datapan"], apply=True)
+            self.assertEqual(json.loads(current.read_bytes())["generated_at"], latest["generated_at"])
 
     def test_importable_result_drops_fields_outside_verification_schema(self) -> None:
         imported = MODULE.importable_result({

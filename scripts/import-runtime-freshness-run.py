@@ -13,6 +13,7 @@ import shlex
 import subprocess
 import sys
 import tempfile
+from datetime import datetime
 from typing import Any
 
 
@@ -216,7 +217,19 @@ def import_run(
         if selected_results:
             run(datapan_command + ["catalog", "verify", "merge", "--input", str(current_path), "--input", str(selected_path), "--output", str(merged), "--json"])
             merged_value = load(merged)
-            merged_value["generated_at"] = generated_at
+            expected_rows = [*current_results, *selected_results]
+            if counts(merged_value) != counts({"results": expected_rows}):
+                raise ValueError("CLI merge arithmetic does not match the retained and selected result rows")
+            # The pinned CLI's typed merge omits Registry-only row bindings.
+            # Keep its report metadata, but persist each exact sanitized row.
+            merged_value["results"] = expected_rows
+            # Explicit replay may land after a newer scheduled slice. Add its
+            # observations without moving the projection's as-of time backwards.
+            current_time = current.get("generated_at")
+            if isinstance(current_time, str) and datetime.fromisoformat(current_time) > datetime.fromisoformat(generated_at):
+                merged_value["generated_at"] = current_time
+            else:
+                merged_value["generated_at"] = generated_at
             merged.write_text(json.dumps(merged_value, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
             run(datapan_command + ["catalog", "verify", "summary", "--input", str(merged), "--output", str(summary), "--limit", "0", "--json"])
             summary_value = load(summary)
