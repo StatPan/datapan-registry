@@ -9,9 +9,8 @@
     "notes": "This immutable CLI commit is the merge commit for merged PR #195 and is an ancestor of CLI main. It adds a source-qualified selector for Registry observation-plan shard ranges that overlap across source scopes. All Registry CLI checkout sites move together; older receipts remain bound to their recorded CLI source and are not reinterpreted."
   },
   "inventory_expectations": {
-    "checkout_count": 10,
+    "checkout_count": 9,
     "workflow_checkout_counts": {
-      ".github/workflows/canonical-update-promotion.yml": 1,
       ".github/workflows/credential-runtime-collection.yml": 1,
       ".github/workflows/huggingface-distribution.yml": 1,
       ".github/workflows/institution-runtime-verify.yml": 1,

@@ -273,30 +273,10 @@ Every run uploads the candidate snapshot when available, catalog diff,
 publication remains false until release manifest verification, readiness, and
 consumer compatibility gates run through the existing release workflow.
 
-`.github/workflows/upstream-catalogue-process.yml` (`Process upstream
-catalogue`) consumes only a successful default-branch run of that collector.
-It also resumes the oldest active generation hourly, or a trusted collector
-run selected by a default-branch manual dispatch. It fetches the exact
-unexpired collector artifact and any prior enrichment cache named by the
-checkpoint, then reserves at most 24 detail requests for up to 48 APIs before
-making public detail-page requests. A cancellation leaves those reserved
-attempts consumed for the next continuation. The workflow stores checkpoints
-and fair-queue state on `automation/upstream-catalogue-state`; that branch is
-limited to `.datapan/upstream-catalogue-state/` and each update uses an exact
-remote-SHA compare-and-swap.
-
-Each run uploads a 30-day processing artifact named
-`upstream-catalogue-processing-<run-id>-<attempt>`. Its `ready` status means
-the composer verified a scoped candidate bundle, including safe partial
-receipts with pending detail retries. `no-change` is reported only when the
-composer found no change and no pending detail work remains. This workflow
-does not update the canonical registry, open a pull request, or publish a
-release; the processing artifact is the input to the separate promotion path.
-An exact redelivery of an already terminal collector observation emits a
-verified `idle` receipt with no candidate and keeps the original checkpoint
-artifact locator, so it cannot start a second promotion.
-Expired or mismatched artifacts, invalid checkpoint state, and interrupted
-artifact or state-branch writes remain failed or retryable outcomes.
+The canonical update path is `catalogue-reconcile-shadow` →
+`catalogue-verified-promotion` → `huggingface-distribution` →
+`canonical-update-publication-ack`. The hourly catalogue observation watchdog
+remains independent of the promotion chain.
 
 For offline review of a successful observation, compose a candidate from the
 manifest-bound baseline and the exact candidate/diff/evidence artifact set:
@@ -718,73 +698,6 @@ Move from scheduled health checks to scheduled release drafting only after:
 - release verification and readiness reports are consistently useful;
 - provider adapter evidence is improving across releases;
 - consumers can pin either a git tag or a release asset.
-
-## Upstream catalogue health and recovery evidence
-
-`.github/workflows/upstream-catalogue-health.yml` runs on an independent hourly
-UTC clock and after `Upstream catalog refresh`, `Process upstream catalogue`,
-`Canonical update promotion`, and `Canonical update publication acknowledgement`
-workflow completions. The hourly run detects a collector that never starts;
-the completion triggers give earlier reports for failed collection, processor
-handoff, and promotion transitions. The health watchdog does not call the
-provider or publish canonical data. Its source
-freshness deadline is derived from `policy/source-refresh.json` cadence and the
-per-source grace in `policy/upstream-catalogue-health.json`; hourly watchdog
-runs never extend the weekly source TTL.
-
-Repeated collector execution diagnostics use the existing
-`provider_failure_threshold` value as a shared threshold for three distinct,
-trusted collector run IDs. Health binds each decisive result to the exact run
-attempt, completed job list, workflow identity, repository, `main` head, event,
-and actual attempt start. Replayed checkpoints and retries of one run ID do not
-increase the count. A later exact successful collector attempt resets the
-execution streak; pending, skipped, or neutral reruns retain the prior decisive
-attempt when it is available. If exact attempt evidence is missing or
-ambiguous, Health keeps any known failure open and reports the evidence gap.
-Generic failed Actions runs describe collector execution failures; they do not
-establish a provider or credential cause.
-
-The checker reads the processor-owned
-`automation/upstream-catalogue-state` branch, GitHub Actions run and artifact
-metadata, and the canonical promotion acknowledgement branch. It records each
-live source observation only when its producer run is a successful main-branch
-collector run and its run-bound evidence artifact remains available. Processor
-heartbeats do not refresh source observation age. An independent owned branch,
-`automation/upstream-catalogue-health-state`, stores the sealed receipt, stable
-fault keys, stage-specific recovery evidence, the last read-back-confirmed
-canonical identity, and a monotonic history of distinct producer-run/evidence
-identities. Updates use a serialized workflow and bounded, fast-forward-only
-push retries; the writer refuses fixture receipts, an unowned root, and
-corrupted state rather than overwriting it.
-
-Promotion ordering binds to the exact acknowledgement run attempt and reads
-that attempt's complete workflow-job list. Its ordering timestamp is the maximum
-`completed_at` among those completed jobs; a nullable run-attempt `completed_at`
-and mutable `updated_at` do not establish publication order.
-
-For a read-only local fixture check, install `jsonschema` and run:
-
-```sh
-python3 -m unittest tests/test_check_upstream_catalogue_health.py tests/test_check_upstream_catalogue_health_workflow.py
-```
-
-Fixture and replayed inputs can exercise failure classification and recovery
-rules, but cannot update durable state or count as operational observations.
-Operational acceptance still requires two distinct, increasing live source
-observations, automatic processing of those observations, and reviewed
-stage-specific recovery evidence from the enabled workflow. A genuine no-change
-result proves a fresh observation only when it is bound to the successful
-collector run and its evidence digest; it does not prove full-scope freshness or
-publication readiness. `ready_scoped`, pending review, publication pending,
-published-but-not-read-back, and read-back-confirmed remain separate states.
-
-When the durable health branch is corrupt or ownership cannot be verified, the
-workflow preserves the failed receipt artifact and stops the state write. An
-operator should inspect the exact branch root and ownership marker, retain the
-last-good canonical identity, and repair only the damaged owned health files
-after review. Expired leases can be retried only against the same generation
-and digest-bound inputs within the configured attempt budget; failed evidence
-and queued work are retained.
 
 ## Non-Goals
 

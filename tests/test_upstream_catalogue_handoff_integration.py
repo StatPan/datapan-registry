@@ -21,7 +21,6 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 SOURCE_HEAD = "a" * 40
 EXPIRES = "2026-11-03T00:00:00Z"
 REPOSITORY = "StatPan/datapan-registry"
-STATE_BRANCH = "automation/upstream-catalogue-state"
 STATE_ROOT = ".datapan/upstream-catalogue-state"
 
 
@@ -1308,67 +1307,6 @@ class UpstreamCatalogueHandoffIntegrationTests(unittest.TestCase):
             self.assertEqual(output["producer_run_id"], "101")
             self.assertTrue(any("/actions/runs/101/attempts/1/jobs" in item for item in api.calls))
             self.assertFalse(any("/actions/runs/100/attempts/2/jobs" in item for item in api.calls))
-
-    def test_state_branch_cas_conflict_keeps_claim_admission_remote_durable_state_unchanged(self):
-        support, fixture, processor = processor_fixture(self)
-        workflow_support = load_module(
-            ROOT / "tests/test_upstream_catalogue_process_workflow.py",
-            f"state_support_{id(self)}",
-        )
-        state_fixture = workflow_support.StateBranchWorkflowFixture(
-            "test_first_bootstrap_and_archive_paths_use_only_owned_state_root",
-        )
-        state_fixture.setUp()
-        self.addCleanup(state_fixture.tearDown)
-        expected_empty, _ = state_fixture.prepare()
-        initial = state_fixture.push(state_fixture.state, expected_empty)
-        initial_sha = initial["new_sha"]
-
-        observed_at = "2026-10-03T10:02:00Z"
-        fixture.write_real_composer_inputs([], [rest_row()], observed_at)
-        fixture.now = "2026-10-04T00:00:00Z"
-        admission_path, archive, artifact_id = write_admission_bundle(
-            fixture, processor, run_id="1001", observed_at=observed_at,
-        )
-        args = admission_args(
-            fixture, run_id="1001", admission_path=admission_path,
-            archive=archive, artifact_id=artifact_id, claim_only=True,
-        )
-        args.state_dir = state_fixture.state / STATE_ROOT
-        code, local_claim = processor.process(args, fetcher=lambda *_: self.fail("claim made detail request"))
-        self.assertEqual(code, 0, local_claim.get("outcome"))
-        local_index = args.state_dir / "sources/data_go_kr/index.json"
-        self.assertEqual(len(json.loads(local_index.read_text())["collector_handoff"]["admitted_observations"]), 1)
-
-        competitor = state_fixture.root / "cas-competitor"
-        support_git = lambda path, *git_args, **kwargs: subprocess.run(
-            ["git", "-C", str(path), *git_args], text=True, capture_output=True,
-            check=kwargs.get("check", True),
-        )
-        support_git(state_fixture.root, "clone", str(state_fixture.remote), str(competitor))
-        support_git(competitor, "checkout", "--track", "-b", STATE_BRANCH, f"origin/{STATE_BRANCH}")
-        support_git(competitor, "config", "user.name", "fixture")
-        support_git(competitor, "config", "user.email", "fixture@example.test")
-        quarantine = competitor / STATE_ROOT / "quarantine" / ("f" * 64 + ".json")
-        quarantine.parent.mkdir(parents=True)
-        quarantine.write_text('{"winner":true}\n', encoding="utf-8")
-        support_git(competitor, "add", STATE_ROOT)
-        support_git(competitor, "commit", "-m", "concurrent state winner")
-        support_git(competitor, "push", "origin", f"HEAD:refs/heads/{STATE_BRANCH}")
-
-        result, _payload = state_fixture.run_state(
-            "commit-push", "--worktree", str(state_fixture.state), "--branch", STATE_BRANCH,
-            "--repository", REPOSITORY, "--expected-old-sha", initial_sha,
-            "--message", "admit producer observation", ok=False,
-        )
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("state_branch_compare_and_swap_conflict", result.stderr)
-        remote_index = subprocess.run(
-            ["git", "-C", str(competitor), "show", f"HEAD:{STATE_ROOT}/sources/data_go_kr/index.json"],
-            text=True, capture_output=True, check=False,
-        )
-        self.assertNotEqual(remote_index.returncode, 0)
-        self.assertTrue((args.state_dir / "sources/data_go_kr/index.json").is_file())
 
     def test_helper_bytes_change_generation_revision_and_identity(self):
         original_processor = ROOT / "scripts/process-upstream-catalogue-candidate.py"

@@ -6,7 +6,6 @@ from __future__ import annotations
 import argparse
 import ast
 import copy
-import contextlib
 import datetime as dt
 import hashlib
 import importlib.util
@@ -43,7 +42,6 @@ TERMINAL_EVIDENCE = importlib.util.module_from_spec(TERMINAL_EVIDENCE_SPEC)
 sys.modules[TERMINAL_EVIDENCE_SPEC.name] = TERMINAL_EVIDENCE
 TERMINAL_EVIDENCE_SPEC.loader.exec_module(TERMINAL_EVIDENCE)
 PROMOTION_RUNNER_PATH = ROOT / "scripts" / "run-canonical-update-promotion.py"
-COMPOSITION_SCHEMA_PATH = ROOT / "schemas" / "datapan.catalogue-composition-receipt.v1.schema.json"
 SOURCE_POLICY_DEFAULT = pathlib.Path("policy/source-refresh.json")
 HEALTH_POLICY_DEFAULT = pathlib.Path("policy/upstream-catalogue-health.json")
 DIGEST = re.compile(r"^[a-f0-9]{64}$")
@@ -314,67 +312,6 @@ def _candidate_screen_result(
     }
 
 
-def _candidate_screen_status(reason_code: str | None) -> str:
-    if reason_code in {"processor_run_unavailable", "processor_artifact_listing_unavailable", "processor_artifact_unavailable"}:
-        return "unavailable"
-    return "rejected"
-
-
-def build_processor_candidate_screen(root: pathlib.Path, repository: str, main_revision: str) -> Any:
-    """Use the promotion worker's full, read-only B bundle screen and preserve its reason."""
-    setup_failure = _candidate_screen_result(
-        status="unavailable", stage="screen_setup", reason_code="processor_screen_unavailable",
-    )
-    try:
-        runner = load_promotion_runner()
-        screen = getattr(runner, "screen_processor_recovery_candidate", None)
-        if not callable(screen):
-            return lambda _checkpoint: setup_failure
-        compatibility_paths = getattr(runner, "PROCESSOR_COMPATIBILITY_FILES", None)
-        if not isinstance(compatibility_paths, (tuple, list)) or not compatibility_paths:
-            return lambda _checkpoint: setup_failure
-        paths = ["manifest.json", "data/data-go-kr.registry.json", *compatibility_paths]
-        diff = subprocess.run(
-            ["git", "diff", "--quiet", main_revision, "--", *paths],
-            cwd=root, capture_output=True, check=False, timeout=20,
-        )
-        if diff.returncode != 0:
-            reason = "processor_screen_source_mismatch" if diff.returncode == 1 else "processor_screen_unavailable"
-            failure = _candidate_screen_result(
-                status="rejected" if diff.returncode == 1 else "unavailable",
-                stage="trusted_source", reason_code=reason,
-            )
-            return lambda _checkpoint: failure
-        composition_schema = load_json(COMPOSITION_SCHEMA_PATH)
-    except Exception:
-        return lambda _checkpoint: setup_failure
-
-    def screen_candidate(checkpoint: dict[str, Any]) -> dict[str, Any]:
-        try:
-            with contextlib.redirect_stdout(sys.stderr):
-                screened, reason = screen(
-                    root, repository, checkpoint,
-                    default_branch="main",
-                    current_head_sha=main_revision,
-                    composition_schema=composition_schema,
-                    composition_helper=PROMOTION,
-                )
-        except Exception:
-            return _candidate_screen_result(
-                status="unavailable", stage="processor_bundle_screen",
-                reason_code="processor_screen_unavailable",
-            )
-        if isinstance(screened, dict):
-            return _candidate_screen_result(
-                status="verified", stage="complete", reason_code=None, screened=screened,
-            )
-        stable_reason = reason if isinstance(reason, str) and re.fullmatch(r"[a-z0-9_]{1,96}", reason) else "processor_screen_rejected"
-        return _candidate_screen_result(
-            status=_candidate_screen_status(stable_reason),
-            stage="processor_bundle_screen", reason_code=stable_reason,
-        )
-
-    return screen_candidate
 
 
 def already_canonical_candidate_relation(
@@ -4597,7 +4534,6 @@ def main(argv: list[str] | None = None) -> int:
             verify_main_manifest_binding(ROOT, main_revision, ROOT / "manifest.json", registry_path)
             evaluator_source_sha = verified_health_evaluator_source(ROOT, args.evaluator_source_sha)
             if evaluator_source_sha is not None:
-                processor_candidate_screen = build_processor_candidate_screen(ROOT, args.repository, main_revision)
                 try:
                     promotion_terminal_collection = collect_terminal_outcome_records(
                         root=ROOT,
