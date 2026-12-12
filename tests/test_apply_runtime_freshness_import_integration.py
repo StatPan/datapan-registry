@@ -1081,7 +1081,12 @@ else:
         growth_path = self.repo / "reports/data-go-kr/runtime-evidence-growth.json"
         growth = json.loads(growth_path.read_text(encoding="utf-8"))
         self.assertEqual(growth["generated_at"], latest["generated_at"])
-        self.assertEqual(growth["evidence"]["fresh_verified"], 0)
+        fresh_verified = sum(
+            row["disposition"] == "eligible" and row["status"] == "verified"
+            for row in projection["current_evidence"]
+        )
+        self.assertEqual(fresh_verified, projection["summary"]["current_operations_with_fresh_verified_evidence"])
+        self.assertEqual(growth["evidence"]["fresh_verified"], fresh_verified)
 
         stable_files = [projection_path, growth_path, self.repo / "reports/latest-verification-summary.json"]
         stable_hashes = {path: sha256_bytes(path.read_bytes()) for path in stable_files}
