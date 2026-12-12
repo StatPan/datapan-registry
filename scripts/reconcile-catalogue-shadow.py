@@ -21,10 +21,11 @@ import zipfile
 
 from catalogue_shadow_detail import (
     Budget, OutOfBudget, Throttled, Transient, Unverified, fetch_detail, gateway_https, probe_url_allowed,
+    validate_link_url,
 )
 from catalogue_shadow_input import latest_observation
 
-POLICY = "catalogue-reconcile-v5"
+POLICY = "catalogue-reconcile-v6"
 RIGHTS_FIELDS = ("ownership_grounds", "share_scope_nm", "license", "lic", "third_party_rights",
                  "license_type", "rights", "is_charged")
 FRESH = dt.timedelta(hours=24)
@@ -203,6 +204,57 @@ def route(url):
     return parts.scheme, parts.hostname, parts.port or (443 if parts.scheme == "https" else 80), parts.path or "/", parts.query
 
 
+def check_link_contract(prior, incoming):
+    if any(prior.get(key) != incoming.get(key)
+           for key in ("name", "http_method", "method", "request_params", "response_params")):
+        raise Unverified("link_operation_contract_requires_review")
+
+
+def url_declared(value):
+    return value is not None and (not isinstance(value, str) or bool(value.strip()))
+
+
+def converge_link(previous, observed, detail, row, result):
+    # List metadata can bind the dataset without supplying a URL. Only the
+    # current portal resolver (not legacy HTML controls) can prove a singleton.
+    resolver = detail.get("resolver_sha256")
+    if (not previous or not isinstance(resolver, str) or not re.fullmatch(r"[0-9a-f]{64}", resolver)
+            or len(detail["urls"]) != 1 or list_field(observed, "api_type") != "LINK"
+            or observed.get("id") != previous.get("id") or not observed.get("id")
+            or raw(observed).get("list_id") != observed["id"]):
+        raise Unverified("link_operation_identity_unmatched")
+    target = validate_link_url(detail["urls"][0])
+    # LINK endpoints already use an exact comparison: no route aliases,
+    # decoding, or query rewriting can authorize pruning the old inventory.
+    operations = row.get("operations", [])
+    matches = [op for op in operations if op.get("endpoint") == target]
+    if len(operations) <= 1 or len(matches) != 1:
+        raise Unverified("link_operation_identity_unmatched")
+    kept, = matches
+    incoming = observed.get("operations", [])
+    if len(incoming) > 1:
+        raise Unverified("link_operation_identity_unmatched")
+    # guide_url is documentation, not an operation declaration.
+    address_fields = ("operation_url", "end_point_url")
+    list_urls = [raw(observed).get(key) for key in address_fields]
+    if incoming:
+        op, = incoming
+        incoming_urls = [op.get("endpoint"), *(raw(op).get(key) for key in address_fields)]
+        if not any(map(url_declared, incoming_urls)):
+            raise Unverified("link_operation_identity_unmatched")
+        list_urls.extend(incoming_urls)
+        check_link_contract(kept, op)
+    declarations = [value for value in list_urls if url_declared(value)]
+    if any(value != target for value in declarations):
+        raise Unverified("link_operation_identity_unmatched")
+    row["operations"] = [kept]
+    if result is not None:
+        result["link_convergence"] = {"before": operation_urls(previous),
+                                      "after": operation_urls(row),
+                                      "collector_url_absent": not declarations}
+    return row
+
+
 def apply_detail(previous, observed, detail, *, result=None):
     if any(raw(observed).get(k) == "Y" for k in ("is_deleted", "is_list_deleted")):
         raise Unverified("upstream_tombstone_requires_review")
@@ -246,20 +298,22 @@ def apply_detail(previous, observed, detail, *, result=None):
         def link_urls(item):
             return [op.get("endpoint") for op in item.get("operations", [])]
 
-        expected = set(detail["urls"])
+        detail_urls = detail["urls"]
+        if (not detail_urls or not all(isinstance(url, str) for url in detail_urls)
+                or (detail.get("resolver_sha256") and len(detail_urls) != 1)):
+            raise Unverified("link_operation_identity_unmatched")
+        expected = set(detail_urls)
         # The collector omits LINK operations. Only a dataset-bound match
         # against an existing canonical contract can fill that evidence gap.
         contracts = [previous] if previous and not observed.get("operations") else [observed, *([previous] if previous else [])]
         for item in contracts:
             urls = link_urls(item)
-            if set(urls) != expected or len(urls) != len(expected):
-                raise Unverified("link_operation_identity_unmatched")
+            if len(urls) != len(expected) or not all(isinstance(url, str) for url in urls) or set(urls) != expected:
+                return converge_link(previous, observed, detail, row, result)
         if previous:
             prior = {op["endpoint"]: op for op in previous["operations"]}
             for op in observed["operations"]:
-                old = prior[op["endpoint"]]
-                if any(old.get(key) != op.get(key) for key in ("name", "http_method", "method", "request_params", "response_params")):
-                    raise Unverified("link_operation_contract_requires_review")
+                check_link_contract(prior[op["endpoint"]], op)
         return row
     if detail["kind"] != "rest":
         raise Unverified("list_detail_conflict")
@@ -582,6 +636,20 @@ def promotion_report(root, report, baseline, previous_report=None):
         table.extend(["", f"### Verified route migrations ({len(migrations)})", "",
                       ids if len(ids) <= 8000 else ids[:8000].rsplit(", ", 1)[0] + ", …",
                       "", "Full before/after routes: `evidence.json` (`per_id.*.route_migration`)."])
+    convergences = [(identity, report["per_id"][identity]["link_convergence"])
+                    for identity in sorted(changed) if "link_convergence" in report["per_id"][identity]]
+    if convergences:
+        removed = sum(len(item["before"]) - len(item["after"]) for _, item in convergences)
+        table.extend(["", f"### Verified LINK convergences ({len(convergences)})", "",
+                      f"Removed {removed} stale operation entries.", "",
+                      "| Dataset ID | Before (operations) | After (operations) | Collector URL |",
+                      "|---|---:|---:|---|"])
+        for identity, item in convergences[:200]:
+            collector_url = "absent" if item["collector_url_absent"] else "matched"
+            table.append(f"| {identity} | {len(item['before'])} | {len(item['after'])} | {collector_url} |")
+        if len(convergences) > 200:
+            table.extend(["", f"Showing 200 of {len(convergences)} convergences."])
+        table.extend(["", "Full before/after URLs: `evidence.json` (`per_id.*.link_convergence`)."])
     (root / "holds.md").write_text("\n".join(table) + "\n", encoding="utf-8")
     write(root / "evidence.json", report)
 
