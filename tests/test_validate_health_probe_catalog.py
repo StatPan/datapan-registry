@@ -56,6 +56,24 @@ class HealthProbeCatalogTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "endpoint transport or correction drift"):
             self.validate(value)
 
+    def test_reviewed_ssis_native_route_uses_new_sequence_and_same_cli_key(self):
+        policy = MODULE.load(ROOT / "policy/health-probe-canaries.json")
+        canary = next(item for item in policy["canaries"] if item["operation_id"] == "dpr-op-00000004")
+        policy["canaries"] = [canary]
+        dataset = copy.deepcopy(next(item for item in self.registry if item["id"] == "15001839"))
+        operation = next(item for item in dataset["operations"] if item["name"] == canary["operation_name"])
+        operation["endpoint"] = "https://apis.data.go.kr" + canary["endpoint_correction"]["request_path"]
+        operation["source"]["raw"]["operation_seq"] = "71297"
+
+        catalog, fixture = GENERATOR.build(policy, [dataset])
+        entry, = catalog["entries"]
+        checked_in = next(item for item in self.catalog["entries"] if item["operation_id"] == canary["operation_id"])
+        self.assertEqual(entry["aliases"]["upstream_operation_seq"], "71297")
+        self.assertEqual(entry["aliases"]["cli_operation_key"], checked_in["aliases"]["cli_operation_key"])
+        self.assertNotIn("correction_source", entry["endpoint"])
+        self.assertNotIn("source_path", entry["endpoint"])
+        self.assertEqual(fixture["cases"][0]["expected"]["operation_key"], checked_in["aliases"]["cli_operation_key"])
+
     def test_ssis_v2_correction_regression_rejected(self):
         value = copy.deepcopy(self.catalog)
         next(e for e in value["entries"] if e["operation_id"] == "dpr-op-00000004")["endpoint"]["path"] = "/B554287/resrceInfoInqireService/getPrvateResrcByProvdServiceInfoInqire"
