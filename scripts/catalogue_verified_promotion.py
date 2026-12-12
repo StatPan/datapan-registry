@@ -21,6 +21,7 @@ SHADOW = "catalogue-reconcile-shadow.yml"
 VERIFY = "verify-release.yml"
 PUBLISH = "huggingface-distribution.yml"
 ACK = "canonical-update-publication-ack.yml"
+PROMOTE = "catalogue-verified-promotion.yml"
 PUBLISH_STEPS = {"Publish two-phase immutable distribution", "Verify published pointer anonymously"}
 REGISTRY = "data/data-go-kr.registry.json"
 ACK_PREFIX = "refs/heads/automation/catalogue-ack/"
@@ -443,10 +444,10 @@ def promote(run, attempt, output):
         (output / "holds.md").write_bytes(member(archive, "holds.md", 1 << 20))
         identity = observation_id(archive)
         slice_id = f"{run}{attempt:06d}"
-        publish_pending()
+        git("fetch", "--no-tags", "origin", "+refs/heads/main:refs/remotes/origin/main")
         seen = git("log", "--first-parent", "-1", "--format=%H", f"--grep=^Catalogue-slice: {slice_id}$", "origin/main").strip()
         if seen:
-            recover_landed()
+            dispatch(PROMOTE, "main", {})
             return
         prior = current_catalogue_source()
         if prior:
@@ -455,7 +456,9 @@ def promote(run, attempt, output):
             if observed < prior_observed:
                 print("A newer catalogue observation has landed; not overwriting it with an older slice.", flush=True)
                 return
-            await_publication_ack(prior)
+            if not remote_tip(ACK_PREFIX + prior):
+                dispatch(PROMOTE, "main", {})
+                await_publication_ack(prior)
         git("lfs", "install", "--local")
         for _ in range(2):
             git("fetch", "--no-tags", "origin", "+refs/heads/main:refs/remotes/origin/main")
@@ -493,8 +496,10 @@ def promote(run, attempt, output):
                     "promotion_pr_changed_before_landing")
             if land(base, head):
                 report_landed(counts)
-                publish_pending()
-                return  # receipt-driven recovery resumes this exact landed checkpoint
+                # Only the serialized recovery lane starts publication or
+                # resumes a landed checkpoint; exact runs never race it.
+                dispatch(PROMOTE, "main", {})
+                return
             api(f"pulls/{pr}", "-X", "PATCH", "-f", "state=closed")
     raise GateError("canonical_base_moved_twice")
 

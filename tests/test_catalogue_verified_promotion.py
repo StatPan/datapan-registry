@@ -179,6 +179,48 @@ class CataloguePromotionTests(unittest.TestCase):
         self.assertEqual(pending[prefix + "exact"], "slice 2")
         self.assertEqual(running[prefix + "recovery"], "ack recovery")
 
+    def test_landing_immediately_dispatches_publication_lane(self):
+        from contextlib import ExitStack
+
+        base, head, producer = "a" * 40, "b" * 40, "c" * 40
+        identity = "d" * 64
+        now = dt.datetime.now(dt.timezone.utc).isoformat()
+        candidate = b"new catalogue"
+        manifest = json.dumps({"artifacts": [{"path": promotion.REGISTRY, "sha256": digest(candidate),
+                                             "bytes": len(candidate)}]}).encode()
+        report = {"key": {"observation_id": identity, "canonical_sha256": digest(candidate)},
+                  "observation": {"observed_at": now}, "pending": 0, "dispositions": {},
+                  "per_id": {"1": {"list_diff": "added"}}}
+        payload = io.BytesIO()
+        with zipfile.ZipFile(payload, "w") as bundle:
+            bundle.writestr("evidence.json", shadow.encode(report))
+            bundle.writestr("holds.md", "No holds")
+        action_order = []
+        with tempfile.TemporaryDirectory() as directory, contextlib.chdir(directory), ExitStack() as stack:
+            registry = Path(promotion.REGISTRY)
+            registry.parent.mkdir()
+            registry.write_bytes(b"prior catalogue")
+            methods = {"read_shadow": {"return_value": (zipfile.ZipFile(payload), producer)},
+                       "current_catalogue_source": {"return_value": ""},
+                       "compose": {"return_value": (identity, candidate, {"1": {"verified_at": now}})},
+                       "prepare_release": {"return_value": (head, manifest)}, "command": {},
+                       "audit_pr": {"return_value": 1}, "exact_release_check": {},
+                       "api": {"return_value": {"state": "open", "head": {"sha": head}, "base": {"ref": "main"}}},
+                       "land": {"side_effect": lambda *_: action_order.append("fast-forward") or True},
+                       "dispatch": {"side_effect": lambda *args: action_order.append(args)}}
+            for name, args in methods.items():
+                stack.enter_context(mock.patch.object(promotion, name, **args))
+            stack.enter_context(mock.patch.object(promotion.subprocess, "run", return_value=mock.Mock(returncode=0)))
+            def git_stub(*args, **_):
+                if args[0] == "show" and args[-1].endswith(":manifest.json"):
+                    return manifest
+                if args[0] == "show" and args[-1].endswith(":" + promotion.REGISTRY):
+                    return f"version https://git-lfs.github.com/spec/v1\noid sha256:{digest(candidate)}\nsize {len(candidate)}\n".encode()
+                return base if args[0] == "rev-parse" else ""
+            stack.enter_context(mock.patch.object(promotion, "git", side_effect=git_stub))
+            promotion.promote(100, 1, Path.cwd())
+        self.assertEqual(action_order, ["fast-forward", (promotion.PROMOTE, "main", {})])
+
     def test_ack_dispatch_failure_never_republishes_completed_readback(self):
         sha = "a" * 40
         marker = f"Catalogue publication {sha}"
