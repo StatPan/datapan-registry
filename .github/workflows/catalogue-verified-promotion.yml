@@ -22,7 +22,8 @@ permissions:
   issues: write
 
 concurrency:
-  group: catalogue-verified-promotion
+  # Recovery never replaces the queued exact promotion of another checkpoint.
+  group: catalogue-verified-promotion-${{ inputs.shadow_run != '' && 'exact' || 'recovery' }}
   cancel-in-progress: false
 
 jobs:

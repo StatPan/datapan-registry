@@ -1,6 +1,6 @@
 name: Catalogue reconcile shadow
 
-run-name: ${{ inputs.collector_run && format('Catalogue {0} / resume {1}', inputs.collector_run, inputs.resume_dry_run) || 'Catalogue shadow dry run' }}
+run-name: ${{ inputs.collector_run && format('Catalogue {0} / resume {1}', inputs.collector_run, inputs.resume_dry_run || '0') || 'Catalogue shadow dry run' }}
 
 on:
   workflow_dispatch:

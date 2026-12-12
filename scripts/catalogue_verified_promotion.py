@@ -77,7 +77,7 @@ def read_shadow(run_id, attempt, *, dry_branch=None):
     event = "workflow_dispatch"
     initial = exact_run(run_id, SHADOW, branch=branch, event=event)
     if not dry_branch:
-        require(re.fullmatch(r"Catalogue [1-9][0-9]* / resume [0-9]*", initial["display_title"]),
+        require(re.fullmatch(r"Catalogue [1-9][0-9]* / resume (?:0|[1-9][0-9]*)", initial["display_title"]),
                 "not_an_automated_reconcile_run")
     eligible = {"success", "failure"} if dry_branch else {"success"}
     require(initial.get("conclusion") in eligible and initial.get("run_attempt") == attempt,
@@ -394,7 +394,8 @@ def continue_reconcile(report, run):
     require(rows["total_count"] <= len(rows["workflow_runs"]), "continuation_history_incomplete")
     continuations = [row for row in rows["workflow_runs"]
                      if re.fullmatch(r"Catalogue [1-9][0-9]* / resume [1-9][0-9]*", row["display_title"])]
-    if any(row["display_title"] == marker for row in continuations):
+    if any(row["display_title"] == marker and (row["status"] != "completed" or row["conclusion"] == "success")
+           for row in continuations):
         return
     if sum(dt.datetime.fromisoformat(row["created_at"]).date() == today for row in continuations) >= 8:
         print("::warning::UTC-day continuation limit reached; pending rows remain in the checkpoint.", flush=True)

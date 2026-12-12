@@ -9,6 +9,7 @@ import tempfile
 import unittest
 from unittest import mock
 import zipfile
+import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from catalogue_verified_promotion import (  # noqa: E402
@@ -135,11 +136,48 @@ class CataloguePromotionTests(unittest.TestCase):
             listing.assert_called_once()
             dispatch.assert_not_called()
             now = dt.datetime.now(dt.timezone.utc).isoformat()
-            recent = [{"display_title": f"Catalogue 42 / resume {r}", "created_at": now} for r in range(100, 108)]
+            recent = [{"display_title": f"Catalogue 42 / resume {r}", "created_at": now,
+                       "status": "completed", "conclusion": "success"} for r in range(100, 108)]
             listing.return_value = {"total_count": 8, "workflow_runs": recent}
             promotion.continue_reconcile(report, 100)  # duplicate handoff
             promotion.continue_reconcile(report, 108)  # ninth continuation today
             dispatch.assert_not_called()
+
+    def test_cancelled_continuation_can_retry_but_counts_toward_daily_limit(self):
+        report = {"pending": 629, "list_completeness": "unknown", "http_429": 0, "stop_reason": "wall_time",
+                  "observation": {"producer_run_id": "42"}}
+        row = {"display_title": "Catalogue 42 / resume 100", "created_at": dt.datetime.now(dt.timezone.utc).isoformat(),
+               "status": "completed", "conclusion": "cancelled"}
+        with mock.patch.object(promotion, "api", return_value={"total_count": 1, "workflow_runs": [row]}) as listing, \
+                mock.patch.object(promotion, "dispatch") as dispatch:
+            promotion.continue_reconcile(report, 100)
+            dispatch.assert_called_once()
+            dispatch.reset_mock()
+            for status, conclusion in (("queued", None), ("completed", "success")):
+                row.update(status=status, conclusion=conclusion)
+                promotion.continue_reconcile(report, 100)
+            row.update(status="completed", conclusion="cancelled")
+            listing.return_value = {"total_count": 8, "workflow_runs": [row] * 8}
+            promotion.continue_reconcile(report, 100)
+            dispatch.assert_not_called()
+
+    def test_ack_recovery_callback_cannot_displace_queued_exact_promotion(self):
+        workflows = Path(__file__).resolve().parents[1] / ".github/workflows"
+        promotion_workflow = yaml.safe_load((workflows / "catalogue-verified-promotion.yml").read_text())
+        ack = yaml.safe_load((workflows / "canonical-update-publication-ack.yml").read_text())
+        self.assertIn("needs.reconcile.outputs.catalogue_confirmed == 'true'", ack["jobs"]["resume-catalogue"]["if"])
+        self.assertEqual(ack["jobs"]["reconcile"]["outputs"]["catalogue_confirmed"],
+                         "${{ steps.recover.outputs.catalogue_confirmed }}")
+        group = promotion_workflow["concurrency"]["group"]
+        self.assertEqual(group, "catalogue-verified-promotion-${{ inputs.shadow_run != '' && 'exact' || 'recovery' }}")
+        self.assertFalse(promotion_workflow["concurrency"]["cancel-in-progress"])
+        prefix = group.split("${{", 1)[0]
+        running, pending = {prefix + "exact": "slice 1"}, {}
+        for shadow_run, run in (("2", "slice 2"), ("", "ack recovery")):
+            key = prefix + ("exact" if shadow_run else "recovery")
+            (pending if key in running else running)[key] = run
+        self.assertEqual(pending[prefix + "exact"], "slice 2")
+        self.assertEqual(running[prefix + "recovery"], "ack recovery")
 
     def test_ack_dispatch_failure_never_republishes_completed_readback(self):
         sha = "a" * 40
@@ -175,7 +213,8 @@ class CataloguePromotionTests(unittest.TestCase):
             with zipfile.ZipFile(payload, "w") as bundle:
                 bundle.writestr("evidence.json", shadow.encode(report))
             return zipfile.ZipFile(payload), sha
-        dispatched = {"display_title": "Catalogue 42 / resume 100", "created_at": observed.isoformat()}
+        dispatched = {"display_title": "Catalogue 42 / resume 100", "created_at": observed.isoformat(),
+                      "status": "completed", "conclusion": "success"}
         with mock.patch.object(promotion, "current_catalogue_source", return_value=sha), \
                 mock.patch.object(promotion, "remote_tip", side_effect=[None, "c" * 40, "c" * 40]), \
                 mock.patch.object(promotion, "commit_trailers", return_value={promotion.TRAILER: identity,
