@@ -376,6 +376,7 @@ jobs:
           DATAPAN_CI_BIN="${RUNNER_TEMP}/datapan-ci-bin" python -m unittest tests/test_import_runtime_freshness_run.py
           python -m unittest tests/test_project_runtime_freshness_recovery.py
           python -m unittest tests/test_apply_runtime_freshness_import.py tests/test_promote_runtime_freshness_import.py
+          python -I -B tests/test_registry_vision_metrics.py
           set +e
           wait "${FRESHNESS_INTEGRATION_PID}"
           FRESHNESS_INTEGRATION_RC=$?
