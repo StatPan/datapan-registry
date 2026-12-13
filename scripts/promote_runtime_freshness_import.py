@@ -20,6 +20,9 @@ from runtime_freshness_import_proof import path_for, validate
 PRODUCER = "runtime-freshness-verify.yml"
 BRANCH_PREFIX = "automation/runtime-freshness-verified/"
 MEMBERS = {"verification.json": 32 * 1024 * 1024, "run-receipt.json": 1024 * 1024}
+# Allow time for release convergence and post-admission checks. Three attempts
+# at 20 minutes apply + 50 minutes exact verification leave 10 in the 220-minute job.
+APPLY_TIMEOUT_SECONDS = 20 * 60
 
 
 def download(run_id, expected_attempt, directory):
@@ -74,7 +77,7 @@ def prepare(base, run_id, revision, attempt, artifact_sha256, directory, cli):
         "--producer-run-url", f"https://github.com/{REPOSITORY}/actions/runs/{run_id}",
         "--fast-forward-artifact-sha256", artifact_sha256,
         "--fast-forward-run-attempt", str(attempt),
-    ], check=True, timeout=900, env={**os.environ, "REGISTRY_TEST_SKIP_COMPLETENESS_REGRESSION": "1"})
+    ], check=True, timeout=APPLY_TIMEOUT_SECONDS, env={**os.environ, "REGISTRY_TEST_SKIP_COMPLETENESS_REGRESSION": "1"})
     if not git("status", "--porcelain").strip():
         return None  # Existing byte-identical admission, as checked by the transaction.
     git("add", "--", "README.md", "docs", "fixtures", "manifest.json", "reports", "schemas")
