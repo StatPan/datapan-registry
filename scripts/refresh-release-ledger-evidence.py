@@ -6,15 +6,17 @@ from __future__ import annotations
 import argparse
 import concurrent.futures
 import os
+import pathlib
 import subprocess
 import sys
 from collections.abc import Callable, Sequence
 
 
-from release_generator_inventory import Command, WRITE_COMMANDS
+from release_generator_inventory import Command, DEPENDENT_WRITE_COMMANDS, REFRESH_DEPENDENT_EVIDENCE, WRITE_COMMANDS
 
 
 DEFAULT_MAX_ITERATIONS = 5
+DEPENDENT_MAX_ROUNDS = 5
 
 
 COMPLETENESS_REGRESSION_COMMAND = Command((
@@ -196,6 +198,28 @@ def converge(
     raise ConvergenceError(f"release ledger evidence did not converge after {max_iterations} iteration(s)")
 
 
+# The manifest captures all other dependent outputs after the final sync.
+DEPENDENT_OUTPUTS = (
+    pathlib.Path("manifest.json"),
+    pathlib.Path("docs/release-ledger-goal-completion-audit.json"),
+    pathlib.Path("reports/credential-runtime-manual-review-technical-rebinding.json"),
+)
+
+
+def refresh_dependent_evidence() -> int:
+    def snapshot() -> tuple[bytes, ...]:
+        return tuple(path.read_bytes() for path in DEPENDENT_OUTPUTS)
+
+    for round_number in range(1, DEPENDENT_MAX_ROUNDS + 1):
+        print(f"== release ledger dependent evidence round {round_number} ==", flush=True)
+        before = snapshot()
+        if run_commands(DEPENDENT_WRITE_COMMANDS) and snapshot() == before:
+            return round_number
+    raise ConvergenceError(
+        f"release ledger dependent evidence did not converge after {DEPENDENT_MAX_ROUNDS} rounds"
+    )
+
+
 def refresh(max_iterations: int) -> int:
     workers = _parallel_workers()
 
@@ -230,13 +254,9 @@ def self_test() -> None:
         < labels.index(completeness_rollup)
     ):
         raise ValueError("self-test failed: #605 operation inventory must precede denominator and completeness consumers")
-    manifest_sync_indices = [
-        index
-        for index, label in enumerate(labels)
-        if label == "python3 scripts/sync-release-manifest-artifacts.py --write"
-    ]
+    dependent_write = REFRESH_DEPENDENT_EVIDENCE.label
     regional_pin = "python3 scripts/generate-regional-baseline-source-provenance.py"
-    if not manifest_sync_indices or labels.index(regional_pin) < max(manifest_sync_indices):
+    if labels.index(regional_pin) <= labels.index(dependent_write):
         raise ValueError("self-test failed: regional consumer pin must follow the final manifest sync")
 
     calls: list[str] = []
@@ -266,6 +286,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--write", action="store_true", help="refresh release evidence until checks converge")
+    mode.add_argument("--write-dependent-evidence", action="store_true", help=argparse.SUPPRESS)
     mode.add_argument("--check", action="store_true", help="fail when release evidence is not converged")
     mode.add_argument("--self-test", action="store_true", help="test the fixed-point convergence loop")
     parser.add_argument("--max-iterations", type=int, default=DEFAULT_MAX_ITERATIONS)
@@ -275,6 +296,10 @@ def main() -> int:
         if args.self_test:
             self_test()
             print("ok release ledger evidence refresh self-test")
+            return 0
+        if args.write_dependent_evidence:
+            rounds = refresh_dependent_evidence()
+            print(f"ok release ledger dependent evidence (rounds={rounds})")
             return 0
         if args.check:
             check()

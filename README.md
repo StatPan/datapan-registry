@@ -187,9 +187,16 @@ Top-level schema-backed reports are guarded by
 to be manifest-bound with matching schema URI, bytes, and sha256 unless they
 are explicit release verification/readiness receipts generated from the
 manifest.
-For checked-in non-schema manifest artifacts, run
-`scripts/sync-release-manifest-artifacts.py --write` after regenerating reports
-and `--check` in release gates so artifact bytes and sha256 stay deterministic.
+Regenerate the release ledger as a unit rather than syncing the manifest only
+at the end. With the canonical registry materialized, run:
+
+```bash
+uv run --no-project --python 3.12 --with jsonschema --with 'PyYAML==6.0.2' python scripts/refresh-release-ledger-evidence.py --write
+```
+
+The refresh synchronizes manifest digests before checksum-dependent consumers,
+then runs the release ledger checks. Use `make regen` for the broader repository
+regeneration and `make verify-fast` to check the staged result.
 
 The current snapshot was generated from `datapan-cli` and includes:
 
