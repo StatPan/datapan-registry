@@ -42,27 +42,29 @@ def main() -> int:
     args = parser.parse_args()
     try:
         schema = admission.load_json(args.schema)
-        policy = admission.load_json(args.policy)
-        _, manifest_sha256, source_sha256 = admission.validate_manifest(
-            args.manifest, check_artifacts=args.check_manifest_artifacts or args.require_pre_publication,
-        )
         admitted_at = admission.parse_time(args.admission_time, "--admission-time")
         artifact_roots = producer_artifact_roots(args.producer_artifact_root)
         receipts = [admission.load_json(path) for path in args.receipts]
-        for path, receipt in zip(args.receipts, receipts, strict=True):
-            admission.validate_receipt(
-                receipt, schema=schema, policy=policy, policy_path=args.policy, manifest_path=args.manifest,
-                manifest_sha256=manifest_sha256, source_sha256=source_sha256, artifact_roots=artifact_roots,
-                admitted_at=admitted_at, label=path.as_posix(), pre_publication=args.require_pre_publication,
-            )
-        run_id = admission.validate_runtime_completeness(receipts) if args.require_runtime_completeness else "not_required"
         if args.require_pre_publication:
             admission.validate_required_pre_publication(
-                receipts, policy=policy, artifact_roots=artifact_roots, admitted_at=admitted_at,
+                receipts, schema=schema, policy_path=args.policy, manifest_path=args.manifest,
+                artifact_roots=artifact_roots, admitted_at=admitted_at,
                 candidate_path=args.data_candidate_path, full_diff_path=args.data_full_diff_path,
             )
-        elif args.require_health_live_release:
-            admission.validate_required_live_release(receipts)
+        else:
+            policy = admission.load_json(args.policy)
+            _, manifest_sha256, source_sha256 = admission.validate_manifest(
+                args.manifest, check_artifacts=args.check_manifest_artifacts,
+            )
+            for path, receipt in zip(args.receipts, receipts, strict=True):
+                admission.validate_receipt(
+                    receipt, schema=schema, policy=policy, policy_path=args.policy, manifest_path=args.manifest,
+                    manifest_sha256=manifest_sha256, source_sha256=source_sha256, artifact_roots=artifact_roots,
+                    admitted_at=admitted_at, label=path.as_posix(),
+                )
+            if args.require_health_live_release:
+                admission.validate_required_live_release(receipts)
+        run_id = admission.validate_runtime_completeness(receipts) if args.require_runtime_completeness else "not_required"
     except Exception as exc:  # noqa: BLE001
         print(f"FAIL release receipt admission: {exc}", file=sys.stderr)
         return 1

@@ -3,6 +3,7 @@ from __future__ import annotations
 import copy
 import hashlib
 import json
+import os
 import pathlib
 import subprocess
 import sys
@@ -316,8 +317,13 @@ class ReleaseAdmissionReceiptTest(unittest.TestCase):
         self.data_root = self.artifact_roots[envelope["producer"]["repository"]]
         candidate = self.data_root / "candidate.json"
         full_diff = self.data_root / "full-diff.json"
-        candidate.write_bytes(b'{"records":[]}\n')
-        full_diff.write_bytes(b'{"changes":[]}\n')
+        candidate_digest = self.write_data_artifact(candidate, {
+            "schema_version": "datapan.catalog-candidate.v1", "provenance": "fixture", "records": [],
+        })
+        inputs = {f"{when}_normalized_candidate_sha256": candidate_digest for when in ("previous", "current")}
+        diff_digest = self.write_data_artifact(full_diff, {
+            "schema_version": "datapan.catalog-full-diff.v1", **inputs, "changes": [],
+        })
         producer = {
             "schema_version": "datapan.catalog-observation-receipt.v1",
             "provenance": {"kind": "observed_provider", "observed_provider_evidence": True},
@@ -328,12 +334,18 @@ class ReleaseAdmissionReceiptTest(unittest.TestCase):
             "collection": {"state": "complete"},
             "counts": {"previous_records": 0, "current_records": 0, "changes": 0},
             "redaction": {"credential_values_present": False, "credential_bearing_urls_present": False, "raw_response_bodies_present": False},
-            "catalog_inputs": {"previous_normalized_candidate_sha256": "1" * 64, "current_normalized_candidate_sha256": "1" * 64},
-            "candidate": {"sha256": admission.file_digest(candidate), "record_count": 0},
-            "full_diff": {"sha256": admission.file_digest(full_diff), "change_count": 0, "summary": {"counts": {"new": 0, "changed": 0, "deleted": 0, "unchanged": 0}, "changes": []}},
+            "catalog_inputs": inputs,
+            "candidate": {"sha256": candidate_digest, "record_count": 0},
+            "full_diff": {"sha256": diff_digest, "change_count": 0, "summary": {"counts": {"new": 0, "changed": 0, "deleted": 0, "unchanged": 0}, "changes": []}},
         }
         self.bind_catalog_bytes(envelope, producer)
         return envelope, producer
+
+    @staticmethod
+    def write_data_artifact(path: pathlib.Path, value: dict) -> str:
+        raw = json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
+        path.write_bytes(raw + b"\n")
+        return hashlib.sha256(raw).hexdigest()
 
     def bind_catalog_bytes(self, envelope: dict, evidence: dict | bytes, *, sign: bool = True) -> None:
         if isinstance(evidence, dict):
@@ -350,10 +362,9 @@ class ReleaseAdmissionReceiptTest(unittest.TestCase):
         self, receipts: list[dict], *, admitted_at: str = "2026-07-22T00:05:00Z",
         candidate_path: str | None = "candidate.json", full_diff_path: str | None = "full-diff.json",
     ) -> tuple[dict, dict]:
-        for receipt in receipts:
-            self.validate(receipt, admission_time=admitted_at, pre_publication=True)
         return admission.validate_required_pre_publication(
-            receipts, policy=self.policy, artifact_roots=self.artifact_roots,
+            receipts, schema=self.schema, policy_path=self.policy_path, manifest_path=self.manifest_path,
+            artifact_roots=self.artifact_roots,
             admitted_at=admission.parse_time(admitted_at, "test admission time"),
             candidate_path=candidate_path, full_diff_path=full_diff_path,
         )
@@ -374,7 +385,8 @@ class ReleaseAdmissionReceiptTest(unittest.TestCase):
             with self.subTest(kinds=[receipt["receipt_kind"] for receipt in packet]):
                 with self.assertRaisesRegex(ValueError, "catalog_observation.*health_live_observation"):
                     admission.validate_required_pre_publication(
-                        packet, policy=self.policy, artifact_roots=self.artifact_roots,
+                        packet, schema=self.schema, policy_path=self.policy_path, manifest_path=self.manifest_path,
+                        artifact_roots=self.artifact_roots,
                         admitted_at=admission.parse_time("2026-07-22T00:05:00Z", "test admission time"),
                         candidate_path="candidate.json", full_diff_path="full-diff.json",
                     )
@@ -483,6 +495,170 @@ class ReleaseAdmissionReceiptTest(unittest.TestCase):
         (self.data_root / "escape.json").symlink_to(outside)
         with self.assertRaisesRegex(ValueError, "candidate artifact"):
             self.validate_pre_publication([catalog, live], candidate_path="escape.json")
+
+    def material_catalog(self, count: int = 1) -> tuple[dict, dict, dict, dict]:
+        envelope, receipt = self.observed_catalog()
+        prior = receipt["catalog_inputs"]["previous_normalized_candidate_sha256"]
+        metadata = dict.fromkeys((
+            "title", "list_title", "organization_name", "department_name", "operation_name",
+            "operation_url", "endpoint_url", "api_type", "data_format", "is_charged",
+            "is_deleted", "register_status", "source_created_at", "source_updated_at",
+        ))
+        metadata.update(title="공개 카탈로그", operation_url="https://example.invalid/docs?lang=ko",
+                        endpoint_url="https://api.example.invalid/v1/items?page=1")
+        fingerprint = hashlib.sha256(json.dumps(
+            metadata, ensure_ascii=False, sort_keys=True, separators=(",", ":"),
+        ).encode()).hexdigest()
+        records = [
+            {**metadata, "provider": "data_go_kr", "list_id": f"{i:04}", "operation_id": "items",
+             "key": f"data_go_kr:{i:04}:items", "catalog_fingerprint": fingerprint}
+            for i in range(count)
+        ]
+        candidate = {"schema_version": "datapan.catalog-candidate.v1", "provenance": "fixture", "records": records}
+        current = self.write_data_artifact(self.data_root / "candidate.json", candidate)
+        changes = [
+            {"key": record["key"], "change_type": "new", "previous_fingerprint": None,
+             "current_fingerprint": fingerprint, "changed_fields": []}
+            for record in records
+        ]
+        inputs = {"previous_normalized_candidate_sha256": prior, "current_normalized_candidate_sha256": current}
+        diff = {"schema_version": "datapan.catalog-full-diff.v1", **inputs, "changes": changes}
+        envelope["outcome"] = receipt["outcome"] = "material_change"
+        receipt.update(
+            counts={"previous_records": 0, "current_records": count, "changes": count},
+            catalog_inputs=inputs,
+            candidate={"sha256": current, "record_count": count},
+            full_diff={
+                "sha256": self.write_data_artifact(self.data_root / "full-diff.json", diff),
+                "change_count": count,
+                "summary": {"counts": {"new": count, "changed": 0, "deleted": 0, "unchanged": 0},
+                            "changes": changes[:100]},
+            },
+        )
+        self.bind_catalog_bytes(envelope, receipt)
+        return envelope, receipt, candidate, diff
+
+    def test_pre_publication_validates_material_catalog_and_bounded_summary(self) -> None:
+        catalog, evidence, _, diff = self.material_catalog(101)
+        live = self.receipt(admission.LIVE_KIND)
+        self.validate_pre_publication([catalog, live])
+        # Even an entry beyond the receipt's bounded summary is validated.
+        for changes, message in (
+            ([*diff["changes"][:100], {**diff["changes"][100], "current_fingerprint": "0" * 64}], "semantics"),
+            ([*diff["changes"][:100], {**diff["changes"][100], "changed_fields": ["token=TEST_MARKER"]}], "safe, canonical"),
+        ):
+            with self.subTest(message=message):
+                updated = {**diff, "changes": changes}
+                evidence["full_diff"]["sha256"] = self.write_data_artifact(self.data_root / "full-diff.json", updated)
+                self.bind_catalog_bytes(catalog, evidence)
+                with self.assertRaisesRegex(ValueError, message) as error:
+                    self.validate_pre_publication([catalog, live])
+                self.assertNotIn("TEST_MARKER", str(error.exception))
+
+    def test_pre_publication_rejects_resigned_invalid_receipt_contract_fields(self) -> None:
+        catalog, evidence, _, _ = self.material_catalog()
+        live = self.receipt(admission.LIVE_KIND)
+        mutations = (
+            ((), "extra", {}, "receipt has invalid fields"),
+            (("counts",), "previous_records", True, "integer counts"),
+            (("counts",), "previous_records", 1, "reconcile previous"),
+            (("counts",), "unmeasured", 0, "counts has invalid fields"),
+            (("catalog_inputs",), "previous_normalized_candidate_sha256", "x", "require SHA-256"),
+            (("catalog_inputs",), "current_normalized_candidate_sha256", "b" * 64, "does not match candidate"),
+            (("candidate",), "record_count", True, "candidate count"),
+            (("full_diff",), "extra", "opaque", "full_diff binding has invalid fields"),
+            (("full_diff", "summary"), "changes", [], "summary does not match change count"),
+            (("full_diff", "summary", "counts"), "new", True, "integer counts"),
+            (("full_diff", "summary", "counts"), "deleted", 1, "summary does not match change count"),
+            (("full_diff", "summary", "changes", 0), "key", "https://example.invalid/", "redacted UTF-8 JSON"),
+            (("full_diff", "summary", "changes", 0), "extra", "opaque", "summary change has invalid fields"),
+        )
+        for path, field, value, message in mutations:
+            with self.subTest(path=path, field=field, message=message):
+                mutated = copy.deepcopy(evidence)
+                target = mutated
+                for part in path:
+                    target = target[part]
+                target[field] = value
+                self.bind_catalog_bytes(catalog, mutated)
+                with self.assertRaisesRegex(ValueError, message):
+                    self.validate_pre_publication([catalog, live])
+
+    def test_pre_publication_rejects_malformed_artifacts_even_with_matching_digests(self) -> None:
+        for name, relative in (("candidate", "candidate.json"), ("full_diff", "full-diff.json")):
+            for value in (b'{"x":1,"x":2}', b'{"x":NaN}', b'{"x":1e999}', b'{ "x":1}', b'{}\n\n',
+                          b'{"raw_metadata":{"redacted":true}}', b'{"x":"token=TEST_MARKER"}', b'{}'):
+                with self.subTest(name=name, value=value):
+                    catalog, evidence, _, _ = self.material_catalog()
+                    live = self.receipt(admission.LIVE_KIND)
+                    (self.data_root / relative).write_bytes(value)
+                    digest = hashlib.sha256(value.removesuffix(b"\n")).hexdigest()
+                    evidence[name]["sha256"] = digest
+                    if name == "candidate":
+                        evidence["catalog_inputs"]["current_normalized_candidate_sha256"] = digest
+                    self.bind_catalog_bytes(catalog, evidence)
+                    with self.assertRaisesRegex(ValueError, rf"Data {name}.*(?:safe, canonical|invalid fields)") as error:
+                        self.validate_pre_publication([catalog, live])
+                    self.assertNotIn("TEST_MARKER", str(error.exception))
+
+    def test_pre_publication_rejects_sensitive_candidate_urls_and_bad_fingerprints(self) -> None:
+        for field, value, message in (
+            ("endpoint_url", "https://example.invalid/?%2574oken=TEST_MARKER", "safe, canonical"),
+            ("operation_url", "https://someone:TEST_MARKER@example.invalid/", "safe, canonical"),
+            ("catalog_fingerprint", "0" * 64, "fingerprint"),
+        ):
+            with self.subTest(field=field, message=message):
+                catalog, evidence, candidate, _ = self.material_catalog()
+                candidate["records"][0][field] = value
+                digest = self.write_data_artifact(self.data_root / "candidate.json", candidate)
+                evidence["candidate"]["sha256"] = evidence["catalog_inputs"]["current_normalized_candidate_sha256"] = digest
+                self.bind_catalog_bytes(catalog, evidence)
+                with self.assertRaisesRegex(ValueError, message) as error:
+                    self.validate_pre_publication([catalog, self.receipt(admission.LIVE_KIND)])
+                self.assertNotIn("TEST_MARKER", str(error.exception))
+
+    def test_pre_publication_rejects_hard_links_to_each_producer_artifact(self) -> None:
+        catalog, _ = self.observed_catalog()
+        live = self.receipt(admission.LIVE_KIND)
+        for path in (self.data_root / catalog["producer"]["receipt_path"], self.data_root / "candidate.json",
+                     self.data_root / "full-diff.json", self.aggregate_path):
+            with self.subTest(name=path.name):
+                link = self.root / "hard-link.json"
+                os.link(path, link)
+                try:
+                    with self.assertRaisesRegex(ValueError, "without hard links"):
+                        self.validate_pre_publication([catalog, live])
+                finally:
+                    link.unlink()
+
+    def test_pre_publication_pair_checks_health_age_and_nonempty_redaction(self) -> None:
+        catalog, _ = self.observed_catalog()
+        live = self.receipt(admission.LIVE_KIND)
+        aggregate = admission.load_json(self.aggregate_path)
+        aggregate["shards"][0]["observed_at"] = "2026-07-21T23:59:00Z"
+        self.aggregate_path.write_text(json.dumps(aggregate), encoding="utf-8")
+        live["producer"]["aggregate_sha256"] = live["producer"]["receipt_sha256"] = admission.file_digest(self.aggregate_path)
+        live["receipt_digest"] = admission.canonical_digest(live)
+        self.validate_pre_publication([catalog, live], admitted_at="2026-07-22T00:09:00Z")
+        with self.assertRaisesRegex(ValueError, "shard observation is stale"):
+            self.validate_pre_publication([catalog, live], admitted_at="2026-07-22T00:09:01Z")
+        aggregate = admission.load_json(self.aggregate_path)
+        aggregate["redaction"] = {}
+        for shard in aggregate["shards"]:
+            shard["redaction"] = {}
+        self.aggregate_path.write_text(json.dumps(aggregate), encoding="utf-8")
+        live["producer"]["aggregate_sha256"] = live["producer"]["receipt_sha256"] = admission.file_digest(self.aggregate_path)
+        live["receipt_digest"] = admission.canonical_digest(live)
+        with self.assertRaisesRegex(ValueError, "redaction assertions"):
+            self.validate_pre_publication([catalog, live])
+
+    def test_json_inputs_reject_duplicate_and_nonfinite_values(self) -> None:
+        path = self.root / "bad-input.json"
+        for raw in (b'{"x":{"y":0,"y":1}}', b'{"x":Infinity}', b'{"x":-Infinity}', b'{"x":NaN}', b'{"x":1e999}'):
+            with self.subTest(raw=raw):
+                path.write_bytes(raw)
+                with self.assertRaisesRegex(ValueError, "unambiguous UTF-8 JSON"):
+                    admission.load_json(path)
 
     def test_strict_cli_checks_native_manifest_and_both_data_artifacts(self) -> None:
         catalog, _ = self.observed_catalog()

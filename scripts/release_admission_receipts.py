@@ -5,11 +5,16 @@ from __future__ import annotations
 import copy
 import hashlib
 import json
+import math
+import os
 import pathlib
 import re
+import stat
+from collections import Counter
 from datetime import datetime, timezone
 from pathlib import PurePosixPath
 from typing import Any
+from urllib.parse import parse_qsl, unquote, urlsplit
 
 import jsonschema
 
@@ -18,6 +23,17 @@ CATALOG_KIND = "catalog_observation"
 DATA_RECEIPT_SCHEMA_VERSION = "datapan.catalog-observation-receipt.v1"
 DATA_SUCCESS_OUTCOMES = ("no_change", "material_change")
 DATA_MAX_AGE_SECONDS = 86_400
+DATA_INPUT_FIELDS = {
+    "previous_normalized_candidate_sha256", "current_normalized_candidate_sha256",
+}
+DATA_FINGERPRINT_FIELDS = (
+    "title", "list_title", "organization_name", "department_name", "operation_name",
+    "operation_url", "endpoint_url", "api_type", "data_format", "is_charged",
+    "is_deleted", "register_status", "source_created_at", "source_updated_at",
+)
+DATA_DIFF_KINDS = ("new", "changed", "deleted", "unchanged")
+DATA_SUMMARY_LIMIT = 100
+SHA256 = re.compile(r"[a-f0-9]{64}")
 RUNTIME_KIND = "runtime_freshness_shard"
 LIVE_KIND = "health_live_observation"
 LIVE_MAX_AGE_SECONDS = 600
@@ -25,10 +41,33 @@ RUNTIME_SCOPE = {"provider": "data_go_kr", "subject": "runtime_freshness_rotatin
 HEALTH_PLAN_VERSION_DECISION = "reports/release-version-decision.json"
 
 
+def unique_json_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    value = dict(pairs)
+    if len(value) != len(pairs):
+        raise ValueError("duplicate JSON field")
+    return value
+
+
+def finite_float(token: str) -> float:
+    value = float(token)
+    if not math.isfinite(value):
+        raise ValueError("nonfinite JSON number")
+    return value
+
+
+def parse_json(raw: bytes, label: str) -> dict[str, Any]:
+    try:
+        value = json.loads(
+            raw.decode("utf-8"), object_pairs_hook=unique_json_object,
+            parse_float=finite_float, parse_constant=finite_float,
+        )
+    except (ValueError, RecursionError):
+        raise ValueError(f"{label}: expected unambiguous UTF-8 JSON with finite numbers") from None
+    return as_dict(value, label)
+
+
 def load_json(path: pathlib.Path) -> dict[str, Any]:
-    with path.open(encoding="utf-8") as handle:
-        value = json.load(handle)
-    return as_dict(value, path.as_posix())
+    return parse_json(read_single_link_file(path.resolve(), path.as_posix()), path.as_posix())
 
 
 def as_dict(value: object, label: str) -> dict[str, Any]:
@@ -44,7 +83,17 @@ def as_list(value: object, label: str) -> list[Any]:
 
 
 def file_digest(path: pathlib.Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+    return hashlib.sha256(read_single_link_file(path.resolve(), "digest input")).hexdigest()
+
+
+def read_single_link_file(path: pathlib.Path, label: str) -> bytes:
+    # Check the descriptor actually read, not just the result of path resolution.
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    with os.fdopen(fd, "rb") as handle:
+        info = os.fstat(handle.fileno())
+        if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+            raise ValueError(f"{label}: expected a regular file without hard links")
+        return handle.read()
 
 
 def rooted_file(root: pathlib.Path, raw_path: object, label: str) -> pathlib.Path:
@@ -64,11 +113,15 @@ def rooted_file(root: pathlib.Path, raw_path: object, label: str) -> pathlib.Pat
     return candidate
 
 
+def canonical_json(value: object) -> bytes:
+    return json.dumps(
+        value, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False,
+    ).encode("utf-8")
+
+
 def canonical_digest(receipt: dict[str, Any], digest_field: str = "receipt_digest") -> str:
-    value = copy.deepcopy(receipt)
-    value.pop(digest_field, None)
-    encoded = json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
-    return hashlib.sha256(encoded).hexdigest()
+    unsigned = {key: value for key, value in receipt.items() if key != digest_field}
+    return hashlib.sha256(canonical_json(unsigned)).hexdigest()
 
 
 def health_plan_manifest_binding(manifest: dict[str, Any]) -> str:
@@ -207,9 +260,10 @@ def validate_health_aggregate(
     label: str,
 ) -> dict[str, Any]:
     aggregate_path = producer_artifact_path(producer, artifact_roots, "aggregate_path", label)
-    if producer.get("aggregate_sha256") != file_digest(aggregate_path):
+    aggregate_bytes = read_single_link_file(aggregate_path, f"{label}: producer aggregate")
+    if producer.get("aggregate_sha256") != hashlib.sha256(aggregate_bytes).hexdigest():
         raise ValueError(f"{label}: producer aggregate digest does not match artifact bytes")
-    aggregate = load_json(aggregate_path)
+    aggregate = parse_json(aggregate_bytes, f"{label}: producer aggregate")
     if aggregate.get("schema_version") != "datapan.health-bounded-observation-run.v1":
         raise ValueError(f"{label}: producer aggregate schema is not the bounded Health run contract")
     aggregate_producer = as_dict(aggregate.get("producer"), f"{label}.producer_aggregate.producer")
@@ -273,7 +327,11 @@ def validate_health_aggregate(
     elif producer.get("receipt_path") != producer.get("aggregate_path") or producer.get("receipt_sha256") != producer.get("aggregate_sha256"):
         raise ValueError(f"{label}: live Health receipt must be the complete aggregate artifact")
     aggregate_redaction = as_dict(aggregate.get("redaction"), f"{label}.producer_aggregate.redaction")
-    if any(as_dict(item, f"{label}.producer_aggregate.shards[]").get("redaction") != aggregate_redaction for item in shards) or not all(value is True for value in aggregate_redaction.values()):
+    if (
+        not aggregate_redaction
+        or any(value is not True for value in aggregate_redaction.values())
+        or any(item.get("redaction") != aggregate_redaction for item in shards)
+    ):
         raise ValueError(f"{label}: producer aggregate redaction assertions do not prove a fully redacted shard")
     if redaction.get("secret_values_present") is not False or redaction.get("secret_hashes_present") is not False or redaction.get("request_urls_present") is not False or redaction.get("response_bodies_present") is not False:
         raise ValueError(f"{label}: outer redaction mapping is not safe")
@@ -352,7 +410,8 @@ def validate_receipt(receipt: dict[str, Any], *, schema: dict[str, Any], policy:
     if (admitted_at - generated_at).total_seconds() > max_age_seconds:
         raise ValueError(f"{label}: receipt is stale at admission time")
     artifact_path = producer_artifact_path(producer, artifact_roots, "receipt_path", label)
-    if producer.get("receipt_sha256") != file_digest(artifact_path):
+    artifact_bytes = read_single_link_file(artifact_path, f"{label}: producer receipt")
+    if producer.get("receipt_sha256") != hashlib.sha256(artifact_bytes).hexdigest():
         raise ValueError(f"{label}: producer receipt digest does not match artifact bytes")
     registry = as_dict(receipt.get("registry"), f"{label}.registry")
     if registry.get("manifest_path") != manifest_path.as_posix() or registry.get("manifest_sha256") != manifest_sha256:
@@ -407,11 +466,113 @@ def validate_required_live_release(receipts: list[dict[str, Any]]) -> dict[str, 
     return live[0]
 
 
-def data_receipt_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
-    value = dict(pairs)
-    if len(value) != len(pairs):
-        raise ValueError("duplicate Data receipt field")
+def scan_data_safety(value: object, policy: dict[str, Any], *, private_artifact: bool) -> None:
+    """Private normalized metadata may retain URLs, but never credentials or raw evidence."""
+    rules = policy["redaction"]
+    forbidden_names = {
+        re.sub(r"[\s_-]", "", name.lower()) for name in rules["forbidden_field_names"]
+    } | {"authorization", "credential", "token", "accesstoken", "refreshtoken", "clientsecret",
+         "rawmetadata", "rawprovidertext", "rawproviderurls", "password"}
+    patterns = [re.compile(pattern, re.IGNORECASE) for pattern in rules["forbidden_value_patterns"]
+                if not (private_artifact and pattern == r"https?://")]
+    assignment = re.compile(
+        r"\b(?:api[\s_-]*key|service[\s_-]*key|authorization|credential|secret|token|"
+        r"client[\s_-]*secret|(?:access|refresh)[\s_-]*token|password)\s*=|\bbearer\s+",
+        re.IGNORECASE,
+    )
+
+    def unsafe_name(name: str) -> bool:
+        return re.sub(r"[\s_-]", "", name.lower()) in forbidden_names
+
+    def walk(node: object) -> None:
+        if isinstance(node, dict):
+            for key, child in node.items():
+                if unsafe_name(key):
+                    raise ValueError("sensitive Data field")
+                walk(child)
+        elif isinstance(node, list):
+            for child in node:
+                walk(child)
+        elif isinstance(node, str):
+            # Inspect encoded names as well as plain credentials and userinfo.
+            for _ in range(8):
+                if assignment.search(node) or any(pattern.search(node) for pattern in patterns):
+                    raise ValueError("sensitive Data value")
+                for match in re.finditer(r"https?://[^\s<>]+", node, re.IGNORECASE):
+                    url = urlsplit(match.group())
+                    if url.username is not None or any(
+                        unsafe_name(key) for key, _ in parse_qsl(url.query, keep_blank_values=True)
+                    ):
+                        raise ValueError("sensitive Data URL")
+                decoded = unquote(node)
+                if decoded == node:
+                    return
+                node = decoded
+            raise ValueError("excessive encoding in Data value")
+
+    walk(value)
+
+
+def exact_data_object(value: object, fields: set[str], label: str) -> dict[str, Any]:
+    if not isinstance(value, dict) or value.keys() != fields:
+        raise ValueError(f"{label} has invalid fields")
     return value
+
+
+def is_sha256(value: object) -> bool:
+    return isinstance(value, str) and SHA256.fullmatch(value) is not None
+
+
+def data_counts(value: object, fields: set[str], label: str) -> dict[str, int]:
+    counts = exact_data_object(value, fields, label)
+    if any(type(count) is not int or count < 0 for count in counts.values()):
+        raise ValueError(f"{label} must contain nonnegative integer counts")
+    return counts
+
+
+def data_diff_change(value: object, label: str) -> dict[str, Any]:
+    change = exact_data_object(value, {
+        "key", "change_type", "previous_fingerprint", "current_fingerprint", "changed_fields",
+    }, label)
+    fields = change["changed_fields"]
+    if (
+        not isinstance(change["key"], str) or not change["key"]
+        or change["change_type"] not in DATA_DIFF_KINDS
+        or not isinstance(fields, list)
+        or any(not isinstance(field, str) or not field for field in fields)
+        or any(change[field] is not None and not is_sha256(change[field])
+               for field in ("previous_fingerprint", "current_fingerprint"))
+    ):
+        raise ValueError(f"{label} has invalid change metadata")
+    return change
+
+
+def data_artifact_bindings(evidence: dict[str, Any]) -> tuple[dict[str, int], dict[str, str], dict[str, Any], dict[str, Any]]:
+    counts = data_counts(evidence["counts"], {"previous_records", "current_records", "changes"},
+                         "Data observation counts")
+    inputs = exact_data_object(evidence["catalog_inputs"], DATA_INPUT_FIELDS, "Data catalog inputs")
+    candidate = exact_data_object(evidence["candidate"], {"sha256", "record_count"}, "Data candidate binding")
+    diff = exact_data_object(evidence["full_diff"], {"sha256", "change_count", "summary"}, "Data full_diff binding")
+    if not all(is_sha256(value) for value in (*inputs.values(), candidate["sha256"], diff["sha256"])):
+        raise ValueError("Data catalog inputs and artifact bindings require SHA-256 digests")
+    if inputs["current_normalized_candidate_sha256"] != candidate["sha256"]:
+        raise ValueError("Data current normalized input does not match candidate digest")
+    for label, value, expected in (
+        ("candidate", candidate["record_count"], counts["current_records"]),
+        ("full_diff", diff["change_count"], counts["changes"]),
+    ):
+        if type(value) is not int or value != expected:
+            raise ValueError(f"Data {label} count does not match observation counts")
+    if (diff["change_count"] > 0) != (evidence["outcome"] == "material_change"):
+        raise ValueError("Data full_diff count does not match the collection outcome")
+    summary = exact_data_object(diff["summary"], {"counts", "changes"}, "Data full_diff summary")
+    summary_counts = data_counts(summary["counts"], set(DATA_DIFF_KINDS), "Data full_diff summary counts")
+    changes = as_list(summary["changes"], "Data full_diff summary changes")
+    if sum(summary_counts.values()) != diff["change_count"] or len(changes) != min(diff["change_count"], DATA_SUMMARY_LIMIT):
+        raise ValueError("Data full_diff summary does not match change count")
+    for change in changes:
+        data_diff_change(change, "Data full_diff summary change")
+    return counts, inputs, candidate, diff
 
 
 def validate_data_observation(
@@ -421,7 +582,7 @@ def validate_data_observation(
     producer = catalog["producer"]
     try:
         receipt_path = producer_artifact_path(producer, artifact_roots, "receipt_path", "Data observation")
-        receipt_bytes = receipt_path.read_bytes()
+        receipt_bytes = read_single_link_file(receipt_path, "Data observation receipt")
         if receipt_path.suffix != ".json":
             raise ValueError("non-JSON Data receipt path")
     except (OSError, RuntimeError, ValueError):
@@ -429,12 +590,17 @@ def validate_data_observation(
     if hashlib.sha256(receipt_bytes).hexdigest() != producer["receipt_sha256"]:
         raise ValueError("Data observation receipt digest does not match artifact bytes")
     try:
-        evidence = json.loads(receipt_bytes.decode("utf-8"), object_pairs_hook=data_receipt_object)
-        scan_redaction(evidence, policy, "Data observation receipt")
+        evidence = parse_json(receipt_bytes, "Data observation receipt")
+        scan_data_safety(evidence, policy, private_artifact=False)
     except (ValueError, RecursionError):
         raise ValueError("Data observation receipt must be unambiguous, redacted UTF-8 JSON") from None
     if not isinstance(evidence, dict) or evidence.get("schema_version") != DATA_RECEIPT_SCHEMA_VERSION:
         raise ValueError("strict admission requires the Data observed catalog receipt schema")
+    exact_data_object(evidence, {
+        "schema_version", "provenance", "collector", "observation_time", "registry_baseline",
+        "outcome", "collection", "counts", "redaction", "catalog_inputs", "candidate", "full_diff",
+        "receipt_sha256",
+    }, "Data observation receipt")
     provenance = evidence.get("provenance")
     if (
         not isinstance(provenance, dict)
@@ -478,48 +644,138 @@ def validate_data_observation(
         raise ValueError("Data observation redaction assertions are not safe")
 
     validate_data_artifacts(
-        evidence, root=artifact_roots[producer["repository"]], receipt_path=receipt_path,
+        evidence, policy=policy, root=artifact_roots[producer["repository"]], receipt_path=receipt_path,
         candidate_path=candidate_path, full_diff_path=full_diff_path,
     )
 
 
+def load_data_artifact(
+    path: pathlib.Path, digest: str, policy: dict[str, Any], label: str,
+) -> dict[str, Any]:
+    raw = read_single_link_file(path, label)
+    # Data hashes the compact JSON; its disk writer appends one LF. No other
+    # representation of the same values is admissible.
+    body = raw.removesuffix(b"\n")
+    if hashlib.sha256(body).hexdigest() != digest:
+        raise ValueError(f"{label} digest does not match artifact bytes")
+    try:
+        artifact = parse_json(body, label)
+        if canonical_json(artifact) != body:
+            raise ValueError("noncanonical JSON")
+        scan_data_safety(artifact, policy, private_artifact=True)
+    except (ValueError, RecursionError):
+        raise ValueError(f"{label} must be safe, canonical UTF-8 JSON") from None
+    return artifact
+
+
+def data_candidate_records(candidate: dict[str, Any], count: int) -> dict[str, str]:
+    exact_data_object(candidate, {"schema_version", "provenance", "records"}, "Data candidate")
+    # The private normalized artifact v1 has this marker. It is not the
+    # provenance assertion of the observed release receipt.
+    if candidate["schema_version"] != "datapan.catalog-candidate.v1" or candidate["provenance"] != "fixture":
+        raise ValueError("Data candidate has invalid schema or provenance")
+    records = as_list(candidate["records"], "Data candidate records")
+    if len(records) != count:
+        raise ValueError("Data candidate record count does not match receipt")
+    fingerprints: dict[str, str] = {}
+    for value in records:
+        record = exact_data_object(value, {
+            "key", "provider", "list_id", "operation_id", "catalog_fingerprint", *DATA_FINGERPRINT_FIELDS,
+        }, "Data candidate record")
+        payload = {field: record[field] for field in DATA_FINGERPRINT_FIELDS}
+        if (
+            record["provider"] != "data_go_kr"
+            or not isinstance(record["list_id"], str) or not record["list_id"]
+            or any(v is not None and not isinstance(v, str) for v in (*payload.values(), record["operation_id"]))
+        ):
+            raise ValueError("Data candidate record has invalid identity or metadata")
+        operation = record["operation_id"] or record["operation_url"] or record["endpoint_url"] or ""
+        key = f"{record['provider']}:{record['list_id']}:{operation}"
+        fingerprint = hashlib.sha256(canonical_json(payload)).hexdigest()
+        if record["key"] != key or key in fingerprints or record["catalog_fingerprint"] != fingerprint:
+            raise ValueError("Data candidate record identity or fingerprint does not match")
+        fingerprints[key] = fingerprint
+    if list(fingerprints) != sorted(fingerprints):
+        raise ValueError("Data candidate records are out of order")
+    return fingerprints
+
+
+def validate_data_diff(
+    diff: dict[str, Any], inputs: dict[str, str], counts: dict[str, int],
+    summary: dict[str, Any], fingerprints: dict[str, str],
+) -> None:
+    exact_data_object(diff, {"schema_version", "changes", *DATA_INPUT_FIELDS}, "Data full_diff")
+    if diff["schema_version"] != "datapan.catalog-full-diff.v1" or any(diff[key] != value for key, value in inputs.items()):
+        raise ValueError("Data full_diff schema or catalog inputs do not match")
+    changes = as_list(diff["changes"], "Data full_diff changes")
+    if len(changes) != counts["changes"] or changes[:DATA_SUMMARY_LIMIT] != summary["changes"]:
+        raise ValueError("Data full_diff changes do not match receipt count or summary")
+    keys: list[str] = []
+    kinds: Counter[str] = Counter()
+    for value in changes:
+        change = data_diff_change(value, "Data full_diff change")
+        key, kind = change["key"], change["change_type"]
+        previous, current = change["previous_fingerprint"], change["current_fingerprint"]
+        fields = change["changed_fields"]
+        if kind == "new":
+            valid = previous is None and key in fingerprints and not fields
+        elif kind == "changed":
+            valid = (previous is not None and key in fingerprints and previous != current and bool(fields)
+                     and fields == [field for field in DATA_FINGERPRINT_FIELDS if field in fields])
+        elif kind == "deleted":
+            valid = previous is not None and key not in fingerprints and not fields
+        else:
+            valid = False  # Data's full-diff writer emits material changes only.
+        provider, _, identity = key.partition(":")
+        list_id, separator, _ = identity.partition(":")
+        if provider != "data_go_kr" or not list_id or not separator or not valid or current != fingerprints.get(key):
+            raise ValueError("Data full_diff change does not match catalog record semantics")
+        keys.append(key)
+        kinds[kind] += 1
+    if keys != sorted(set(keys)):
+        raise ValueError("Data full_diff change keys must be unique and sorted")
+    if any(kinds[kind] != summary["counts"][kind] for kind in DATA_DIFF_KINDS):
+        raise ValueError("Data full_diff change types do not match summary counts")
+    if counts["previous_records"] + kinds["new"] - kinds["deleted"] != counts["current_records"]:
+        raise ValueError("Data full_diff changes do not reconcile previous and current record counts")
+    same_inputs = inputs["previous_normalized_candidate_sha256"] == inputs["current_normalized_candidate_sha256"]
+    if changes and same_inputs:
+        raise ValueError("Data full_diff changes do not match normalized candidate digests")
+
+
 def validate_data_artifacts(
-    evidence: dict[str, Any], *, root: pathlib.Path, receipt_path: pathlib.Path,
+    evidence: dict[str, Any], *, policy: dict[str, Any], root: pathlib.Path, receipt_path: pathlib.Path,
     candidate_path: str | None, full_diff_path: str | None,
 ) -> None:
-    # The receipt records digests, not filenames. Require explicit caller-supplied
-    # locators and verify both files inside the same immutable Data artifact root.
     if not candidate_path or not full_diff_path:
         raise ValueError("strict admission requires Data candidate and full-diff artifact paths")
-    counts = as_dict(evidence.get("counts"), "Data observation counts")
+    counts, inputs, candidate, diff = data_artifact_bindings(evidence)
     resolved_paths = {receipt_path}
-    for field, relative, count, expected_count in (
-        ("candidate", candidate_path, "record_count", "current_records"),
-        ("full_diff", full_diff_path, "change_count", "changes"),
-    ):
-        metadata = as_dict(evidence.get(field), f"Data observation {field} binding")
-        value = metadata.get(count)
-        if type(value) is not int or value < 0 or type(counts.get(expected_count)) is not int or counts[expected_count] != value:
-            raise ValueError(f"Data {field} count does not match observation counts")
-        if field == "full_diff" and (value > 0) != (evidence["outcome"] == "material_change"):
-            raise ValueError("Data full_diff count does not match the collection outcome")
+    artifacts = {}
+    for field, relative, metadata in (("candidate", candidate_path, candidate), ("full_diff", full_diff_path, diff)):
+        label = f"Data {field}"
         try:
-            path = rooted_file(root, relative, field)
-            digest = file_digest(path)
+            path = rooted_file(root, relative, label)
+            if path.suffix != ".json":
+                raise ValueError("non-JSON path")
         except (OSError, RuntimeError, ValueError):
-            raise ValueError(f"Data {field} artifact must be readable inside the producer root") from None
+            raise ValueError(f"{label} artifact must be a readable JSON file inside the producer root") from None
         if path in resolved_paths:
             raise ValueError("Data receipt, candidate and full-diff must be distinct files")
         resolved_paths.add(path)
-        if metadata.get("sha256") != digest:
-            raise ValueError(f"Data {field} digest does not match artifact bytes")
+        try:
+            artifacts[field] = load_data_artifact(path, metadata["sha256"], policy, label)
+        except OSError:
+            raise ValueError(f"{label} artifact must be readable inside the producer root") from None
+    fingerprints = data_candidate_records(artifacts["candidate"], candidate["record_count"])
+    validate_data_diff(artifacts["full_diff"], inputs, counts, diff["summary"], fingerprints)
 
 
 def validate_required_pre_publication(
-    receipts: list[dict[str, Any]], *, policy: dict[str, Any], artifact_roots: dict[str, pathlib.Path],
-    admitted_at: datetime, candidate_path: str | None, full_diff_path: str | None,
+    receipts: list[dict[str, Any]], *, schema: dict[str, Any], policy_path: pathlib.Path,
+    manifest_path: pathlib.Path, artifact_roots: dict[str, pathlib.Path], admitted_at: datetime, candidate_path: str | None, full_diff_path: str | None,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
-    """Require successful bound release evidence after native envelope validation.
+    """Validate the native manifest, envelopes and successful producer evidence.
 
     Rotating Health shards and post-publication CLI receipts are ineligible.
     Standalone validation can still inspect unsuccessful or historical receipts.
@@ -536,6 +792,14 @@ def validate_required_pre_publication(
         raise ValueError("pre-publication admission requires a successful Data collection outcome")
     if live.get("outcome") != "verified":
         raise ValueError("pre-publication admission requires a verified Health live outcome")
+    policy = load_json(policy_path)
+    _, manifest_sha256, source_sha256 = validate_manifest(manifest_path, check_artifacts=True)
+    for receipt in (catalog, live):
+        validate_receipt(
+            receipt, schema=schema, policy=policy, policy_path=policy_path, manifest_path=manifest_path,
+            manifest_sha256=manifest_sha256, source_sha256=source_sha256, artifact_roots=artifact_roots,
+            admitted_at=admitted_at, label=receipt["receipt_kind"], pre_publication=True,
+        )
     validate_data_observation(
         catalog, policy=policy, artifact_roots=artifact_roots, admitted_at=admitted_at,
         candidate_path=candidate_path, full_diff_path=full_diff_path,
