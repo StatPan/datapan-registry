@@ -115,8 +115,15 @@ jobs:
                     .path == ".github/workflows/catalogue-reconcile-shadow.yml" and
                     (.event == "schedule" or (.event == "workflow_dispatch" and
                     (.display_title | test("^Catalogue [1-9][0-9]* / resume (0|[1-9][0-9]*)$")))))'
-          runs=$(gh api -X GET "$endpoint/runs" -f branch="$GITHUB_REF_NAME" -f status=completed -F per_page=20 \
-            --jq ".workflow_runs[] | $trusted | [.id, .run_attempt] | @tsv")
+          # Match the artifact retention horizon and filter out manual dry runs
+          # before making any per-run artifact requests.
+          cutoff=$(date -u -d '30 days ago' +%FT%TZ)
+          history=$(gh api --paginate -X GET "$endpoint/runs" -f branch="$GITHUB_REF_NAME" -f status=completed \
+            -f created=">=$cutoff" -F per_page=100 \
+            --jq "([\"total\", .total_count] | @tsv), (.workflow_runs[] | $trusted | [.id, .run_attempt] | @tsv)")
+          # GitHub caps a filtered search at 1,000 runs. Do not mistake a
+          # capped history for absence of a prior cursor.
+          runs=$(awk -F '\t' '$1 == "total" {if ($2 >= 1000) exit 1; next} {print}' <<< "$history")
           if (( GITHUB_RUN_ATTEMPT > 1 )); then
             current=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
               --jq "$trusted | [.id, .run_attempt, .head_branch] | @tsv")

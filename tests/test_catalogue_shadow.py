@@ -1,6 +1,9 @@
 import datetime as dt
 import importlib
 import json
+import os
+import subprocess
+import textwrap
 from pathlib import Path
 from copy import deepcopy
 from email.message import Message
@@ -54,6 +57,43 @@ class ShadowTests(unittest.TestCase):
 
     def read(self, name):
         return json.loads((self.root / name).read_bytes())
+
+    def test_workflow_restores_cursor_past_a_full_page_of_dry_runs(self):
+        workflow = (Path(__file__).resolve().parents[1] / ".github/workflows/catalogue-reconcile-shadow.yml").read_text()
+        step = workflow.split("      - name: Restore the latest trusted detail rotation cursor\n", 1)[1]
+        restore = textwrap.dedent(step.split("        run: |\n", 1)[1].split("\n      - name:", 1)[0])
+        common = {"head_repository": {"full_name": "test/repo"}, "repository": {"full_name": "test/repo"},
+                  "path": ".github/workflows/catalogue-reconcile-shadow.yml", "run_attempt": 1}
+        dry_runs = [{**common, "id": 1000 - i, "event": "workflow_dispatch",
+                     "display_title": "Catalogue shadow dry run"} for i in range(100)]
+        for page, rows in enumerate((dry_runs, [{**common, "id": 900, "event": "schedule"}]), 1):
+            (self.root / f"page-{page}.json").write_text(json.dumps({"total_count": 101, "workflow_runs": rows}))
+        mock = r"""
+        gh() {
+          case "$*" in
+            'api --paginate -X GET '*'/runs '*'-f created=>='*)
+              jq -r "${@: -1}" "$RUNNER_TEMP/page-1.json" "$RUNNER_TEMP/page-2.json";;
+            'api --paginate repos/test/repo/actions/runs/900/artifacts?'*)
+              printf 'catalogue-detail-rotation-900-1\t2026-12-13T02:00:00Z\t901\n';;
+            'run download 900 -n catalogue-detail-rotation-900-1 -D '*)
+              mkdir -p "$7"; echo restored > "$7/detail-rotation-cursor.jsonl";;
+            *) return 99;;  # Any per-run request for a dry run fails the test.
+          esac
+        }
+        python() { grep -qx restored "${@: -1}"; }
+        """
+        out = self.root / "rotation-output"
+        env = {**os.environ, "GITHUB_REPOSITORY": "test/repo", "GITHUB_REF_NAME": "main", "GITHUB_RUN_ID": "2000",
+               "GITHUB_RUN_ATTEMPT": "1", "RUNNER_TEMP": str(self.root), "OUTPUT": str(out)}
+        subprocess.run(["bash", "-c", textwrap.dedent(mock) + restore], env=env, check=True)
+        cursor = out / shadow.ROTATION_CURSOR
+        self.assertEqual(cursor.read_text(), "restored\n")
+
+        cursor.unlink()
+        (self.root / "page-1.json").write_text(json.dumps({"total_count": 1000, "workflow_runs": dry_runs}))
+        capped = subprocess.run(["bash", "-c", textwrap.dedent(mock) + restore], env=env, check=False)
+        self.assertNotEqual(capped.returncode, 0)
+        self.assertFalse(cursor.exists())
 
     def test_rotation_resumes_across_observations_and_never_counts_omissions(self):
         rows = [row(str(i)) for i in range(1, 6)]

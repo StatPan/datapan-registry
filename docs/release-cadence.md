@@ -711,8 +711,9 @@ dispatch promotion. All shadow runs share an Actions concurrency queue.
 The cursor is resumed automatically from the most recently completed eligible
 same-repository, same-branch shadow workflow that produced a valid, unexpired
 `catalogue-detail-rotation-<run>-<attempt>` cursor. Selection uses artifact
-creation time and includes earlier attempts of a rerun; reports without cursors
-do not supersede existing progress. The collector checkpoint
+creation time and includes earlier attempts of a rerun. History is paginated
+across the 30-day retention window; manual dry runs are excluded before artifact
+lookups, and reports without cursors do not supersede existing progress. The collector checkpoint
 and manual resume remain separate. The rotation has at most one diagnostic
 outcome per listed ID per cycle, using actual delta attempts where available.
 Promotion retains its own retry policy and can independently recheck a delta.
