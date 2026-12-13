@@ -20,6 +20,17 @@ def digest(data):
     return hashlib.sha256(data).hexdigest()
 
 
+def strict_json(data):
+    def unique(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError(f"duplicate JSON key: {key}")
+            result[key] = value
+        return result
+    return json.loads(data, object_pairs_hook=unique)
+
+
 def ids(rows):
     if not isinstance(rows, list):
         raise ValueError('registry must be an array')
@@ -74,7 +85,7 @@ def replay(snapshot_path, canonical_path, archive_path, shadow_path):
         listed = z.read('candidate.registry.json')
     if digest(listed) != LIST:
         raise ValueError('list digest mismatch')
-    validate(json.loads(Path(snapshot_path).read_bytes()), json.loads(canonical), json.loads(listed), json.loads(shadow))
+    validate(strict_json(Path(snapshot_path).read_bytes()), strict_json(canonical), strict_json(listed), strict_json(shadow))
 
 
 def main():
