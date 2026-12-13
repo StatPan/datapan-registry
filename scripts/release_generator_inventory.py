@@ -111,6 +111,7 @@ def expand_write_commands(commands: tuple[Command, ...]) -> tuple[Command, ...]:
 # the pinned observation plan. Only the repository-wide gate rebuilds it and
 # the other separately verified artifacts. Keep the ledger writes in order.
 FAST_PRELUDE = (
+    Command(("python3", "scripts/materialize-official-request-requiredness.py", "--check")),
     Command(("python3", "scripts/validate-external-checkout-refs.py")),
     Command(("python3", "scripts/generate-diagnostic-release-candidate.py")),
     Command(("python3", "scripts/generate-diagnostic-publication.py", "--write")),

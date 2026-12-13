@@ -24,6 +24,7 @@ from catalogue_shadow_detail import (
     fetch_detail, gateway_https, link_hold_diagnostic, probe_url_allowed, validate_link_url,
 )
 from catalogue_shadow_input import latest_observation
+from official_request_requiredness import load_proof, retain_list_omissions, validate_dataset
 
 import seoul_oa109_operation_declaration as seoul
 
@@ -133,12 +134,13 @@ def rights_view(row, field):
     return "free" if field == "is_charged" and value in ("N", "무료") else value
 
 
-def list_diff(base, observed, *, operation_deltas=True):
+def list_diff(base, observed, *, operation_deltas=True, requiredness=None):
     return ({key: "added" for key in observed.keys() - base.keys()}
             | {key: "changed" for key in observed.keys() & base.keys()
                if (list_view(base[key]) != list_view(observed[key]) or
                    (operation_deltas and list_field(observed[key], "api_type") == "REST"
-                    and operation_view(base[key]) != operation_view(observed[key]))) }
+                    and operation_view(base[key]) != operation_view(
+                        retain_list_omissions(base[key], observed[key], requiredness or {})))) }
             | {key: "possibly_removed" for key in base.keys() - observed.keys()})
 
 
@@ -561,8 +563,9 @@ def impact(before, after):
 
 
 def reconcile(root, base, observed, evidence, proof, base_digest, maximum, fetch=fetch_detail, *,
-              fresh=False, link_hosts=frozenset(), deadline=None, progress=None):
+              fresh=False, link_hosts=frozenset(), deadline=None, progress=None, requiredness=None):
     started = time.monotonic()
+    requiredness = requiredness or {}
     declared_ids = declared_portal_dataset_ids()
     root.mkdir(parents=True, exist_ok=True)
     (root / "details").mkdir(exist_ok=True)
@@ -595,7 +598,7 @@ def reconcile(root, base, observed, evidence, proof, base_digest, maximum, fetch
     count_matched = bool(observed) and evidence["snapshot"]["records"] == len(observed)
     usable_list = count_matched and collection.get("complete") is not False
     # This collector artifact has no independent upstream end-of-list proof.
-    changes = list_diff(base, observed, operation_deltas=fresh)
+    changes = list_diff(base, observed, operation_deltas=fresh, requiredness=requiredness)
     if fresh:
         # This exact approved cleanup is detail-driven, even if no list field
         # changed. Never infer absence or an operation removal from the list.
@@ -663,8 +666,13 @@ def reconcile(root, base, observed, evidence, proof, base_digest, maximum, fetch
                               reason=detail["kind"])
                 continue
             previous = base.get(identity)
-            updated = apply_detail(previous, incoming, detail, result=result, declared_ids=declared_ids,
+            aligned = retain_list_omissions(previous, incoming, requiredness) if previous else incoming
+            updated = apply_detail(previous, aligned, detail, result=result, declared_ids=declared_ids,
                                    owner_rows=candidate)
+            try:
+                validate_dataset(updated, requiredness)
+            except (KeyError, TypeError, ValueError):
+                raise Unverified("official_requiredness_scope_requires_review") from None
             if fresh and previous and detail["kind"] == "rest" and "route_migration" not in result:
                 # An unverified Swagger alias alone cannot rewrite canonical routes.
                 if any(old.get("endpoint") != new.get("endpoint") or old.get("name") != new.get("name")
@@ -843,6 +851,11 @@ def main():
             raise ValueError("canonical_digest_mismatch")
         baseline = rows_by_id(json.loads(base))
         del base
+        requiredness = load_proof()
+        for row in baseline.values():
+            validate_dataset(row, requiredness)
+        if requiredness.keys() - baseline.keys():
+            raise ValueError("requiredness_catalogue_dataset_missing")
         stage = "admit_observation"
         observed, evidence, proof = latest_observation(args.repository, args.default_branch, os.environ.get("COLLECTOR_RUN_ID"))
         if args.dry_promotion:
@@ -852,12 +865,14 @@ def main():
             stage = "verify_details"
             report = reconcile(args.output, baseline, rows_by_id(repair_unicode(observed)), evidence, proof, base_digest,
                                args.budget, partial(fetch_detail, link_hosts=hosts), fresh=True, link_hosts=hosts,
-                               deadline=deadline, progress=progress)
+                               deadline=deadline, progress=progress, requiredness=requiredness)
             stage = "assemble_promotion_diff"
             previous = json.loads(args.previous_report.read_bytes()) if args.previous_report else None
             promotion_report(args.output, report, baseline, previous)
         else:
-            report = reconcile(args.output, baseline, rows_by_id(observed), evidence, proof, base_digest, 180 if args.budget is None else args.budget, progress=progress)
+            report = reconcile(args.output, baseline, rows_by_id(observed), evidence, proof, base_digest,
+                               180 if args.budget is None else args.budget, progress=progress,
+                               requiredness=requiredness)
     except (ValueError, OSError, KeyError, subprocess.SubprocessError, zipfile.BadZipFile) as exc:
         # Exception texts may contain upstream response data or untrusted paths.
         reason = str(exc)

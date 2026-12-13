@@ -2,7 +2,7 @@
 
 As of `2026-10-04T13:23:00Z`. This report covers only the registered scopes below; it does not claim to cover all Korean public data.
 
-Snapshot mode: `candidate`; candidate source inventories are local context and cannot establish authority, publication, or an updated claim. Baseline main: `1bcaad6b1b1683d456371508542335dc719fbf68`.
+Snapshot mode: `candidate`; candidate source inventories are local context and cannot establish authority, publication, or an updated claim. Baseline main: `4f81723f3d38472d2c6206737c8d48eeb9a82eb8`.
 
 All claims below describe only the evidence inputs named by this snapshot. Current-release applicability requires a separate authenticated evaluation.
 
@@ -31,19 +31,19 @@ Facet states describe only the recorded evidence subject. Historical publication
 - **curated-payload.rows / immutable_publication_read_back** — `missing`.
   Details: `{"consumer_read_back_required_for_updated":true}`; evidence: none; missing: same_subject_publication_read_back_missing.
 - **curated-payload.rows / candidate_inventory** — `historical`.
-  Details: `{"baseline_main_sha":"1bcaad6b1b1683d456371508542335dc719fbf68","candidate_operation_manifest_sha256":"b0a3df9ac4470ce81756be30e022e11c6f88fe1a2ae6477dd0b3e3ea539d041e","candidate_registry_sha256":"6eb07efbbfa345b0a21ede2ac0a75f3795f8ea3c12781fffc25604d389e719f9","historical_claims_suppressed":false,"historical_proof_validated":false,"local_inventory_is_not_authority":true,"scope_inventory_changed":false}`; evidence: none; missing: none.
+  Details: `{"baseline_main_sha":"4f81723f3d38472d2c6206737c8d48eeb9a82eb8","candidate_operation_manifest_sha256":"bde9de6189933eff7d269bbf95a37cd8baa0c61f570fe47b13d1c2dfc896eeb7","candidate_registry_sha256":"68dd80aa372f9e0afcf30972f2a8799d18c014951af998b5e9f470ecc51ea8b9","historical_claims_suppressed":false,"historical_proof_validated":false,"local_inventory_is_not_authority":true,"scope_inventory_changed":false}`; evidence: none; missing: none.
 - **curated-payload.snapshot-portfolio / payload_authority** — `blocked`.
   Details: `{"data_catalog_receipt_is_not_row_evidence":true,"evidence_owner":"StatPan/datapan-data"}`; evidence: none; missing: curated_payload_portfolio_registration_missing.
 - **curated-payload.snapshot-portfolio / immutable_publication_read_back** — `missing`.
   Details: `{"consumer_read_back_required_for_updated":true}`; evidence: none; missing: same_subject_publication_read_back_missing.
 - **curated-payload.snapshot-portfolio / candidate_inventory** — `historical`.
-  Details: `{"baseline_main_sha":"1bcaad6b1b1683d456371508542335dc719fbf68","candidate_operation_manifest_sha256":"b0a3df9ac4470ce81756be30e022e11c6f88fe1a2ae6477dd0b3e3ea539d041e","candidate_registry_sha256":"6eb07efbbfa345b0a21ede2ac0a75f3795f8ea3c12781fffc25604d389e719f9","historical_claims_suppressed":false,"historical_proof_validated":false,"local_inventory_is_not_authority":true,"scope_inventory_changed":false}`; evidence: none; missing: none.
+  Details: `{"baseline_main_sha":"4f81723f3d38472d2c6206737c8d48eeb9a82eb8","candidate_operation_manifest_sha256":"bde9de6189933eff7d269bbf95a37cd8baa0c61f570fe47b13d1c2dfc896eeb7","candidate_registry_sha256":"68dd80aa372f9e0afcf30972f2a8799d18c014951af998b5e9f470ecc51ea8b9","historical_claims_suppressed":false,"historical_proof_validated":false,"local_inventory_is_not_authority":true,"scope_inventory_changed":false}`; evidence: none; missing: none.
 - **data-go-kr.api-catalog / source_authority** — `unknown`.
   Details: `{"authority_state":"unknown","local_inventory_is_not_authority":true}`; evidence: none; missing: authoritative_catalog_snapshot_missing.
 - **data-go-kr.api-catalog / immutable_publication_read_back** — `missing`.
   Details: `{"consumer_read_back_required_for_updated":true}`; evidence: none; missing: same_subject_publication_read_back_missing.
 - **data-go-kr.api-catalog / candidate_inventory** — `blocked`.
-  Details: `{"baseline_main_sha":"1bcaad6b1b1683d456371508542335dc719fbf68","candidate_operation_manifest_sha256":"b0a3df9ac4470ce81756be30e022e11c6f88fe1a2ae6477dd0b3e3ea539d041e","candidate_registry_sha256":"6eb07efbbfa345b0a21ede2ac0a75f3795f8ea3c12781fffc25604d389e719f9","historical_claims_suppressed":false,"historical_proof_validated":false,"local_inventory_is_not_authority":true,"scope_inventory_changed":true}`; evidence: data/data-go-kr.registry.json; missing: candidate_scope_proof_not_admitted.
+  Details: `{"baseline_main_sha":"4f81723f3d38472d2c6206737c8d48eeb9a82eb8","candidate_operation_manifest_sha256":"bde9de6189933eff7d269bbf95a37cd8baa0c61f570fe47b13d1c2dfc896eeb7","candidate_registry_sha256":"68dd80aa372f9e0afcf30972f2a8799d18c014951af998b5e9f470ecc51ea8b9","historical_claims_suppressed":false,"historical_proof_validated":false,"local_inventory_is_not_authority":true,"scope_inventory_changed":true}`; evidence: data/data-go-kr.registry.json; missing: candidate_scope_proof_not_admitted.
 - **data-go-kr.api-operations / import_durability** — `historical`.
   Details: `{"attempt":null,"evidence_subject_applicable":false,"historical_manifest_sha256":"3507d67912a40106c8e48dfd19bb978d3d37b2a9e9a10e571e5fb42734e395d3","historical_operation_manifest_sha256":"931be9cfcc4aa2ce0b444221de2044b624e6dbdcff8af1288be295b7d202f04a","merge_commit":"47a0f6e71d4d73734670bc3da9b64d94f0339f1d","merged_at":"2026-09-23T06:51:42Z","run_id":"35798122454"}`; evidence: reports/runtime-freshness-import-admissions/35798122454.json, reports/runtime-freshness-imports/35798122454.json, reports/runtime-freshness-import-attestations/35798122454.json; missing: current_contract_import_missing.
 - **data-go-kr.api-operations / terminal_execution** — `blocked`.
@@ -59,13 +59,13 @@ Facet states describe only the recorded evidence subject. Historical publication
 - **data-go-kr.api-operations / receipt_cutover** — `missing`.
   Details: `{"cutover_active":false,"native_publication_scope_requires_cutover":false}`; evidence: none; missing: producer_receipt_cutover_evidence_missing.
 - **data-go-kr.api-operations / candidate_inventory** — `blocked`.
-  Details: `{"baseline_main_sha":"1bcaad6b1b1683d456371508542335dc719fbf68","candidate_operation_manifest_sha256":"b0a3df9ac4470ce81756be30e022e11c6f88fe1a2ae6477dd0b3e3ea539d041e","candidate_registry_sha256":"6eb07efbbfa345b0a21ede2ac0a75f3795f8ea3c12781fffc25604d389e719f9","historical_claims_suppressed":false,"historical_proof_validated":false,"local_inventory_is_not_authority":true,"scope_inventory_changed":true}`; evidence: reports/data-go-kr/operation-manifest.json; missing: candidate_scope_proof_not_admitted.
+  Details: `{"baseline_main_sha":"4f81723f3d38472d2c6206737c8d48eeb9a82eb8","candidate_operation_manifest_sha256":"bde9de6189933eff7d269bbf95a37cd8baa0c61f570fe47b13d1c2dfc896eeb7","candidate_registry_sha256":"68dd80aa372f9e0afcf30972f2a8799d18c014951af998b5e9f470ecc51ea8b9","historical_claims_suppressed":false,"historical_proof_validated":false,"local_inventory_is_not_authority":true,"scope_inventory_changed":true}`; evidence: reports/data-go-kr/operation-manifest.json; missing: candidate_scope_proof_not_admitted.
 - **data-go-kr.file-datasets / source_authority** — `blocked`.
   Details: `{"authority_state":"unavailable","local_inventory_is_not_authority":true}`; evidence: none; missing: authoritative_file_dataset_snapshot_missing.
 - **data-go-kr.file-datasets / immutable_publication_read_back** — `missing`.
   Details: `{"consumer_read_back_required_for_updated":true}`; evidence: none; missing: same_subject_publication_read_back_missing.
 - **data-go-kr.file-datasets / candidate_inventory** — `blocked`.
-  Details: `{"baseline_main_sha":"1bcaad6b1b1683d456371508542335dc719fbf68","candidate_operation_manifest_sha256":"b0a3df9ac4470ce81756be30e022e11c6f88fe1a2ae6477dd0b3e3ea539d041e","candidate_registry_sha256":"6eb07efbbfa345b0a21ede2ac0a75f3795f8ea3c12781fffc25604d389e719f9","historical_claims_suppressed":false,"historical_proof_validated":false,"local_inventory_is_not_authority":true,"scope_inventory_changed":true}`; evidence: none; missing: candidate_scope_proof_not_admitted.
+  Details: `{"baseline_main_sha":"4f81723f3d38472d2c6206737c8d48eeb9a82eb8","candidate_operation_manifest_sha256":"bde9de6189933eff7d269bbf95a37cd8baa0c61f570fe47b13d1c2dfc896eeb7","candidate_registry_sha256":"68dd80aa372f9e0afcf30972f2a8799d18c014951af998b5e9f470ecc51ea8b9","historical_claims_suppressed":false,"historical_proof_validated":false,"local_inventory_is_not_authority":true,"scope_inventory_changed":true}`; evidence: none; missing: candidate_scope_proof_not_admitted.
 - **ecos.api-operations / import_durability** — `missing`.
   Details: `{}`; evidence: none; missing: durable_import_attestation_missing.
 - **ecos.api-operations / terminal_execution** — `unknown`.
@@ -81,7 +81,7 @@ Facet states describe only the recorded evidence subject. Historical publication
 - **ecos.api-operations / receipt_cutover** — `missing`.
   Details: `{"cutover_active":false,"native_publication_scope_requires_cutover":false}`; evidence: none; missing: producer_receipt_cutover_evidence_missing.
 - **ecos.api-operations / candidate_inventory** — `historical`.
-  Details: `{"baseline_main_sha":"1bcaad6b1b1683d456371508542335dc719fbf68","candidate_operation_manifest_sha256":"b0a3df9ac4470ce81756be30e022e11c6f88fe1a2ae6477dd0b3e3ea539d041e","candidate_registry_sha256":"6eb07efbbfa345b0a21ede2ac0a75f3795f8ea3c12781fffc25604d389e719f9","historical_claims_suppressed":false,"historical_proof_validated":false,"local_inventory_is_not_authority":true,"scope_inventory_changed":false}`; evidence: reports/ecos/operation-denominator.json; missing: none.
+  Details: `{"baseline_main_sha":"4f81723f3d38472d2c6206737c8d48eeb9a82eb8","candidate_operation_manifest_sha256":"bde9de6189933eff7d269bbf95a37cd8baa0c61f570fe47b13d1c2dfc896eeb7","candidate_registry_sha256":"68dd80aa372f9e0afcf30972f2a8799d18c014951af998b5e9f470ecc51ea8b9","historical_claims_suppressed":false,"historical_proof_validated":false,"local_inventory_is_not_authority":true,"scope_inventory_changed":false}`; evidence: reports/ecos/operation-denominator.json; missing: none.
 - **kosis.api-operations / import_durability** — `missing`.
   Details: `{}`; evidence: none; missing: durable_import_attestation_missing.
 - **kosis.api-operations / terminal_execution** — `unknown`.
@@ -97,7 +97,7 @@ Facet states describe only the recorded evidence subject. Historical publication
 - **kosis.api-operations / receipt_cutover** — `missing`.
   Details: `{"cutover_active":false,"native_publication_scope_requires_cutover":false}`; evidence: none; missing: producer_receipt_cutover_evidence_missing.
 - **kosis.api-operations / candidate_inventory** — `historical`.
-  Details: `{"baseline_main_sha":"1bcaad6b1b1683d456371508542335dc719fbf68","candidate_operation_manifest_sha256":"b0a3df9ac4470ce81756be30e022e11c6f88fe1a2ae6477dd0b3e3ea539d041e","candidate_registry_sha256":"6eb07efbbfa345b0a21ede2ac0a75f3795f8ea3c12781fffc25604d389e719f9","historical_claims_suppressed":false,"historical_proof_validated":false,"local_inventory_is_not_authority":true,"scope_inventory_changed":false}`; evidence: reports/kosis/operation-denominator.json; missing: none.
+  Details: `{"baseline_main_sha":"4f81723f3d38472d2c6206737c8d48eeb9a82eb8","candidate_operation_manifest_sha256":"bde9de6189933eff7d269bbf95a37cd8baa0c61f570fe47b13d1c2dfc896eeb7","candidate_registry_sha256":"68dd80aa372f9e0afcf30972f2a8799d18c014951af998b5e9f470ecc51ea8b9","historical_claims_suppressed":false,"historical_proof_validated":false,"local_inventory_is_not_authority":true,"scope_inventory_changed":false}`; evidence: reports/kosis/operation-denominator.json; missing: none.
 - **open-assembly.api-operations / import_durability** — `missing`.
   Details: `{}`; evidence: none; missing: durable_import_attestation_missing.
 - **open-assembly.api-operations / terminal_execution** — `unknown`.
@@ -113,7 +113,7 @@ Facet states describe only the recorded evidence subject. Historical publication
 - **open-assembly.api-operations / receipt_cutover** — `missing`.
   Details: `{"cutover_active":false,"native_publication_scope_requires_cutover":false}`; evidence: none; missing: producer_receipt_cutover_evidence_missing.
 - **open-assembly.api-operations / candidate_inventory** — `historical`.
-  Details: `{"baseline_main_sha":"1bcaad6b1b1683d456371508542335dc719fbf68","candidate_operation_manifest_sha256":"b0a3df9ac4470ce81756be30e022e11c6f88fe1a2ae6477dd0b3e3ea539d041e","candidate_registry_sha256":"6eb07efbbfa345b0a21ede2ac0a75f3795f8ea3c12781fffc25604d389e719f9","historical_claims_suppressed":false,"historical_proof_validated":false,"local_inventory_is_not_authority":true,"scope_inventory_changed":false}`; evidence: reports/open-assembly/operation-denominator.json; missing: none.
+  Details: `{"baseline_main_sha":"4f81723f3d38472d2c6206737c8d48eeb9a82eb8","candidate_operation_manifest_sha256":"bde9de6189933eff7d269bbf95a37cd8baa0c61f570fe47b13d1c2dfc896eeb7","candidate_registry_sha256":"68dd80aa372f9e0afcf30972f2a8799d18c014951af998b5e9f470ecc51ea8b9","historical_claims_suppressed":false,"historical_proof_validated":false,"local_inventory_is_not_authority":true,"scope_inventory_changed":false}`; evidence: reports/open-assembly/operation-denominator.json; missing: none.
 - **seoul-open-data.api-operations / import_durability** — `missing`.
   Details: `{}`; evidence: none; missing: durable_import_attestation_missing.
 - **seoul-open-data.api-operations / terminal_execution** — `unknown`.
@@ -129,9 +129,9 @@ Facet states describe only the recorded evidence subject. Historical publication
 - **seoul-open-data.api-operations / receipt_cutover** — `missing`.
   Details: `{"cutover_active":false,"native_publication_scope_requires_cutover":false}`; evidence: none; missing: producer_receipt_cutover_evidence_missing.
 - **seoul-open-data.api-operations / candidate_inventory** — `historical`.
-  Details: `{"baseline_main_sha":"1bcaad6b1b1683d456371508542335dc719fbf68","candidate_operation_manifest_sha256":"b0a3df9ac4470ce81756be30e022e11c6f88fe1a2ae6477dd0b3e3ea539d041e","candidate_registry_sha256":"6eb07efbbfa345b0a21ede2ac0a75f3795f8ea3c12781fffc25604d389e719f9","historical_claims_suppressed":false,"historical_proof_validated":false,"local_inventory_is_not_authority":true,"scope_inventory_changed":false}`; evidence: reports/seoul-open-data/operation-denominator.json; missing: none.
+  Details: `{"baseline_main_sha":"4f81723f3d38472d2c6206737c8d48eeb9a82eb8","candidate_operation_manifest_sha256":"bde9de6189933eff7d269bbf95a37cd8baa0c61f570fe47b13d1c2dfc896eeb7","candidate_registry_sha256":"68dd80aa372f9e0afcf30972f2a8799d18c014951af998b5e9f470ecc51ea8b9","historical_claims_suppressed":false,"historical_proof_validated":false,"local_inventory_is_not_authority":true,"scope_inventory_changed":false}`; evidence: reports/seoul-open-data/operation-denominator.json; missing: none.
 
-Input index semantic identity: `candidate-semantic-json:reports/completeness-proof-inputs.json` has SHA-256 `395b6ba344b67d8813e6d29f0fc29c22684992d82147b32da7fb53da215a57e8` over canonicalized JSON; this is not the raw input file digest.
+Input index semantic identity: `candidate-semantic-json:reports/completeness-proof-inputs.json` has SHA-256 `238d41ab375e5acf0cca678161de8a9ad6c607f2b990d8af3b469bdb0314d2be` over canonicalized JSON; this is not the raw input file digest.
 
 `updated` requires the existing #631 import-durability, immutable-publication, and consumer-read-back predicates for the same subject. Producer-receipt cutover (#592) is a separate facet and is not silently activated here.
 
