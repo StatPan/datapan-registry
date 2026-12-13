@@ -1,6 +1,6 @@
 {
   "schema_version": "datapan.sustainable-coverage.v1",
-  "generated_at": "2026-10-18T23:12:32.540022Z",
+  "generated_at": "2026-11-13T01:54:11.464788Z",
   "policy": {
     "path": "policy/sustainable-coverage.json",
     "policy_id": "datapan-registry-supported-sources",
@@ -22,13 +22,13 @@
   "summary": {
     "decision": "coverage_gaps",
     "layers_total": 9,
-    "layers_meeting_target": 6,
-    "layers_below_target": 3,
-    "unknown_timestamp_records": 0,
+    "layers_meeting_target": 7,
+    "layers_below_target": 2,
+    "unknown_timestamp_records": 724,
     "stale_records": 0,
     "expired_records": 0,
     "unbound_evidence_records": 8607,
-    "contract_changed_evidence_records": 0,
+    "contract_changed_evidence_records": 6,
     "ambiguous_evidence_records": 3,
     "historical_evidence_records": 171,
     "unsupported_current_binding_operations": 8711
@@ -86,19 +86,19 @@
     },
     {
       "id": "runtime_evidence_source",
-      "numerator": 4,
+      "numerator": 5,
       "denominator": 5,
-      "percent": 80.0,
+      "percent": 100.0,
       "target_percent": 100.0,
-      "meets_target": false,
+      "meets_target": true,
       "scope": "supported_sources",
       "meaning": "Sources with at least one runtime evidence record."
     },
     {
       "id": "runtime_evidence_operation",
-      "numerator": 0,
+      "numerator": 794,
       "denominator": 21467,
-      "percent": 0.0,
+      "percent": 3.7,
       "target_percent": 80.0,
       "meets_target": false,
       "scope": "operation_denominator_sources",
@@ -106,9 +106,9 @@
     },
     {
       "id": "fresh_verified_operation",
-      "numerator": 0,
+      "numerator": 56,
       "denominator": 21467,
-      "percent": 0.0,
+      "percent": 0.3,
       "target_percent": 80.0,
       "meets_target": false,
       "scope": "operation_denominator_sources",
@@ -126,21 +126,21 @@
     }
   ],
   "freshness": {
-    "as_of": "2026-10-18T23:12:32.540022Z",
+    "as_of": "2026-11-13T01:54:11.464788Z",
     "fresh_days": 30,
     "expire_days": 90,
-    "fresh": 0,
+    "fresh": 70,
     "stale": 0,
     "expired": 0,
-    "unknown_timestamp": 0,
-    "fresh_verified": 0
+    "unknown_timestamp": 724,
+    "fresh_verified": 56
   },
   "failure_recovery": {
-    "active": 2896,
-    "persistent": 837,
+    "active": 3626,
+    "persistent": 968,
     "recovered": 6,
     "unowned": 0,
-    "overdue": 2,
+    "overdue": 456,
     "durable_work_items": 1
   },
   "source_status": [
@@ -150,8 +150,8 @@
       "catalog_denominator": true,
       "call_capability": true,
       "reviewed_runtime_receipt": true,
-      "runtime_evidence": 0,
-      "active_recovery_failures": 2896,
+      "runtime_evidence": 794,
+      "active_recovery_failures": 3626,
       "recovered_failures": 1
     },
     {
@@ -201,7 +201,6 @@
     "missing_timestamps_are_not_fresh": true,
     "recovery_updates_coverage": true,
     "next_actions": [
-      "runtime_evidence_source",
       "runtime_evidence_operation",
       "fresh_verified_operation"
     ]
