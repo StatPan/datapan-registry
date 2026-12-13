@@ -503,6 +503,27 @@ class ShadowTests(unittest.TestCase):
         evidence = {"kind": "link", "urls": [URL], "resolver_sha256": "a" * 64}
         return canonical, observed, evidence
 
+    def test_declaration_discovery_reads_real_contracts_and_rejects_invalid_subjects(self):
+        self.assertIn("15056854", shadow.declared_portal_dataset_ids())
+        directory = self.root / "declarations"
+        directory.mkdir()
+        (directory / "one.json").write_text(json.dumps({"subject": {"portal_dataset_id": "42"}}))
+        self.assertEqual(shadow.declared_portal_dataset_ids(directory), frozenset({"42"}))
+        (directory / "bad.json").write_text(json.dumps({"subject": {}}))
+        with self.assertRaisesRegex(ValueError, "declaration_subject_invalid"):
+            shadow.declared_portal_dataset_ids(directory)
+
+    def test_declared_link_convergence_is_held_without_pruning(self):
+        canonical, observed, evidence = self.link_convergence_rows()
+        self.fetch = lambda *args, **kwargs: evidence
+        with patch.object(shadow, "declared_portal_dataset_ids", return_value=frozenset({"42"})):
+            report = self.run_shadow([canonical], [observed], fresh=True)
+        self.assertEqual(self.read("candidate.registry.json"), [canonical])
+        self.assertEqual(report["per_id"]["42"]["reason"], "declared_operation_contract")
+        self.assertEqual(report["per_id"]["42"]["disposition"], "needs_review")
+        shadow.promotion_report(self.root, report, {"42": canonical})
+        self.assertIn("`declared_operation_contract`", (self.root / "holds.md").read_text())
+
     def test_link_convergence_reconciles_with_collector_url_absent(self):
         canonical, observed, evidence = self.link_convergence_rows()
         original = deepcopy(canonical)

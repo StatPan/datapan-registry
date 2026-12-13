@@ -539,13 +539,13 @@ class LinkResolverWorkerIntegrationTests(unittest.TestCase):
     def setUpClass(cls) -> None:
         fixture = json.loads(FIXTURE.read_text(encoding="utf-8"))
         cls.samples = {row["dataset_id"]: row for row in fixture["samples"]}
-        registry = json.loads((ROOT / "data" / "data-go-kr.registry.json").read_text(encoding="utf-8"))
+        registry = json.loads((FIXTURE.parent / "historical-registry-rows.json").read_text(encoding="utf-8"))
         sample_ids = set(cls.samples)
         cls.historical_rows = {
             row["id"]: row for row in registry if isinstance(row, dict) and row.get("id") in sample_ids
         }
         if set(cls.historical_rows) != sample_ids:
-            raise AssertionError("native fixture rows are missing from the checked-in registry")
+            raise AssertionError("native fixture rows are missing from the historical registry fixture")
 
     def setUp(self) -> None:
         self.temp = tempfile.TemporaryDirectory(prefix="link-detail-resolver-worker-")

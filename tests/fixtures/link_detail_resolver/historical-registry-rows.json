@@ -1,0 +1,717 @@
+[
+  {
+    "description": "찾기쉬운 생활법령 시스템 영문 생활분야에 대해서 서비스를 제공합니다.\r\n서비스 목록은 영문생활분야 목록조회, 관심규정분류조회, 영문생활분야 본문을 조회가 있습니다.",
+    "id": "15000021",
+    "operations": [
+      {
+        "endpoint": "http://oneclick.law.go.kr:80/OPENAPI/soap/EnglishLifeLawInfoService/getEngAreaInterrestRuleClassList",
+        "name": "영문생활분야관심규정분류목록조회",
+        "request_params": [
+          {
+            "label": "영문 생활분야 일련번호 입니다.",
+            "name": "CsmSeq"
+          }
+        ],
+        "response_params": [
+          {
+            "label": "규정항목링크URL 주소입니다.",
+            "name": "linkUrl"
+          },
+          {
+            "label": "각항목(카테고리, 뎁스) 구분자 입니다.",
+            "name": "cls"
+          },
+          {
+            "label": "각단계별(카테고리,뎁스) 이름 입니다.",
+            "name": "nm"
+          },
+          {
+            "label": "관심규정일련번호",
+            "name": "cnpClsNo"
+          },
+          {
+            "label": "관심항목의 일련번호 입니다.",
+            "name": "cciNo"
+          },
+          {
+            "label": "관심분야의 일련번호 입니다.",
+            "name": "ccfNo"
+          },
+          {
+            "label": "생활분야의 일련번호 입니다.",
+            "name": "csmSeq"
+          },
+          {
+            "label": "각 항목의 상위번호(카테고리, 뎁스를 만들 때 쓰임) 입니다.",
+            "name": "upseq"
+          },
+          {
+            "label": "각 항목의 유일번호 입니다.",
+            "name": "seq"
+          },
+          {
+            "label": "실패의 경우 원인을 기술한다.",
+            "name": "ErrMsg"
+          },
+          {
+            "label": "0이면 성공, 1이상이면 실패",
+            "name": "ReturnCode"
+          }
+        ],
+        "source": {
+          "raw": {
+            "api_type": "SOAP",
+            "category_nm": "공공질서및안전 > 법무및검찰",
+            "created_at": "2019-07-18",
+            "data_format": "XML",
+            "dept_nm": "법령정보총괄과",
+            "desc": "찾기쉬운 생활법령 시스템 영문 생활분야에 대해서 서비스를 제공합니다.\r\n서비스 목록은 영문생활분야 목록조회, 관심규정분류조회, 영문생활분야 본문을 조회가 있습니다.",
+            "end_point_url": "http://oneclick.law.go.kr:80/OPENAPI/soap/EnglishLifeLawInfoService",
+            "guide_url": "http://www.easylaw.go.kr/APIINFO/contents/api_spec2.html",
+            "id": "uddi:4c8c136e-5c70-4019-948f-e1d661e91016_201907181728",
+            "is_charged": "무료",
+            "is_confirmed_for_dev_nm": "심의승인",
+            "is_confirmed_for_prod_nm": "심의승인",
+            "is_deleted": "N",
+            "is_list_deleted": "N",
+            "keywords": "영문,생활,법령",
+            "list_id": "15000021",
+            "list_title": "법제처_영문생활법령정보 조회 서비스",
+            "list_type": "PR0027",
+            "meta_url": "https://www.data.go.kr/catalog/15000021/openapi.json",
+            "new_category_cd": "OC0016",
+            "new_category_nm": "법률",
+            "operation_nm": "영문생활분야관심규정분류목록조회",
+            "operation_seq": "22492",
+            "operation_url": "getEngAreaInterrestRuleClassList",
+            "org_cd": "1170000",
+            "org_nm": "법제처",
+            "ownership_grounds": "",
+            "register_status": "변경승인",
+            "request_cnt": 78,
+            "request_param_nm": "\"영문 생활분야 일련번호 입니다.\"",
+            "request_param_nm_en": "CsmSeq",
+            "response_param_nm": "\"규정항목링크URL 주소입니다.\",\"각항목(카테고리, 뎁스) 구분자 입니다.\",\"각단계별(카테고리,뎁스) 이름 입니다.\",\"관심규정일련번호\",\"관심항목의 일련번호 입니다.\",\"관심분야의 일련번호 입니다.\",\"생활분야의 일련번호 입니다.\",\"각 항목의 상위번호(카테고리, 뎁스를 만들 때 쓰임) 입니다.\",\"각 항목의 유일번호 입니다.\",\"실패의 경우 원인을 기술한다.\",\"0이면 성공, 1이상이면 실패\"",
+            "response_param_nm_en": "linkUrl,cls,nm,cnpClsNo,cciNo,ccfNo,csmSeq,upseq,seq,ErrMsg,ReturnCode",
+            "share_scope_nm": "행정/공공/민간",
+            "title": "영문생활법령정보 조회 서비스",
+            "title_en": "EnglishLifeLawInfoControllerImplService",
+            "updated_at": "2025-01-13"
+          },
+          "system": "data.go.kr",
+          "url": "https://www.data.go.kr/catalog/15000021/openapi.json"
+        }
+      },
+      {
+        "endpoint": "http://oneclick.law.go.kr:80/OPENAPI/soap/EnglishLifeLawInfoService/getEngAreaList",
+        "name": "영문생활분야목록조회",
+        "response_params": [
+          {
+            "label": "영문생활법령 분률별 설명 입니다.",
+            "name": "csmNt"
+          },
+          {
+            "label": "생활법령 제목 입니다.",
+            "name": "csmTtl"
+          },
+          {
+            "label": "생활분야일련번호",
+            "name": "csmSeq"
+          },
+          {
+            "label": "실패의 경우 원인을 기술한다.",
+            "name": "ErrMsg"
+          },
+          {
+            "label": "0이면 성공, 1이상이면 실패",
+            "name": "ReturnCode"
+          },
+          {
+            "label": "아이콘 이미지 URL 주소 입니다.",
+            "name": "iconUrl"
+          }
+        ],
+        "source": {
+          "raw": {
+            "api_type": "SOAP",
+            "category_nm": "공공질서및안전 > 법무및검찰",
+            "created_at": "2019-07-18",
+            "data_format": "XML",
+            "dept_nm": "법령정보총괄과",
+            "desc": "찾기쉬운 생활법령 시스템 영문 생활분야에 대해서 서비스를 제공합니다.\r\n서비스 목록은 영문생활분야 목록조회, 관심규정분류조회, 영문생활분야 본문을 조회가 있습니다.",
+            "end_point_url": "http://oneclick.law.go.kr:80/OPENAPI/soap/EnglishLifeLawInfoService",
+            "guide_url": "http://www.easylaw.go.kr/APIINFO/contents/api_spec2.html",
+            "id": "uddi:4c8c136e-5c70-4019-948f-e1d661e91016_201907181728",
+            "is_charged": "무료",
+            "is_confirmed_for_dev_nm": "심의승인",
+            "is_confirmed_for_prod_nm": "심의승인",
+            "is_deleted": "N",
+            "is_list_deleted": "N",
+            "keywords": "영문,생활,법령",
+            "list_id": "15000021",
+            "list_title": "법제처_영문생활법령정보 조회 서비스",
+            "list_type": "PR0027",
+            "meta_url": "https://www.data.go.kr/catalog/15000021/openapi.json",
+            "new_category_cd": "OC0016",
+            "new_category_nm": "법률",
+            "operation_nm": "영문생활분야목록조회",
+            "operation_seq": "22493",
+            "operation_url": "getEngAreaList",
+            "org_cd": "1170000",
+            "org_nm": "법제처",
+            "ownership_grounds": "",
+            "register_status": "변경승인",
+            "request_cnt": 78,
+            "request_param_nm": "\"\"",
+            "request_param_nm_en": "",
+            "response_param_nm": "\"영문생활법령 분률별 설명 입니다.\",\"생활법령 제목 입니다.\",\"생활분야일련번호\",\"실패의 경우 원인을 기술한다.\",\"0이면 성공, 1이상이면 실패\",\"아이콘 이미지 URL 주소 입니다.\"",
+            "response_param_nm_en": "csmNt,csmTtl,csmSeq,ErrMsg,ReturnCode,iconUrl",
+            "share_scope_nm": "행정/공공/민간",
+            "title": "영문생활법령정보 조회 서비스",
+            "title_en": "EnglishLifeLawInfoControllerImplService",
+            "updated_at": "2025-01-13"
+          },
+          "system": "data.go.kr",
+          "url": "https://www.data.go.kr/catalog/15000021/openapi.json"
+        }
+      },
+      {
+        "endpoint": "http://oneclick.law.go.kr:80/OPENAPI/soap/EnglishLifeLawInfoService/getEngAreaContentItem",
+        "name": "영문생활분야본문항목조회",
+        "request_params": [
+          {
+            "label": "관심규정의 일련번호(실졔값이 있음) 입니다.",
+            "name": "cnpClsNo"
+          },
+          {
+            "label": "관심항목의 일련번호 입니다.",
+            "name": "cciNo"
+          },
+          {
+            "label": "관심분야의 일련번호 입니다.",
+            "name": "ccfNo"
+          },
+          {
+            "label": "생활분야의 일련번호 입니다.",
+            "name": "csmSeq"
+          }
+        ],
+        "response_params": [
+          {
+            "label": "항목규정 내용 입니다.",
+            "name": "ruleDesc"
+          },
+          {
+            "label": "실패의 경우 원인을 기술한다.",
+            "name": "ErrMsg"
+          },
+          {
+            "label": "0이면 성공, 1이상이면 실패",
+            "name": "ReturnCode"
+          }
+        ],
+        "source": {
+          "raw": {
+            "api_type": "SOAP",
+            "category_nm": "공공질서및안전 > 법무및검찰",
+            "created_at": "2019-07-18",
+            "data_format": "XML",
+            "dept_nm": "법령정보총괄과",
+            "desc": "찾기쉬운 생활법령 시스템 영문 생활분야에 대해서 서비스를 제공합니다.\r\n서비스 목록은 영문생활분야 목록조회, 관심규정분류조회, 영문생활분야 본문을 조회가 있습니다.",
+            "end_point_url": "http://oneclick.law.go.kr:80/OPENAPI/soap/EnglishLifeLawInfoService",
+            "guide_url": "http://www.easylaw.go.kr/APIINFO/contents/api_spec2.html",
+            "id": "uddi:4c8c136e-5c70-4019-948f-e1d661e91016_201907181728",
+            "is_charged": "무료",
+            "is_confirmed_for_dev_nm": "심의승인",
+            "is_confirmed_for_prod_nm": "심의승인",
+            "is_deleted": "N",
+            "is_list_deleted": "N",
+            "keywords": "영문,생활,법령",
+            "list_id": "15000021",
+            "list_title": "법제처_영문생활법령정보 조회 서비스",
+            "list_type": "PR0027",
+            "meta_url": "https://www.data.go.kr/catalog/15000021/openapi.json",
+            "new_category_cd": "OC0016",
+            "new_category_nm": "법률",
+            "operation_nm": "영문생활분야본문항목조회",
+            "operation_seq": "22494",
+            "operation_url": "getEngAreaContentItem",
+            "org_cd": "1170000",
+            "org_nm": "법제처",
+            "ownership_grounds": "",
+            "register_status": "변경승인",
+            "request_cnt": 78,
+            "request_param_nm": "\"관심규정의 일련번호(실졔값이 있음) 입니다.\",\"관심항목의 일련번호 입니다.\",\"관심분야의 일련번호 입니다.\",\"생활분야의 일련번호 입니다.\"",
+            "request_param_nm_en": "cnpClsNo,cciNo,ccfNo,csmSeq",
+            "response_param_nm": "\"항목규정 내용 입니다.\",\"실패의 경우 원인을 기술한다.\",\"0이면 성공, 1이상이면 실패\"",
+            "response_param_nm_en": "ruleDesc,ErrMsg,ReturnCode",
+            "share_scope_nm": "행정/공공/민간",
+            "title": "영문생활법령정보 조회 서비스",
+            "title_en": "EnglishLifeLawInfoControllerImplService",
+            "updated_at": "2025-01-13"
+          },
+          "system": "data.go.kr",
+          "url": "https://www.data.go.kr/catalog/15000021/openapi.json"
+        }
+      }
+    ],
+    "organization": "법제처",
+    "priority": "P2",
+    "provider": "data.go.kr",
+    "source": {
+      "raw": {
+        "api_type": "SOAP",
+        "category_nm": "공공질서및안전 > 법무및검찰",
+        "created_at": "2019-07-18",
+        "data_format": "XML",
+        "dept_nm": "법령정보총괄과",
+        "desc": "찾기쉬운 생활법령 시스템 영문 생활분야에 대해서 서비스를 제공합니다.\r\n서비스 목록은 영문생활분야 목록조회, 관심규정분류조회, 영문생활분야 본문을 조회가 있습니다.",
+        "end_point_url": "http://oneclick.law.go.kr:80/OPENAPI/soap/EnglishLifeLawInfoService",
+        "guide_url": "http://www.easylaw.go.kr/APIINFO/contents/api_spec2.html",
+        "id": "uddi:4c8c136e-5c70-4019-948f-e1d661e91016_201907181728",
+        "is_charged": "무료",
+        "is_confirmed_for_dev_nm": "심의승인",
+        "is_confirmed_for_prod_nm": "심의승인",
+        "is_deleted": "N",
+        "is_list_deleted": "N",
+        "keywords": "영문,생활,법령",
+        "list_id": "15000021",
+        "list_title": "법제처_영문생활법령정보 조회 서비스",
+        "list_type": "PR0027",
+        "meta_url": "https://www.data.go.kr/catalog/15000021/openapi.json",
+        "new_category_cd": "OC0016",
+        "new_category_nm": "법률",
+        "operation_nm": "영문생활분야관심규정분류목록조회",
+        "operation_seq": "22492",
+        "operation_url": "getEngAreaInterrestRuleClassList",
+        "org_cd": "1170000",
+        "org_nm": "법제처",
+        "ownership_grounds": "",
+        "register_status": "변경승인",
+        "request_cnt": 78,
+        "request_param_nm": "\"영문 생활분야 일련번호 입니다.\"",
+        "request_param_nm_en": "CsmSeq",
+        "response_param_nm": "\"규정항목링크URL 주소입니다.\",\"각항목(카테고리, 뎁스) 구분자 입니다.\",\"각단계별(카테고리,뎁스) 이름 입니다.\",\"관심규정일련번호\",\"관심항목의 일련번호 입니다.\",\"관심분야의 일련번호 입니다.\",\"생활분야의 일련번호 입니다.\",\"각 항목의 상위번호(카테고리, 뎁스를 만들 때 쓰임) 입니다.\",\"각 항목의 유일번호 입니다.\",\"실패의 경우 원인을 기술한다.\",\"0이면 성공, 1이상이면 실패\"",
+        "response_param_nm_en": "linkUrl,cls,nm,cnpClsNo,cciNo,ccfNo,csmSeq,upseq,seq,ErrMsg,ReturnCode",
+        "share_scope_nm": "행정/공공/민간",
+        "title": "영문생활법령정보 조회 서비스",
+        "title_en": "EnglishLifeLawInfoControllerImplService",
+        "updated_at": "2025-01-13"
+      },
+      "system": "data.go.kr",
+      "url": "https://www.data.go.kr/catalog/15000021/openapi.json"
+    },
+    "source_category": "법률",
+    "source_keywords": [
+      "영문",
+      "생활",
+      "법령"
+    ],
+    "title": "법제처_영문생활법령정보 조회 서비스"
+  },
+  {
+    "description": "서울교통공사_역코드로 지하철 막차 시간표 검색 API는 역 코드로 지하철역별 마지막 열차운행시각표 정보를 검색할 수 있는 API입니다.\r\n(호선, 외부코드, 전철역코드, 역사명, 방향, 도착시간, 출발시간, 출발역, 도착역 등)\r\n[제공범위]\r\n- 서울교통공사에서 운영하는 1~9호선 지하철역에 한하여 열차운행시각표 데이터 제공\r\n[호출 시 유의사항]\r\n- 외부코드: '서울교통공사_역명으로 지하철역 검색' 데이터 참고\r\n- 요일: 1(평일), 2(토요일), 3(일요일/공휴일)\r\n- 상/하행선: 1(상행/내선), 2(하행/외선)\r\n\r\n※ 역별 열차 시각표를 기준으로 제공하는 정보이며, 실제 열차 도착시간과 다를 수 있습니다.",
+    "id": "15056854",
+    "operations": [
+      {
+        "endpoint": "http://data.seoul.go.kr/dataList/datasetView.do?infId=OA-109&srvType=A&serviceKind=1",
+        "name": "역코드로 지하철 막차 시간표 검색 외부 링크 1",
+        "source": {
+          "raw": {
+            "api_type": "LINK",
+            "category_nm": "교통및물류 > 철도",
+            "created_at": "2017-12-28",
+            "data_format": "XML",
+            "dept_nm": "정보운영센터",
+            "desc": "서울교통공사_역코드로 지하철 막차 시간표 검색 API는 역 코드로 지하철역별 마지막 열차운행시각표 정보를 검색할 수 있는 API입니다.\r\n(호선, 외부코드, 전철역코드, 역사명, 방향, 도착시간, 출발시간, 출발역, 도착역 등)\r\n[제공범위]\r\n- 서울교통공사에서 운영하는 1~9호선 지하철역에 한하여 열차운행시각표 데이터 제공\r\n[호출 시 유의사항]\r\n- 외부코드: '서울교통공사_역명으로 지하철역 검색' 데이터 참고\r\n- 요일: 1(평일), 2(토요일), 3(일요일/공휴일)\r\n- 상/하행선: 1(상행/내선), 2(하행/외선)\r\n\r\n※ 역별 열차 시각표를 기준으로 제공하는 정보이며, 실제 열차 도착시간과 다를 수 있습니다.",
+            "end_point_url": "",
+            "guide_url": "",
+            "id": "uddi:1ca4ede2-911d-486a-b374-e7cf8650d25c_201712281924",
+            "is_charged": "무료",
+            "is_confirmed_for_dev_nm": "자동승인",
+            "is_confirmed_for_prod_nm": "자동승인",
+            "is_deleted": "N",
+            "is_list_deleted": "N",
+            "keywords": "역코드,시간표,막차시간표,지하철,도시철도,마지막열차,서울지하철,서울도시철도",
+            "list_id": "15056854",
+            "list_title": "서울교통공사_역코드로 지하철 막차 시간표 검색",
+            "list_type": "PR0027",
+            "meta_url": "https://www.data.go.kr/catalog/15056854/openapi.json",
+            "new_category_cd": "OC0011",
+            "new_category_nm": "교통물류",
+            "operation_nm": "역코드로 지하철 막차 시간표 검색 외부 링크 1",
+            "operation_seq": "",
+            "operation_url": "http://data.seoul.go.kr/dataList/datasetView.do?infId=OA-109&srvType=A&serviceKind=1",
+            "org_cd": "B553766",
+            "org_nm": "서울교통공사",
+            "ownership_grounds": "",
+            "register_status": "변경승인",
+            "request_cnt": 438,
+            "request_param_nm": "",
+            "request_param_nm_en": "",
+            "response_param_nm": "",
+            "response_param_nm_en": "",
+            "share_scope_nm": "행정/공공/민간",
+            "title": "역코드로 지하철 막차 시간표 검색",
+            "title_en": "Reverse Subcode Search for Subway Timetable",
+            "updated_at": "2026-02-19"
+          },
+          "system": "data.go.kr",
+          "url": "https://www.data.go.kr/catalog/15056854/openapi.json"
+        }
+      },
+      {
+        "endpoint": "http://data.seoul.go.kr/dataList/datasetView.do?infId=OA-101&srvType=A&serviceKind=1",
+        "name": "역코드로 지하철 막차 시간표 검색 외부 링크 2",
+        "source": {
+          "raw": {
+            "api_type": "LINK",
+            "category_nm": "교통및물류 > 철도",
+            "created_at": "2017-12-28",
+            "data_format": "XML",
+            "dept_nm": "정보운영센터",
+            "desc": "서울교통공사_역코드로 지하철 막차 시간표 검색 API는 역 코드로 지하철역별 마지막 열차운행시각표 정보를 검색할 수 있는 API입니다.\r\n(호선, 외부코드, 전철역코드, 역사명, 방향, 도착시간, 출발시간, 출발역, 도착역 등)\r\n[제공범위]\r\n- 서울교통공사에서 운영하는 1~9호선 지하철역에 한하여 열차운행시각표 데이터 제공\r\n[호출 시 유의사항]\r\n- 외부코드: '서울교통공사_역명으로 지하철역 검색' 데이터 참고\r\n- 요일: 1(평일), 2(토요일), 3(일요일/공휴일)\r\n- 상/하행선: 1(상행/내선), 2(하행/외선)\r\n\r\n※ 역별 열차 시각표를 기준으로 제공하는 정보이며, 실제 열차 도착시간과 다를 수 있습니다.",
+            "end_point_url": "",
+            "guide_url": "",
+            "id": "uddi:1ca4ede2-911d-486a-b374-e7cf8650d25c_201712281924",
+            "is_charged": "무료",
+            "is_confirmed_for_dev_nm": "자동승인",
+            "is_confirmed_for_prod_nm": "자동승인",
+            "is_deleted": "N",
+            "is_list_deleted": "N",
+            "keywords": "역코드,시간표,막차시간표,지하철,도시철도,마지막열차,서울지하철,서울도시철도",
+            "list_id": "15056854",
+            "list_title": "서울교통공사_역코드로 지하철 막차 시간표 검색",
+            "list_type": "PR0027",
+            "meta_url": "https://www.data.go.kr/catalog/15056854/openapi.json",
+            "new_category_cd": "OC0011",
+            "new_category_nm": "교통물류",
+            "operation_nm": "역코드로 지하철 막차 시간표 검색 외부 링크 2",
+            "operation_seq": "",
+            "operation_url": "http://data.seoul.go.kr/dataList/datasetView.do?infId=OA-101&srvType=A&serviceKind=1",
+            "org_cd": "B553766",
+            "org_nm": "서울교통공사",
+            "ownership_grounds": "",
+            "register_status": "변경승인",
+            "request_cnt": 438,
+            "request_param_nm": "",
+            "request_param_nm_en": "",
+            "response_param_nm": "",
+            "response_param_nm_en": "",
+            "share_scope_nm": "행정/공공/민간",
+            "title": "역코드로 지하철 막차 시간표 검색",
+            "title_en": "Reverse Subcode Search for Subway Timetable",
+            "updated_at": "2026-02-19"
+          },
+          "system": "data.go.kr",
+          "url": "https://www.data.go.kr/catalog/15056854/openapi.json"
+        }
+      },
+      {
+        "endpoint": "http://data.seoul.go.kr/dataList/datasetView.do?infId=OA-108&srvType=A&serviceKind=1",
+        "name": "역코드로 지하철 막차 시간표 검색 외부 링크 3",
+        "source": {
+          "raw": {
+            "api_type": "LINK",
+            "category_nm": "교통및물류 > 철도",
+            "created_at": "2017-12-28",
+            "data_format": "XML",
+            "dept_nm": "정보운영센터",
+            "desc": "서울교통공사_역코드로 지하철 막차 시간표 검색 API는 역 코드로 지하철역별 마지막 열차운행시각표 정보를 검색할 수 있는 API입니다.\r\n(호선, 외부코드, 전철역코드, 역사명, 방향, 도착시간, 출발시간, 출발역, 도착역 등)\r\n[제공범위]\r\n- 서울교통공사에서 운영하는 1~9호선 지하철역에 한하여 열차운행시각표 데이터 제공\r\n[호출 시 유의사항]\r\n- 외부코드: '서울교통공사_역명으로 지하철역 검색' 데이터 참고\r\n- 요일: 1(평일), 2(토요일), 3(일요일/공휴일)\r\n- 상/하행선: 1(상행/내선), 2(하행/외선)\r\n\r\n※ 역별 열차 시각표를 기준으로 제공하는 정보이며, 실제 열차 도착시간과 다를 수 있습니다.",
+            "end_point_url": "",
+            "guide_url": "",
+            "id": "uddi:1ca4ede2-911d-486a-b374-e7cf8650d25c_201712281924",
+            "is_charged": "무료",
+            "is_confirmed_for_dev_nm": "자동승인",
+            "is_confirmed_for_prod_nm": "자동승인",
+            "is_deleted": "N",
+            "is_list_deleted": "N",
+            "keywords": "역코드,시간표,막차시간표,지하철,도시철도,마지막열차,서울지하철,서울도시철도",
+            "list_id": "15056854",
+            "list_title": "서울교통공사_역코드로 지하철 막차 시간표 검색",
+            "list_type": "PR0027",
+            "meta_url": "https://www.data.go.kr/catalog/15056854/openapi.json",
+            "new_category_cd": "OC0011",
+            "new_category_nm": "교통물류",
+            "operation_nm": "역코드로 지하철 막차 시간표 검색 외부 링크 3",
+            "operation_seq": "",
+            "operation_url": "http://data.seoul.go.kr/dataList/datasetView.do?infId=OA-108&srvType=A&serviceKind=1",
+            "org_cd": "B553766",
+            "org_nm": "서울교통공사",
+            "ownership_grounds": "",
+            "register_status": "변경승인",
+            "request_cnt": 438,
+            "request_param_nm": "",
+            "request_param_nm_en": "",
+            "response_param_nm": "",
+            "response_param_nm_en": "",
+            "share_scope_nm": "행정/공공/민간",
+            "title": "역코드로 지하철 막차 시간표 검색",
+            "title_en": "Reverse Subcode Search for Subway Timetable",
+            "updated_at": "2026-02-19"
+          },
+          "system": "data.go.kr",
+          "url": "https://www.data.go.kr/catalog/15056854/openapi.json"
+        }
+      }
+    ],
+    "organization": "서울교통공사",
+    "priority": "P2",
+    "provider": "data.go.kr",
+    "source": {
+      "raw": {
+        "api_type": "LINK",
+        "category_nm": "교통및물류 > 철도",
+        "created_at": "2017-12-28",
+        "data_format": "XML",
+        "dept_nm": "정보운영센터",
+        "desc": "서울교통공사_역코드로 지하철 막차 시간표 검색 API는 역 코드로 지하철역별 마지막 열차운행시각표 정보를 검색할 수 있는 API입니다.\r\n(호선, 외부코드, 전철역코드, 역사명, 방향, 도착시간, 출발시간, 출발역, 도착역 등)\r\n[제공범위]\r\n- 서울교통공사에서 운영하는 1~9호선 지하철역에 한하여 열차운행시각표 데이터 제공\r\n[호출 시 유의사항]\r\n- 외부코드: '서울교통공사_역명으로 지하철역 검색' 데이터 참고\r\n- 요일: 1(평일), 2(토요일), 3(일요일/공휴일)\r\n- 상/하행선: 1(상행/내선), 2(하행/외선)\r\n\r\n※ 역별 열차 시각표를 기준으로 제공하는 정보이며, 실제 열차 도착시간과 다를 수 있습니다.",
+        "end_point_url": "",
+        "guide_url": "",
+        "id": "uddi:1ca4ede2-911d-486a-b374-e7cf8650d25c_201712281924",
+        "is_charged": "무료",
+        "is_confirmed_for_dev_nm": "자동승인",
+        "is_confirmed_for_prod_nm": "자동승인",
+        "is_deleted": "N",
+        "is_list_deleted": "N",
+        "keywords": "역코드,시간표,막차시간표,지하철,도시철도,마지막열차,서울지하철,서울도시철도",
+        "list_id": "15056854",
+        "list_title": "서울교통공사_역코드로 지하철 막차 시간표 검색",
+        "list_type": "PR0027",
+        "meta_url": "https://www.data.go.kr/catalog/15056854/openapi.json",
+        "new_category_cd": "OC0011",
+        "new_category_nm": "교통물류",
+        "operation_nm": "",
+        "operation_seq": "",
+        "operation_url": "",
+        "org_cd": "B553766",
+        "org_nm": "서울교통공사",
+        "ownership_grounds": "",
+        "register_status": "변경승인",
+        "request_cnt": 438,
+        "request_param_nm": "",
+        "request_param_nm_en": "",
+        "response_param_nm": "",
+        "response_param_nm_en": "",
+        "share_scope_nm": "행정/공공/민간",
+        "title": "역코드로 지하철 막차 시간표 검색",
+        "title_en": "Reverse Subcode Search for Subway Timetable",
+        "updated_at": "2026-02-19"
+      },
+      "system": "data.go.kr",
+      "url": "https://www.data.go.kr/catalog/15056854/openapi.json"
+    },
+    "source_category": "교통물류",
+    "source_keywords": [
+      "역코드",
+      "시간표",
+      "막차시간표",
+      "지하철",
+      "도시철도",
+      "마지막열차",
+      "서울지하철",
+      "서울도시철도"
+    ],
+    "title": "서울교통공사_역코드로 지하철 막차 시간표 검색"
+  },
+  {
+    "description": "제주특별자치도 관공서(우체국, 주민센터등) 현황입니다",
+    "id": "15056858",
+    "operations": [
+      {
+        "endpoint": "http://www.jeju.go.kr/open/data/guide.htm?act=view&seq=1118392",
+        "name": "제주특별자치도 민원서식 정보 외부 링크 1",
+        "source": {
+          "raw": {
+            "api_type": "LINK",
+            "category_nm": "일반공공행정 > 일반행정",
+            "created_at": "2018-12-13",
+            "data_format": "XML",
+            "dept_nm": "디지털혁신과",
+            "desc": "제주특별자치도 관공서(우체국, 주민센터등) 현황입니다",
+            "end_point_url": "",
+            "guide_url": "",
+            "id": "uddi:1d006397-0007-41d6-b2c5-bed7ebf1173a",
+            "is_charged": "무료",
+            "is_confirmed_for_dev_nm": "자동승인",
+            "is_confirmed_for_prod_nm": "자동승인",
+            "is_deleted": "N",
+            "is_list_deleted": "N",
+            "keywords": "우체국,주민센터,관공서",
+            "list_id": "15056858",
+            "list_title": "제주특별자치도 민원서식 정보",
+            "list_type": "PR0027",
+            "meta_url": "https://www.data.go.kr/catalog/15056858/openapi.json",
+            "new_category_cd": "OC0003",
+            "new_category_nm": "공공행정",
+            "operation_nm": "제주특별자치도 민원서식 정보 외부 링크 1",
+            "operation_seq": "",
+            "operation_url": "http://www.jeju.go.kr/open/data/guide.htm?act=view&seq=1118392",
+            "org_cd": "6500000",
+            "org_nm": "제주특별자치도",
+            "ownership_grounds": "",
+            "register_status": "등록승인",
+            "request_cnt": 188,
+            "request_param_nm": "",
+            "request_param_nm_en": "",
+            "response_param_nm": "",
+            "response_param_nm_en": "",
+            "share_scope_nm": "행정/공공/민간",
+            "title": "제주특별자치도 민원서식 정보",
+            "title_en": "Jeju Special Self-Governing Province",
+            "updated_at": "2018-12-17"
+          },
+          "system": "data.go.kr",
+          "url": "https://www.data.go.kr/catalog/15056858/openapi.json"
+        }
+      },
+      {
+        "endpoint": "http://www.jeju.go.kr/open/data/guide.htm?act=view&seq=1118383",
+        "name": "제주특별자치도 민원서식 정보 외부 링크 2",
+        "source": {
+          "raw": {
+            "api_type": "LINK",
+            "category_nm": "일반공공행정 > 일반행정",
+            "created_at": "2018-12-13",
+            "data_format": "XML",
+            "dept_nm": "디지털혁신과",
+            "desc": "제주특별자치도 관공서(우체국, 주민센터등) 현황입니다",
+            "end_point_url": "",
+            "guide_url": "",
+            "id": "uddi:1d006397-0007-41d6-b2c5-bed7ebf1173a",
+            "is_charged": "무료",
+            "is_confirmed_for_dev_nm": "자동승인",
+            "is_confirmed_for_prod_nm": "자동승인",
+            "is_deleted": "N",
+            "is_list_deleted": "N",
+            "keywords": "우체국,주민센터,관공서",
+            "list_id": "15056858",
+            "list_title": "제주특별자치도 민원서식 정보",
+            "list_type": "PR0027",
+            "meta_url": "https://www.data.go.kr/catalog/15056858/openapi.json",
+            "new_category_cd": "OC0003",
+            "new_category_nm": "공공행정",
+            "operation_nm": "제주특별자치도 민원서식 정보 외부 링크 2",
+            "operation_seq": "",
+            "operation_url": "http://www.jeju.go.kr/open/data/guide.htm?act=view&seq=1118383",
+            "org_cd": "6500000",
+            "org_nm": "제주특별자치도",
+            "ownership_grounds": "",
+            "register_status": "등록승인",
+            "request_cnt": 188,
+            "request_param_nm": "",
+            "request_param_nm_en": "",
+            "response_param_nm": "",
+            "response_param_nm_en": "",
+            "share_scope_nm": "행정/공공/민간",
+            "title": "제주특별자치도 민원서식 정보",
+            "title_en": "Jeju Special Self-Governing Province",
+            "updated_at": "2018-12-17"
+          },
+          "system": "data.go.kr",
+          "url": "https://www.data.go.kr/catalog/15056858/openapi.json"
+        }
+      },
+      {
+        "endpoint": "http://www.jeju.go.kr/open/data/guide.htm?act=view&seq=1118382",
+        "name": "제주특별자치도 민원서식 정보 외부 링크 3",
+        "source": {
+          "raw": {
+            "api_type": "LINK",
+            "category_nm": "일반공공행정 > 일반행정",
+            "created_at": "2018-12-13",
+            "data_format": "XML",
+            "dept_nm": "디지털혁신과",
+            "desc": "제주특별자치도 관공서(우체국, 주민센터등) 현황입니다",
+            "end_point_url": "",
+            "guide_url": "",
+            "id": "uddi:1d006397-0007-41d6-b2c5-bed7ebf1173a",
+            "is_charged": "무료",
+            "is_confirmed_for_dev_nm": "자동승인",
+            "is_confirmed_for_prod_nm": "자동승인",
+            "is_deleted": "N",
+            "is_list_deleted": "N",
+            "keywords": "우체국,주민센터,관공서",
+            "list_id": "15056858",
+            "list_title": "제주특별자치도 민원서식 정보",
+            "list_type": "PR0027",
+            "meta_url": "https://www.data.go.kr/catalog/15056858/openapi.json",
+            "new_category_cd": "OC0003",
+            "new_category_nm": "공공행정",
+            "operation_nm": "제주특별자치도 민원서식 정보 외부 링크 3",
+            "operation_seq": "",
+            "operation_url": "http://www.jeju.go.kr/open/data/guide.htm?act=view&seq=1118382",
+            "org_cd": "6500000",
+            "org_nm": "제주특별자치도",
+            "ownership_grounds": "",
+            "register_status": "등록승인",
+            "request_cnt": 188,
+            "request_param_nm": "",
+            "request_param_nm_en": "",
+            "response_param_nm": "",
+            "response_param_nm_en": "",
+            "share_scope_nm": "행정/공공/민간",
+            "title": "제주특별자치도 민원서식 정보",
+            "title_en": "Jeju Special Self-Governing Province",
+            "updated_at": "2018-12-17"
+          },
+          "system": "data.go.kr",
+          "url": "https://www.data.go.kr/catalog/15056858/openapi.json"
+        }
+      }
+    ],
+    "organization": "제주특별자치도",
+    "priority": "P2",
+    "provider": "data.go.kr",
+    "source": {
+      "raw": {
+        "api_type": "LINK",
+        "category_nm": "일반공공행정 > 일반행정",
+        "created_at": "2018-12-13",
+        "data_format": "XML",
+        "dept_nm": "디지털혁신과",
+        "desc": "제주특별자치도 관공서(우체국, 주민센터등) 현황입니다",
+        "end_point_url": "",
+        "guide_url": "",
+        "id": "uddi:1d006397-0007-41d6-b2c5-bed7ebf1173a",
+        "is_charged": "무료",
+        "is_confirmed_for_dev_nm": "자동승인",
+        "is_confirmed_for_prod_nm": "자동승인",
+        "is_deleted": "N",
+        "is_list_deleted": "N",
+        "keywords": "우체국,주민센터,관공서",
+        "list_id": "15056858",
+        "list_title": "제주특별자치도 민원서식 정보",
+        "list_type": "PR0027",
+        "meta_url": "https://www.data.go.kr/catalog/15056858/openapi.json",
+        "new_category_cd": "OC0003",
+        "new_category_nm": "공공행정",
+        "operation_nm": "",
+        "operation_seq": "",
+        "operation_url": "",
+        "org_cd": "6500000",
+        "org_nm": "제주특별자치도",
+        "ownership_grounds": "",
+        "register_status": "등록승인",
+        "request_cnt": 188,
+        "request_param_nm": "",
+        "request_param_nm_en": "",
+        "response_param_nm": "",
+        "response_param_nm_en": "",
+        "share_scope_nm": "행정/공공/민간",
+        "title": "제주특별자치도 민원서식 정보",
+        "title_en": "Jeju Special Self-Governing Province",
+        "updated_at": "2018-12-17"
+      },
+      "system": "data.go.kr",
+      "url": "https://www.data.go.kr/catalog/15056858/openapi.json"
+    },
+    "source_category": "공공행정",
+    "source_keywords": [
+      "우체국",
+      "주민센터",
+      "관공서"
+    ],
+    "title": "제주특별자치도 민원서식 정보"
+  }
+]

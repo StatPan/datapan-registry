@@ -25,7 +25,8 @@ from catalogue_shadow_detail import (
 )
 from catalogue_shadow_input import latest_observation
 
-POLICY = "catalogue-reconcile-v6"
+POLICY = "catalogue-reconcile-v7"
+DECLARATIONS = Path(__file__).resolve().parents[1] / "contracts/provider-operation-declarations"
 RIGHTS_FIELDS = ("ownership_grounds", "share_scope_nm", "license", "lic", "third_party_rights",
                  "license_type", "rights", "is_charged")
 FRESH = dt.timedelta(hours=24)
@@ -214,7 +215,29 @@ def url_declared(value):
     return value is not None and (not isinstance(value, str) or bool(value.strip()))
 
 
-def converge_link(previous, observed, detail, row, result):
+def declared_portal_dataset_ids(directory=DECLARATIONS):
+    if not directory.is_dir():
+        raise ValueError("declaration_directory_missing")
+    identities = set()
+    for path in sorted(directory.glob("*.json")):
+        document = json.loads(path.read_bytes())
+        if not isinstance(document, dict):
+            raise ValueError("declaration_document_invalid")
+        if document.get("schema_version") == "datapan.provider-operation-historical-subject-snapshot.v1":
+            continue
+        subject = document.get("subject")
+        identity = subject.get("portal_dataset_id") if isinstance(subject, dict) else None
+        if not isinstance(identity, str) or not re.fullmatch(r"[0-9]+", identity):
+            raise ValueError("declaration_subject_invalid")
+        identities.add(identity)
+    return frozenset(identities)
+
+
+def converge_link(previous, observed, detail, row, result, declared_ids=None):
+    if declared_ids is None:
+        declared_ids = declared_portal_dataset_ids()
+    if row.get("id") in declared_ids:
+        raise Unverified("declared_operation_contract")
     # List metadata can bind the dataset without supplying a URL. Only the
     # current portal resolver (not legacy HTML controls) can prove a singleton.
     resolver = detail.get("resolver_sha256")
@@ -255,7 +278,7 @@ def converge_link(previous, observed, detail, row, result):
     return row
 
 
-def apply_detail(previous, observed, detail, *, result=None):
+def apply_detail(previous, observed, detail, *, result=None, declared_ids=None):
     if any(raw(observed).get(k) == "Y" for k in ("is_deleted", "is_list_deleted")):
         raise Unverified("upstream_tombstone_requires_review")
     if previous and any((rights_view(previous, k) != rights_view(observed, k)
@@ -309,7 +332,7 @@ def apply_detail(previous, observed, detail, *, result=None):
         for item in contracts:
             urls = link_urls(item)
             if len(urls) != len(expected) or not all(isinstance(url, str) for url in urls) or set(urls) != expected:
-                return converge_link(previous, observed, detail, row, result)
+                return converge_link(previous, observed, detail, row, result, declared_ids)
         if previous:
             prior = {op["endpoint"]: op for op in previous["operations"]}
             for op in observed["operations"]:
@@ -422,6 +445,7 @@ def impact(before, after):
 def reconcile(root, base, observed, evidence, proof, base_digest, maximum, fetch=fetch_detail, *,
               fresh=False, link_hosts=frozenset(), deadline=None, progress=None):
     started = time.monotonic()
+    declared_ids = declared_portal_dataset_ids()
     root.mkdir(parents=True, exist_ok=True)
     (root / "details").mkdir(exist_ok=True)
     key = {"observation_id": proof["observation_id"], "canonical_sha256": base_digest, "policy": POLICY}
@@ -506,7 +530,7 @@ def reconcile(root, base, observed, evidence, proof, base_digest, maximum, fetch
                               reason=detail["kind"])
                 continue
             previous = base.get(identity)
-            updated = apply_detail(previous, incoming, detail, result=result)
+            updated = apply_detail(previous, incoming, detail, result=result, declared_ids=declared_ids)
             if fresh and previous and detail["kind"] == "rest" and "route_migration" not in result:
                 # An unverified Swagger alias alone cannot rewrite canonical routes.
                 if any(old.get("endpoint") != new.get("endpoint") or old.get("name") != new.get("name")
