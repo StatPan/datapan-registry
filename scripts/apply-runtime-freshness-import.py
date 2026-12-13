@@ -155,16 +155,43 @@ def validate_replay(
     return value
 
 
+def historical_paths(run_id: str, admission: pathlib.Path, import_receipt: pathlib.Path) -> tuple[pathlib.Path, ...]:
+    from runtime_freshness_import_proof import path_for
+
+    if (admission != pathlib.Path(f"reports/runtime-freshness-import-admissions/{run_id}.json")
+            or import_receipt != pathlib.Path(f"reports/runtime-freshness-imports/{run_id}.json")):
+        raise ValueError("historical_admission_paths_invalid")
+    return path_for(run_id), admission, import_receipt
+
+
+def historical_git(root: pathlib.Path, *args: str) -> bytes:
+    return subprocess.check_output(
+        ["git", "--no-replace-objects", *args], cwd=root, stderr=subprocess.DEVNULL,
+    )
+
+
+def validate_new_historical_admission(
+    root: pathlib.Path, worktree: pathlib.Path, source_revision: str, paths: tuple[pathlib.Path, ...],
+) -> None:
+    try:
+        if historical_git(worktree, "rev-parse", "--is-shallow-repository").strip() != b"false":
+            raise ValueError("historical admission needs full first-parent history")
+        previous = historical_git(worktree, "log", "--first-parent", "--full-history", "-m", "--no-renames",
+                                  "--format=%H", "-1", source_revision, "--", *(path.as_posix() for path in paths))
+        if previous or any(os.path.lexists(base / path) for base in (root, worktree) for path in paths):
+            raise ValueError("historical admission has existing or removed evidence")
+    except (OSError, ValueError, subprocess.CalledProcessError):
+        raise ValueError("historical_admission_history_rejected") from None
+
+
 def validate_historical_replay_proof(
     worktree: pathlib.Path, run_id: str, admission: pathlib.Path, import_receipt: pathlib.Path,
     proof_identity: dict[str, Any],
 ) -> None:
-    from runtime_freshness_import_proof import path_for, validate
+    from runtime_freshness_import_proof import validate
 
     def git(*args: str) -> bytes:
-        return subprocess.check_output(
-            ["git", "--no-replace-objects", *args], cwd=worktree, stderr=subprocess.DEVNULL,
-        )
+        return historical_git(worktree, *args)
 
     def single_introduction(path: pathlib.Path) -> str:
         introductions = git("log", "--first-parent", "--full-history", "-m", "--no-renames",
@@ -176,7 +203,8 @@ def validate_historical_replay_proof(
     try:
         if git("rev-parse", "--is-shallow-repository").strip() != b"false":
             raise ValueError("historical replay needs complete first-parent history")
-        proof_path = path_for(run_id)
+        paths = historical_paths(run_id, admission, import_receipt)
+        proof_path = paths[0]
         introduced = single_introduction(admission)
         if any(single_introduction(path) != introduced for path in (proof_path, import_receipt)):
             raise ValueError("historical admission and proof introduced separately")
@@ -184,8 +212,8 @@ def validate_historical_replay_proof(
         if len(parents) != 1:
             raise ValueError("historical fast-forward import must have a single introducing parent")
         originals = [git("show", f"{introduced}:{path.as_posix()}")
-                     for path in (proof_path, admission, import_receipt)]
-        if originals != [(worktree / path).read_bytes() for path in (proof_path, admission, import_receipt)]:
+                     for path in paths]
+        if originals != [(worktree / path).read_bytes() for path in paths]:
             raise ValueError("historical replay no longer matches immutable introduction")
         proof, original_admission, original_receipt = originals
         validate(proof, original_admission, original_receipt, expected_base=parents[0])
@@ -212,6 +240,7 @@ def apply_transaction(
     with tempfile.TemporaryDirectory(prefix="datapan-runtime-import-") as directory:
         target = pathlib.Path(directory)
         historical = is_historical(producer["run_id"])
+        paths = historical_paths(producer["run_id"], admission, import_receipt) if historical else ()
         snapshot = None
         if producer_bundle is not None:
             snapshot = target / "producer"
@@ -252,6 +281,8 @@ def apply_transaction(
                     "admission_sha256": hashlib.sha256((worktree / admission).read_bytes()).hexdigest(),
                     "changed_files": [],
                 }
+            if historical:
+                validate_new_historical_admission(root, worktree, source_revision, paths)
             pipeline_args = {"proof_identity": proof_identity} if proof_identity is not None else {}
             if snapshot is not None:
                 pipeline_args["producer_bundle"] = snapshot
