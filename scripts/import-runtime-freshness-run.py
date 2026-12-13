@@ -85,6 +85,7 @@ SCHEMA_DIR = pathlib.Path(__file__).resolve().parents[1] / "schemas"
 RESULT_SCHEMA = SCHEMA_DIR / "datapan.verification.v1.schema.json"
 RECEIPT_SCHEMA = SCHEMA_DIR / "datapan.runtime-freshness-run-receipt.v1.schema.json"
 SHA256 = re.compile(r"[a-f0-9]{64}")
+UTC_TIMESTAMP = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]+)?Z")
 
 
 @cache
@@ -114,11 +115,36 @@ def binding_validator() -> jsonschema.Draft202012Validator:
 
 @cache
 def bound_receipt_validator() -> jsonschema.Draft202012Validator:
-    return jsonschema.Draft202012Validator(load(RECEIPT_SCHEMA), format_checker=jsonschema.FormatChecker())
+    return jsonschema.Draft202012Validator(load(RECEIPT_SCHEMA))
+
+
+def validate_receipt_generated_at(receipt: dict[str, Any]) -> None:
+    value = receipt.get("generated_at")
+    if isinstance(value, str) and UTC_TIMESTAMP.fullmatch(value):
+        try:
+            datetime.fromisoformat(value)
+        except ValueError:
+            pass
+        else:
+            return
+    raise ValueError("receipt generated_at must be a valid RFC 3339 UTC timestamp")
+
+
+def validate_result_mappings(results: list[dict[str, Any]]) -> None:
+    result_keys: set[tuple[str, str]] = set()
+    for index, row in enumerate(results):
+        dataset_id, operation = row.get("dataset_id"), row.get("operation")
+        if not isinstance(dataset_id, str) or not dataset_id or not isinstance(operation, str) or not operation:
+            raise ValueError(f"verification result[{index}]: missing dataset_id or operation")
+        pair = (dataset_id, operation)
+        if pair in result_keys:
+            raise ValueError(f"verification result[{index}]: duplicate dataset_id and operation mapping")
+        result_keys.add(pair)
 
 
 def validate_result_diagnostics_and_bindings(results: list[dict[str, Any]], receipt: dict[str, Any]) -> None:
     bound_plans: collections.Counter[str] = collections.Counter()
+    run_snapshot: tuple[str, str] | None = None
     for index, row in enumerate(results):
         label = f"verification result[{index}]"
         if "duration_ms" in row and (type(row["duration_ms"]) is not int or row["duration_ms"] < 0):
@@ -142,10 +168,16 @@ def validate_result_diagnostics_and_bindings(results: list[dict[str, Any]], rece
             raise ValueError(f"{label}: contract_binding identity does not match the result")
         if binding["run_id"] != receipt.get("run_id"):
             raise ValueError(f"{label}: contract_binding run_id does not match the receipt")
+        # The producer builds every shard of a run from the same source/manifest pair.
+        snapshot = (binding["source_snapshot_sha256"], binding["operation_manifest_sha256"])
+        if run_snapshot is not None and snapshot != run_snapshot:
+            raise ValueError(f"{label}: contract_binding source snapshot or operation manifest digest differs within the run")
+        run_snapshot = snapshot
         bound_plans[binding["plan_sha256"]] += 1
 
     if not bound_plans:
         return
+    validate_result_mappings(results)
     if not bound_receipt_validator().is_valid(receipt):
         raise ValueError("bound run receipt does not match the run receipt schema")
     shards = receipt["shards"]
@@ -236,6 +268,7 @@ def validate_receipt(report_path: pathlib.Path, report: dict[str, Any], receipt:
         raise ValueError("planned and reported identity sets are not exactly equal")
     if type(summary.get("planned_operations")) is not int or summary["planned_operations"] != observed["total"]:
         raise ValueError("planned_operations and reported status counts do not reconcile")
+    validate_receipt_generated_at(receipt)
     validate_result_diagnostics_and_bindings(report["results"], receipt)
     return observed
 
@@ -250,9 +283,7 @@ def import_run(
 ) -> dict[str, Any]:
     report, receipt, current = load(report_path), load(receipt_path), load(current_path)
     imported = validate_receipt(report_path, report, receipt)
-    generated_at = receipt.get("generated_at")
-    if not isinstance(generated_at, str) or not generated_at.endswith("Z"):
-        raise ValueError("receipt generated_at is missing or invalid")
+    generated_at = receipt["generated_at"]
     before = counts(current)
     current_results = current.get("results")
     incoming_results = report.get("results")

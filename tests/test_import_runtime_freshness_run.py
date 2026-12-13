@@ -361,7 +361,7 @@ class ImportRuntimeFreshnessRunTest(unittest.TestCase):
                     value["summary"]["expected_shards"] = 2
                 else:
                     payload = json.loads(report.read_bytes())
-                    payload["results"].append({"identity_key": "data_go_kr:d:p", "status": "failed"})
+                    payload["results"].append({"identity_key": "data_go_kr:d:p", "dataset_id": "d", "operation": "p", "status": "failed"})
                     self.rewrite_report(report, receipt, payload)
                     value["combined_verification"] = json.loads(receipt.read_bytes())["combined_verification"]
                     value["summary"].update(expected_shards=2, shards=2, failed=2, planned_operations=2, reported_results=2)
@@ -370,6 +370,50 @@ class ImportRuntimeFreshnessRunTest(unittest.TestCase):
                     value["shards"].append({**value["shards"][0], "shard_index": 1})
                 self.write_json(receipt, value)
                 self.assert_rejected_unchanged(report, receipt, current, summary, reason)
+
+    def test_bound_rows_reconcile_one_source_manifest_pair_and_unique_result_mappings(self) -> None:
+        for case, reason in (
+            ("source_snapshot_sha256", "source snapshot or operation manifest"),
+            ("operation_manifest_sha256", "source snapshot or operation manifest"),
+            ("duplicate_operation", "duplicate dataset_id and operation"),
+        ):
+            with self.subTest(case=case), tempfile.TemporaryDirectory() as directory:
+                report, receipt, current, summary = self.fixture(pathlib.Path(directory))
+                payload = json.loads(report.read_bytes())
+                first = payload["results"][0]
+                second_binding = {**first["contract_binding"], "identity_key": "data_go_kr:d:p", "operation_key": "p"}
+                if case != "duplicate_operation":
+                    second_binding[case] = "9" * 64
+                    # Vary the plan independently of the source/manifest pair.
+                    second_binding["plan_sha256"] = "8" * 64 if case == "operation_manifest_sha256" else "7" * 64
+                payload["results"].append({**first, "identity_key": "data_go_kr:d:p",
+                                           "operation": "o" if case == "duplicate_operation" else "p",
+                                           "contract_binding": second_binding})
+                self.rewrite_report(report, receipt, payload)
+                value = json.loads(receipt.read_bytes())
+                identities = {"count": 2, "sha256": MODULE.identity_set_digest({"data_go_kr:d:o", "data_go_kr:d:p"})}
+                value["identity_equality"].update(planned=identities, reported=identities)
+                value["summary"].update(planned_operations=2, reported_results=2, failed=2)
+                if case == "operation_manifest_sha256":
+                    first_shard = value["shards"][0]
+                    value["shards"].append({**first_shard, "shard_index": 1, "batch_plan": {
+                        **first_shard["batch_plan"], "path": "shard-1/batch-plan.json", "sha256": second_binding["plan_sha256"],
+                    }})
+                    value["summary"].update(expected_shards=2, shards=2)
+                else:
+                    value["shards"][0]["operation_count"] = 2
+                self.write_json(receipt, value)
+                self.assert_rejected_unchanged(report, receipt, current, summary, reason)
+
+    def test_receipt_rejects_malformed_timestamp_even_for_a_noop(self) -> None:
+        for value in ("invalidZ", "2026-02-30T00:00:00Z", "2026-07-11T24:00:00Z", "2026-07-11X00:00:00Z"):
+            with self.subTest(value=value), tempfile.TemporaryDirectory() as directory:
+                report, receipt, current, summary = self.fixture(pathlib.Path(directory))
+                current.write_bytes(report.read_bytes())
+                receipt_value = json.loads(receipt.read_bytes())
+                receipt_value["generated_at"] = value
+                self.write_json(receipt, receipt_value)
+                self.assert_rejected_unchanged(report, receipt, current, summary, "generated_at")
 
     def test_duration_ms_is_optional_but_malformed_values_are_never_ignored(self) -> None:
         for duration in (None, True, False, -1, 1.0, "17", [], {}):
