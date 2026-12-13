@@ -1,37 +1,30 @@
 from __future__ import annotations
 
 import copy
+from contextlib import ExitStack
 import json
 import os
 import pathlib
 import subprocess
 import sys
-import tempfile
 import unittest
 
 
 ROOT = pathlib.Path(__file__).parents[1].resolve()
 SCRIPT = ROOT / "scripts" / "generate-completeness-proof-rollup.py"
 PINNED_AS_OF = "2026-10-05T00:00:00Z"
+sys.path.insert(0, str(ROOT / "scripts"))
+from replay_workspace import enter_fixture, replay_workspace, run_replay  # noqa: E402
 
 
 class CompletenessProofRollupCliTest(unittest.TestCase):
     """Exercise the public CLI without touching checked-in or shared reports."""
 
     def setUp(self) -> None:
-        self.output_tmp = tempfile.TemporaryDirectory(
-            prefix=".completeness-rollup-cli-", dir=ROOT
-        )
-        self.addCleanup(self.output_tmp.cleanup)
-        self.output_root = pathlib.Path(self.output_tmp.name)
-
-        self.index_tmp = tempfile.TemporaryDirectory(prefix="completeness-rollup-index-")
-        self.addCleanup(self.index_tmp.cleanup)
-        self.index_root = pathlib.Path(self.index_tmp.name)
-
-        self.guard_tmp = tempfile.TemporaryDirectory(prefix="completeness-rollup-guard-")
-        self.addCleanup(self.guard_tmp.cleanup)
-        self.guard_root = pathlib.Path(self.guard_tmp.name)
+        scratch = enter_fixture(self.addCleanup, ExitStack())
+        self.output_root = scratch.enter_context(replay_workspace(prefix=".completeness-rollup-cli-", dir=ROOT))
+        self.index_root = scratch.enter_context(replay_workspace(prefix="completeness-rollup-index-"))
+        self.guard_root = scratch.enter_context(replay_workspace(prefix="completeness-rollup-guard-"))
         self._install_offline_guard()
 
         self.original_index = json.loads(
@@ -132,7 +125,7 @@ subprocess.Popen = _GuardedPopen
             action,
             *extra_args,
         ]
-        return subprocess.run(
+        return run_replay(
             command,
             cwd=ROOT,
             env=self._env(),

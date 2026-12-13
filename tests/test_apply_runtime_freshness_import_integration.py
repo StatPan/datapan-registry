@@ -9,7 +9,6 @@ import re
 import shutil
 import subprocess
 import sys
-import tempfile
 import unittest
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
@@ -26,10 +25,11 @@ APPLY = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(APPLY)
 sys.path.insert(0, str(ROOT / "scripts"))
 import runtime_evidence_projection as projection_lib  # noqa: E402
+from replay_workspace import enter_fixture, replay_workspace, run_replay  # noqa: E402
 
 
 def run(command: list[str], *, cwd: pathlib.Path, env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(command, cwd=cwd, env=env, text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False)
+    return run_replay(command, cwd=cwd, env=env, text=True, capture_output=True)
 
 
 def sha256_bytes(data: bytes) -> str:
@@ -357,16 +357,21 @@ class ApplyRuntimeFreshnessImportIntegrationTest(unittest.TestCase):
     """Run the actual transaction and generators; adapt only the external CLI."""
 
     @classmethod
-    def setUpClass(
+    def setUpClass(cls) -> None:
+        root = enter_fixture(cls.addClassCleanup, replay_workspace(prefix="runtime-import-736-integration-"))
+        cls._configure_fixture(root)
+
+    @classmethod
+    def _configure_fixture(
         cls,
+        root: pathlib.Path,
         *,
         materialize_registry: bool = True,
         source_revision: str | None = None,
         source_root: pathlib.Path | None = None,
         authenticated_main_root: pathlib.Path | None = None,
     ) -> None:
-        cls.temporary = tempfile.TemporaryDirectory(prefix="runtime-import-736-integration-")
-        cls.temp_root = pathlib.Path(cls.temporary.name)
+        cls.temp_root = root
         cls.repo = cls.temp_root / "repo"
         cls.adapter = cls.temp_root / "datapan-test-adapter.py"
         cls.command_log = cls.temp_root / "external-cli.jsonl"
@@ -381,10 +386,6 @@ class ApplyRuntimeFreshnessImportIntegrationTest(unittest.TestCase):
         )
         cls._create_external_cli_adapter()
         cls._create_sanitized_inputs()
-
-    @classmethod
-    def tearDownClass(cls) -> None:
-        cls.temporary.cleanup()
 
     @classmethod
     def _git(
@@ -679,11 +680,11 @@ class ApplyRuntimeFreshnessImportIntegrationTest(unittest.TestCase):
         if cls._git("rev-parse", "HEAD").stdout.strip() != source_revision:
             raise AssertionError("shallow fixture checkout differs from the exact source revision")
 
-        source_manifest = subprocess.run(
+        source_manifest = run_replay(
             ["git", "show", f"{source_revision}:manifest.json"], cwd=source_root,
             stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=True,
         ).stdout
-        committed_registry_blob = subprocess.run(
+        committed_registry_blob = run_replay(
             ["git", "show", f"{source_revision}:{CANONICAL_REGISTRY_PATH}"], cwd=source_root,
             stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=True,
         ).stdout
@@ -1026,7 +1027,7 @@ else:
         self.assertTrue(expected_changed.issubset(set(result["changed_files"]),), result["changed_files"])
         self.assertEqual(hashlib.sha256(registry.read_bytes()).hexdigest(), registry_sha)
         self.assertEqual({name: (self.repo / name).read_bytes() for name in historical_receipts}, historical_receipts)
-        source_registry_blob = subprocess.run(
+        source_registry_blob = run_replay(
             ["git", "show", f"{self.source_revision}:{CANONICAL_REGISTRY_PATH}"], cwd=self.source_root,
             stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=True,
         ).stdout
