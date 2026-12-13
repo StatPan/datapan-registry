@@ -633,6 +633,33 @@ class ReleaseAdmissionReceiptTest(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "redacted catalog schema|invalid fields"):
                     self.validate_pre_publication([catalog, self.receipt(admission.LIVE_KIND)])
 
+    def test_pre_publication_rejects_rebound_page_bootstrap_sample(self) -> None:
+        catalog, evidence, candidate, diff = self.material_catalog()
+        live = self.receipt(admission.LIVE_KIND)
+        sample_schema = "datapan.data-go-kr-catalog-page-bootstrap.v1"
+        sample = {
+            "schema_version": sample_schema,
+            "scope": {"target_id": "data-go-kr-open-data-list", "page": 1, "per_page": 5},
+            "outcome": "no_change",
+            "catalog_admission_eligible": True,
+        }
+        # Binding the sample to a successful release envelope does not grant it provenance.
+        catalog["outcome"] = "no_change"
+        self.bind_catalog_bytes(catalog, sample)
+        with self.assertRaisesRegex(ValueError, "requires the Data observed catalog receipt schema"):
+            self.validate_pre_publication([catalog, live])
+
+        # Repackaging in catalogue artifact envelopes still fails with matching hashes.
+        catalog["outcome"] = evidence["outcome"]
+        with self.subTest(artifact="candidate"):
+            self.bind_data_artifacts(catalog, evidence, {**candidate, "schema_version": sample_schema}, diff)
+            with self.assertRaisesRegex(ValueError, "requires the observed redacted catalog schema"):
+                self.validate_pre_publication([catalog, live])
+        with self.subTest(artifact="full_diff"):
+            self.bind_data_artifacts(catalog, evidence, candidate, {**diff, "schema_version": sample_schema})
+            with self.assertRaisesRegex(ValueError, "full_diff schema or catalog inputs do not match"):
+                self.validate_pre_publication([catalog, live])
+
     def test_pre_publication_requires_sorted_unique_redacted_keys_and_actual_record_count(self) -> None:
         for mutation, message in (
             ("candidate_order", "unique and sorted"), ("candidate_duplicate", "unique and sorted"),
