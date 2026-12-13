@@ -29,7 +29,7 @@ COMPLETENESS_REGRESSION_SKIP_ENV = "REGISTRY_TEST_SKIP_COMPLETENESS_REGRESSION"
 PARALLEL_WORKERS_ENV = "REFRESH_LEDGER_PARALLEL_WORKERS"
 
 
-CHECK_COMMANDS: tuple[Command, ...] = (
+ARTIFACT_CHECK_COMMANDS: tuple[Command, ...] = (
     Command(("python3", "scripts/sync-release-schema-artifacts.py", "--check")),
     Command(("python3", "scripts/sync-release-manifest-artifacts.py", "--check")),
     Command(("python3", "scripts/validate-source-reference-drift.py")),
@@ -47,7 +47,6 @@ CHECK_COMMANDS: tuple[Command, ...] = (
     Command(("python3", "scripts/generate-failure-recovery-rollup.py", "--check")),
     Command(("python3", "scripts/generate-operation-denominator-rollup.py", "--check")),
     Command(("python3", "scripts/generate-completeness-proof-rollup.py", "--check")),
-    COMPLETENESS_REGRESSION_COMMAND,
     Command(("python3", "scripts/validate-data-go-kr-operation-manifest.py")),
     Command(("python3", "scripts/generate-current-runtime-evidence-projection.py", "--check")),
     Command(("python3", "scripts/generate-runtime-freshness-queue.py", "--check")),
@@ -87,6 +86,7 @@ CHECK_COMMANDS: tuple[Command, ...] = (
     Command(("python3", "scripts/guard-release-goal-finish.py", "--self-test")),
     Command(("python3", "scripts/generate-release-assembly-receipt.py", "--check")),
 )
+CHECK_COMMANDS = (*ARTIFACT_CHECK_COMMANDS, COMPLETENESS_REGRESSION_COMMAND)
 
 
 class ConvergenceError(RuntimeError):
@@ -111,9 +111,13 @@ def run_commands(commands: Sequence[Command]) -> bool:
     return ok
 
 
+def _skip_completeness_regression() -> bool:
+    return os.environ.get(COMPLETENESS_REGRESSION_SKIP_ENV) == "1"
+
+
 def selected_check_commands() -> tuple[Command, ...]:
-    if os.environ.get(COMPLETENESS_REGRESSION_SKIP_ENV) == "1":
-        return tuple(command for command in CHECK_COMMANDS if command != COMPLETENESS_REGRESSION_COMMAND)
+    if _skip_completeness_regression():
+        return ARTIFACT_CHECK_COMMANDS
     return CHECK_COMMANDS
 
 
@@ -128,21 +132,23 @@ def _parallel_workers() -> int:
     return max(1, value)
 
 
-def _check_argv(command: Command, workers: int) -> tuple[str, ...]:
-    if workers > 1 and command == COMPLETENESS_REGRESSION_COMMAND:
-        return (
+def _run_completeness_regression(workers: int) -> None:
+    argv = COMPLETENESS_REGRESSION_COMMAND.argv
+    if workers > 1:
+        argv = (
             sys.executable,
             "scripts/run-parallel-unittest.py",
             "--workers",
             str(workers),
-            *command.argv[3:],
+            *argv[3:],
         )
-    return command.argv
+    result = subprocess.run(argv, check=False)
+    if result.returncode != 0:
+        raise subprocess.CalledProcessError(result.returncode, argv)
 
 
-def run_check_commands(commands: Sequence[Command]) -> bool:
-    workers = _parallel_workers()
-    if workers <= 1:
+def _run_artifact_checks(commands: Sequence[Command], workers: int) -> bool:
+    if workers <= 1 or not commands:
         for command in commands:
             result = subprocess.run(command.argv, check=False)
             if result.returncode != 0:
@@ -150,31 +156,28 @@ def run_check_commands(commands: Sequence[Command]) -> bool:
                 return False
         return True
 
-    completeness_cmds = [c for c in commands if c == COMPLETENESS_REGRESSION_COMMAND]
-    other_cmds = [c for c in commands if c != COMPLETENESS_REGRESSION_COMMAND]
-
     failed: list[str] = []
-    if other_cmds:
-        with concurrent.futures.ThreadPoolExecutor(max_workers=min(workers, len(other_cmds))) as pool:
-            future_map = {
-                pool.submit(subprocess.run, c.argv, check=False): c
-                for c in other_cmds
-            }
-            for fut in concurrent.futures.as_completed(future_map):
-                cmd = future_map[fut]
-                result = fut.result()
-                if result.returncode != 0:
-                    failed.append(cmd.label)
+    with concurrent.futures.ThreadPoolExecutor(max_workers=min(workers, len(commands))) as pool:
+        future_map = {
+            pool.submit(subprocess.run, command.argv, check=False): command
+            for command in commands
+        }
+        for future in concurrent.futures.as_completed(future_map):
+            if future.result().returncode != 0:
+                failed.append(future_map[future].label)
 
-    for cmd in completeness_cmds:
-        result = subprocess.run(_check_argv(cmd, workers), check=False)
-        if result.returncode != 0:
-            failed.append(cmd.label)
+    for label in failed:
+        print(f"check not yet converged: {label}", file=sys.stderr)
+    return not failed
 
-    if failed:
-        for label in failed:
-            print(f"check not yet converged: {label}", file=sys.stderr)
+
+def run_check_commands(commands: Sequence[Command]) -> bool:
+    workers = _parallel_workers()
+    artifact_commands = tuple(c for c in commands if c != COMPLETENESS_REGRESSION_COMMAND)
+    if not _run_artifact_checks(artifact_commands, workers):
         return False
+    if COMPLETENESS_REGRESSION_COMMAND in commands:
+        _run_completeness_regression(workers)
     return True
 
 
@@ -194,15 +197,21 @@ def converge(
 
 
 def refresh(max_iterations: int) -> int:
+    workers = _parallel_workers()
+
     def refresh_once(iteration: int) -> bool:
         print(f"== release ledger evidence refresh iteration {iteration} ==", flush=True)
         return run_commands(WRITE_COMMANDS)
 
     def checks_pass(iteration: int) -> bool:
         print(f"== release ledger evidence convergence check {iteration} ==", flush=True)
-        return run_check_commands(selected_check_commands())
+        return _run_artifact_checks(ARTIFACT_CHECK_COMMANDS, workers)
 
-    return converge(max_iterations=max_iterations, refresh_once=refresh_once, checks_pass=checks_pass)
+    iteration = converge(max_iterations=max_iterations, refresh_once=refresh_once, checks_pass=checks_pass)
+    # Regression failures are terminal: another write cannot repair a failed test.
+    if not _skip_completeness_regression():
+        _run_completeness_regression(workers)
+    return iteration
 
 
 def check() -> None:
