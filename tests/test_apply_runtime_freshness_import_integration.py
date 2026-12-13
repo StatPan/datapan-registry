@@ -32,59 +32,89 @@ def run(command: list[str], *, cwd: pathlib.Path, env: dict[str, str] | None = N
     return run_replay(command, cwd=cwd, env=env, text=True, capture_output=True)
 
 
+def _isolated_history_git_env() -> dict[str, str]:
+    # These commands select their repository exclusively through cwd. Inherited
+    # Git variables (e.g. from a caller's worktree or hook) can override it.
+    return {
+        **{key: value for key, value in os.environ.items() if not key.startswith("GIT_")},
+        "GIT_CONFIG_NOSYSTEM": "1",
+        "GIT_CONFIG_GLOBAL": os.devnull,
+        "GIT_ALLOW_PROTOCOL": "file",
+    }
+
+
 def retained_history_depth(root: pathlib.Path, retained_merge: str, tip: str) -> int:
     """Bound the shallow fetch using the authenticated graph, not candidate HEAD."""
-    ancestry = run(["git", "merge-base", "--is-ancestor", retained_merge, tip], cwd=root)
+    env = _isolated_history_git_env()
+    ancestry = run(["git", "merge-base", "--is-ancestor", retained_merge, tip], cwd=root, env=env)
     if ancestry.returncode:
         raise AssertionError(f"cannot establish retained import ancestry at {tip}: {ancestry.stderr[-1000:]}")
     # The ancestry-path count bounds a path's edge count even through merges.
     # --depth counts commits (including the retained merge), not edges.
-    path = run(["git", "rev-list", "--count", "--ancestry-path", f"{retained_merge}..{tip}"], cwd=root)
+    path = run(["git", "rev-list", "--count", "--ancestry-path", f"{retained_merge}..{tip}"], cwd=root, env=env)
     if path.returncode:
         raise AssertionError(f"cannot measure retained import ancestry at {tip}: {path.stderr[-1000:]}")
     return 1 + int(path.stdout.strip())
 
 
 class RetainedHistoryDepthTest(unittest.TestCase):
+    @staticmethod
+    def _git(root: pathlib.Path, *args: str, data: bytes | None = None) -> str:
+        result = subprocess.run(
+            ["git", "-c", "core.hooksPath=/dev/null", "-c", "user.name=Fixture",
+             "-c", "user.email=fixture@example.invalid", "-c", "commit.gpgSign=false", *args],
+            cwd=root, env=_isolated_history_git_env(), input=data, capture_output=True, check=True,
+        )
+        return result.stdout.decode().strip()
+
     def test_shallow_fetch_reaches_retained_merge_after_authenticated_main_grows(self) -> None:
         with replay_workspace(prefix="runtime-import-history-depth-") as scratch:
-            source, target = scratch / "source", scratch / "target"
-            source.mkdir()
-            target.mkdir()
+            source, target, sentinel = (scratch / name for name in ("source", "target", "sentinel"))
+            for root in (source, target, sentinel):
+                root.mkdir()
+            git = self._git
+            git(sentinel, "init", "--quiet")
+            tree = git(sentinel, "mktree", data=b"")
+            commit = git(sentinel, "commit-tree", tree, "-m", "sentinel")
+            git(sentinel, "update-ref", "HEAD", commit)
+            sentinel_refs = git(sentinel, "show-ref", "--head")
 
-            def git(root: pathlib.Path, *args: str, data: bytes | None = None) -> str:
-                result = subprocess.run(
-                    ["git", "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
-                     "-c", "commit.gpgSign=false", *args],
-                    cwd=root, input=data, capture_output=True, check=True,
-                )
-                return result.stdout.decode().strip()
+            with mock.patch.dict(os.environ, {
+                "GIT_DIR": str(sentinel / ".git"),
+                "GIT_WORK_TREE": str(sentinel),
+                "GIT_OBJECT_DIRECTORY": str(sentinel / ".git/objects"),
+            }):
+                try:
+                    self._assert_shallow_fetch(source, target)
+                finally:
+                    self.assertEqual(git(sentinel, "show-ref", "--head"), sentinel_refs)
 
-            git(source, "init", "--quiet")
-            git(target, "init", "--quiet")
-            tree = git(source, "mktree", data=b"")
-            parent = git(source, "commit-tree", tree, "-m", "older history")
-            retained_merge = git(source, "commit-tree", tree, "-p", parent, "-m", "retained import")
-            tip = retained_merge
-            for index in range(128):
-                tip = git(source, "commit-tree", tree, "-p", tip, "-m", f"main growth {index}")
-            git(source, "update-ref", "refs/remotes/origin/main", tip)
-            candidate = git(source, "commit-tree", tree, "-p", parent, "-m", "unrelated candidate")
-            git(source, "update-ref", "HEAD", candidate)
+    def _assert_shallow_fetch(self, source: pathlib.Path, target: pathlib.Path) -> None:
+        git = self._git
+        git(source, "init", "--quiet")
+        git(target, "init", "--quiet")
+        tree = git(source, "mktree", data=b"")
+        parent = git(source, "commit-tree", tree, "-m", "older history")
+        retained_merge = git(source, "commit-tree", tree, "-p", parent, "-m", "retained import")
+        tip = retained_merge
+        for index in range(128):
+            tip = git(source, "commit-tree", tree, "-p", tip, "-m", f"main growth {index}")
+        git(source, "update-ref", "refs/remotes/origin/main", tip)
+        candidate = git(source, "commit-tree", tree, "-p", parent, "-m", "unrelated candidate")
+        git(source, "update-ref", "HEAD", candidate)
 
-            main_refspec = "refs/remotes/origin/main:refs/remotes/origin/main"
-            git(target, "fetch", "--quiet", "--depth=128", str(source), main_refspec)
-            self.assertNotEqual(
-                run(["git", "merge-base", "--is-ancestor", retained_merge, tip], cwd=target).returncode, 0,
-            )
-            depth = retained_history_depth(source, retained_merge, "refs/remotes/origin/main")
-            self.assertEqual(depth, 129)
-            git(target, "fetch", "--quiet", f"--deepen={depth - 128}", str(source), main_refspec)
-            git(target, "merge-base", "--is-ancestor", retained_merge, "refs/remotes/origin/main")
-            self.assertEqual(git(target, "rev-parse", "refs/remotes/origin/main"), tip)
-            self.assertEqual(git(target, "rev-parse", "--is-shallow-repository"), "true")
-            with self.assertRaisesRegex(AssertionError, "cannot establish retained import ancestry"):
-                retained_history_depth(source, retained_merge, "HEAD")
+        main_refspec = "refs/remotes/origin/main:refs/remotes/origin/main"
+        git(target, "fetch", "--quiet", "--depth=128", str(source), main_refspec)
+        with self.assertRaisesRegex(AssertionError, "cannot establish retained import ancestry"):
+            retained_history_depth(target, retained_merge, "refs/remotes/origin/main")
+        depth = retained_history_depth(source, retained_merge, "refs/remotes/origin/main")
+        self.assertEqual(depth, 129)
+        git(target, "fetch", "--quiet", f"--deepen={depth - 128}", str(source), main_refspec)
+        git(target, "merge-base", "--is-ancestor", retained_merge, "refs/remotes/origin/main")
+        self.assertEqual(git(target, "rev-parse", "refs/remotes/origin/main"), tip)
+        self.assertEqual(git(target, "rev-parse", "--is-shallow-repository"), "true")
+        with self.assertRaisesRegex(AssertionError, "cannot establish retained import ancestry"):
+            retained_history_depth(source, retained_merge, "HEAD")
 
 
 def sha256_bytes(data: bytes) -> str:
