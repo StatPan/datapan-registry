@@ -1037,7 +1037,11 @@ def compose_registries(
     quarantine: list[dict[str, Any]] = []
     ready_delta: dict[tuple[str, str], dict[str, Any]] = {}
 
-    for key in sorted(baseline_by_key.keys() | candidate_by_key.keys()):
+    subject = SEOUL_OPERATION_DECLARATION.DECLARATION["subject"]
+    seoul_key = (subject["provider"], subject["portal_dataset_id"])
+    # Check the reviewed removal after all other rows have been composed.
+    keys = baseline_by_key.keys() | candidate_by_key.keys()
+    for key in sorted(keys, key=lambda key: (key == seoul_key, key)):
         before = baseline_by_key.get(key)
         after = candidate_by_key.get(key)
         candidate_original = after
@@ -1216,9 +1220,18 @@ def compose_registries(
         elif candidate_op_errors:
             reason_codes = candidate_op_errors
         elif evidence_valid and reviewed_oa109_transition(before, after):
-            # The exact source and active inventories have been independently
-            # pinned. Keep their reviewed order rather than merging old links.
-            disposition = "accept_changed"
+            # Only the pinned legacy variants remove operations. Validate
+            # both the canonical input and the proposed composed inventory,
+            # not the raw collector snapshot (which may omit LINK details).
+            if len(before["operations"]) > len(after["operations"]):
+                try:
+                    SEOUL_OPERATION_DECLARATION.validate_reviewed_seoul_owners(baseline_rows, legacy=True)
+                    proposed = {**composed_by_key, key: after}
+                    SEOUL_OPERATION_DECLARATION.validate_reviewed_seoul_owners(proposed.values(), legacy=False)
+                except SEOUL_OPERATION_DECLARATION.DeclarationError as exc:
+                    reason_codes = [str(exc)]
+            if not reason_codes:
+                disposition = "accept_changed"
         elif base_op_errors and canonical_json_bytes(before) != canonical_json_bytes(after):
             reason_codes = ["baseline_operation_provenance_invalid"]
         elif before_has_ops and not after_has_ops:
@@ -1297,6 +1310,8 @@ def compose_registries(
                 required = ["current_link_detail_page", "operation_source_provenance", "registered_adapter_host"]
             if "operation_removed_without_authoritative_evidence" in reason_codes:
                 required = ["authoritative_operation_deletion_evidence", "current_source_operation_inventory"]
+            if "reviewed_seoul_owner_set_mismatch" in reason_codes:
+                required = ["reviewed_seoul_owner_inventory"]
             queue.append(_queue_item(key, reason_codes, before, after, baseline_sha256, candidate_sha256, required))
             quarantine.append({"api_key": display_key(key), "reason_codes": sorted(set(reason_codes)), "record_state": "baseline_retained"})
             record = before
@@ -1332,6 +1347,7 @@ def compose_registries(
             "findings": sorted(set(reason_codes)),
         })
 
+    decisions.sort(key=lambda item: (item["api_key"]["provider"], item["api_key"]["id"]))
     composed_rows = [composed_by_key[api_key(row)] for row in baseline_rows if api_key(row) in composed_by_key]
     baseline_order = {api_key(row) for row in baseline_rows}
     composed_rows.extend(composed_by_key[key] for key in sorted(composed_by_key.keys() - baseline_order))

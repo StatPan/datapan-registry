@@ -706,15 +706,65 @@ receipt={"status":status,"inputs":{"baseline_sha256":digest(pathlib.Path(a.basel
         self.assertEqual(len(composed_row["operations"]), 2, composed["semantic_diff"]["api_decisions"])
         self.assertEqual(composed_row["operations"][1], declared)
         self.assertEqual(composer.operation_counts([composed_row])["gateway"], 1)
-        migrated = composer.compose_registries(
-            [subject], [candidate], provider_index,
-            baseline_sha256=MODULE.sha256_bytes(MODULE.canonical_json([subject])),
-            candidate_sha256=MODULE.file_sha256(self.candidate_path),
-            provider_index_sha256=MODULE.file_sha256(self.provider_index_path),
-            enrichment_evidence=evidence,
-        )
-        self.assertEqual(migrated["composed_registry"], [composed_row])
+
+        def metadata_owner(identity: str, op: dict[str, Any]) -> dict[str, Any]:
+            owner = copy.deepcopy(subject)
+            owner["id"] = identity
+            owner["operations"] = [copy.deepcopy(op)]
+            source_url = f"https://www.data.go.kr/catalog/{identity}/openapi.json"
+            for row in (owner, *owner["operations"]):
+                row["source"]["url"] = source_url
+                row["source"]["raw"].update({
+                    "list_id": identity,
+                    "meta_url": source_url,
+                    "id": f"uddi:test-{identity}",
+                    "guide_url": "https://data.seoul.go.kr/guide.pdf",
+                })
+            return owner
+
+        oa101 = metadata_owner("15057982", subject["operations"][1])
+        oa108 = metadata_owner("15058970", subject["operations"][2])
+        # Sorts after the Seoul subject, and is independently accepted by the
+        # generic composer when proposed as a new API. It must still block pruning.
+        foreign = metadata_owner("99999999", subject["operations"][1])
+        duplicate = copy.deepcopy(oa101)
+        duplicate["operations"].append(copy.deepcopy(duplicate["operations"][0]))
+
+        def compose_migration(
+            prior: list[dict[str, Any]], observation: list[dict[str, Any]],
+        ) -> dict[str, Any]:
+            candidate_sha256 = MODULE.sha256_bytes(MODULE.canonical_json(observation))
+            return composer.compose_registries(
+                prior, observation, provider_index,
+                baseline_sha256=MODULE.sha256_bytes(MODULE.canonical_json(prior)),
+                candidate_sha256=candidate_sha256,
+                provider_index_sha256=MODULE.file_sha256(self.provider_index_path),
+                enrichment_evidence={**evidence, "original_candidate_sha256": candidate_sha256},
+            )
+
+        migrated = compose_migration([subject, oa101, oa108], [candidate])
+        self.assertEqual(migrated["composed_registry"], [composed_row, oa101, oa108])
+        self.assertEqual(migrated["ready_scope_registry"], [composed_row])
         self.assertEqual(migrated["semantic_diff"]["api_decisions"][0]["disposition"], "accept_changed")
+        for name, prior, observation in (
+            ("one-row", [subject], [candidate]),
+            ("missing-in-input", [subject, oa101], [candidate, oa108]),
+            ("duplicate-in-input", [subject, duplicate, oa108], [candidate]),
+            ("foreign-in-input", [subject, oa101, oa108, foreign], [candidate]),
+            ("foreign-in-output", [subject, oa101, oa108], [candidate, foreign]),
+        ):
+            with self.subTest(owner_inventory=name):
+                held = compose_migration(prior, observation)
+                self.assertEqual(held["composed_registry"][0], subject)
+                self.assertEqual(held["ready_scope_registry"], {
+                    "missing-in-input": [oa108], "foreign-in-output": [foreign],
+                }.get(name, []))
+                decision = held["semantic_diff"]["api_decisions"][0]
+                self.assertEqual(decision["disposition"], "quarantine")
+                self.assertEqual(decision["findings"], ["reviewed_seoul_owner_set_mismatch"])
+                self.assertEqual(held["quarantine"]["items"][0]["record_state"], "baseline_retained")
+                self.assertEqual(held["regeneration_queue"]["items"][0]["required_evidence"],
+                                 ["reviewed_seoul_owner_inventory"])
         self.assertTrue(composer.reviewed_oa109_transition(subject, composed_row))
         superseded = copy.deepcopy(composed_row)
         superseded["operations"][1:1] = copy.deepcopy(subject["operations"][1:])
@@ -723,6 +773,12 @@ receipt={"status":status,"inputs":{"baseline_sha256":digest(pathlib.Path(a.basel
         )
         self.assertEqual(helper.migrate_superseded_subject_row(superseded), composed_row)
         self.assertTrue(composer.reviewed_oa109_transition(superseded, composed_row))
+        migrated = compose_migration([superseded, oa101, oa108], [candidate])
+        self.assertEqual(migrated["composed_registry"], [composed_row, oa101, oa108])
+        self.assertEqual(migrated["ready_scope_registry"], [composed_row])
+        held = compose_migration([superseded], [candidate])
+        self.assertEqual(held["composed_registry"], [superseded])
+        self.assertEqual(held["ready_scope_registry"], [])
         forged = copy.deepcopy(composed_row)
         forged["operations"].insert(1, copy.deepcopy(subject["operations"][1]))
         self.assertFalse(composer.reviewed_oa109_transition(subject, forged))

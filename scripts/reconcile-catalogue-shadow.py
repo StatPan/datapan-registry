@@ -16,7 +16,7 @@ import re
 import subprocess
 import time
 import unicodedata
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import urlsplit
 import zipfile
 
 from catalogue_shadow_detail import (
@@ -237,60 +237,14 @@ def declared_portal_dataset_ids(directory=DECLARATIONS):
     return frozenset(identities)
 
 
-def reviewed_seoul_target(oa):
-    return f"http://data.seoul.go.kr/dataList/datasetView.do?infId={oa}&srvType=A&serviceKind=1"
-
-
-def reviewed_seoul_ids(url):
-    if not isinstance(url, str):
-        return set()
-    try:
-        parsed = urlsplit(url)
-        if parsed.hostname == "data.seoul.go.kr" and parsed.path == "/dataList/datasetView.do":
-            return set(parse_qs(parsed.query).get("infId", [])) & seoul.REVIEWED_OA_OWNERS.keys()
-    except ValueError:
-        pass
-    return set()
+reviewed_seoul_target = seoul.reviewed_seoul_target
 
 
 def validate_reviewed_seoul_owners(rows, *, legacy):
-    """Check all owners and reject duplicate or foreign OA links before publication."""
-    owner = seoul.DECLARATION["subject"]["portal_dataset_id"]
-    for oa, identity in seoul.REVIEWED_OA_OWNERS.items():
-        entry = rows.get(identity)
-        if not entry or entry.get("provider") != "data.go.kr":
-            raise Unverified("reviewed_seoul_owner_set_mismatch")
-        if identity != owner:
-            reviewed_metadata_owner(entry, reviewed_seoul_target(oa))
-    seen = Counter()
-    for identity, entry in rows.items():
-        for operation in entry.get("operations", []):
-            for oa in reviewed_seoul_ids(operation.get("endpoint")):
-                if identity == seoul.REVIEWED_OA_OWNERS[oa]:
-                    seen[oa] += 1
-                elif not (legacy and identity == owner and oa != "OA-109"):
-                    raise Unverified("reviewed_seoul_owner_set_mismatch")
-    if seen != Counter(dict.fromkeys(seoul.REVIEWED_OA_OWNERS, 1)):
-        raise Unverified("reviewed_seoul_owner_set_mismatch")
-
-
-def reviewed_metadata_owner(entry, target):
-    identity = entry.get("id")
-    ops = entry.get("operations", [])
-    source_url = f"https://www.data.go.kr/catalog/{identity}/openapi.json"
-    if (len(ops) != 1 or ops[0].get("endpoint") != target
-            or entry.get("source", {}).get("system") != "data.go.kr"
-            or entry.get("source", {}).get("url") != source_url
-            or raw(entry).get("api_type") != "LINK" or raw(entry).get("list_id") != identity
-            or ops[0].get("source", {}).get("system") != "data.go.kr"
-            or ops[0].get("source", {}).get("url") != source_url
-            or raw(ops[0]).get("list_id") != identity
-            or not raw(entry).get("id") or raw(ops[0]).get("id") != raw(entry).get("id")
-            or raw(ops[0]).get("api_type") != "LINK" or raw(ops[0]).get("operation_url") != target
-            or raw(ops[0]).get("operation_declaration_id") is not None
-            or any(ops[0].get(field) for field in ("request_params", "response_params", "default_params"))):
-        raise Unverified("reviewed_seoul_owner_set_mismatch")
-    return ops[0]
+    try:
+        seoul.validate_reviewed_seoul_owners(rows.values(), legacy=legacy)
+    except seoul.DeclarationError as exc:
+        raise Unverified(str(exc)) from exc
 
 
 def apply_reviewed_seoul_transition(previous):
@@ -311,7 +265,7 @@ def reviewed_seoul_link(previous, observed, detail, row, result, owner_rows):
     """Check ownership and apply only the pinned OA-109 legacy-to-active projection."""
     identity = row.get("id")
     urls = detail["urls"]
-    mentioned = set().union(*(reviewed_seoul_ids(url) for url in urls))
+    mentioned = set().union(*(seoul.reviewed_seoul_ids(url) for url in urls))
     if not mentioned and identity not in seoul.REVIEWED_OA_OWNERS.values():
         return None
     if len(mentioned) != 1:
@@ -342,7 +296,10 @@ def reviewed_seoul_link(previous, observed, detail, row, result, owner_rows):
     if identity != seoul.DECLARATION["subject"]["portal_dataset_id"]:
         # The other owners already have one canonical link. Do not synthesize
         # a link or use this migration to prune any other historical endpoints.
-        kept = reviewed_metadata_owner(previous, target)
+        try:
+            kept = seoul.reviewed_metadata_owner(previous, target)
+        except seoul.DeclarationError as exc:
+            raise Unverified(str(exc)) from exc
         if incoming:
             check_link_contract(kept, incoming[0])
         return row

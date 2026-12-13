@@ -15,9 +15,11 @@ import pathlib
 import re
 import subprocess
 import zipfile
+from collections import Counter
+from collections.abc import Iterable
 from datetime import datetime, timezone
 from typing import Any, Mapping
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -184,6 +186,77 @@ def _source(row: Mapping[str, Any]) -> tuple[Mapping[str, Any], Mapping[str, Any
     source = row.get("source")
     raw = source.get("raw") if isinstance(source, Mapping) else None
     return (source if isinstance(source, Mapping) else {}, raw if isinstance(raw, Mapping) else {})
+
+
+def reviewed_seoul_target(oa: str) -> str:
+    return f"http://data.seoul.go.kr/dataList/datasetView.do?infId={oa}&srvType=A&serviceKind=1"
+
+
+def reviewed_seoul_ids(url: Any) -> set[str]:
+    if isinstance(url, str):
+        try:
+            parsed = urlsplit(url)
+            if parsed.hostname == "data.seoul.go.kr" and parsed.path == "/dataList/datasetView.do":
+                return set(parse_qs(parsed.query).get("infId", [])) & REVIEWED_OA_OWNERS.keys()
+        except ValueError:
+            pass
+    return set()
+
+
+def reviewed_metadata_owner(row: Mapping[str, Any], target: str) -> Mapping[str, Any]:
+    identity = row.get("id")
+    ops = row.get("operations")
+    source, raw = _source(row)
+    source_url = f"https://www.data.go.kr/catalog/{identity}/openapi.json"
+    if not isinstance(ops, list) or len(ops) != 1 or not isinstance(ops[0], Mapping):
+        raise DeclarationError("reviewed_seoul_owner_set_mismatch")
+    op = ops[0]
+    op_source, op_raw = _source(op)
+    if (op.get("endpoint") != target or source.get("system") != "data.go.kr"
+            or source.get("url") != source_url or raw.get("api_type") != "LINK" or raw.get("list_id") != identity
+            or op_source.get("system") != "data.go.kr" or op_source.get("url") != source_url
+            or op_raw.get("list_id") != identity or not raw.get("id") or op_raw.get("id") != raw.get("id")
+            or op_raw.get("api_type") != "LINK" or op_raw.get("operation_url") != target
+            or op_raw.get("operation_declaration_id") is not None
+            or any(op.get(field) for field in ("request_params", "response_params", "default_params"))):
+        raise DeclarationError("reviewed_seoul_owner_set_mismatch")
+    return op
+
+
+def validate_reviewed_seoul_owners(rows: Iterable[Mapping[str, Any]], *, legacy: bool) -> None:
+    """Require the reviewed targets on their exact, unique owners in an inventory."""
+    subject = DECLARATION["subject"]["portal_dataset_id"]
+    targets = {oa: reviewed_seoul_target(oa) for oa in REVIEWED_OA_OWNERS}
+    owner_targets = {identity: targets[oa] for oa, identity in REVIEWED_OA_OWNERS.items()}
+    owners = set()
+    seen: Counter[str] = Counter()
+    legacy_seen = set()
+    for row in rows:
+        identity = row.get("id")
+        if identity in owner_targets:
+            if identity in owners or row.get("provider") != "data.go.kr":
+                raise DeclarationError("reviewed_seoul_owner_set_mismatch")
+            owners.add(identity)
+            if identity != subject:
+                reviewed_metadata_owner(row, owner_targets[identity])
+        ops = row.get("operations") or []
+        if not isinstance(ops, list):
+            raise DeclarationError("reviewed_seoul_owner_set_mismatch")
+        for op in ops:
+            if not isinstance(op, Mapping):
+                raise DeclarationError("reviewed_seoul_owner_set_mismatch")
+            endpoint = op.get("endpoint")
+            for oa in reviewed_seoul_ids(endpoint):
+                if endpoint != targets[oa]:
+                    raise DeclarationError("reviewed_seoul_owner_set_mismatch")
+                if identity == REVIEWED_OA_OWNERS[oa]:
+                    seen[oa] += 1
+                elif legacy and identity == subject and oa != "OA-109" and oa not in legacy_seen:
+                    legacy_seen.add(oa)
+                else:
+                    raise DeclarationError("reviewed_seoul_owner_set_mismatch")
+    if owners != owner_targets.keys() or seen != Counter(dict.fromkeys(REVIEWED_OA_OWNERS, 1)):
+        raise DeclarationError("reviewed_seoul_owner_set_mismatch")
 
 
 def _validate_subject_row_structure(row: Mapping[str, Any]) -> None:
