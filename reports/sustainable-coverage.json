@@ -1,6 +1,6 @@
 {
   "schema_version": "datapan.sustainable-coverage.v1",
-  "generated_at": "2026-11-15T01:23:38.628220Z",
+  "generated_at": "2026-11-16T01:04:30.370025Z",
   "policy": {
     "path": "policy/sustainable-coverage.json",
     "policy_id": "datapan-registry-supported-sources",
@@ -24,11 +24,11 @@
     "layers_total": 9,
     "layers_meeting_target": 7,
     "layers_below_target": 2,
-    "unknown_timestamp_records": 1686,
+    "unknown_timestamp_records": 2274,
     "stale_records": 0,
     "expired_records": 0,
     "unbound_evidence_records": 8607,
-    "contract_changed_evidence_records": 113,
+    "contract_changed_evidence_records": 219,
     "ambiguous_evidence_records": 3,
     "historical_evidence_records": 171,
     "unsupported_current_binding_operations": 8711
@@ -96,9 +96,9 @@
     },
     {
       "id": "runtime_evidence_operation",
-      "numerator": 2287,
+      "numerator": 2981,
       "denominator": 21467,
-      "percent": 10.7,
+      "percent": 13.9,
       "target_percent": 80.0,
       "meets_target": false,
       "scope": "operation_denominator_sources",
@@ -106,9 +106,9 @@
     },
     {
       "id": "fresh_verified_operation",
-      "numerator": 246,
+      "numerator": 298,
       "denominator": 21467,
-      "percent": 1.1,
+      "percent": 1.4,
       "target_percent": 80.0,
       "meets_target": false,
       "scope": "operation_denominator_sources",
@@ -126,22 +126,22 @@
     }
   ],
   "freshness": {
-    "as_of": "2026-11-15T01:23:38.628220Z",
+    "as_of": "2026-11-16T01:04:30.370025Z",
     "fresh_days": 30,
     "expire_days": 90,
-    "fresh": 601,
+    "fresh": 707,
     "stale": 0,
     "expired": 0,
-    "unknown_timestamp": 1686,
-    "fresh_verified": 246
+    "unknown_timestamp": 2274,
+    "fresh_verified": 298
   },
   "failure_recovery": {
-    "active": 4387,
-    "persistent": 1317,
+    "active": 4388,
+    "persistent": 1912,
     "recovered": 6,
     "unowned": 0,
-    "overdue": 707,
-    "durable_work_items": 252
+    "overdue": 1302,
+    "durable_work_items": 847
   },
   "source_status": [
     {
@@ -150,8 +150,8 @@
       "catalog_denominator": true,
       "call_capability": true,
       "reviewed_runtime_receipt": true,
-      "runtime_evidence": 2287,
-      "active_recovery_failures": 4387,
+      "runtime_evidence": 2981,
+      "active_recovery_failures": 4388,
       "recovered_failures": 1
     },
     {
