@@ -1,0 +1,367 @@
+"""Deterministic offline derivation from independently pinned JSON evidence.
+
+No filesystem, fetch, request, catalogue mutation, or activation interface.
+See contracts/operation-derived-request-values/README.md for the trust boundary.
+"""
+
+import hashlib
+import json
+import re
+from dataclasses import asdict, dataclass
+from datetime import UTC, date, datetime, time, timedelta
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+
+CONTRACT = "operation-derived-request-values.v1"
+_ROLES = frozenset({"operation", "joint", "rule", "operator", "table", "row"})
+_KINDS = frozenset({"page", "page_size", "format", "code", "date"})
+_SHA = re.compile(r"[0-9a-f]{64}")
+_TOKEN = re.compile(r"[A-Za-z0-9_.-]{1,96}")
+_NAME = re.compile(r"(?:([A-Za-z_][A-Za-z0-9_]{0,63})|cond\[([A-Za-z_][A-Za-z0-9_]{0,63})::EQ\])")
+_URL = re.compile(r"https://[A-Za-z0-9.-]+(/[A-Za-z0-9_.~/-]*)?")
+_CODE = re.compile(r"[0-9]{1,7}")
+_SELECTOR = re.compile(r"[ -~]{0,1024}")
+_MAX_CAPTURE_AGE = timedelta(days=30)
+_OP = re.compile(r"data_go_kr:[0-9]{1,16}:[0-9]{1,16}")
+_TIMESTAMP = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z")
+_DAY = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+_ZONE = re.compile(r"(?:UTC|[A-Za-z_+-]+(?:/[A-Za-z0-9_+-]+)+)")
+_SECRET_NAME = re.compile(r"auth|key|token|secret|passw|credential|cookie|session|signature|apikey|ssn|rrn|email|phone")
+_COMMON = frozenset({"role", "scope", "parameter", "authority", "captured_at", "valid_from", "valid_until"})
+
+
+@dataclass(frozen=True)
+class EvidenceRef:
+    """One grant from a trusted manifest, not from a candidate or the blob."""
+
+    role: str
+    parameter: str | None
+    authority: str
+    sha256: str
+    pointer: str
+    source_url: str
+    source_sha256: str
+    source_pointer: str
+
+
+class _Blocked(Exception):
+    def __init__(self, status, reason):
+        self.status = status
+        self.reason = reason
+
+
+def _require(condition, reason, *, missing=False):
+    if not condition:
+        raise _Blocked("missing_evidence" if missing else "rejected", reason)
+
+
+def _matches(pattern, value):
+    return isinstance(value, str) and pattern.fullmatch(value) is not None
+
+
+def _timestamp(value):
+    _require(_matches(_TIMESTAMP, value), "invalid_timestamp")
+    try:
+        return datetime.fromisoformat(value)
+    except ValueError:
+        raise _Blocked("rejected", "invalid_timestamp") from None
+
+
+def _date(value):
+    _require(_matches(_DAY, value), "invalid_calendar_date")
+    try:
+        return date.fromisoformat(value)
+    except ValueError:
+        raise _Blocked("rejected", "invalid_calendar_date") from None
+
+
+def _parameter(value):
+    return (_matches(_NAME, value)
+            and not _SECRET_NAME.search(value.replace("_", "").lower()))
+
+
+def _parameter_base(value):
+    direct, condition = _NAME.fullmatch(value).groups()
+    return (direct or condition).replace("_", "").lower()
+
+
+def _keys(record, *fields):
+    _require(record.keys() == _COMMON.union(fields), "invalid_evidence_fields")
+
+
+def _unique_keys(pairs):
+    result = dict(pairs)
+    _require(len(result) == len(pairs), "duplicate_json_key")
+    return result
+
+
+def _invalid_constant(_value):
+    raise _Blocked("rejected", "invalid_evidence_json")
+
+
+def _pointer(document, pointer):
+    """Resolve a canonical, plain RFC 6901 pointer without fallbacks."""
+    if pointer == "":
+        return document
+    _require(pointer.startswith("/"), "invalid_evidence_pointer")
+    for token in pointer[1:].split("/"):
+        _require(not re.search(r"~(?![01])", token), "invalid_evidence_pointer")
+        token = token.replace("~1", "/").replace("~0", "~")
+        if isinstance(document, dict) and token in document:
+            document = document[token]
+        elif (isinstance(document, list) and re.fullmatch(r"0|[1-9][0-9]{0,8}", token)
+              and int(token) < len(document)):
+            document = document[int(token)]
+        else:
+            raise _Blocked("rejected", "unresolved_evidence_pointer")
+    return document
+
+
+class _Evidence:
+    def __init__(self, scope, now, authorities, refs, blobs):
+        self.scope = scope
+        self.now = now
+        self.refs = {}
+        self.used = set()
+        self.documents = {}
+        self.raw = {}
+        self.sources = {}
+        self.blobs = blobs
+        _require(isinstance(refs, tuple) and len(refs) <= 128, "invalid_evidence_refs")
+        for ref in refs:
+            _require(isinstance(ref, EvidenceRef) and isinstance(ref.role, str) and ref.role in _ROLES
+                     and _matches(_SHA, ref.sha256) and _matches(_SHA, ref.source_sha256)
+                     and ref.sha256 != ref.source_sha256 and _matches(_URL, ref.source_url)
+                     and len(ref.source_url) <= 512 and _matches(_SELECTOR, ref.pointer)
+                     and _matches(_SELECTOR, ref.source_pointer), "invalid_evidence_ref")
+            _require(_matches(_TOKEN, ref.authority) and ref.authority in authorities, "unknown_authority")
+            _require(ref.parameter is None if ref.role in {"joint", "operation"} else _parameter(ref.parameter),
+                     "invalid_ref_parameter")
+            key = (ref.role, ref.parameter)
+            _require(key not in self.refs, "duplicate_evidence_ref")
+            self.refs[key] = ref
+
+    def _bytes(self, sha256):
+        if sha256 not in self.raw:
+            raw = self.blobs.get(sha256)
+            _require(raw is not None, "missing_evidence_bytes", missing=True)
+            _require(type(raw) is bytes and 0 < len(raw) <= 2 * 1024 * 1024, "invalid_evidence_bytes")
+            _require(hashlib.sha256(raw).hexdigest() == sha256, "evidence_digest_mismatch")
+            self.raw[sha256] = raw
+        return self.raw[sha256]
+
+    def _json(self, sha256, pointer):
+        if sha256 not in self.documents:
+            raw = self._bytes(sha256)
+            try:
+                self.documents[sha256] = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_keys,
+                                                   parse_constant=_invalid_constant)
+            except (ValueError, RecursionError):
+                raise _Blocked("rejected", "invalid_evidence_json") from None
+        return _pointer(self.documents[sha256], pointer)
+
+    def _source(self, ref):
+        pointer = ref.source_pointer
+        if not pointer.startswith("bytes:"):
+            return self._json(ref.source_sha256, pointer)
+        match = re.fullmatch(r"bytes:(0|[1-9][0-9]{0,7}):([1-9][0-9]{0,7})", pointer)
+        _require(match is not None, "invalid_source_byte_range")
+        start, end = map(int, match.groups())
+        raw = self._bytes(ref.source_sha256)
+        _require(start < end <= len(raw), "invalid_source_byte_range")
+        return raw[start:end]
+
+    def get(self, role, parameter=None):
+        key = (role, parameter)
+        ref = self.refs.get(key)
+        _require(ref is not None, "missing_evidence_ref", missing=True)
+        record = self._json(ref.sha256, ref.pointer)
+        _require(isinstance(record, dict) and _COMMON <= record.keys(), "invalid_evidence_record")
+        _require(record["scope"] == list(self.scope) and record["role"] == role
+                 and record["parameter"] == parameter, "evidence_scope_mismatch")
+        _require(record["authority"] == ref.authority, "evidence_authority_mismatch")
+        start, end, captured = map(_timestamp, (record["valid_from"], record["valid_until"], record["captured_at"]))
+        _require(start <= self.now < end and captured <= self.now and captured < end, "evidence_not_current")
+        _require(self.now - captured <= _MAX_CAPTURE_AGE, "stale_evidence_capture")
+        source = self._source(ref)
+        _require(source not in (None, "", {}, [], b""), "empty_evidence_source")
+        self.sources[key] = source
+        self.used.add(key)
+        return record
+
+    def output_refs(self):
+        _require(self.used == self.refs.keys(), "unconsumed_evidence_ref")
+        return [asdict(self.refs[key]) for key in sorted(self.refs)]
+
+
+def _paging(kind, rule):
+    _keys(rule, "kind", "minima", "maximum")
+    minima = rule["minima"]
+    _require(isinstance(minima, list) and len(minima) == 1, "ambiguous_paging_minimum")
+    value = minima[0]
+    maximum = rule["maximum"]
+    _require(type(value) is int and 1 <= value <= (1 if kind == "page" else 10)
+             and type(maximum) is int and maximum >= value, "unsafe_paging_minimum")
+    return str(value)
+
+
+def _format(rule):
+    _keys(rule, "kind", "enum")
+    enum = rule["enum"]
+    _require(isinstance(enum, list) and len(enum) == 1, "ambiguous_format")
+    _require(enum[0] in ("json", "xml"), "unsafe_format")
+    return enum[0]
+
+
+def _code(evidence, parameter, rule):
+    _keys(rule, "kind", "table", "member")
+    _require(_matches(_TOKEN, rule["table"]) and _matches(_TOKEN, rule["member"]), "invalid_code_applicability")
+    table = evidence.get("table", parameter)
+    row = evidence.get("row", parameter)
+    _keys(table, "table", "rows")
+    _keys(row, "table", "member", "value")
+    table_ref = evidence.refs["table", parameter]
+    row_ref = evidence.refs["row", parameter]
+    _require(table_ref.sha256 == row_ref.sha256 and table_ref.authority == row_ref.authority
+             and re.fullmatch(re.escape(table_ref.pointer) + r"/rows/(?:0|[1-9][0-9]{0,8})", row_ref.pointer),
+             "code_row_not_in_table")
+    _require(rule["table"] == table["table"] == row["table"] and rule["member"] == row["member"], "code_row_mismatch")
+    rows = table["rows"]
+    _require(isinstance(rows, list) and all(isinstance(item, dict) and _matches(_TOKEN, item.get("member")) for item in rows)
+             and sum(item["member"] == rule["member"] for item in rows) == 1, "ambiguous_code_member")
+    _require(_matches(_CODE, row["value"]), "unsafe_code")
+    raw_rows = evidence.sources["table", parameter]
+    raw_row = evidence.sources["row", parameter]
+    _require(table_ref.source_sha256 == row_ref.source_sha256 and table_ref.source_url == row_ref.source_url
+             and re.fullmatch(re.escape(table_ref.source_pointer) + r"/(?:0|[1-9][0-9]{0,8})", row_ref.source_pointer)
+             and isinstance(raw_rows, list) and isinstance(raw_row, dict)
+             and all(raw_row.get(field) == row[field]
+                     for field in ("table", "member", "value", "valid_from", "valid_until")),
+             "code_source_row_mismatch")
+    _require(all(isinstance(item, dict) and _matches(_TOKEN, item.get("member")) for item in raw_rows)
+             and sum(item["member"] == row["member"] for item in raw_rows) == 1, "ambiguous_code_member")
+    return row["value"], _timestamp(row["valid_from"]), _timestamp(row["valid_until"])
+
+
+def _latest_completed(evidence, parameter, rule):
+    _keys(rule, "kind", "format", "timezone", "windows")
+    operator = evidence.get("operator", parameter)
+    _keys(operator, "operators", "meaning", "timezone")
+    rule_ref, operator_ref = (evidence.refs[role, parameter] for role in ("rule", "operator"))
+    _require((rule_ref.source_sha256, rule_ref.source_pointer) !=
+             (operator_ref.source_sha256, operator_ref.source_pointer), "operator_not_independent")
+    _require(operator["operators"] == ["EQ"] and operator["meaning"] == "exact_completed_local_calendar_day"
+             and operator["timezone"] == rule["timezone"], "operator_unproven")
+    _require(rule["format"] in ("YYYYMMDD", "YYYY-MM-DD"), "unsupported_date_format")
+    _require(_matches(_ZONE, rule["timezone"]), "invalid_timezone")
+    try:
+        zone = ZoneInfo(rule["timezone"])
+    except (ZoneInfoNotFoundError, ValueError):
+        raise _Blocked("rejected", "invalid_timezone") from None
+    try:
+        latest = evidence.now.astimezone(zone).date() - timedelta(days=1)
+    except OverflowError:
+        raise _Blocked("rejected", "invalid_completion_boundary") from None
+    windows = rule["windows"]
+    _require(isinstance(windows, list) and len(windows) <= 64, "invalid_date_windows")
+    _require(bool(windows), "missing_date_windows", missing=True)
+    earliest = date.min
+    for window in windows:
+        _require(isinstance(window, list) and len(window) == 2, "invalid_calendar_window")
+        start, end = map(_date, window)
+        _require(start <= end, "invalid_calendar_window")
+        earliest, latest = max(earliest, start), min(latest, end)
+    _require(earliest <= latest, "empty_date_intersection")
+    value = latest.isoformat().replace("-", "") if rule["format"] == "YYYYMMDD" else latest.isoformat()
+    try:
+        start = datetime.combine(latest, time.min, zone).astimezone(UTC)
+        end = datetime.combine(latest + timedelta(days=1), time.min, zone).astimezone(UTC)
+    except OverflowError:
+        raise _Blocked("rejected", "invalid_completion_boundary") from None
+    _require(start < end <= evidence.now and start.astimezone(zone).date() == latest, "invalid_completion_boundary")
+    return value, start, end
+
+
+def _joint(evidence, values, dates, codes):
+    record = evidence.get("joint")
+    mode = record.get("mode")
+    _require(mode in ("independent", "fixed"), "unproven_joint_mode")
+    fields = ("parameters", "mode", "values") if mode == "fixed" else ("parameters", "mode")
+    _keys(record, *fields)
+    names = record["parameters"]
+    _require(isinstance(names, list) and len(names) == len(values) and all(_parameter(name) for name in names)
+             and set(names) == values.keys(), "joint_scope_mismatch")
+    if mode == "fixed":
+        _require(record["values"] == values, "joint_values_mismatch")
+    # A currently valid code does not by itself establish coverage of a historical day.
+    _require(all(first <= start < end <= last for start, end in dates for first, last in codes),
+             "incompatible_code_date_validity")
+
+def evaluate(*, scope, evaluation_time, authorities, refs, blobs):
+    """Evaluate one trusted scope; return a complete non-activating envelope or a redacted blocker.
+
+    Only ``blobs`` may originate from untrusted input. ``scope``, ``authorities``
+    and ``refs`` must come from an independent review channel (see contract).
+    ``evaluation_time`` is the explicit UTC instant for this replay.
+    """
+    try:
+        _require(isinstance(scope, tuple) and len(scope) == 5 and _matches(_OP, scope[0])
+                 and _matches(_TOKEN, scope[1]) and _matches(_TOKEN, scope[2]) and _matches(_SHA, scope[3]) and _matches(_SHA, scope[4]),
+                 "invalid_operation_scope")
+        _require(isinstance(authorities, frozenset) and hasattr(blobs, "get"), "invalid_trust_inputs")
+        evidence = _Evidence(scope, _timestamp(evaluation_time), authorities, refs, blobs)
+        operation = evidence.get("operation")
+        _keys(operation, "parameters", "access", "effect", "gate", "method", "endpoint")
+        _require(operation["access"] == "public_free_unrestricted" and operation["effect"] == "reviewed_bounded_read_only"
+                 and operation["gate"] == "unconditional_exact_query" and operation["method"] == "GET"
+                 and _matches(_URL, operation["endpoint"]) and len(operation["endpoint"]) <= 512,
+                 "operation_not_admitted")
+        parameters = operation["parameters"]
+        _require(isinstance(parameters, dict) and 0 < len(parameters) <= 24, "invalid_parameter_contract")
+        for parameter, kind in parameters.items():
+            _require(_parameter(parameter) and (not parameter.startswith("cond[") or kind in ("date", "code")),
+                     "unsafe_parameter")
+            _require(isinstance(kind, str) and kind in _KINDS, "unsupported_parameter_kind")
+        _require(len({_parameter_base(name) for name in parameters}) == len(parameters), "parameter_alias_conflict")
+        values, dates, codes = {}, [], []
+        for parameter, kind in sorted(parameters.items(), key=lambda item: (item[1] != "date", item[0])):
+            rule = evidence.get("rule", parameter)
+            _require(rule.get("kind") == kind, "rule_kind_mismatch")
+            if kind in {"page", "page_size"}:
+                values[parameter] = _paging(kind, rule)
+            elif kind == "format":
+                values[parameter] = _format(rule)
+            elif kind == "code":
+                values[parameter], first, last = _code(evidence, parameter, rule)
+                codes.append((first, last))
+            else:
+                values[parameter], first, last = _latest_completed(evidence, parameter, rule)
+                dates.append((first, last))
+        _joint(evidence, values, dates, codes)
+        return {"contract": CONTRACT, "status": "derived_complete", "binding_kind": "derived",
+                "scope": list(scope), "evaluated_at": evaluation_time, "default_params": dict(sorted(values.items())),
+                "evidence_refs": evidence.output_refs()}
+    except _Blocked as blocked:
+        return {"status": blocked.status, "reason": blocked.reason}
+
+
+def canonical_json(document):
+    """Stable compact UTF-8 for the derivation proof and normalized params."""
+    return json.dumps(document, sort_keys=True, separators=(",", ":"), ensure_ascii=False,
+                      allow_nan=False).encode("utf-8")
+
+
+def proof_bytes(proof):
+    """Versioned proof file bytes; the final LF is part of its digest."""
+    return canonical_json(proof) + b"\n"
+
+
+def evaluate_for_rotation(*, scope, evaluation_time, authorities, refs, blobs):
+    """Return (offline proof/outcome, CLI-shaped operation or None); never issue a plan."""
+    proof = evaluate(scope=scope, evaluation_time=evaluation_time, authorities=authorities, refs=refs, blobs=blobs)
+    if proof["status"] != "derived_complete":
+        return proof, None
+    refs = {ref[key] for ref in proof["evidence_refs"] for key in ("sha256", "source_sha256")}
+    refs.add(hashlib.sha256(proof_bytes(proof)).hexdigest())
+    return proof, {"op_id": scope[3], "binding_kind": "derived", "default_params": dict(proof["default_params"]),
+                   "evidence_refs": sorted(refs)}
