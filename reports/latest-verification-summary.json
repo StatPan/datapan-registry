@@ -1,44 +1,44 @@
 {
-  "generated_at": "2026-11-17T03:52:34.797783Z",
+  "generated_at": "2026-11-18T02:58:33.819973Z",
   "source": "reports/latest-verification.json",
   "provider": "data.go.kr",
   "registry": "data/data-go-kr.registry.json",
   "limit": 0,
   "truncated": false,
   "summary": {
-    "total": 12781,
-    "verified": 4033,
-    "failed": 1210,
-    "skipped": 7538,
+    "total": 13581,
+    "verified": 4057,
+    "failed": 1213,
+    "skipped": 8311,
     "unknown": 0
   },
   "groups": {
     "by_status": [
       {
         "key": "skipped",
-        "count": 7538,
+        "count": 8311,
         "status": "skipped"
       },
       {
         "key": "verified",
-        "count": 4033,
+        "count": 4057,
         "status": "verified"
       },
       {
         "key": "failed",
-        "count": 1210,
+        "count": 1213,
         "status": "failed"
       }
     ],
     "by_reason": [
       {
         "key": "missing_required_params",
-        "count": 4664,
+        "count": 4897,
         "reason": "missing_required_params"
       },
       {
         "key": "approval_required",
-        "count": 1547,
+        "count": 2078,
         "reason": "approval_required"
       },
       {
@@ -82,14 +82,19 @@
         "reason": "vworld_request_timeout"
       },
       {
+        "key": "qnet_separate_service_key_required",
+        "count": 56,
+        "reason": "qnet_separate_service_key_required"
+      },
+      {
         "key": "ekape_missing_required_params",
-        "count": 53,
+        "count": 54,
         "reason": "ekape_missing_required_params"
       },
       {
-        "key": "qnet_separate_service_key_required",
+        "key": "external_provider_adapter_missing",
         "count": 53,
-        "reason": "qnet_separate_service_key_required"
+        "reason": "external_provider_adapter_missing"
       },
       {
         "key": "epost_wadl_metadata_only",
@@ -100,11 +105,6 @@
         "key": "geoje_missing_required_params",
         "count": 50,
         "reason": "geoje_missing_required_params"
-      },
-      {
-        "key": "external_provider_adapter_missing",
-        "count": 49,
-        "reason": "external_provider_adapter_missing"
       },
       {
         "key": "daejeon_request_timeout",
@@ -132,14 +132,14 @@
         "reason": "open-assembly_http_400"
       },
       {
+        "key": "qnet_missing_required_params",
+        "count": 30,
+        "reason": "qnet_missing_required_params"
+      },
+      {
         "key": "sisul_wadl_metadata_only",
         "count": 30,
         "reason": "sisul_wadl_metadata_only"
-      },
-      {
-        "key": "qnet_missing_required_params",
-        "count": 29,
-        "reason": "qnet_missing_required_params"
       },
       {
         "key": "HTTP 403",
@@ -277,6 +277,11 @@
         "reason": "humetro_service_access_denied"
       },
       {
+        "key": "sisul_request_timeout",
+        "count": 7,
+        "reason": "sisul_request_timeout"
+      },
+      {
         "key": "tour_service_key_not_registered",
         "count": 7,
         "reason": "tour_service_key_not_registered"
@@ -295,11 +300,6 @@
         "key": "jeonju_http_404_not_found",
         "count": 6,
         "reason": "jeonju_http_404_not_found"
-      },
-      {
-        "key": "sisul_request_timeout",
-        "count": 6,
-        "reason": "sisul_request_timeout"
       },
       {
         "key": "uiryeong_service_key_not_registered",
@@ -772,6 +772,11 @@
         "reason": "Get \"https://apis.data.go.kr/1383000/mogefNew/nwRpdSelectList?numOfRows=1&pageNo=1&type=json&[redacted credential assignment] context deadline exceeded"
       },
       {
+        "key": "Get \"https://apis.data.go.kr/4840000/gyParkInfo/getPglAparkAsList?dataType=json&numOfRows=1&pageNo=1&[redacted credential assignment] context deadline exceeded",
+        "count": 1,
+        "reason": "Get \"https://apis.data.go.kr/4840000/gyParkInfo/getPglAparkAsList?dataType=json&numOfRows=1&pageNo=1&[redacted credential assignment] context deadline exceeded"
+      },
+      {
         "key": "Get \"https://apis.data.go.kr/6260000/BusanAcstcBcnInfoService/getAcstcBcnInfo?numOfRows=1&pageNo=1&resultType=json&[redacted credential assignment] context deadline exceeded",
         "count": 1,
         "reason": "Get \"https://apis.data.go.kr/6260000/BusanAcstcBcnInfoService/getAcstcBcnInfo?numOfRows=1&pageNo=1&resultType=json&[redacted credential assignment] context deadline exceeded"
@@ -880,6 +885,11 @@
         "key": "Get \"https://apis.data.go.kr/6260000/TownWaterQualityService/getGugunDong?numOfRows=1&pageNo=1&resultType=json&[redacted credential assignment] context deadline exceeded",
         "count": 1,
         "reason": "Get \"https://apis.data.go.kr/6260000/TownWaterQualityService/getGugunDong?numOfRows=1&pageNo=1&resultType=json&[redacted credential assignment] context deadline exceeded"
+      },
+      {
+        "key": "Get \"https://apis.data.go.kr/6310000/roadinformation/RoadInfo?numOfRows=1&pageNo=1&[redacted credential assignment] context deadline exceeded",
+        "count": 1,
+        "reason": "Get \"https://apis.data.go.kr/6310000/roadinformation/RoadInfo?numOfRows=1&pageNo=1&[redacted credential assignment] context deadline exceeded"
       },
       {
         "key": "Get \"https://apis.data.go.kr/B490001/sjHptMcalPstateInfoService/getSjBoheomJhCftHptPstateList?numOfRows=1&pageNo=1&[redacted credential assignment] context deadline exceeded",
@@ -1260,7 +1270,7 @@
     "by_provider": [
       {
         "key": "data.go.kr",
-        "count": 7009,
+        "count": 7780,
         "provider": "data.go.kr"
       },
       {
@@ -1285,7 +1295,7 @@
       },
       {
         "key": "q-net",
-        "count": 247,
+        "count": 272,
         "provider": "q-net"
       },
       {
@@ -1325,7 +1335,7 @@
       },
       {
         "key": "ekape",
-        "count": 97,
+        "count": 98,
         "provider": "ekape"
       },
       {
@@ -1435,7 +1445,7 @@
       },
       {
         "key": "sisul",
-        "count": 53,
+        "count": 54,
         "provider": "sisul"
       },
       {
@@ -1499,6 +1509,11 @@
         "provider": "khoa"
       },
       {
+        "key": "korad",
+        "count": 28,
+        "provider": "korad"
+      },
+      {
         "key": "kisti",
         "count": 27,
         "provider": "kisti"
@@ -1517,11 +1532,6 @@
         "key": "itfind",
         "count": 26,
         "provider": "itfind"
-      },
-      {
-        "key": "korad",
-        "count": 26,
-        "provider": "korad"
       },
       {
         "key": "tour",
@@ -1927,7 +1937,7 @@
     "by_endpoint_host": [
       {
         "key": "apis.data.go.kr",
-        "count": 6859,
+        "count": 7626,
         "host": "apis.data.go.kr"
       },
       {
@@ -1957,7 +1967,7 @@
       },
       {
         "key": "openapi.q-net.or.kr",
-        "count": 179,
+        "count": 198,
         "host": "openapi.q-net.or.kr"
       },
       {
@@ -1992,7 +2002,7 @@
       },
       {
         "key": "data.ekape.or.kr",
-        "count": 97,
+        "count": 98,
         "host": "data.ekape.or.kr"
       },
       {
@@ -2026,14 +2036,14 @@
         "host": "data.kric.go.kr"
       },
       {
+        "key": "c.q-net.or.kr",
+        "count": 73,
+        "host": "c.q-net.or.kr"
+      },
+      {
         "key": "data.dongjak.go.kr",
         "count": 70,
         "host": "data.dongjak.go.kr"
-      },
-      {
-        "key": "c.q-net.or.kr",
-        "count": 67,
-        "host": "c.q-net.or.kr"
       },
       {
         "key": "openapi.epost.go.kr:80",
@@ -2081,6 +2091,11 @@
         "host": "www.nfqs.go.kr"
       },
       {
+        "key": "data.sisul.or.kr",
+        "count": 54,
+        "host": "data.sisul.or.kr"
+      },
+      {
         "key": "kopis.or.kr",
         "count": 54,
         "host": "kopis.or.kr"
@@ -2094,11 +2109,6 @@
         "key": "www.jeju.go.kr",
         "count": 54,
         "host": "www.jeju.go.kr"
-      },
-      {
-        "key": "data.sisul.or.kr",
-        "count": 53,
-        "host": "data.sisul.or.kr"
       },
       {
         "key": "www.seogwipo.go.kr",
@@ -2176,6 +2186,11 @@
         "host": "www.khoa.go.kr"
       },
       {
+        "key": "www.korad.or.kr",
+        "count": 28,
+        "host": "www.korad.or.kr"
+      },
+      {
         "key": "data.naqs.go.kr",
         "count": 27,
         "host": "data.naqs.go.kr"
@@ -2194,11 +2209,6 @@
         "key": "www.anyang.go.kr",
         "count": 26,
         "host": "www.anyang.go.kr"
-      },
-      {
-        "key": "www.korad.or.kr",
-        "count": 26,
-        "host": "www.korad.or.kr"
       },
       {
         "key": "www.yuseong.go.kr",
@@ -2361,6 +2371,11 @@
         "host": "cancer.go.kr"
       },
       {
+        "key": "car.daegu.go.kr",
+        "count": 8,
+        "host": "car.daegu.go.kr"
+      },
+      {
         "key": "data.jeju.go.kr",
         "count": 8,
         "host": "data.jeju.go.kr"
@@ -2489,11 +2504,6 @@
         "key": "aida.kisti.re.kr",
         "count": 4,
         "host": "aida.kisti.re.kr"
-      },
-      {
-        "key": "car.daegu.go.kr",
-        "count": 4,
-        "host": "car.daegu.go.kr"
       },
       {
         "key": "data.wanju.go.kr",
@@ -2799,12 +2809,12 @@
     "by_kind": [
       {
         "key": "data_go_kr_gateway",
-        "count": 6865,
+        "count": 7632,
         "kind": "data_go_kr_gateway"
       },
       {
         "key": "external_endpoint",
-        "count": 5802,
+        "count": 5835,
         "kind": "external_endpoint"
       },
       {
