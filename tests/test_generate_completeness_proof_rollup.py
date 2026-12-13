@@ -338,7 +338,7 @@ class CompletenessProofRollupTest(unittest.TestCase):
 
     @staticmethod
     def _git_output(root: pathlib.Path, *args: str) -> str:
-        result = subprocess.run(
+        result = run_replay(
             ["git", *args], cwd=root, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             text=True, check=False,
         )
@@ -500,7 +500,7 @@ class CompletenessProofRollupTest(unittest.TestCase):
             subprocess.run(["git", "commit", "--quiet", "-am", "second donor commit"], cwd=seed, check=True)
             subprocess.run(["git", "remote", "add", "origin", str(remote)], cwd=seed, check=True)
             subprocess.run(["git", "push", "--quiet", "origin", "HEAD:refs/heads/main"], cwd=seed, check=True)
-            subprocess.run(
+            run_replay(
                 ["git", "clone", "--quiet", "--no-tags", "--depth=1", "--branch", "main",
                  f"file://{remote}", str(donor_root)],
                 check=True,
@@ -1818,10 +1818,13 @@ class CompletenessProofRollupTest(unittest.TestCase):
             # local topology context to diagnose shallow linked-worktree
             # transport failures in Verify. This runs only on fetch failure;
             # it never consults a remote URL or changes the fetch behavior.
-            def git_value(repo: pathlib.Path, *args: str) -> str:
+            def git_value(repo: pathlib.Path, arg: str, *args: str) -> str:
+                # Only bounded, read-only diagnostics may bypass replay supervision.
+                if arg not in {"rev-parse", "--version"}:
+                    raise ValueError(f"unsupported Git diagnostic: {arg}")
                 try:
                     result = subprocess.run(
-                        ["git", *args], cwd=repo, text=True,
+                        ["git", arg, *args], cwd=repo, text=True,
                         stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False, timeout=2,
                     )
                 except (OSError, ValueError, subprocess.TimeoutExpired):
@@ -2004,7 +2007,7 @@ class CompletenessProofRollupTest(unittest.TestCase):
         ).strip()
         self.assertEqual(copied_main, trusted_main)
         self.assertEqual(copied_tree, source_tree)
-        subprocess.run(
+        run_replay(
             ["git", "checkout", "--quiet", "--detach", trusted_main],
             cwd=repository,
             check=True,
@@ -2195,7 +2198,7 @@ class CompletenessProofRollupTest(unittest.TestCase):
 
         checkout = directory / "shallow-pr-checkout"
         environment = {**os.environ, "GIT_LFS_SKIP_SMUDGE": "1"}
-        subprocess.run(
+        run_replay(
             [
                 "git", "clone", "--quiet", "--no-tags", "--depth=1", "--branch", "fixture-pr",
                 remote.as_uri(), str(checkout),
@@ -2219,7 +2222,7 @@ class CompletenessProofRollupTest(unittest.TestCase):
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
             )
-        subprocess.run(
+        run_replay(
             [
                 "git", "fetch", "--no-tags", "--unshallow", "origin",
                 "+refs/heads/main:refs/remotes/origin/main",
@@ -2229,7 +2232,7 @@ class CompletenessProofRollupTest(unittest.TestCase):
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
         )
-        subprocess.run(
+        run_replay(
             ["git", "fetch", "--no-tags", "--depth=1", "origin", fixture_pr_head],
             cwd=checkout,
             check=True,
@@ -3090,7 +3093,7 @@ class CompletenessProofRollupTest(unittest.TestCase):
                     source_sha = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=seed, text=True).strip()
             main_sha = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=seed, text=True).strip()
             subprocess.run(["git", "push", "--quiet", "origin", "main"], cwd=seed, check=True)
-            subprocess.run(["git", "checkout", "--quiet", "-b", "fixture-pr"], cwd=seed, check=True)
+            run_replay(["git", "checkout", "--quiet", "-b", "fixture-pr"], cwd=seed, check=True)
             (seed / "pull-request.txt").write_text("PR source\n", encoding="utf-8")
             subprocess.run(["git", "add", "pull-request.txt"], cwd=seed, check=True)
             subprocess.run(["git", "commit", "--quiet", "-m", "PR source"], cwd=seed, check=True)
@@ -3098,17 +3101,17 @@ class CompletenessProofRollupTest(unittest.TestCase):
 
             subprocess.run(["git", "init", "--quiet", "--initial-branch=main", str(checkout)], check=True)
             subprocess.run(["git", "remote", "add", "origin", str(remote)], cwd=checkout, check=True)
-            subprocess.run([
+            run_replay([
                 "git", "fetch", "--no-tags", "--depth=1", "origin",
                 "+refs/heads/fixture-pr:refs/remotes/origin/fixture-pr",
             ], cwd=checkout, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-            subprocess.run(["git", "checkout", "--quiet", "--detach", "refs/remotes/origin/fixture-pr"], cwd=checkout, check=True)
+            run_replay(["git", "checkout", "--quiet", "--detach", "refs/remotes/origin/fixture-pr"], cwd=checkout, check=True)
             with self.assertRaises(subprocess.CalledProcessError):
                 subprocess.run(
                     ["git", "rev-parse", "refs/remotes/origin/main"], cwd=checkout,
                     check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                 )
-            subprocess.run(
+            run_replay(
                 ["git", "fetch", "--no-tags", "--unshallow", "origin",
                  "+refs/heads/main:refs/remotes/origin/main"],
                 cwd=checkout, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
@@ -3156,7 +3159,7 @@ class CompletenessProofRollupTest(unittest.TestCase):
         def git(
             args: list[str], *, cwd: pathlib.Path | None = None, check: bool = True,
         ) -> subprocess.CompletedProcess[str]:
-            result = subprocess.run(
+            result = run_replay(
                 ["git", *args], cwd=cwd, check=False, text=True,
                 stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             )
@@ -3304,7 +3307,7 @@ class CompletenessProofRollupTest(unittest.TestCase):
     def test_shared_clone_preserves_shallow_boundary_for_linked_worktree(self) -> None:
         """A shared clone retains the linked source's authentic shallow boundary."""
         def git(args: list[str], *, cwd: pathlib.Path | None = None, check: bool = True) -> subprocess.CompletedProcess[str]:
-            result = subprocess.run(
+            result = run_replay(
                 ["git", *args], cwd=cwd, check=False, text=True,
                 stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             )
@@ -6817,11 +6820,11 @@ class CompletenessProofRollupTest(unittest.TestCase):
             subprocess.run(["git", "commit", "-qm", "main base"], cwd=repo, check=True)
             base = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repo, text=True).strip()
             subprocess.run(["git", "update-ref", "refs/remotes/origin/main", base], cwd=repo, check=True)
-            subprocess.run(["git", "checkout", "-qb", "candidate"], cwd=repo, check=True)
+            run_replay(["git", "checkout", "-qb", "candidate"], cwd=repo, check=True)
             (repo / "file").write_text("candidate\n")
             subprocess.run(["git", "commit", "-qam", "unmerged candidate"], cwd=repo, check=True)
             candidate = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repo, text=True).strip()
-            subprocess.run(["git", "checkout", "-q", "main"], cwd=repo, check=True)
+            run_replay(["git", "checkout", "-q", "main"], cwd=repo, check=True)
             (repo / "file").write_text("main advance\n")
             subprocess.run(["git", "commit", "-qam", "main advance"], cwd=repo, check=True)
             main = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repo, text=True).strip()
@@ -6901,7 +6904,7 @@ class CompletenessProofRollupTest(unittest.TestCase):
         ).strip()
 
         def git(repository: pathlib.Path, *args: str) -> str:
-            result = subprocess.run(
+            result = run_replay(
                 ["git", *args], cwd=repository, env=environment,
                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, check=False,
             )

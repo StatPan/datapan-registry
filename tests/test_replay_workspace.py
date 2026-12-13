@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import ast
 import os
 import pathlib
 import runpy
@@ -197,6 +198,29 @@ class ReplayWorkspaceTest(unittest.TestCase):
         self.assertEqual(caught.exception.returncode, 9)
         self.assertEqual(caught.exception.stdout, b"x" * 200000 + b"\n")
         self.assertEqual(caught.exception.stderr, b"warning\n")
+
+    def test_completeness_transport_and_argv_wrappers_use_supervision(self) -> None:
+        path = ROOT / "tests/test_generate_completeness_proof_rollup.py"
+        source = ast.parse(path.read_bytes(), filename=str(path))
+        for call in ast.walk(source):
+            if not isinstance(call, ast.Call) or not isinstance(call.func, ast.Attribute):
+                continue
+            if not isinstance(call.func.value, ast.Name) or call.func.value.id != "subprocess":
+                continue
+            if call.func.attr not in {"run", "check_output", "call", "check_call", "Popen"}:
+                continue
+            argv = call.args[0] if call.args else next((kw.value for kw in call.keywords if kw.arg == "args"), None)
+            self.assertIsInstance(argv, (ast.List, ast.Tuple), f"line {call.lineno}: supervise dynamic argv")
+            self.assertIsInstance(argv.elts[0], ast.Constant, f"line {call.lineno}: supervise dynamic executable")
+            if argv.elts[0].value != "git":
+                continue
+            # This timed diagnostic has an explicit read-only allowlist; all
+            # other Git wrappers with a dynamic subcommand need supervision.
+            if ast.unparse(argv) == "['git', arg, *args]" and any(kw.arg == "timeout" for kw in call.keywords):
+                continue
+            verb = argv.elts[1]
+            self.assertIsInstance(verb, ast.Constant, f"line {call.lineno}: supervise dynamic Git subcommand")
+            self.assertNotIn(verb.value, {"clone", "fetch", "checkout", "worktree", "-c"}, f"line {call.lineno}")
 
     def test_completeness_discovery_keeps_methods_independently_shardable(self) -> None:
         discover = runpy.run_path(str(ROOT / "scripts/run-parallel-unittest.py"))["discover_test_groups"]
