@@ -266,18 +266,56 @@ def publish_pending():
 
 
 def land(base, head):
-    parents = git("show", "-s", "--format=%P", head).split()
-    require(parents == [base], "candidate_parent_mismatch")
+    """Return False only when a newer main demonstrably excludes the candidate."""
+    require(SHA.fullmatch(base) and SHA.fullmatch(head), "candidate_landing_identity_invalid")
+    metadata = git("show", "-s", "--format=%H %T %P", head).split()
+    require(len(metadata) >= 2 and metadata[0] == head and SHA.fullmatch(metadata[1]),
+            "candidate_landing_identity_invalid")
+    require(metadata[2:] == [base], "candidate_parent_mismatch")
     try:
         git("push", "origin", f"{head}:refs/heads/main")
-    except subprocess.CalledProcessError:
-        actual = remote_tip()
-        if actual == head:
-            return True  # response lost after atomic update
-        if actual and actual != base:
-            return False  # retry from the new base; never force-push
-        raise GateError("canonical_fast_forward_rejected") from None
-    return True
+        return True
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired, OSError):
+        pass  # A failed response does not prove the ref update failed.
+
+    ambiguous = "canonical_fast_forward_ambiguous"
+    try:
+        # Read the advertised main and its objects in one fetch, then pin that
+        # snapshot. A separate ls-remote and fetch could observe different tips.
+        git("fetch", "--no-tags", "--refmap=", "origin", "refs/heads/main")
+        actual = git("rev-parse", "--verify", "FETCH_HEAD^{commit}").strip()
+        require(SHA.fullmatch(actual), ambiguous)
+        if actual == base:
+            raise GateError("canonical_fast_forward_rejected")
+        chain = git("rev-list", "--first-parent", "--max-count=512", f"{base}..{actual}").split()
+        require(chain and chain[0] == actual and all(SHA.fullmatch(sha) for sha in chain), ambiguous)
+        if head in chain:
+            require(git("show", "-s", "--format=%H %T %P", head).split() == metadata, ambiguous)
+            return True
+
+        # A bounded scan may end before the base. A merge can also include the
+        # candidate only through a side parent; neither permits another write.
+        require(git("rev-parse", "--verify", f"{chain[-1]}^1").strip() == base, ambiguous)
+        shallow = git("rev-parse", "--is-shallow-repository").strip()
+        require(shallow in {"true", "false"}, ambiguous)
+        if shallow == "true":
+            # Release preparation may shallow-fetch an unrelated fixture.
+            # Reject only when main's ancestry has an incomplete root.
+            shallow_file = git("rev-parse", "--git-path", "shallow").strip()
+            boundaries = Path(shallow_file).read_text().split()
+            roots = git("rev-list", "--max-parents=0", "--max-count=513", actual).split()
+            require(boundaries and 0 < len(roots) <= 512
+                    and all(SHA.fullmatch(sha) for sha in boundaries + roots)
+                    and set(roots).isdisjoint(boundaries), ambiguous)
+        try:
+            git("merge-base", "--is-ancestor", head, actual)
+        except subprocess.CalledProcessError as exc:
+            if exc.returncode == 1:
+                return False  # A different first-parent successor won the non-force race.
+            raise
+        raise GateError(ambiguous)
+    except (OSError, subprocess.SubprocessError, ValueError) as exc:
+        raise GateError(ambiguous) from exc
 
 
 def audit_pr(branch, output, identity, sha, counts):
@@ -485,6 +523,9 @@ def promote(run, attempt, output):
         for _ in range(2):
             git("fetch", "--no-tags", "origin", "+refs/heads/main:refs/remotes/origin/main")
             base = git("rev-parse", "origin/main").strip()
+            # Do not recompose past a catalogue source whose freshness and
+            # publication ACK were not checked above.
+            require(current_catalogue_source() == prior, "canonical_catalogue_source_changed")
             require(subprocess.run(["git", "merge-base", "--is-ancestor", producer_sha, base]).returncode == 0,
                     "reconcile_source_not_in_main_history")
             git("checkout", "--force", "--detach", base)
@@ -493,6 +534,10 @@ def promote(run, attempt, output):
             identity, candidate, patch = compose(archive, Path(REGISTRY).read_bytes(), now)
             counts = promotion_counts(report, patch)
             if candidate is None:
+                # compose() already binds the immutable diff size to this
+                # report. A nonempty original diff that now applies no rows
+                # is not landing proof, even in a brand-new process.
+                require(report["promotion_rows"] == 0, "canonical_landing_unproven_after_recompose")
                 report_landed(counts)
                 continue_reconcile(report, run)
                 return
@@ -522,6 +567,8 @@ def promote(run, attempt, output):
                 # resumes a landed checkpoint; exact runs never race it.
                 dispatch(PROMOTE, "main", {})
                 return
+            # False proves this candidate did not land; an uncertain result
+            # raises instead, leaving the audit PR intact and preventing retry.
             api(f"pulls/{pr}", "-X", "PATCH", "-f", "state=closed")
     raise GateError("canonical_base_moved_twice")
 
