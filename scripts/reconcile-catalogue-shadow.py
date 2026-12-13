@@ -562,8 +562,282 @@ def impact(before, after):
     return kinds
 
 
+ROTATION_SCHEMA = "datapan.catalogue-detail-rotation.v1"
+ROTATION_CURSOR = "detail-rotation-cursor.jsonl"
+ROTATION_REPORT = "detail-rotation.json"
+DETAIL_WINDOW_SECONDS = 3600
+OUTPUT_RESERVE_SECONDS = 60
+PROMOTION_FRESHNESS_RESERVE = dt.timedelta(minutes=30)
+
+
+def rotation_reason(reason):
+    if isinstance(reason, str) and re.fullmatch(r"[a-z][a-z0-9_]{2,100}", reason):
+        return reason
+    return "unclassified_detail_failure"
+
+
+class DetailRotation:
+    """Append one small event per outcome; independent of promotion checkpoints."""
+
+    def __init__(self, root, proof, *, usable_list):
+        self.path = root / ROTATION_CURSOR
+        self.observation_id = proof["observation_id"]
+        self.observed_at = dt.datetime.fromisoformat(proof["observed_at"])
+        self.entries, self.queued, self.completed = {}, {}, None
+        self.header, last_seen = None, None
+        if self.path.exists():
+            last_seen = self.restore()
+        self.skip_reason = ("incomplete_list" if not usable_list else
+                            "older_observation" if last_seen is not None and self.observed_at < last_seen else None)
+        if self.skip_reason:
+            return
+        if self.header is None or (self.completed and self.completed["observation_id"] != self.observation_id):
+            cycle = self.header["cycle"] + 1 if self.header else 1
+            self.header = {"schema": ROTATION_SCHEMA, "cycle": cycle, "started_at": self.now()}
+            self.entries, self.queued, self.completed = {}, {}, None
+            write(self.path, self.header)
+            last_seen = None
+        if not self.completed and self.observed_at != last_seen:
+            self.append({"observed_at": self.observed_at.isoformat()})
+
+    def restore(self):
+        last_seen = in_flight = None
+        if self.path.stat().st_size > 16 << 20:
+            raise ValueError("rotation_cursor_size_invalid")
+        with self.path.open("rb+") as source:
+            self.header = json.loads(source.readline())
+            if (self.header["schema"] != ROTATION_SCHEMA or type(self.header["cycle"]) is not int
+                    or self.header["cycle"] < 1):
+                raise ValueError("rotation_cursor_schema_invalid")
+            self.cursor_time(self.header["started_at"])
+            while line := source.readline():
+                # Ignore an interrupted final append, not a malformed full line.
+                if not line.endswith(b"\n"):
+                    source.truncate(source.tell() - len(line))
+                    break
+                event = json.loads(line)
+                if self.completed:
+                    raise ValueError("rotation_cursor_after_completion")
+                if "observed_at" in event:
+                    seen = self.cursor_time(event["observed_at"])
+                    if last_seen and seen < last_seen:
+                        raise ValueError("rotation_cursor_observation_regressed")
+                    last_seen = seen
+                    continue
+                if "completed_at" in event:
+                    self.cursor_time(event["completed_at"])
+                    if not isinstance(event["observation_id"], str):
+                        raise ValueError("rotation_cursor_observation_invalid")
+                    self.completed = event
+                    continue
+                if "queued" in event:
+                    queued = event["queued"]
+                    if not isinstance(queued, list) or not all(re.fullmatch(r"[0-9]+", key) for key in queued):
+                        raise ValueError("rotation_cursor_queue_invalid")
+                    self.queued.update(dict.fromkeys(queued))
+                    continue
+                if "cancelled_before_send" in event:
+                    if in_flight is None or event["cancelled_before_send"] != in_flight:
+                        raise ValueError("rotation_cursor_invalid_cancellation")
+                    del self.entries[in_flight]
+                    in_flight = None
+                    continue
+                identity = event.pop("id")
+                if (not re.fullmatch(r"[0-9]+", identity) or
+                        (identity in self.entries and in_flight != identity)
+                        or event["status"] not in {"verified_unchanged", "verified_update", "unverified", "incomplete"}
+                        or event["phase"] not in {"delta", "rotation"}
+                        or (event["requests"] is not None and
+                            (type(event["requests"]) is not int or event["requests"] < 0))
+                        or ("reason" in event and rotation_reason(event["reason"]) != event["reason"])):
+                    raise ValueError("rotation_cursor_entry_invalid")
+                self.cursor_time(event["attempted_at"])
+                has_reason = event["status"] in {"unverified", "incomplete"}
+                fields = {"phase", "observation_id", "attempted_at", "requests", "status"}
+                if has_reason:
+                    fields.add("reason")
+                if event.keys() != fields or not isinstance(event["observation_id"], str):
+                    raise ValueError("rotation_cursor_entry_invalid")
+                self.entries[identity] = event
+                in_flight = identity if event["requests"] is None else None
+        return last_seen
+
+    @staticmethod
+    def cursor_time(value):
+        timestamp = dt.datetime.fromisoformat(value)
+        if timestamp.tzinfo is None:
+            raise ValueError("rotation_cursor_time_unzoned")
+        return timestamp
+
+    @staticmethod
+    def now():
+        return dt.datetime.now(dt.timezone.utc).isoformat()
+
+    def append(self, event):
+        with self.path.open("ab") as output:
+            output.write(encode(event))
+
+    def targets(self, observed):
+        # New arrivals go behind the existing queue so churn cannot starve it.
+        cycle = self.header["cycle"]
+        arrivals = sorted(observed.keys() - self.queued.keys(),
+                          key=lambda identity: digest(f"{cycle}:{identity}".encode()))
+        if arrivals:
+            self.append({"queued": arrivals})
+            self.queued.update(dict.fromkeys(arrivals))
+        return (identity for identity in self.queued if identity in observed and identity not in self.entries)
+
+    def begin(self, identity):
+        # Write ahead of the first send. A hard interruption is not a verified
+        # outcome or a claim about how many requests actually left the runner.
+        self.append({"id": identity, "phase": "rotation", "status": "incomplete",
+                     "reason": "attempt_interrupted", "observation_id": self.observation_id,
+                     "attempted_at": self.now(), "requests": None})
+
+    def cancel_before_send(self, identity):
+        self.append({"cancelled_before_send": identity})
+
+    def record(self, identity, phase, result, requests):
+        if self.skip_reason or self.completed or identity in self.entries or not (requests or result.get("error")):
+            return
+        event = {"phase": phase, "observation_id": self.observation_id,
+                 "attempted_at": self.now(), "requests": requests}
+        disposition = result["disposition"]
+        if disposition in {"verified_unchanged", "verified_update"}:
+            event["status"] = disposition
+        else:
+            event.update(status="unverified" if result.get("error") else "incomplete",
+                         reason=rotation_reason(result.get("reason")))
+        self.append({"id": identity, **event})
+        self.entries[identity] = event
+
+    def report(self, observed, phase_metrics, stop_reason):
+        usable_list = self.skip_reason is None
+        if usable_list and not self.completed and observed.keys() <= self.entries.keys():
+            self.completed = {"completed_at": self.now(), "observation_id": self.observation_id}
+            self.append(self.completed)
+        per_id = {identity: self.entries[identity] if usable_list and identity in self.entries else
+                  {"status": "not_attempted", "reason": stop_reason}
+                  for identity in sorted(observed)}
+        counts = Counter(item["status"] for item in per_id.values())
+        started_at = self.header["started_at"] if self.header else None
+        elapsed = None if started_at is None else round((dt.datetime.fromisoformat(
+            self.completed["completed_at"] if self.completed else self.now())
+            - dt.datetime.fromisoformat(started_at)).total_seconds(), 1)
+        return {"schema": ROTATION_SCHEMA, "verification_scope": "keyless_detail_not_runtime_call_success",
+                "observation_id": self.observation_id, "list_usable": usable_list, "listed": len(observed),
+                "cycle": self.header["cycle"] if self.header else None, "cycle_started_at": started_at,
+                "cycle_completed_at": self.completed["completed_at"] if self.completed else None,
+                "cycle_elapsed_seconds": elapsed, "attempted": len(observed) - counts["not_attempted"],
+                "remaining": counts["not_attempted"], "counts": dict(counts),
+                "unverified_by_reason": dict(Counter(item["reason"] for item in per_id.values()
+                                                     if item["status"] == "unverified")),
+                "stop_reason": stop_reason, **phase_metrics, "per_id": per_id}
+
+
+def check_requiredness(row, requiredness):
+    try:
+        validate_dataset(row, requiredness)
+    except (KeyError, TypeError, ValueError):
+        raise Unverified("official_requiredness_scope_requires_review") from None
+
+
+def rotate_details(rotation, base, observed, budget, fetch, declared_ids, metrics, *, requiredness=None):
+    requiredness = requiredness or {}
+    started = time.monotonic()
+    metrics["rotation_portal_slots_at_start"] = budget.remaining_portal_slots()
+    used = budget.used
+    attempted = 0
+    stop_reason = rotation.skip_reason or "cycle_complete"
+    if not rotation.skip_reason and not rotation.completed:
+        for identity in rotation.targets(observed):
+            incoming = observed[identity]
+            kind = raw(incoming).get("api_type")
+            requests_before = budget.used
+            result = {"disposition": "retry_pending", "reason": "attempt_interrupted"}
+            prior_debit = budget.debit
+
+            def begin():
+                rotation.begin(identity)
+                budget.debit = prior_debit
+
+            budget.debit = begin
+            try:
+                detail = fetch(identity, kind, False, budget,
+                               list_operations=operation_urls(incoming) if kind == "REST" else ())
+                previous = base.get(identity)
+                aligned = retain_list_omissions(previous, incoming, requiredness) if previous else incoming
+                # A keyless probe cannot re-admit changed official proof scope.
+                # Validate the observed contract too: apply_detail can preserve
+                # canonical operation metadata that the LIST has changed.
+                check_requiredness(aligned, requiredness)
+                checked = apply_detail(previous, aligned, detail, declared_ids=declared_ids, owner_rows=base)
+                check_requiredness(checked, requiredness)
+                if checked != previous:
+                    raise Unverified("detail_differs_from_canonical")
+                result["disposition"] = "verified_unchanged"
+            except OutOfBudget as exc:
+                stop_reason = budget.stop_reason or "request_budget"
+                if stop_reason == "wall_time" and metrics.get("promotion_freshness_limited"):
+                    stop_reason = "promotion_freshness_reserve"
+                result["reason"] = stop_reason
+                if isinstance(exc, Throttled) and budget.used > requests_before:
+                    result["error"] = True
+                break
+            except Unverified as exc:
+                result.update(error=True, reason=rotation_reason(str(exc)))
+            except (ValueError, KeyError, TypeError, RecursionError):
+                # Detail-only failures may not invalidate an already built candidate.
+                result.update(error=True, reason="detail_contract_invalid")
+            finally:
+                begun = budget.debit is not begin
+                budget.debit = prior_debit
+                requests = budget.used - requests_before
+                attempted += bool(requests)
+                if begun and not requests:
+                    rotation.cancel_before_send(identity)
+                else:
+                    rotation.record(identity, "rotation", result, requests)
+    metrics.update(rotation_requests=budget.used - used, rotation_attempted=attempted,
+                   rotation_wall_seconds=round(time.monotonic() - started, 2),
+                   http_429=budget.throttles)
+    return rotation.report(observed, metrics, stop_reason)
+
+
+def reserve_promotion_freshness(budget, results, *, now=None):
+    """Do not spend the handoff margin of the oldest candidate DETAIL receipt."""
+    times = [dt.datetime.fromisoformat(item["verified_at"]) for item in results.values()
+             if item["disposition"] == "verified_update"]
+    if times and budget.deadline is not None:
+        now = now or dt.datetime.now(dt.timezone.utc)
+        remaining = (min(times) + FRESH - PROMOTION_FRESHNESS_RESERVE - now).total_seconds()
+        cutoff = budget.clock() + max(0, remaining)
+        if cutoff < budget.deadline:
+            budget.deadline = cutoff
+            return True
+    return False
+
+
+def rotation_metrics(proof, requests=0, attempted=0, elapsed=0):
+    return {"observed_at": proof["observed_at"], "delta_requests": requests, "delta_attempted": attempted,
+            "delta_wall_seconds": elapsed, "detail_window_seconds": DETAIL_WINDOW_SECONDS,
+            "output_reserve_seconds": OUTPUT_RESERVE_SECONDS}
+
+
+def write_rotation(root, diagnostics):
+    write(root / ROTATION_REPORT, diagnostics)
+    summary = {k: v for k, v in diagnostics.items() if k != "per_id"}
+    print(f"catalogue-detail-rotation {json.dumps(summary, sort_keys=True)}")
+
+
+def list_is_usable(observed, evidence):
+    return (bool(observed) and evidence["snapshot"]["records"] == len(observed)
+            and evidence["collection"].get("complete") is not False)
+
+
 def reconcile(root, base, observed, evidence, proof, base_digest, maximum, fetch=fetch_detail, *,
-              fresh=False, link_hosts=frozenset(), deadline=None, progress=None, requiredness=None):
+              fresh=False, link_hosts=frozenset(), deadline=None, progress=None,
+              rotate=False, rotation_reserve=0, requiredness=None):
     started = time.monotonic()
     requiredness = requiredness or {}
     declared_ids = declared_portal_dataset_ids()
@@ -594,9 +868,8 @@ def reconcile(root, base, observed, evidence, proof, base_digest, maximum, fetch
     details = load_details(root / "details", now, ttl=FRESH if fresh else CACHE_TTL, link_hosts=link_hosts)
     cache_hits = 0
     budget = Budget(maximum, debit, deadline=deadline) if deadline else Budget(maximum, debit)
-    collection = evidence["collection"]
     count_matched = bool(observed) and evidence["snapshot"]["records"] == len(observed)
-    usable_list = count_matched and collection.get("complete") is not False
+    usable_list = list_is_usable(observed, evidence)
     # This collector artifact has no independent upstream end-of-list proof.
     changes = list_diff(base, observed, operation_deltas=fresh, requiredness=requiredness)
     if fresh:
@@ -607,15 +880,23 @@ def reconcile(root, base, observed, evidence, proof, base_digest, maximum, fetch
             op.get("endpoint") in seoul.HISTORY_ENDPOINTS[1:] for op in base[identity].get("operations", [])
         ):
             changes.setdefault(identity, "changed")
-    # A rotating small sample covers some detail-only changes without trusting list timestamps.
-    stable = sorted(key for key in (observed.keys() & base.keys()) - changes.keys()
-                    if raw(observed[key]).get("api_type") == "REST")
-    if not fresh and usable_list and stable:
+    # Legacy local dry-run sample; unattended diagnostics use DetailRotation.
+    if not fresh and usable_list:
+        stable = (key for key in (observed.keys() & base.keys()) - changes.keys()
+                  if raw(observed[key]).get("api_type") == "REST")
         day = int(proof["observed_at"][:10].replace("-", ""))  # deterministic across retries
         ranked = sorted(stable, key=lambda key: (raw(base[key]).get("updated_at") == raw(observed[key]).get("updated_at"),
                                                 digest(f"{day}:{key}".encode())))
         changes.update(dict.fromkeys(ranked[:3], "periodic"))
     candidate, results, impacts = dict(base), {}, Counter()
+    rotation = None
+    rotation_error = None
+    delta_attempted = 0
+    if rotate:
+        try:
+            rotation = DetailRotation(root, proof, usable_list=usable_list)
+        except (OSError, ValueError, KeyError, TypeError):
+            rotation_error = "rotation_cursor_unavailable"
     if progress is not None:
         progress.update(counts=dict(Counter(changes.values())), per_id=results, started_requests=budget)
     for identity in sorted(changes, key=lambda key: (state["attempts"].get(key, 0), changes[key] != "periodic",
@@ -638,6 +919,8 @@ def reconcile(root, base, observed, evidence, proof, base_digest, maximum, fetch
                 result["link_hold_diagnostic"] = diagnostics[identity]
             continue
         fingerprint = detail_fingerprint(incoming, action, key["observation_id"], fresh=fresh)
+        requests_before = budget.used
+        aligned = None
         try:
             cache_key = (identity, fingerprint)
             record = details.get(cache_key)
@@ -669,10 +952,7 @@ def reconcile(root, base, observed, evidence, proof, base_digest, maximum, fetch
             aligned = retain_list_omissions(previous, incoming, requiredness) if previous else incoming
             updated = apply_detail(previous, aligned, detail, result=result, declared_ids=declared_ids,
                                    owner_rows=candidate)
-            try:
-                validate_dataset(updated, requiredness)
-            except (KeyError, TypeError, ValueError):
-                raise Unverified("official_requiredness_scope_requires_review") from None
+            check_requiredness(updated, requiredness)
             if fresh and previous and detail["kind"] == "rest" and "route_migration" not in result:
                 # An unverified Swagger alias alone cannot rewrite canonical routes.
                 if any(old.get("endpoint") != new.get("endpoint") or old.get("name") != new.get("name")
@@ -696,6 +976,30 @@ def reconcile(root, base, observed, evidence, proof, base_digest, maximum, fetch
                 if kind == "LINK" and not absent and isinstance(exc, LinkHold) and exc.diagnostic is not None:
                     result["link_hold_diagnostic"] = diagnostics[identity] = exc.diagnostic
                 save()
+        finally:
+            requests = budget.used - requests_before
+            delta_attempted += bool(requests)
+            # Cached details and old review dispositions are not fresh evaluations.
+            if rotation is not None and not absent and requests:
+                try:
+                    # A throttled attempt is a classified failure, but its delta
+                    # remains retryable under the existing promotion contract.
+                    diagnostic = ({**result, "error": True} if result.get("reason") in
+                                  {"upstream_throttled", "high_failure_rate"} else result)
+                    # Match standalone rotation: a candidate can preserve canonical
+                    # metadata even when the observed requiredness scope changed.
+                    if aligned is not None:
+                        try:
+                            check_requiredness(aligned, requiredness)
+                        except Unverified as exc:
+                            diagnostic = {"disposition": "needs_review", "error": True, "reason": str(exc)}
+                        except RecursionError:
+                            diagnostic = {"disposition": "needs_review", "error": True,
+                                          "reason": "detail_contract_invalid"}
+                    rotation.record(identity, "delta", diagnostic, requests)
+                except OSError:
+                    rotation = None
+                    rotation_error = "rotation_cursor_write_failed"
     save()
     # Prior workflow artifacts retain their original cache; ship only unexpired verified records.
     addresses = {record[1] for record in details.values()}
@@ -734,6 +1038,25 @@ def reconcile(root, base, observed, evidence, proof, base_digest, maximum, fetch
               "requests_used": budget.used, "requests_total": state["requests"], "request_budget": maximum,
               "consumer_impact": dict(impacts), "per_id": results}
     write(root / "evidence.json", report)
+    if rotate:
+        # Keep stable audit requests out of the promotion checkpoint while reusing
+        # the deadline, per-host pacing and throttle history from its delta pass.
+        budget.debit = lambda: None
+        if budget.deadline is not None:
+            budget.deadline -= rotation_reserve
+        metrics = rotation_metrics(proof, budget.used, delta_attempted, report["wall_seconds"])
+        if rotation is not None:
+            try:
+                metrics["promotion_freshness_limited"] = reserve_promotion_freshness(budget, results)
+                diagnostics = rotate_details(rotation, base, observed, budget, fetch,
+                                             declared_ids, metrics, requiredness=requiredness)
+                write_rotation(root, diagnostics)
+            except Exception as exc:
+                # This auxiliary check cannot invalidate a successful delta patch.
+                rotation_error = f"rotation_diagnostic_failed_{type(exc).__name__}"
+
+        if rotation_error:
+            print(f"catalogue-detail-rotation status=incomplete reason={rotation_error}")
     return report
 
 
@@ -826,13 +1149,33 @@ def promotion_report(root, report, baseline, previous_report=None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--repository", required=True)
-    parser.add_argument("--default-branch", required=True)
-    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--repository")
+    parser.add_argument("--default-branch")
+    parser.add_argument("--output", type=Path)
+    parser.add_argument("--validate-rotation-cursor", type=Path)
     parser.add_argument("--budget", type=int, choices=range(0, 361), metavar="0..360", help="Optional local dry slice; unattended runs are time-bounded only")
     parser.add_argument("--dry-promotion", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--rotate-details", action="store_true", help="Add keyless diagnostics after promotion deltas")
+    mode.add_argument("--rotation-only", action="store_true", help="Observe keyless DETAIL without a release candidate")
     parser.add_argument("--previous-report", type=Path)
     args = parser.parse_args()
+    if args.validate_rotation_cursor:
+        path = args.validate_rotation_cursor
+        if path.name != ROTATION_CURSOR or not path.is_file() or path.is_symlink():
+            return 1
+        try:
+            DetailRotation(path.parent, {"observation_id": "", "observed_at": "1970-01-01T00:00:00Z"},
+                           usable_list=False)
+        except (OSError, ValueError, KeyError, TypeError, RecursionError):
+            return 1
+        return 0
+    if not (args.repository and args.default_branch and args.output):
+        parser.error("--repository, --default-branch and --output are required")
+    if args.rotate_details and not args.dry_promotion:
+        parser.error("--rotate-details requires --dry-promotion")
+    if args.rotation_only and args.dry_promotion:
+        parser.error("--rotation-only cannot be combined with --dry-promotion")
     # Outputs must never be placed in the canonical data directory.
     if args.output.resolve().is_relative_to(CANONICAL.parent.resolve()):
         parser.error("output cannot be inside the data directory")
@@ -857,15 +1200,30 @@ def main():
         if requiredness.keys() - baseline.keys():
             raise ValueError("requiredness_catalogue_dataset_missing")
         stage = "admit_observation"
-        observed, evidence, proof = latest_observation(args.repository, args.default_branch, os.environ.get("COLLECTOR_RUN_ID"))
-        if args.dry_promotion:
-            deadline = time.monotonic() + 3600
+        collector_run = None if args.rotation_only else os.environ.get("COLLECTOR_RUN_ID")
+        observed, evidence, proof = latest_observation(args.repository, args.default_branch, collector_run)
+        if args.dry_promotion or args.rotation_only:
+            deadline = time.monotonic() + DETAIL_WINDOW_SECONDS
+            if args.rotation_only:
+                deadline -= OUTPUT_RESERVE_SECONDS
             hosts = importlib.import_module("generate-batch-link-detail-registry-patches").registered_hosts(
                 json.loads(Path("data/provider-index.json").read_bytes()))
             stage = "verify_details"
-            report = reconcile(args.output, baseline, rows_by_id(repair_unicode(observed)), evidence, proof, base_digest,
-                               args.budget, partial(fetch_detail, link_hosts=hosts), fresh=True, link_hosts=hosts,
-                               deadline=deadline, progress=progress, requiredness=requiredness)
+            observed = rows_by_id(repair_unicode(observed))
+            fetch = partial(fetch_detail, link_hosts=hosts)
+            if args.rotation_only:
+                stage = "rotate_details"
+                usable_list = list_is_usable(observed, evidence)
+                rotation = DetailRotation(args.output, proof, usable_list=usable_list)
+                budget = Budget(args.budget, lambda: None, deadline=deadline)
+                write_rotation(args.output, rotate_details(rotation, baseline, observed, budget,
+                                                           fetch, declared_portal_dataset_ids(), rotation_metrics(proof),
+                                                           requiredness=requiredness))
+                return 0
+            report = reconcile(args.output, baseline, observed, evidence, proof, base_digest,
+                               args.budget, fetch, fresh=True, link_hosts=hosts,
+                               deadline=deadline, progress=progress, rotate=args.rotate_details,
+                               rotation_reserve=OUTPUT_RESERVE_SECONDS, requiredness=requiredness)
             stage = "assemble_promotion_diff"
             previous = json.loads(args.previous_report.read_bytes()) if args.previous_report else None
             promotion_report(args.output, report, baseline, previous)
@@ -873,7 +1231,7 @@ def main():
             report = reconcile(args.output, baseline, rows_by_id(observed), evidence, proof, base_digest,
                                180 if args.budget is None else args.budget, progress=progress,
                                requiredness=requiredness)
-    except (ValueError, OSError, KeyError, subprocess.SubprocessError, zipfile.BadZipFile) as exc:
+    except (ValueError, OSError, KeyError, RecursionError, subprocess.SubprocessError, zipfile.BadZipFile) as exc:
         # Exception texts may contain upstream response data or untrusted paths.
         reason = str(exc)
         if not re.fullmatch(r"[a-z][a-z0-9_]{2,100}", reason):

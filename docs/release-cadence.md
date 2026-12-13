@@ -698,3 +698,58 @@ Move from scheduled health checks to scheduled release drafting only after:
 - Do not claim every API is callable merely because it appears in the catalog.
 - Do not remove failed or skipped verification evidence just to make the release
   look cleaner.
+
+### Keyless DETAIL rotation (Registry V1/V3 diagnostics)
+
+Collector-linked shadow runs keep promotion deltas first (including omission
+checks) and use remaining time for diagnostics. Three additional default-branch
+rotations are scheduled at 06:07, 11:11 and 23:11 UTC. They use the latest
+successfully admitted collector artifact and the manifest-bound canonical
+registry; they do not collect another LIST, produce a promotion candidate, or
+dispatch promotion. All shadow runs share an Actions concurrency queue.
+
+The cursor is resumed automatically from the most recently completed eligible
+same-repository, same-branch shadow workflow that produced a valid, unexpired
+`catalogue-detail-rotation-<run>-<attempt>` cursor. Selection uses artifact
+creation time and includes earlier attempts of a rerun. History is paginated
+across the 30-day retention window; manual dry runs are excluded before artifact
+lookups, and reports without cursors do not supersede existing progress. The collector checkpoint
+and manual resume remain separate. The rotation has at most one diagnostic
+outcome per listed ID per cycle, using actual delta attempts where available.
+Promotion retains its own retry policy and can independently recheck a delta.
+A new LIST joins the active cycle: added IDs become eligible, omitted IDs are
+excluded from the current totals without changing canonical data, and completed
+IDs do not restart. A finished cycle waits for a newer observation. Partial or
+older observations do not advance it. A mid-item deadline records `incomplete`
+if a request started; a deadline before transport dispatch leaves `not_attempted`.
+An interrupted in-flight rotation entry carries `incomplete` and an unknown
+request count if its outcome was never written.
+
+The DETAIL window is 3,600 seconds. Rotation stops 60 seconds before its end to
+reserve time for local output; this does not shorten the promotion delta window.
+It also leaves at least 30 minutes of remaining DETAIL freshness for promotion
+handoff when the oldest verified update still has that margin. Reported portal slots are an optimistic estimate derived
+from time and pacing, not a request-count cap. Reads reuse the existing bounded,
+credential-free, no-redirect transport and allowlists, are serial with at most
+one request start per second per host, and stop on upstream throttling or the
+existing high-failure threshold. Effective throughput depends on requests per
+item, latencies, throttling and delta load; the configured cadence is not a
+measured cycle duration or proof of V2 compliance.
+
+The diagnostic artifact contains `detail-rotation-cursor.jsonl` (resume state)
+and `detail-rotation.json` (`datapan.catalogue-detail-rotation.v1`, reporting
+surface). The latter has the admitted observation and cycle identifiers, cycle
+start/completion and elapsed seconds, listed/attempted/remaining counts, phase
+request/attempt/wall-time counters, and `per_id` with `verified_unchanged`,
+`verified_update` (delta evidence, not proof of landing), `unverified` with a
+classified reason, `incomplete`, or `not_attempted`. It carries attempt time and
+observation so earlier results are not mistaken for checks of today's LIST.
+`remaining` counts not attempted; incomplete checks remain separately visible.
+Use `unverified_by_reason` for V3 diagnosis without treating unattempted rows as
+failures. `verified_unchanged` denotes a keyless DETAIL match, not a successful
+authenticated API call, release receipt, or standalone V1 coverage proof. A
+stable row's diagnostic never changes rights, candidate rows, promotion findings
+or release eligibility. Both rotation modes reuse pinned official Swagger
+requiredness only for an exact-scope LIST omission. An explicit conflicting
+flag or a changed proof scope remains unverified; a keyless check never supplies
+new proof for a requiredness flag.

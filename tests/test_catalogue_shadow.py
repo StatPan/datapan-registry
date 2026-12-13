@@ -1,6 +1,9 @@
 import datetime as dt
 import importlib
 import json
+import os
+import subprocess
+import textwrap
 from pathlib import Path
 from copy import deepcopy
 from email.message import Message
@@ -13,6 +16,7 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 shadow = importlib.import_module("reconcile-catalogue-shadow")
 detail = importlib.import_module("catalogue_shadow_detail")
+requiredness_contract = importlib.import_module("official_request_requiredness")
 URL = "https://apis.data.go.kr/service/getStuff1"
 
 
@@ -34,19 +38,342 @@ class ShadowTests(unittest.TestCase):
         return {"kind": "upstream_present"} if absent else {"kind": "rest", "operations": [
             {"url": URL, "verified_url": URL, "method": "GET"}]}
 
-    def run_shadow(self, base, incoming, *, observation="a", digest="base", complete=True, budget=20, count=None, previous_count=0, fresh=False):
-        def setup_budget(maximum, debit):
-            return detail.Budget(maximum, debit, lambda *_: (200, "", None), sleep=lambda _: None)
+    def run_shadow(self, base, incoming, *, observation="a", digest="base", complete=True, budget=20, count=None, previous_count=0,
+                   fresh=False, rotate=False, transport=lambda *_: (200, "", None), deadline=None,
+                   observed_at="2026-12-09T04:49:10Z", requiredness=None):
+        clock = [0]
+
+        def sleep(delay):
+            clock[0] += delay
+
+        def setup_budget(maximum, debit, **kwargs):
+            return detail.Budget(maximum, debit, transport, sleep=sleep, clock=lambda: clock[0], **kwargs)
 
         with patch.object(shadow, "Budget", setup_budget):
             return shadow.reconcile(self.root, shadow.rows_by_id(base), shadow.rows_by_id(incoming),
                                     {"snapshot": {"records": len(incoming) if count is None else count},
                                      "collection": {"complete": complete}, "baseline": {"records": previous_count}},
-                                    {"observation_id": observation, "observed_at": "2026-12-09T04:49:10Z"},
-                                    digest, budget, self.fetch, fresh=fresh)
+                                    {"observation_id": observation, "observed_at": observed_at},
+                                    digest, budget, self.fetch, fresh=fresh, rotate=rotate, deadline=deadline,
+                                    requiredness=requiredness)
 
     def read(self, name):
         return json.loads((self.root / name).read_bytes())
+
+    def requiredness_fixture(self, identity):
+        baseline = row(identity)
+        op, = baseline["operations"]
+        op.update(request_params=[{"name": "Want", "required": True}, {"name": "Skip", "required": False},
+                                  {"name": "Unknown"}],
+                  source={"system": "data.go.kr", "url": "official", "raw": {
+                      **requiredness_contract.ADMITTED_ACCESS, "id": f"uddi:{identity}", "api_type": "REST",
+                      "list_id": identity, "operation_seq": "5", "operation_url": URL, "operation_nm": op["name"]}})
+        operation_id, scope = requiredness_contract.scope(baseline, op)
+        proof = {"5": {"operation_id": operation_id, "scope_sha256": scope,
+                       "parameters": {"Want": {"required": True}, "Skip": {"required": False}}}}
+        incoming = deepcopy(baseline)
+        for param in incoming["operations"][0]["request_params"]:
+            param.pop("required", None)
+        return baseline, incoming, proof
+
+    def test_attached_rotation_uses_exact_proof_without_manufacturing_delta(self):
+        baseline, incoming, proof = self.requiredness_fixture("1")
+        changed = row("2")
+        report = self.run_shadow([baseline, changed], [incoming, row("2", "changed")], fresh=True,
+                                 rotate=True, requiredness={"1": proof})
+        self.assertEqual(self.calls, ["2", "1"])
+        self.assertEqual(set(report["per_id"]), {"2"})
+        self.assertEqual(self.read(shadow.ROTATION_REPORT)["per_id"]["1"]["status"], "verified_unchanged")
+        self.assertEqual(self.read("candidate.registry.json")[0], baseline)
+        self.assertNotIn("required", incoming["operations"][0]["request_params"][2])
+
+    def test_delta_diagnostic_checks_observed_proof_without_changing_promotion(self):
+        baseline, _, proof = self.requiredness_fixture("1")
+        incoming = deepcopy(baseline)  # Explicit flags still match the pinned proof.
+        incoming["operations"][0]["source"]["url"] = "different_proof_scope"
+        shadow.raw(incoming)["list_title"] = "changed"
+        base, observed, proofs = {"1": baseline}, {"1": incoming}, {"1": proof}
+
+        original_root = self.root
+        self.root = original_root / "promotion"
+        original = self.run_shadow([baseline], [incoming], fresh=True, requiredness=proofs)
+        shadow.promotion_report(self.root, original, base)
+        expected_candidate = (self.root / "candidate.registry.json").read_bytes()
+        expected_promotion = self.read("promotion-diff.json")["1"]["after"]
+
+        self.root = original_root / "attached"
+        attached = self.run_shadow([baseline], [incoming], fresh=True, rotate=True, requiredness=proofs)
+        shadow.promotion_report(self.root, attached, base)
+        self.assertEqual((self.root / "candidate.registry.json").read_bytes(), expected_candidate)
+        self.assertEqual(self.read("promotion-diff.json")["1"]["after"], expected_promotion)
+        self.assertEqual(attached["per_id"]["1"]["disposition"], "verified_update")
+        linked = self.read(shadow.ROTATION_REPORT)["per_id"]["1"]
+        self.assertEqual(linked["phase"], "delta")
+
+        self.root = original_root / "standalone"
+        self.root.mkdir()
+        rotation = shadow.DetailRotation(self.root, attached["observation"], usable_list=True)
+        budget = detail.Budget(None, lambda: None, lambda *_: (200, "", None))
+        standalone = shadow.rotate_details(rotation, base, observed, budget, self.fetch, set(), {},
+                                           requiredness=proofs)["per_id"]["1"]
+        expected = ("unverified", "official_requiredness_scope_requires_review")
+        self.assertEqual((standalone["status"], standalone.get("reason")), expected)
+        self.assertEqual((linked["status"], linked.get("reason")), expected)
+
+    def test_standalone_rotation_classifies_mixed_proof_and_resumes_cursor(self):
+        base, observed, proofs = {}, {}, {}
+        for identity in ("1", "2", "3"):
+            base[identity], observed[identity], proofs[identity] = self.requiredness_fixture(identity)
+        observed["2"]["operations"][0]["request_params"][0]["required"] = False
+        observed["3"]["operations"][0]["source"]["url"] = "different_proof_scope"
+        observed["4"] = base["4"] = row("4")
+        before = deepcopy((base, observed))
+        for observation, maximum in (("a", 2), ("b", None)):
+            proof = {"observation_id": observation, "observed_at": "2026-12-09T04:49:10Z"}
+            rotation = shadow.DetailRotation(self.root, proof, usable_list=True)
+            budget = detail.Budget(maximum, lambda: None, lambda *_: (200, "", None), sleep=lambda _: None)
+            report = shadow.rotate_details(rotation, base, observed, budget, self.fetch, set(), {},
+                                           requiredness=proofs)
+            if observation == "a":
+                self.assertEqual((report["attempted"], report["remaining"]), (2, 2))
+        outcomes = report["per_id"]
+        self.assertEqual((report["cycle"], report["attempted"], report["remaining"]), (1, 4, 0))
+        self.assertEqual(outcomes["1"]["status"], "verified_unchanged")
+        self.assertEqual(outcomes["4"]["status"], "verified_unchanged")
+        for identity in ("2", "3"):
+            self.assertEqual((outcomes[identity]["status"], outcomes[identity]["reason"]),
+                             ("unverified", "official_requiredness_scope_requires_review"))
+        self.assertCountEqual(self.calls, base)
+        self.assertEqual((base, observed), before)
+        self.assertFalse((self.root / "candidate.registry.json").exists())
+        self.assertFalse((self.root / "promotion-diff.json").exists())
+
+    def test_workflow_restores_cursor_past_a_full_page_of_dry_runs(self):
+        workflow = (Path(__file__).resolve().parents[1] / ".github/workflows/catalogue-reconcile-shadow.yml").read_text()
+        step = workflow.split("      - name: Restore the latest trusted detail rotation cursor\n", 1)[1]
+        restore = textwrap.dedent(step.split("        run: |\n", 1)[1].split("\n      - name:", 1)[0])
+        common = {"head_repository": {"full_name": "test/repo"}, "repository": {"full_name": "test/repo"},
+                  "path": ".github/workflows/catalogue-reconcile-shadow.yml", "run_attempt": 1}
+        dry_runs = [{**common, "id": 1000 - i, "event": "workflow_dispatch",
+                     "display_title": "Catalogue shadow dry run"} for i in range(100)]
+        for page, rows in enumerate((dry_runs, [{**common, "id": 900, "event": "schedule"}]), 1):
+            (self.root / f"page-{page}.json").write_text(json.dumps({"total_count": 101, "workflow_runs": rows}))
+        mock = r"""
+        gh() {
+          case "$*" in
+            'api --paginate -X GET '*'/runs '*'-f created=>='*)
+              jq -r "${@: -1}" "$RUNNER_TEMP/page-1.json" "$RUNNER_TEMP/page-2.json";;
+            'api --paginate repos/test/repo/actions/runs/900/artifacts?'*)
+              printf 'catalogue-detail-rotation-900-1\t2026-12-13T02:00:00Z\t901\n';;
+            'run download 900 -n catalogue-detail-rotation-900-1 -D '*)
+              mkdir -p "$7"; echo restored > "$7/detail-rotation-cursor.jsonl";;
+            *) return 99;;  # Any per-run request for a dry run fails the test.
+          esac
+        }
+        python() { grep -qx restored "${@: -1}"; }
+        """
+        out = self.root / "rotation-output"
+        env = {**os.environ, "GITHUB_REPOSITORY": "test/repo", "GITHUB_REF_NAME": "main", "GITHUB_RUN_ID": "2000",
+               "GITHUB_RUN_ATTEMPT": "1", "RUNNER_TEMP": str(self.root), "OUTPUT": str(out)}
+        subprocess.run(["bash", "-c", textwrap.dedent(mock) + restore], env=env, check=True)
+        cursor = out / shadow.ROTATION_CURSOR
+        self.assertEqual(cursor.read_text(), "restored\n")
+
+        cursor.unlink()
+        (self.root / "page-1.json").write_text(json.dumps({"total_count": 1000, "workflow_runs": dry_runs}))
+        capped = subprocess.run(["bash", "-c", textwrap.dedent(mock) + restore], env=env, check=False)
+        self.assertNotEqual(capped.returncode, 0)
+        self.assertFalse(cursor.exists())
+
+    def test_rotation_resumes_across_observations_and_never_counts_omissions(self):
+        rows = [row(str(i)) for i in range(1, 6)]
+        for item in rows:
+            shadow.raw(item["operations"][0])["operation_url"] = URL
+        self.run_shadow(rows, rows, fresh=True, rotate=True, budget=None, deadline=2)
+        first = self.read(shadow.ROTATION_REPORT)
+        self.assertEqual((first["attempted"], first["remaining"], first["stop_reason"]), (2, 3, "wall_time"))
+        self.assertEqual(first["counts"]["verified_unchanged"], 2)
+        self.assertEqual(first["rotation_portal_slots_at_start"], 2)
+        omitted = self.calls[0]
+        latest = [item for item in rows if item["id"] != omitted]
+        self.run_shadow(latest, latest, fresh=True, rotate=True, observation="b", budget=10)
+        second = self.read(shadow.ROTATION_REPORT)
+        self.assertNotIn(omitted, second["per_id"])
+        self.assertEqual((second["cycle"], second["attempted"], second["remaining"]), (1, 4, 0))
+        self.assertEqual(len(set(self.calls)), len(self.calls))
+        self.assertIsNotNone(second["cycle_completed_at"])
+        self.run_shadow(latest, latest, fresh=True, rotate=True, observation="b", budget=10)
+        self.assertEqual(len(self.calls), 5)
+        self.run_shadow(latest, latest, fresh=True, rotate=True, observation="c", budget=1)
+        self.assertEqual(self.read(shadow.ROTATION_REPORT)["cycle"], 2)
+
+    def test_delta_first_and_rotation_has_no_promotion_authority(self):
+        stable, changed = row("1"), row("2")
+        base = [stable, changed, row("3")]
+        incoming = [stable, row("2", "changed")]
+        self.run_shadow(base, incoming, fresh=True, rotate=True, budget=2)
+        self.assertEqual(set(self.calls), {"2", "3"})  # Both promotion deltas before stable.
+        first = self.read(shadow.ROTATION_REPORT)
+        self.assertEqual(first["delta_attempted"], 2)
+        self.assertNotIn("3", first["per_id"])
+        self.assertEqual(first["per_id"]["1"]["status"], "not_attempted")
+        report = self.run_shadow(base, incoming, fresh=True, rotate=True, budget=2)
+        shadow.promotion_report(self.root, report, shadow.rows_by_id(base))
+        self.assertEqual(self.calls[-1], "1")
+        self.assertEqual(set(report["per_id"]), {"2", "3"})
+        self.assertEqual(set(self.read("promotion-diff.json")), {"2"})
+        self.assertEqual(self.read("candidate.registry.json")[0], stable)
+        self.assertEqual(self.read(shadow.ROTATION_REPORT)["per_id"]["1"]["status"], "verified_unchanged")
+        self.assertEqual(self.read("checkpoint.json")["requests"], 2)
+        self.assertEqual(len(list((self.root / "details").glob("*.json"))), 2)
+
+    def test_rotation_new_ids_join_behind_existing_queue(self):
+        rows = [row("1"), row("2"), row("3")]
+        self.run_shadow(rows, rows, fresh=True, rotate=True, budget=1)
+        later = [*rows, row("4")]
+        self.run_shadow(later, later, fresh=True, rotate=True, observation="b", budget=2)
+        self.assertEqual(set(self.calls), {"1", "2", "3"})
+        self.assertEqual(self.read(shadow.ROTATION_REPORT)["per_id"]["4"]["status"], "not_attempted")
+
+    def test_rotation_deadline_during_accounting_leaves_row_queued(self):
+        rows = [row("1")]
+        proof = {"observation_id": "a", "observed_at": "2026-12-09T04:49:10Z"}
+        cursor = shadow.DetailRotation(self.root, proof, usable_list=True)
+        now = [0]
+        requests = []
+        budget = detail.Budget(None, lambda: None, lambda *_: requests.append(True),
+                               clock=lambda: now[0], deadline=1)
+        begin = cursor.begin
+
+        def slow_begin(identity):
+            begin(identity)
+            now[0] = 1
+
+        with patch.object(cursor, "begin", slow_begin):
+            report = shadow.rotate_details(cursor, {"1": rows[0]}, {"1": rows[0]}, budget,
+                                           self.fetch, set(), {})
+        self.assertEqual((report["attempted"], report["remaining"], report["cycle_completed_at"]), (0, 1, None))
+        self.assertEqual(requests, [])
+        self.run_shadow(rows, rows, fresh=True, rotate=True)
+        self.assertEqual(self.calls, ["1"])
+
+    def test_rotation_yields_to_aged_promotion_replay(self):
+        now = dt.datetime(2026, 12, 13, tzinfo=dt.timezone.utc)
+        budget = detail.Budget(None, lambda: None, clock=lambda: 100, deadline=3700)
+        results = {"1": {"disposition": "verified_update",
+                         "verified_at": (now - dt.timedelta(hours=23, minutes=30)).isoformat()},
+                   "2": {"disposition": "retry_pending"}}
+        self.assertTrue(shadow.reserve_promotion_freshness(budget, results, now=now))
+        self.assertEqual(budget.remaining_portal_slots(), 0)
+        self.assertEqual(results["1"]["disposition"], "verified_update")
+
+    def test_deeply_nested_portal_json_is_classified_without_losing_delta(self):
+        stable, prior = row("1"), row("2")
+        normal = self.fetch
+
+        def fetch(identity, kind, absent, budget, **kwargs):
+            if identity == "1":
+                return detail.fetch_detail(identity, kind, absent, budget, **kwargs)
+            return normal(identity, kind, absent, budget, **kwargs)
+
+        self.fetch = fetch
+        report = self.run_shadow([stable, prior], [stable, row("2", "changed")], fresh=True, rotate=True,
+                                 transport=lambda *_: (200, "[" * 15000 + "]" * 15000, None))
+        shadow.promotion_report(self.root, report, {"1": stable, "2": prior})
+        self.assertEqual(set(self.read("promotion-diff.json")), {"2"})
+        self.assertEqual(self.read(shadow.ROTATION_REPORT)["unverified_by_reason"], {"catalog_invalid_json": 1})
+
+    def test_rotation_recovers_open_attempt_without_repeating_it(self):
+        proof = {"observation_id": "a", "observed_at": "2026-12-09T04:49:10Z"}
+        cursor = shadow.DetailRotation(self.root, proof, usable_list=True)
+        cursor.begin("1")  # Simulate process loss before the outcome can be appended.
+        rows = [row("1"), row("2")]
+        self.run_shadow(rows, rows, fresh=True, rotate=True)
+        self.assertEqual(self.calls, ["2"])
+        status = self.read(shadow.ROTATION_REPORT)["per_id"]["1"]
+        self.assertEqual((status["status"], status["reason"], status["requests"]),
+                         ("incomplete", "attempt_interrupted", None))
+
+    def test_rotation_does_not_rollback_or_restart_on_older_observation(self):
+        stable = row("1")
+        self.run_shadow([stable], [stable], fresh=True, rotate=True, observation="b",
+                        observed_at="2026-12-10T04:49:10Z")
+        cursor = (self.root / shadow.ROTATION_CURSOR).read_bytes()
+        self.run_shadow([stable], [stable], fresh=True, rotate=True, observation="a")
+        self.assertEqual(self.read(shadow.ROTATION_REPORT)["stop_reason"], "older_observation")
+        self.assertEqual((self.root / shadow.ROTATION_CURSOR).read_bytes(), cursor)
+        self.assertEqual(self.calls, ["1"])
+
+    def test_rotation_drift_does_not_edit_stable_rows(self):
+        stable = row("1")
+        fetch = self.fetch
+
+        def drift(identity, kind, absent, budget, **kwargs):
+            record = fetch(identity, kind, absent, budget, **kwargs)
+            record["operations"][0]["verified_url"] = "https://apis.data.go.kr/unlisted"
+            return record
+
+        self.fetch = drift
+        report = self.run_shadow([stable], [stable], fresh=True, rotate=True)
+        self.assertEqual(report["per_id"], {})
+        self.assertEqual(self.read("candidate.registry.json"), [stable])
+        self.assertEqual(self.read(shadow.ROTATION_REPORT)["unverified_by_reason"], {"detail_differs_from_canonical": 1})
+
+    def test_rotation_rejects_partial_list_without_erasing_cursor(self):
+        rows = [row("1"), row("2")]
+        self.run_shadow(rows, rows, fresh=True, rotate=True, budget=1)
+        cursor = (self.root / shadow.ROTATION_CURSOR).read_bytes()
+        self.run_shadow(rows, rows[:1], fresh=True, rotate=True, observation="b", complete=False)
+        self.assertEqual(self.read(shadow.ROTATION_REPORT)["stop_reason"], "incomplete_list")
+        self.assertEqual((self.root / shadow.ROTATION_CURSOR).read_bytes(), cursor)
+        self.assertEqual(len(self.calls), 1)
+
+    def test_rotation_throttle_stops_all_later_requests(self):
+        rows = [row("1"), row("2")]
+        requests = []
+
+        def throttle(url, _):
+            requests.append(url)
+            return 429, "do not expose the body", "10"
+
+        self.run_shadow(rows, rows, fresh=True, rotate=True, transport=throttle)
+        result = self.read(shadow.ROTATION_REPORT)
+        self.assertEqual((result["attempted"], result["remaining"], result["stop_reason"]),
+                         (1, 1, "upstream_throttled"))
+        self.assertEqual(result["unverified_by_reason"], {"upstream_throttled": 1})
+        self.assertEqual(requests, [URL])
+
+    def test_rotation_mid_detail_timeout_preserves_outcome_and_resumes(self):
+        rows = [row("1"), row("2")]
+        original_fetch = self.fetch
+
+        def fetch(identity, kind, absent, budget, **kwargs):
+            value = original_fetch(identity, kind, absent, budget, **kwargs)
+            budget.get(URL, 0)
+            return value
+
+        self.fetch = fetch
+        self.run_shadow(rows, rows, fresh=True, rotate=True, budget=None, deadline=1)
+        first_attempt = self.calls[0]
+        result = self.read(shadow.ROTATION_REPORT)
+        self.assertEqual(result["per_id"][first_attempt]["status"], "incomplete")
+        self.assertEqual(result["per_id"][first_attempt]["reason"], "wall_time")
+        cursor = self.root / shadow.ROTATION_CURSOR
+        with cursor.open("ab") as output:
+            output.write(b'{"partial')
+        self.run_shadow(rows, rows, fresh=True, rotate=True, observation="b", budget=2)
+        self.assertEqual(len(set(self.calls)), 2)
+        self.assertEqual(self.read(shadow.ROTATION_REPORT)["remaining"], 0)
+
+    def test_diagnostic_rights_and_exception_text_never_change_candidate(self):
+        baseline, observed = row("1"), row("1")
+        baseline["rights"] = {"policy": "byo_local_only"}
+        observed["rights"] = {"policy": "hosted_pack_ok"}
+        report = self.run_shadow([baseline], [observed], fresh=True, rotate=True)
+        self.assertEqual(report["per_id"], {})
+        self.assertEqual(self.read(shadow.ROTATION_REPORT)["unverified_by_reason"], {"license_or_rights_change": 1})
+        self.assertEqual(self.read("candidate.registry.json"), [baseline])
+        self.assertEqual(shadow.rotation_reason("sensitive upstream response"), "unclassified_detail_failure")
 
     def test_resume_uses_pinned_collector_even_when_a_newer_observation_exists(self):
         collector = importlib.import_module("catalogue_shadow_input")
