@@ -811,7 +811,7 @@
       "path": "reports/source-runtime-remediation-map.json",
       "kind": "source_runtime_remediation_map",
       "bytes": 8075,
-      "sha256": "fe1902837d18999a67fd530ffb3486b551290d4c552702df9971bf51e3336ab6",
+      "sha256": "357349f14bc3105878a67fd4790f9dd338154dad9aebe1373430d727003ea136",
       "schema": "https://schemas.datapan.dev/datapan.source-runtime-remediation-map.v1.schema.json"
     },
     {
@@ -844,8 +844,8 @@
     {
       "path": "reports/runtime-freshness-queue.json",
       "kind": "runtime_freshness_queue",
-      "bytes": 10526883,
-      "sha256": "a5407a949b14b05b4049f65af7a985cdee1a152339ead08818ca0b93ccf3c85b",
+      "bytes": 10518704,
+      "sha256": "024d8e9146d9d28682bbd9795a6390bf0a511b06aa887623d326751bccef876f",
       "schema": "https://schemas.datapan.dev/datapan.runtime-freshness-queue.v1.schema.json"
     },
     {
@@ -872,8 +872,8 @@
     {
       "path": "reports/sustainable-coverage.json",
       "kind": "sustainable_coverage",
-      "bytes": 6480,
-      "sha256": "f0b93b8641ff89f98cfacd8398d72b341df6b59718f9876cfca497cc4e77988e",
+      "bytes": 6481,
+      "sha256": "1ac12219ead00027d9b2b0b081a56ca81f0209c392f58be89dffe42cbdf15b88",
       "schema": "https://schemas.datapan.dev/datapan.sustainable-coverage.v1.schema.json"
     },
     {
@@ -950,7 +950,7 @@
       "path": "reports/registry-impact-plan.json",
       "kind": "registry_impact_plan",
       "bytes": 11519,
-      "sha256": "b6b94b4d5b4cf3542c2921c43e9ff55d737020428c1d6802ea687c837731b30d",
+      "sha256": "cecfe8a731ae939b7f04caa35ec572f060d731ef1e1419c22405b5fe395e2a46",
       "schema": "https://schemas.datapan.dev/datapan.registry-impact-plan.v1.schema.json"
     },
     {
@@ -964,14 +964,14 @@
       "path": "reports/source-report-inventory.json",
       "kind": "source_report_inventory",
       "bytes": 59029,
-      "sha256": "3d7e7c000829b8bf5fef8e3d84e405cd341cdd60796dfb024869e56397d4d132",
+      "sha256": "d350d84af3b314c0dcc47e9cc88029be002212c1cd21d040da81298751118b46",
       "schema": "https://schemas.datapan.dev/datapan.source-report-inventory.v1.schema.json"
     },
     {
       "path": "reports/current-runtime-evidence-projection.json",
       "kind": "current_runtime_evidence_projection",
-      "bytes": 39588497,
-      "sha256": "99e9611a410f41e7f97e904f69e4f5359783a2a8e52202d75a1b5edda84027d3",
+      "bytes": 40814055,
+      "sha256": "8620a469768e4d5e4d9a99b23487f3645b0231fb02572158e16fe7eb5fae7920",
       "schema": "https://schemas.datapan.dev/datapan.current-runtime-evidence-projection.v1.schema.json"
     },
     {
@@ -1019,43 +1019,43 @@
     {
       "path": "reports/data-go-kr/runtime-evidence-growth.json",
       "kind": "runtime_evidence_growth",
-      "bytes": 13089,
-      "sha256": "aea56709f043950bfba04efe44850400e12f3c1d1417d9f641a2f92daaa66c3e",
+      "bytes": 13093,
+      "sha256": "17d35ae3b33b10fd181ccc60171c8350fbfb13d0af38d002744f2fbf0152cd34",
       "schema": "https://schemas.datapan.dev/datapan.runtime-evidence-growth.v1.schema.json"
     },
     {
       "path": "reports/latest-verification.json",
       "kind": "verification",
-      "bytes": 16496139,
-      "sha256": "6d5b49c4077e4e9c36a8396632422346c9610550a0319782700da35395d631ad",
+      "bytes": 17967190,
+      "sha256": "f87a244b765e70852edeadb53bdfa4c0a7d31845e757f258d3530aa7215ba785",
       "schema": "https://schemas.datapan.dev/datapan.verification.v1.schema.json"
     },
     {
       "path": "reports/latest-verification-summary.json",
       "kind": "verification_summary",
-      "bytes": 107234,
-      "sha256": "98489e6cb7670cc9dbdec9e49329bc3c277829805f3a03d091503f8b583db371",
+      "bytes": 107241,
+      "sha256": "76dfec622ca80dc63dedb50e5f209d08f6ed5c0b75804f396cca2087ea00447b",
       "schema": "https://schemas.datapan.dev/datapan.verification-summary.v1.schema.json"
     },
     {
       "path": "reports/release-consumer-compatibility.json",
       "kind": "consumer_compatibility",
       "bytes": 26719,
-      "sha256": "42a1561c83f7dcfec2a64fa92b0e9fcc7c12fda819559c37e317915348b8f1bb",
+      "sha256": "3f0b5ae24740a4de1806b858a894e04343ee2e1b55df39d7d3b2e2f1c57af7b1",
       "schema": "https://schemas.datapan.dev/datapan.release-consumer-compatibility.v1.schema.json"
     },
     {
       "path": "reports/release-version-decision.json",
       "kind": "release_version_decision",
       "bytes": 1811,
-      "sha256": "6c97714c0c5dff6270b24b05f040278a3f43103df4098fb0e37efe17e03422fb",
+      "sha256": "feec9c0ec0ec026abc75fb3cc8435590913cc9d7b74b53fff7523e5a9aacf32f",
       "schema": "https://schemas.datapan.dev/datapan.release-version-decision.v1.schema.json"
     },
     {
       "path": "reports/release-distribution-footprint.json",
       "kind": "release_distribution_footprint",
       "bytes": 2201,
-      "sha256": "11e58fe0af7a61c3eb379ceafce5dd68a4ae912ca6101e42c2a98995a4a554db",
+      "sha256": "b14d61a3d910dc5b1709b1a45db6b5a8b2a66d8f582fe155913b48046ee9939b",
       "schema": "https://schemas.datapan.dev/datapan.release-distribution-footprint.v1.schema.json"
     },
     {
@@ -1104,7 +1104,7 @@
       "path": "reports/release-assembly-receipt.json",
       "kind": "release_assembly_receipt",
       "bytes": 37048,
-      "sha256": "096b4fba548ac4836ee5a6ee4e6dee2bb9b0d48b9fe5d7a03eafec4baf922641",
+      "sha256": "c49050edc3d90e24945b739b3db8f48d5d27710efa7c71ee0754327bfe8dbc36",
       "schema": "https://schemas.datapan.dev/datapan.release-assembly-receipt.v1.schema.json"
     },
     {
@@ -1150,15 +1150,15 @@
     {
       "path": "reports/failure-observations.json",
       "kind": "failure_observations",
-      "bytes": 2324970,
-      "sha256": "e0335ac92edf09fcc0b473f7cd13abe3a850c3c11c24f202640f6e6e03117e10",
+      "bytes": 2491036,
+      "sha256": "9067f9933d43e70ca5e93aa23b85833f097e9441cba8e29a46ecdccddaf8ba6e",
       "schema": "https://schemas.datapan.dev/datapan.failure-observations.v1.schema.json"
     },
     {
       "path": "reports/failure-recovery-rollup.json",
       "kind": "failure_recovery_rollup",
-      "bytes": 5494567,
-      "sha256": "fd93bd0aeb69d3808ff625f5ad2b5a8803065736c3bfc90d9604bfe8902dbf2d",
+      "bytes": 5966297,
+      "sha256": "ec08e4a0c9da6c7e74bf32591e51a45198c9575821d51aedf0430a8e3cd24e1d",
       "schema": "https://schemas.datapan.dev/datapan.failure-recovery-rollup.v1.schema.json"
     },
     {
@@ -1274,7 +1274,7 @@
       "path": "reports/health-runtime-observation-plan.v1.json",
       "kind": "verification_plan",
       "bytes": 11292,
-      "sha256": "d5dfdf8a6bea8ecd94617b45866a0fdf41cbf9f9829fcc416e6e99f27c85d45e",
+      "sha256": "1e9e40479ceda097bbf5e9379a4abebb2053910221b0bc73d32e0572f1fa9165",
       "schema": "https://schemas.datapan.dev/datapan.health-runtime-observation-plan.v1.schema.json"
     },
     {

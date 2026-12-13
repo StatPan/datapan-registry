@@ -6,39 +6,39 @@
   "limit": 0,
   "truncated": false,
   "summary": {
-    "total": 15181,
-    "verified": 4118,
-    "failed": 1240,
-    "skipped": 9823,
+    "total": 15981,
+    "verified": 4162,
+    "failed": 1402,
+    "skipped": 10417,
     "unknown": 0
   },
   "groups": {
     "by_status": [
       {
         "key": "skipped",
-        "count": 9823,
+        "count": 10417,
         "status": "skipped"
       },
       {
         "key": "verified",
-        "count": 4118,
+        "count": 4162,
         "status": "verified"
       },
       {
         "key": "failed",
-        "count": 1240,
+        "count": 1402,
         "status": "failed"
       }
     ],
     "by_reason": [
       {
         "key": "missing_required_params",
-        "count": 5739,
+        "count": 5993,
         "reason": "missing_required_params"
       },
       {
         "key": "approval_required",
-        "count": 2748,
+        "count": 3088,
         "reason": "approval_required"
       },
       {
@@ -50,6 +50,11 @@
         "key": "data_gg_request_timeout",
         "count": 195,
         "reason": "data_gg_request_timeout"
+      },
+      {
+        "key": "HTTP 에러",
+        "count": 163,
+        "reason": "HTTP 에러"
       },
       {
         "key": "calspia_request_timeout",
@@ -192,6 +197,11 @@
         "reason": "tour_service_root_missing_operation_path"
       },
       {
+        "key": "OK",
+        "count": 18,
+        "reason": "OK"
+      },
+      {
         "key": "qnet_wadl_metadata_only",
         "count": 18,
         "reason": "qnet_wadl_metadata_only"
@@ -200,11 +210,6 @@
         "key": "korad_wadl_metadata_only",
         "count": 16,
         "reason": "korad_wadl_metadata_only"
-      },
-      {
-        "key": "OK",
-        "count": 15,
-        "reason": "OK"
       },
       {
         "key": "epost_unsupported_protocol",
@@ -297,11 +302,6 @@
         "reason": "tour_service_key_not_registered"
       },
       {
-        "key": "HTTP 에러",
-        "count": 6,
-        "reason": "HTTP 에러"
-      },
-      {
         "key": "context deadline exceeded",
         "count": 6,
         "reason": "context deadline exceeded"
@@ -335,6 +335,11 @@
         "key": "provider returned HTML instead of data",
         "count": 5,
         "reason": "provider returned HTML instead of data"
+      },
+      {
+        "key": "provider returned resultCode OK",
+        "count": 5,
+        "reason": "provider returned resultCode OK"
       },
       {
         "key": "airport_missing_required_params",
@@ -390,11 +395,6 @@
         "key": "oneclick_request_failed",
         "count": 3,
         "reason": "oneclick_request_failed"
-      },
-      {
-        "key": "provider returned resultCode OK",
-        "count": 3,
-        "reason": "provider returned resultCode OK"
       },
       {
         "key": "seoul_bus_missing_required_params",
@@ -1295,7 +1295,7 @@
     "by_provider": [
       {
         "key": "data.go.kr",
-        "count": 9380,
+        "count": 10180,
         "provider": "data.go.kr"
       },
       {
@@ -1962,7 +1962,7 @@
     "by_endpoint_host": [
       {
         "key": "apis.data.go.kr",
-        "count": 9226,
+        "count": 10026,
         "host": "apis.data.go.kr"
       },
       {
@@ -2834,7 +2834,7 @@
     "by_kind": [
       {
         "key": "data_go_kr_gateway",
-        "count": 9232,
+        "count": 10032,
         "kind": "data_go_kr_gateway"
       },
       {
