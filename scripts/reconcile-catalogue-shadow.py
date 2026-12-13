@@ -20,8 +20,8 @@ from urllib.parse import urlsplit
 import zipfile
 
 from catalogue_shadow_detail import (
-    Budget, OutOfBudget, Throttled, Transient, Unverified, fetch_detail, gateway_https, probe_url_allowed,
-    validate_link_url,
+    LINK_INVALID, LINK_UNKNOWN_HOST, Budget, LinkHold, OutOfBudget, Throttled, Transient, Unverified,
+    fetch_detail, gateway_https, link_hold_diagnostic, probe_url_allowed, validate_link_url,
 )
 from catalogue_shadow_input import latest_observation
 
@@ -141,7 +141,7 @@ def list_diff(base, observed, *, operation_deltas=True):
 
 
 def checkpoint(root, key, *, carry_attempts=False):
-    attempts, review = {}, {}
+    attempts, review, diagnostics = {}, {}, {}
     path = root / "checkpoint.json"
     if path.exists():
         old = json.loads(path.read_bytes())
@@ -153,8 +153,12 @@ def checkpoint(root, key, *, carry_attempts=False):
             attempts = old["attempts"]
             if old["key"].get("observation_id") == key["observation_id"]:
                 review = old["review"]
+                diagnostics = old.get("link_hold_diagnostics", {})
         path.replace(root / "previous-checkpoint.json")
-    return {"key": key, "requests": 0, "attempts": attempts, "review": review}
+    state = {"key": key, "requests": 0, "attempts": attempts, "review": review}
+    if diagnostics:
+        state["link_hold_diagnostics"] = diagnostics
+    return state
 
 
 def detail_fingerprint(incoming, action, observation, *, fresh=False):
@@ -456,7 +460,19 @@ def reconcile(root, base, observed, evidence, proof, base_digest, maximum, fetch
                            if reason not in {"link_invalid_response_headers", "link_operation_identity_unmatched",
                                              "license_or_rights_change", "operation_identity_unmatched_or_ambiguous"}}
 
+    # The string-valued review map remains authoritative. Sanitize optional
+    # diagnostics on replay and discard entries without a matching review hold.
+    stored_diagnostics = state.pop("link_hold_diagnostics", None)
+    diagnostics = {}
+    if isinstance(stored_diagnostics, dict):
+        for identity, reason in state["review"].items():
+            diagnostic = link_hold_diagnostic(reason, stored_diagnostics.get(identity))
+            if diagnostic is not None:
+                diagnostics[identity] = diagnostic
+
     def save():
+        if diagnostics:
+            state["link_hold_diagnostics"] = diagnostics
         write(root / "checkpoint.json", state)
 
     def debit():
@@ -500,6 +516,8 @@ def reconcile(root, base, observed, evidence, proof, base_digest, maximum, fetch
             continue
         if identity in state["review"]:
             result.update(disposition="needs_review", reason=state["review"][identity], error=True)
+            if kind == "LINK" and not absent and identity in diagnostics:
+                result["link_hold_diagnostic"] = diagnostics[identity]
             continue
         fingerprint = detail_fingerprint(incoming, action, key["observation_id"], fresh=fresh)
         try:
@@ -547,9 +565,12 @@ def reconcile(root, base, observed, evidence, proof, base_digest, maximum, fetch
         except Transient as exc:
             result.update(reason=str(exc), error=True)
         except Unverified as exc:
-            result.update(disposition="needs_review", reason=str(exc), error=True)
+            reason = str(exc)
+            result.update(disposition="needs_review", reason=reason, error=True)
             if record is None:  # Keep queue dispositions in the checkpoint, not the detail cache.
-                state["review"][identity] = str(exc)
+                state["review"][identity] = reason
+                if kind == "LINK" and not absent and isinstance(exc, LinkHold) and exc.diagnostic is not None:
+                    result["link_hold_diagnostic"] = diagnostics[identity] = exc.diagnostic
                 save()
     save()
     # Prior workflow artifacts retain their original cache; ship only unexpired verified records.
@@ -603,9 +624,9 @@ def hold_class(reason, list_action):
         return "Parameter contract"
     if reason == "link_operation_identity_unmatched":
         return "Unmatched LINK contract"
-    if reason == "link_host_not_registered":
+    if reason == LINK_UNKNOWN_HOST:
         return "Unregistered LINK host"
-    if reason == "link_identity_or_url_invalid":
+    if reason == LINK_INVALID:
         return "Invalid LINK identity / URL"
     if reason in {"unsupported_displayed_request_address", "no_detail_operations", "unsupported_probe_target"}:
         return "Detail parser / address"

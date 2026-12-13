@@ -479,6 +479,105 @@ class ShadowTests(unittest.TestCase):
         with self.assertRaisesRegex(detail.Unverified, "host"):
             fetch("42", {"other.example"})
 
+    def test_invalid_link_diagnostics_are_fixed_and_do_not_retry(self):
+        current = '<button onclick="fn_goUrlLink(\'42\')">Open</button><input type="hidden" id="publicDataPk" value="42">'
+        resolver = {"status": True, "publicDataPk": "42", "linkUrl": "https://agency.example/path"}
+        cases = (
+            (current.replace("'42'", "'43'"), None, "invalid_template"),
+            (current, "not-json-with-private-text", "invalid_resolver"),
+            (current, json.dumps({**resolver, "publicDataPk": "private-text"}), "invalid_echo"),
+            (current, json.dumps({**resolver, "publicDataDetailPk": "private-text"}), "invalid_echo"),
+            (current, json.dumps({**resolver, "linkUrl": "https://agency.example/?api_key=private-text"}), "invalid_url"),
+            ('<a onclick="fn_LinkApiRequest()" href="https://[private-text/path">Open</a>', None, "invalid_url"),
+            (current, ValueError("private-text"), "other_invalid"),
+        )
+        for page, response, subreason in cases:
+            with self.subTest(subreason=subreason):
+                def read(*_):
+                    if isinstance(response, Exception):
+                        raise response
+                    return 200, response, None
+
+                budget = detail.Budget(1, lambda: None, read)
+                with self.assertRaises(detail.LinkHold) as failure:
+                    detail.fetch_link("42", page, budget, set())
+                self.assertEqual(str(failure.exception), "link_identity_or_url_invalid")
+                self.assertEqual(failure.exception.diagnostic, {"subreason": subreason})
+                self.assertEqual(budget.used, int(response is not None))
+
+    def test_unregistered_link_evidence_keeps_only_sanitized_fingerprints(self):
+        for host, fingerprint in (("UNKNOWN.Example.", shadow.digest(b"unknown.example")),
+                                  ("private%20text.example", None)):
+            with self.subTest(host=host):
+                page = f'<a onclick="fn_LinkApiRequest()" href="https://{host}:443/private-path?v=private-text">Open</a>'
+                budget = detail.Budget(0, lambda: self.fail("legacy link must not send a request"))
+                with self.assertRaises(detail.LinkHold) as failure:
+                    detail.fetch_link("42", page, budget, set())
+                self.assertEqual(str(failure.exception), "link_host_not_registered")
+                expected = {"subreason": "unregistered_host"}
+                if fingerprint:
+                    expected["hostname_sha256"] = fingerprint
+                self.assertEqual(failure.exception.diagnostic, expected)
+
+    def test_link_hold_diagnostics_replay_without_affecting_promotion(self):
+        page = '<button onclick="fn_goUrlLink(\'42\')">Open</button><input type="hidden" id="publicDataPk" value="42">'
+        body = json.dumps({"status": True, "publicDataPk": "42",
+                           "linkUrl": "https://private-host.example/private-path?v=private-query"})
+        responses = {f"{detail.PORTAL}/catalog/{identity}/openapi.json": json.dumps({"@type": "Dataset", "identifier": identity})
+                     for identity in ("42", "43")}
+        responses.update({f"{detail.PORTAL}/data/{identity}/openapi.do": page for identity in ("42", "43")})
+        responses[f"{detail.PORTAL}/tcs/dss/selectApiLinkUrl.do?publicDataPk=42"] = body
+
+        def setup_budget(maximum, debit):
+            return detail.Budget(maximum, debit, lambda url, _: (200, responses.pop(url), None), sleep=lambda _: None)
+
+        baseline = {identity: row(identity) for identity in ("42", "43")}
+        incoming = [row(identity, "updated") for identity in baseline]
+        for item in [*baseline.values(), *incoming]:
+            shadow.raw(item)["api_type"] = "LINK"
+
+        with patch.object(detail, "read_once", side_effect=AssertionError("unexpected transport")), \
+                patch.object(shadow, "Budget", setup_budget):
+            # Drive the real fetch flow via an explicit bounded fake transport.
+            def run(base_digest):
+                return shadow.reconcile(self.root, baseline, shadow.rows_by_id(incoming),
+                                        {"snapshot": {"records": 2}, "collection": {"complete": True}},
+                                        {"observation_id": "a", "observed_at": "2026-12-09T04:49:10Z"},
+                                        base_digest, 5, detail.fetch_detail, fresh=True)
+
+            first = run("base")
+            self.assertEqual(first["requests_used"], 5)
+            unknown = {"subreason": "unregistered_host", "hostname_sha256": shadow.digest(b"private-host.example"),
+                       "resolver_sha256": shadow.digest(body.encode())}
+            self.assertEqual(first["per_id"]["42"]["link_hold_diagnostic"], unknown)
+            self.assertEqual(first["per_id"]["43"]["link_hold_diagnostic"], {"subreason": "invalid_template"})
+            saved = self.read("checkpoint.json")
+            self.assertEqual(saved["review"], {"42": "link_host_not_registered", "43": "link_identity_or_url_invalid"})
+            # Resume also drops unexpected diagnostic keys from stored evidence.
+            saved["link_hold_diagnostics"]["42"]["url"] = "private-query"
+            shadow.write(self.root / "checkpoint.json", saved)
+            for resumed in (run("base"), run("new-base")):
+                self.assertEqual(resumed["requests_used"], 0)
+                self.assertEqual(first["per_id"], resumed["per_id"])
+            saved = self.read("checkpoint.json")
+            saved.pop("link_hold_diagnostics")  # Legacy string-only checkpoint.
+            shadow.write(self.root / "checkpoint.json", saved)
+            legacy = run("new-base")
+
+        for artifact in ("evidence.json", "checkpoint.json", "previous-checkpoint.json"):
+            for secret in ("private-host", "private-path", "private-query"):
+                self.assertNotIn(secret, (self.root / artifact).read_text())
+        self.assertEqual(legacy["requests_used"], 0)
+        self.assertNotIn("link_hold_diagnostic", legacy["per_id"]["42"])
+        self.assertEqual(first["errors_by_class"], legacy["errors_by_class"])
+        for result in (first, legacy):
+            shadow.promotion_report(self.root, result, baseline)
+            self.assertEqual(result["holds_by_class"], {"Unregistered LINK host": 1, "Invalid LINK identity / URL": 1})
+            self.assertEqual(result["promotion_counts"], {"added": 0, "changed": 0, "verified": 0, "holds": 2, "pending": 0})
+        self.assertEqual(self.read("candidate.registry.json"), list(baseline.values()))
+        self.assertEqual(self.read("promotion-diff.json"), {})
+        self.assertEqual(list((self.root / "details").iterdir()), [])
+
     def test_link_empty_list_requires_matching_existing_contract(self):
         canonical = row("42")
         shadow.raw(canonical)["api_type"] = "LINK"
