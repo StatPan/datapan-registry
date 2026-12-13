@@ -28,6 +28,60 @@ class Unverified(Exception):
     """A persistent detail/spec problem requiring review, not another fetch."""
 
 
+LINK_INVALID = "link_identity_or_url_invalid"
+LINK_UNKNOWN_HOST = "link_host_not_registered"
+LINK_HOLD_SUBREASONS = {
+    LINK_INVALID: {"invalid_template", "invalid_resolver", "invalid_url", "invalid_echo", "other_invalid"},
+    LINK_UNKNOWN_HOST: {"unregistered_host"},
+}
+_RESOLVER_SUBREASONS = {
+    "link_resolver_response_size_invalid": "invalid_resolver",
+    "link_resolver_json_duplicate_key": "invalid_resolver",
+    "link_resolver_json_invalid": "invalid_resolver",
+    "link_resolver_shape_invalid": "invalid_resolver",
+    "link_resolver_status_or_shape_invalid": "invalid_resolver",
+    "link_resolver_dataset_echo_mismatch": "invalid_echo",
+    "link_resolver_detail_echo_mismatch": "invalid_echo",
+    "link_resolver_url_invalid": "invalid_url",
+    "link_resolver_url_unsafe": "invalid_url",
+}
+_DNS_LABEL = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?")
+
+
+def link_hold_diagnostic(reason, value):
+    """Copy only the fixed vocabulary and digests, including on checkpoint replay."""
+    if not isinstance(value, dict):
+        return None
+    subreason = value.get("subreason")
+    if not isinstance(subreason, str) or subreason not in LINK_HOLD_SUBREASONS.get(reason, ()):
+        return None
+    diagnostic = {"subreason": subreason}
+    if reason == LINK_UNKNOWN_HOST:
+        for key in ("hostname_sha256", "resolver_sha256"):
+            digest = value.get(key)
+            if isinstance(digest, str) and re.fullmatch(r"[a-f0-9]{64}", digest):
+                diagnostic[key] = digest
+    return diagnostic
+
+
+class LinkHold(Unverified):
+    """An existing LINK hold reason with optional diagnostic-only evidence."""
+
+    def __init__(self, reason, subreason, **digests):
+        super().__init__(reason)
+        self.diagnostic = link_hold_diagnostic(reason, {"subreason": subreason, **digests})
+
+
+def hostname_fingerprint(hostname):
+    """Hash only a normalized ASCII DNS-style host, not arbitrary authority text."""
+    if not hostname or not hostname.isascii():
+        return None
+    host = hostname.lower().removesuffix(".")
+    if len(host) <= 253 and all(_DNS_LABEL.fullmatch(label) for label in host.split(".")):
+        return hashlib.sha256(host.encode("ascii")).hexdigest()
+    return None
+
+
 class Transient(Unverified):
     """A retryable transport or upstream availability failure."""
 
@@ -52,7 +106,8 @@ def read_once(url, limit):
     except urllib.error.HTTPError as exc:
         response = exc
     with response:
-        if response.code == 200 and "/tcs/dss/selectApiLinkUrl.do?" in url:
+        resolver_response = response.code == 200 and "/tcs/dss/selectApiLinkUrl.do?" in url
+        if resolver_response:
             # The fixed portal route serves its JSON object as text/html.
             # The caller still requires bounded, strict JSON and matching IDs.
             if (response.headers.get_content_type() not in {"application/json", "text/html"}
@@ -61,7 +116,9 @@ def read_once(url, limit):
         body = response.read(limit + 1)
         if len(body) > limit and limit != 1024:
             raise Unverified("detail_response_too_large")
-        return response.code, body[:limit].decode("utf-8", errors="replace"), response.headers.get("Retry-After")
+        # The resolver validates strict UTF-8 and hashes the exact response bytes.
+        body = body[:limit] if resolver_response else body[:limit].decode("utf-8", errors="replace")
+        return response.code, body, response.headers.get("Retry-After")
 
 
 def retry_after_seconds(value):
@@ -238,27 +295,44 @@ def fetch_link(identity, page, budget, hosts):
     helper = importlib.import_module("generate-batch-link-detail-registry-patches")
     try:
         template = helper.extract_current_template_dataset_id(page, identity)
-        if template is None:
-            # Legacy controls are extracted only from this exact dataset page, after
-            # the independent catalogue response has confirmed the requested ID.
+    except (helper.LinkDetailContractError, ValueError):
+        raise LinkHold(LINK_INVALID, "invalid_template") from None
+
+    evidence = {}
+    if template is None:
+        # Legacy controls are extracted only from this exact dataset page, after
+        # the independent catalogue response has confirmed the requested ID.
+        try:
             urls = [helper._validated_resolved_url(url) for url in helper.extract_link_detail_operation_urls(page)]
-            evidence = {}
-        else:
+        except (helper.LinkDetailContractError, ValueError):
+            raise LinkHold(LINK_INVALID, "invalid_url") from None
+    else:
+        try:
             status, body = budget.get(helper.CURRENT_LINK_RESOLVER_URL.format(dataset_id=identity),
                                       helper.MAX_LINK_RESOLVER_RESPONSE_BYTES)
             if status != 200:
                 raise Unverified(f"link_resolver_http_{status}")
             evidence = helper.validate_link_resolver_response(
-                body.encode(), identity, dt.datetime.now(dt.timezone.utc).isoformat(),
+                body, identity, dt.datetime.now(dt.timezone.utc).isoformat(),
                 expected_public_data_detail_pk=template.get("public_data_detail_pk"),
             )
-            urls = [evidence["link_url"]]
-        if not urls:
-            raise Unverified("link_operation_missing")
-        if any(urllib.parse.urlsplit(url).hostname not in hosts for url in urls):
-            raise Unverified("link_host_not_registered")
-    except (helper.LinkDetailContractError, ValueError):
-        raise Unverified("link_identity_or_url_invalid") from None
+        except helper.LinkDetailContractError as exc:
+            raise LinkHold(LINK_INVALID, _RESOLVER_SUBREASONS.get(str(exc), "other_invalid")) from None
+        except ValueError:
+            raise LinkHold(LINK_INVALID, "other_invalid") from None
+        urls = [evidence["link_url"]]
+    if not urls:
+        raise Unverified("link_operation_missing")
+    for url in urls:
+        try:
+            hostname = urllib.parse.urlsplit(url).hostname
+        except ValueError:
+            raise LinkHold(LINK_INVALID, "invalid_url") from None
+        if hostname not in hosts:
+            # The digest exists only after validating the response from the bound
+            # dataset route; legacy page links have no resolver evidence.
+            raise LinkHold(LINK_UNKNOWN_HOST, "unregistered_host", hostname_sha256=hostname_fingerprint(hostname),
+                           resolver_sha256=evidence.get("response_sha256"))
     return {"kind": "link", "urls": urls, "resolver_sha256": evidence.get("response_sha256")}
 
 
