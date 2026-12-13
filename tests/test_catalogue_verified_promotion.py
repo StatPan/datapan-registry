@@ -116,6 +116,69 @@ class CataloguePromotionTests(unittest.TestCase):
                     self.assertTrue(land(base, head))
                     self.assertEqual(promotion.remote_tip(), tip)
 
+    def test_interleaved_audit_fetch_cannot_substitute_for_main(self):
+        for landed in (False, True):
+            with self.subTest(landed=landed), self.landing_repo() as (base, head):
+                tree = git("rev-parse", f"{head}^{{tree}}").strip()
+                sibling = git("commit-tree", tree, "-p", base, "-m", "sibling").strip()
+                main, audit = (head, sibling) if landed else (sibling, head)
+                git("push", "origin", f"{audit}:refs/heads/audit")
+                if not landed:
+                    git("push", "origin", f"{main}:refs/heads/main")
+
+                def interleave(*args, **kwargs):
+                    result = git(*args, **kwargs)
+                    if args[0] == "push":
+                        self.assertTrue(landed)
+                        raise subprocess.TimeoutExpired(args, 120)
+                    if args[0] == "fetch":
+                        git("fetch", "--no-tags", "origin", "refs/heads/audit")
+                    return result
+
+                with mock.patch.object(promotion, "git", side_effect=interleave):
+                    self.assertIs(land(base, head), landed)
+                self.assertEqual(git("rev-parse", "FETCH_HEAD").strip(), audit)
+                self.assertEqual(promotion.remote_tip(), main)
+                self.assertEqual(git("for-each-ref", "refs/catalogue-landing/"), "")
+
+    def test_interrupted_observation_cleans_private_ref_and_preserves_fetch_head(self):
+        with self.landing_repo() as (base, head):
+            git("fetch", "--no-tags", "origin", "refs/heads/main")
+            observed = []
+
+            def interrupt(*args, **kwargs):
+                result = git(*args, **kwargs)
+                if args[0] == "push":
+                    raise subprocess.TimeoutExpired(args, 120)
+                if args[0] == "fetch":
+                    observed.append(git("for-each-ref", "--format=%(refname)", "refs/catalogue-landing/").strip())
+                    raise subprocess.TimeoutExpired(args, 120)
+                return result
+
+            with mock.patch.object(promotion, "git", side_effect=interrupt):
+                for _ in range(2):
+                    with self.assertRaisesRegex(GateError, "canonical_fast_forward_ambiguous"):
+                        land(base, head)
+                    self.assertEqual(git("for-each-ref", "refs/catalogue-landing/"), "")
+                    self.assertEqual(git("rev-parse", "FETCH_HEAD").strip(), base)
+            self.assertEqual(len(set(observed)), 2)
+            for ref in observed:
+                self.assertRegex(ref, r"^refs/catalogue-landing/[0-9a-f]{32}/observed-main$")
+
+    def test_local_history_overrides_cannot_forge_a_landing(self):
+        for override in ("replace", "graft"):
+            with self.subTest(override=override), self.landing_repo() as (base, head):
+                tree = git("rev-parse", f"{head}^{{tree}}").strip()
+                sibling = git("commit-tree", tree, "-p", base, "-m", "sibling").strip()
+                git("push", "origin", f"{sibling}:refs/heads/main")
+                if override == "replace":
+                    git("replace", "--graft", sibling, head)
+                else:
+                    Path(".git/info/grafts").write_text(f"{sibling} {head}\n")
+                self.assertEqual(git("rev-parse", f"{sibling}^1").strip(), head)
+                self.assertFalse(land(base, head))
+                self.assertEqual(promotion.remote_tip(), sibling)
+
     def test_same_parent_and_tree_with_different_head_is_not_landing(self):
         with self.landing_repo() as (base, head):
             tree = git("rev-parse", f"{head}^{{tree}}").strip()

@@ -14,6 +14,7 @@ import re
 import stat
 import subprocess
 import time
+import uuid
 import zipfile
 
 
@@ -41,11 +42,16 @@ def require(ok, reason):
         raise GateError(reason)
 
 
-def command(*args, binary=False, timeout=120):
-    return subprocess.check_output(args, text=not binary, timeout=timeout)
+def command(*args, binary=False, timeout=120, env=None):
+    return subprocess.check_output(args, text=not binary, timeout=timeout, env=env)
 
 
-def git(*args, **kwargs):
+def git(*args, raw_history=False, **kwargs):
+    if raw_history:
+        # Neither replacement objects nor legacy grafts may supply landing evidence.
+        return command("git", "--no-replace-objects", "-c", "advice.graftFileDeprecated=false", *args,
+                       env={**os.environ, "GIT_GRAFT_FILE": os.devnull}, **kwargs)
+
     return command("git", *args, **kwargs)
 
 
@@ -267,48 +273,56 @@ def publish_pending():
 
 def land(base, head):
     """Return False only when a newer main demonstrably excludes the candidate."""
+    def history(*args):
+        return git(*args, raw_history=True)
+
     require(SHA.fullmatch(base) and SHA.fullmatch(head), "candidate_landing_identity_invalid")
-    metadata = git("show", "-s", "--format=%H %T %P", head).split()
+    metadata = history("show", "-s", "--format=%H %T %P", head).split()
     require(len(metadata) >= 2 and metadata[0] == head and SHA.fullmatch(metadata[1]),
             "candidate_landing_identity_invalid")
     require(metadata[2:] == [base], "candidate_parent_mismatch")
     try:
-        git("push", "origin", f"{head}:refs/heads/main")
+        history("push", "origin", f"{head}:refs/heads/main")
         return True
     except (subprocess.CalledProcessError, subprocess.TimeoutExpired, OSError):
         pass  # A failed response does not prove the ref update failed.
 
     ambiguous = "canonical_fast_forward_ambiguous"
     try:
-        # Read the advertised main and its objects in one fetch, then pin that
-        # snapshot. A separate ls-remote and fetch could observe different tips.
-        git("fetch", "--no-tags", "--refmap=", "origin", "refs/heads/main")
-        actual = git("rev-parse", "--verify", "FETCH_HEAD^{commit}").strip()
+        # FETCH_HEAD and remote-tracking refs can be overwritten by unrelated
+        # fetches. Pin this attempt's main before inspecting its history.
+        observed = f"refs/catalogue-landing/{uuid.uuid4().hex}/observed-main"
+        try:
+            history("fetch", "--no-tags", "--no-write-fetch-head", "--refmap=", "origin",
+                    f"refs/heads/main:{observed}")
+            actual = history("rev-parse", "--verify", f"{observed}^{{commit}}").strip()
+        finally:
+            history("update-ref", "--no-deref", "-d", observed)
         require(SHA.fullmatch(actual), ambiguous)
         if actual == base:
             raise GateError("canonical_fast_forward_rejected")
-        chain = git("rev-list", "--first-parent", "--max-count=512", f"{base}..{actual}").split()
+        chain = history("rev-list", "--first-parent", "--max-count=512", f"{base}..{actual}").split()
         require(chain and chain[0] == actual and all(SHA.fullmatch(sha) for sha in chain), ambiguous)
         if head in chain:
-            require(git("show", "-s", "--format=%H %T %P", head).split() == metadata, ambiguous)
+            require(history("show", "-s", "--format=%H %T %P", head).split() == metadata, ambiguous)
             return True
 
         # A bounded scan may end before the base. A merge can also include the
         # candidate only through a side parent; neither permits another write.
-        require(git("rev-parse", "--verify", f"{chain[-1]}^1").strip() == base, ambiguous)
-        shallow = git("rev-parse", "--is-shallow-repository").strip()
+        require(history("rev-parse", "--verify", f"{chain[-1]}^1").strip() == base, ambiguous)
+        shallow = history("rev-parse", "--is-shallow-repository").strip()
         require(shallow in {"true", "false"}, ambiguous)
         if shallow == "true":
             # Release preparation may shallow-fetch an unrelated fixture.
             # Reject only when main's ancestry has an incomplete root.
-            shallow_file = git("rev-parse", "--git-path", "shallow").strip()
+            shallow_file = history("rev-parse", "--git-path", "shallow").strip()
             boundaries = Path(shallow_file).read_text().split()
-            roots = git("rev-list", "--max-parents=0", "--max-count=513", actual).split()
+            roots = history("rev-list", "--max-parents=0", "--max-count=513", actual).split()
             require(boundaries and 0 < len(roots) <= 512
                     and all(SHA.fullmatch(sha) for sha in boundaries + roots)
                     and set(roots).isdisjoint(boundaries), ambiguous)
         try:
-            git("merge-base", "--is-ancestor", head, actual)
+            history("merge-base", "--is-ancestor", head, actual)
         except subprocess.CalledProcessError as exc:
             if exc.returncode == 1:
                 return False  # A different first-parent successor won the non-force race.
