@@ -262,6 +262,15 @@ class DerivedValuesTest(unittest.TestCase):
             f.pin("rule", "type", {"evidence": rule}, source=raw)
             self.assert_blocked(f.run(), "rejected", "invalid_evidence_json")
 
+    def test_date_operator_conflict_checks_portal_mirror_and_exact_slot(self):
+        facts = {"cutoffDay": {"required": True, "pointer": "#/swagger/0/required",
+                               "corroborating_pointers": ["#/mirror/0/paramtrDivision"]}}
+        source = {"swagger": [{"description": "exact day"}], "mirror": [{"paramtrDc": "기준일 미만"}]}
+        self.assertTrue(contract._has_date_operator_conflict(facts, source, {"cutoffDay"}))
+        self.assertFalse(contract._has_date_operator_conflict(facts, source, {"otherDay"}))
+        source["mirror"][0]["paramtrDc"] = "exact day"
+        self.assertFalse(contract._has_date_operator_conflict(facts, source, {"cutoffDay"}))
+
     def test_swagger_rule_reads_the_exact_pinned_declaration(self):
         f = Fixture(pageNo="page")
         f.add("rule", "pageNo", kind="page", minima=[1], maximum=9)
@@ -452,8 +461,43 @@ class FrozenSnapshotTest(unittest.TestCase):
                 self.assertEqual(contract.canonical_json(operation.preimage), flags_before)
 
 
+def read_original_capture(capture_root, dataset_id):
+    source = capture_root / "requiredness-downloads" / dataset_id / "page.html"
+    if not source.is_file():
+        source = capture_root / f"official-{dataset_id}" / "page.html"
+    return source.read_bytes()
+
+
+def assert_original_pair_blocks(capture_root):
+    """Exercise the complete evaluator with authentic contradictory #998 source bytes."""
+    operation = frozen_operations()["data_go_kr:15154966:64641"]
+    row = operation.source
+    capture = row["capture"]
+    slots = {DATE: "date", CODE: "code", "pageNo": "page", "numOfRows": "page_size"}
+    f = Fixture(**slots)
+    f.scope = (operation.identity, row["official_operation_id"], "v1", operation.operation_id, operation.digest)
+    f.canonical = operation.preimage
+    # Strong synthetic reviews cannot override an actual contradiction in the authentic source.
+    f.add("operation", parameters=slots, access="public_free_unrestricted", effect="reviewed_bounded_read_only",
+          gate="unconditional_exact_query", method="GET", endpoint=operation.endpoint)
+    f.add("joint", parameters=list(slots), mode="independent")
+    f.date()
+    f.code()
+    f.add("rule", "pageNo", kind="page", minima=[1], maximum=10)
+    f.add("rule", "numOfRows", kind="page_size", minima=[1], maximum=100)
+    query = f.record("query", **{name: row[name] for name in ("parameters", "capture", "operation_pointer", "operation_name")})
+    query["captured_at"] = capture["retrieved_at"]
+    f.pin("query", None, {"evidence": query}, source=read_original_capture(capture_root, operation.dataset_id),
+          source_pointer="bytes:%d:%d" % tuple(capture["swagger_byte_range"]))
+    f.refs["query", None] = replace(f.refs["query", None], source_url=capture["url"])
+    outcome, projection = f.run(project=True)
+    if outcome != {"status": "rejected", "reason": "conflicting_date_operator"} or projection is not None:
+        raise AssertionError("synthetic review overrode a real EQ/미만 source conflict")
+
+
 def replay_cohort(capture_root, prior_tsv, output):
     """Recheck every actual preimage and original source; never grant an operation review."""
+    assert_original_pair_blocks(capture_root)
     prior = prior_tsv.read_bytes()
     if hashlib.sha256(prior).hexdigest() != "77e8c4471c5e94aebf31112742cbabc2cdee1dc86894ec970116e4751512451a":
         raise ValueError("historical pair census digest changed")
@@ -468,27 +512,21 @@ def replay_cohort(capture_root, prior_tsv, output):
         capture = row["capture"]
         group = "date_admin_pair" if identity in pairs else "other_998"
         start, end = capture["swagger_byte_range"]
-        source = capture_root / "requiredness-downloads" / operation.dataset_id / "page.html"
-        if not source.is_file():
-            source = capture_root / f"official-{operation.dataset_id}" / "page.html"
         disposition, scope_status = "rejected", "not_verified"
         try:
-            raw = source.read_bytes()
-            flags, hints, source_doc = contract._verified_query(operation.dataset_id, row["official_operation_id"],
+            raw = read_original_capture(capture_root, operation.dataset_id)
+            flags, blockers = contract._verified_query(operation.dataset_id, row["official_operation_id"],
                                                                   operation.endpoint, row, raw, capture["sha256"],
-                                                                  capture["url"], f"bytes:{start}:{end}")
+                                                                  capture["url"], f"bytes:{start}:{end}",
+                                                              date_fields={DATE} if identity in pairs else set())
             mandatory, _ = contract._canonical_parameters(operation.preimage, operation.digest, flags, None)
             scope_status = "verified"
-            if hints or row.get("conditional_requirement_hint"):
-                reason = "conditional_query_requirement"
+            if identity in pairs and not {DATE, CODE} <= mandatory:
+                raise ValueError("required date/admin pair does not match the #998 proof")
+            if blockers:
+                reason = blockers[0]
             elif identity in pairs:
-                if not {DATE, CODE} <= mandatory:
-                    raise ValueError("required date/admin pair does not match the #998 proof")
-                slot = row["parameters"][DATE]["pointer"].removeprefix("#").removesuffix("/required")
-                parameter = contract._pointer(source_doc, slot)
-                # Only classify an explicit contradiction; unknown or missing semantics remain missing evidence.
-                reason = ("conflicting_date_operator" if "미만" in parameter.get("description", "")
-                          else "missing_independent_date_operator")
+                reason = "missing_independent_date_operator"
             elif not mandatory:
                 reason = "no_required_non_auth_parameters"
             else:

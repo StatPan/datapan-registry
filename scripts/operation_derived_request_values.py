@@ -27,6 +27,7 @@ _URL = re.compile(r"https://[A-Za-z0-9.-]+(/[A-Za-z0-9_.~/-]*)?")
 _CODE = re.compile(r"[0-9]{1,7}")
 _SELECTOR = re.compile(r"[ -~]{0,1024}")
 _MAX_CAPTURE_AGE = timedelta(days=30)
+_SOURCE_DATE_CONFLICT = re.compile(r"미만|이하|초과|이상|\bless than\b|\bgreater than\b|\bbefore\b|\bafter\b", re.I)
 _OP = re.compile(r"data_go_kr:[0-9]{1,16}:[0-9]{1,16}")
 # #993 receipt rule, restricted to the UTC whole-second precision of this contract.
 _TIMESTAMP = re.compile(
@@ -450,16 +451,21 @@ def _official_query(evidence, operation):
     record = evidence.get("query")
     _keys(record, "parameters", "operation_pointer", "operation_name", "capture")
     ref = evidence.refs["query", None]
-    flags, hints, _ = _verified_query(evidence.scope[0].split(":")[1], evidence.scope[1], operation["endpoint"], record,
+    kinds = operation.get("parameters")
+    _require(isinstance(kinds, dict), "invalid_parameter_contract")
+    date_fields = {name for name, kind in kinds.items() if kind == "date"}
+    flags, blockers = _verified_query(evidence.scope[0].split(":")[1], evidence.scope[1], operation["endpoint"], record,
                                      evidence._bytes(ref.source_sha256), ref.source_sha256, ref.source_url,
-                                     ref.source_pointer)
-    _require(not hints, "conditional_query_requirement")
+                                     ref.source_pointer, date_fields=date_fields)
+    if blockers:
+        raise _Blocked("rejected", blockers[0])
     _require(record["capture"].get("retrieved_at") == record["captured_at"], "official_query_capture_mismatch")
     evidence.query_facts = ref, record
     return flags
 
 
-def _verified_query(dataset_id, official_id, endpoint, record, raw, source_sha, source_url, source_pointer):
+def _verified_query(dataset_id, official_id, endpoint, record, raw, source_sha, source_url, source_pointer,
+                    *, date_fields):
     """Replay a pinned #998-compatible raw portal capture against its normalized row."""
     extractor = _requiredness_extractor()
     capture = record["capture"]
@@ -491,7 +497,28 @@ def _verified_query(dataset_id, official_id, endpoint, record, raw, source_sha, 
         raise _Blocked("rejected", "official_query_scope_mismatch") from None
     _require(canonical_json(observed) == canonical_json(record["parameters"])
              and len(raw_names) == len(observed) and set(raw_names) == observed.keys(), "official_query_scope_mismatch")
-    return {name: fact["required"] for name, fact in observed.items()}, hints, document
+    blockers = []
+    if hints:
+        blockers.append("conditional_query_requirement")
+    if _has_date_operator_conflict(observed, document, date_fields):
+        blockers.append("conflicting_date_operator")
+    return {name: fact["required"] for name, fact in observed.items()}, tuple(blockers)
+
+
+def _has_date_operator_conflict(facts, document, date_fields):
+    """Do not let reviewed EQ semantics override verified provider text or its mirror."""
+    for name, fact in facts.items():
+        if not fact["required"] or name not in date_fields:
+            continue
+        root = fact["pointer"].removeprefix("#").removesuffix("/required")
+        parameter = _pointer(document, root)
+        texts = [parameter.get("description")]
+        for mirror in fact.get("corroborating_pointers", []):
+            row = _pointer(document, mirror.removeprefix("#").rsplit("/", 1)[0])
+            texts.append(row.get("paramtrDc"))
+        if any(isinstance(text, str) and _SOURCE_DATE_CONFLICT.search(text) for text in texts):
+            return True
+    return False
 
 
 def evaluate(*, scope, evaluation_time, authorities, refs, blobs):
