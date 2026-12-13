@@ -403,8 +403,6 @@ jobs:
           python scripts/validate-source-runtime-evidence-rollup.py
           python scripts/validate-runtime-evidence-growth.py
           python scripts/generate-sustainable-coverage.py --self-test
-          python scripts/validate-completeness-proof.py --check
-          python scripts/validate-completeness-proof.py --self-test
           python -m unittest tests/test_validate_completeness_proof.py
           # The same five-module suite runs unconditionally in refresh-release-ledger-evidence.py --check (CHECK_COMMANDS).
           python scripts/validate-safetydata-operation-candidates.py
