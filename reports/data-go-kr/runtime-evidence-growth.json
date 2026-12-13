@@ -1,6 +1,6 @@
 {
   "schema_version": "datapan.runtime-evidence-growth.v1",
-  "generated_at": "2026-11-16T01:04:30.370025Z",
+  "generated_at": "2026-11-17T03:52:34.797783Z",
   "datapan_version": "0.1.0-dev",
   "provider": "data.go.kr",
   "source_id": "data_go_kr",
@@ -24,23 +24,23 @@
   },
   "evidence": {
     "scope": "current_contract_bound_within_expiry",
-    "total": 707,
-    "current_bound_observations": 707,
-    "fresh_verified": 298,
-    "verified": 298,
-    "failed": 221,
-    "skipped": 188,
+    "total": 790,
+    "current_bound_observations": 790,
+    "fresh_verified": 361,
+    "verified": 361,
+    "failed": 222,
+    "skipped": 207,
     "unknown": 0,
-    "coverage_percent": 3.3,
-    "success_coverage_percent": 1.4,
+    "coverage_percent": 3.7,
+    "success_coverage_percent": 1.7,
     "by_kind": [
       {
         "key": "data_go_kr_gateway",
-        "count": 372
+        "count": 410
       },
       {
         "key": "external_endpoint",
-        "count": 335
+        "count": 380
       }
     ]
   },
@@ -48,8 +48,8 @@
     "target_percent": 10,
     "target_basis": "fresh_verified_current_contract",
     "target_evidence_total": 2147,
-    "fresh_verified_total": 298,
-    "remaining_to_target": 1849,
+    "fresh_verified_total": 361,
+    "remaining_to_target": 1786,
     "status": "below_target"
   },
   "verification_plan": {
@@ -413,23 +413,23 @@
     {
       "kind": "runtime_evidence_below_target",
       "severity": "warning",
-      "message": "1849 fresh verified current-contract runtime results remain before the success growth target."
+      "message": "1786 fresh verified current-contract runtime results remain before the success growth target."
     }
   ],
   "historical_evidence": {
-    "total": 11981,
-    "verified": 3970,
-    "failed": 1209,
-    "skipped": 6802,
+    "total": 12781,
+    "verified": 4033,
+    "failed": 1210,
+    "skipped": 7538,
     "unknown": 0,
     "by_kind": [
       {
         "key": "data_go_kr_gateway",
-        "count": 6110
+        "count": 6865
       },
       {
         "key": "external_endpoint",
-        "count": 5757
+        "count": 5802
       },
       {
         "key": "malformed_endpoint",
@@ -447,7 +447,7 @@
   },
   "evidence_dispositions": {
     "unbound": 8607,
-    "contract_changed": 219,
+    "contract_changed": 229,
     "ambiguous": 3,
     "historical": 171
   }

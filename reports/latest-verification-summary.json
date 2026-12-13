@@ -1,44 +1,44 @@
 {
-  "generated_at": "2026-11-16T01:04:30.370025Z",
+  "generated_at": "2026-11-17T03:52:34.797783Z",
   "source": "reports/latest-verification.json",
   "provider": "data.go.kr",
   "registry": "data/data-go-kr.registry.json",
   "limit": 0,
   "truncated": false,
   "summary": {
-    "total": 11981,
-    "verified": 3970,
-    "failed": 1209,
-    "skipped": 6802,
+    "total": 12781,
+    "verified": 4033,
+    "failed": 1210,
+    "skipped": 7538,
     "unknown": 0
   },
   "groups": {
     "by_status": [
       {
         "key": "skipped",
-        "count": 6802,
+        "count": 7538,
         "status": "skipped"
       },
       {
         "key": "verified",
-        "count": 3970,
+        "count": 4033,
         "status": "verified"
       },
       {
         "key": "failed",
-        "count": 1209,
+        "count": 1210,
         "status": "failed"
       }
     ],
     "by_reason": [
       {
         "key": "missing_required_params",
-        "count": 4155,
+        "count": 4664,
         "reason": "missing_required_params"
       },
       {
         "key": "approval_required",
-        "count": 1336,
+        "count": 1547,
         "reason": "approval_required"
       },
       {
@@ -83,8 +83,13 @@
       },
       {
         "key": "ekape_missing_required_params",
-        "count": 52,
+        "count": 53,
         "reason": "ekape_missing_required_params"
+      },
+      {
+        "key": "qnet_separate_service_key_required",
+        "count": 53,
+        "reason": "qnet_separate_service_key_required"
       },
       {
         "key": "epost_wadl_metadata_only",
@@ -102,14 +107,14 @@
         "reason": "external_provider_adapter_missing"
       },
       {
-        "key": "qnet_separate_service_key_required",
-        "count": 46,
-        "reason": "qnet_separate_service_key_required"
-      },
-      {
         "key": "daejeon_request_timeout",
         "count": 38,
         "reason": "daejeon_request_timeout"
+      },
+      {
+        "key": "uiryeong_missing_required_params",
+        "count": 35,
+        "reason": "uiryeong_missing_required_params"
       },
       {
         "key": "hug_request_timeout",
@@ -132,19 +137,14 @@
         "reason": "sisul_wadl_metadata_only"
       },
       {
-        "key": "HTTP 403",
-        "count": 28,
-        "reason": "HTTP 403"
-      },
-      {
         "key": "qnet_missing_required_params",
-        "count": 28,
+        "count": 29,
         "reason": "qnet_missing_required_params"
       },
       {
-        "key": "uiryeong_missing_required_params",
+        "key": "HTTP 403",
         "count": 28,
-        "reason": "uiryeong_missing_required_params"
+        "reason": "HTTP 403"
       },
       {
         "key": "anyang_request_failed",
@@ -267,6 +267,11 @@
         "reason": "pqis_service_key_not_registered"
       },
       {
+        "key": "HTTP 400",
+        "count": 7,
+        "reason": "HTTP 400"
+      },
+      {
         "key": "humetro_service_access_denied",
         "count": 7,
         "reason": "humetro_service_access_denied"
@@ -275,11 +280,6 @@
         "key": "tour_service_key_not_registered",
         "count": 7,
         "reason": "tour_service_key_not_registered"
-      },
-      {
-        "key": "HTTP 400",
-        "count": 6,
-        "reason": "HTTP 400"
       },
       {
         "key": "HTTP 에러",
@@ -1260,7 +1260,7 @@
     "by_provider": [
       {
         "key": "data.go.kr",
-        "count": 6254,
+        "count": 7009,
         "provider": "data.go.kr"
       },
       {
@@ -1284,14 +1284,14 @@
         "provider": "ex"
       },
       {
+        "key": "q-net",
+        "count": 247,
+        "provider": "q-net"
+      },
+      {
         "key": "opendart",
         "count": 245,
         "provider": "opendart"
-      },
-      {
-        "key": "q-net",
-        "count": 221,
-        "provider": "q-net"
       },
       {
         "key": "culture",
@@ -1325,7 +1325,7 @@
       },
       {
         "key": "ekape",
-        "count": 90,
+        "count": 97,
         "provider": "ekape"
       },
       {
@@ -1349,19 +1349,24 @@
         "provider": "seogu"
       },
       {
+        "key": "epost",
+        "count": 84,
+        "provider": "epost"
+      },
+      {
         "key": "open-law",
         "count": 83,
         "provider": "open-law"
       },
       {
-        "key": "epost",
-        "count": 82,
-        "provider": "epost"
-      },
-      {
         "key": "geoje",
         "count": 82,
         "provider": "geoje"
+      },
+      {
+        "key": "uiryeong",
+        "count": 79,
+        "provider": "uiryeong"
       },
       {
         "key": "kric",
@@ -1372,11 +1377,6 @@
         "key": "nrich",
         "count": 76,
         "provider": "nrich"
-      },
-      {
-        "key": "uiryeong",
-        "count": 72,
-        "provider": "uiryeong"
       },
       {
         "key": "dongjak",
@@ -1519,6 +1519,11 @@
         "provider": "itfind"
       },
       {
+        "key": "korad",
+        "count": 26,
+        "provider": "korad"
+      },
+      {
         "key": "tour",
         "count": 26,
         "provider": "tour"
@@ -1532,11 +1537,6 @@
         "key": "daegu",
         "count": 24,
         "provider": "daegu"
-      },
-      {
-        "key": "korad",
-        "count": 24,
-        "provider": "korad"
       },
       {
         "key": "childcare-info",
@@ -1639,6 +1639,11 @@
         "provider": "fairdata"
       },
       {
+        "key": "kpx",
+        "count": 10,
+        "provider": "kpx"
+      },
+      {
         "key": "safemap",
         "count": 10,
         "provider": "safemap"
@@ -1647,11 +1652,6 @@
         "key": "safetydata",
         "count": 10,
         "provider": "safetydata"
-      },
-      {
-        "key": "kpx",
-        "count": 9,
-        "provider": "kpx"
       },
       {
         "key": "cancer",
@@ -1927,7 +1927,7 @@
     "by_endpoint_host": [
       {
         "key": "apis.data.go.kr",
-        "count": 6107,
+        "count": 6859,
         "host": "apis.data.go.kr"
       },
       {
@@ -1956,6 +1956,11 @@
         "host": "opendart.fss.or.kr"
       },
       {
+        "key": "openapi.q-net.or.kr",
+        "count": 179,
+        "host": "openapi.q-net.or.kr"
+      },
+      {
         "key": "www.culture.go.kr",
         "count": 178,
         "host": "www.culture.go.kr"
@@ -1964,11 +1969,6 @@
         "key": "www.calspia.go.kr",
         "count": 168,
         "host": "www.calspia.go.kr"
-      },
-      {
-        "key": "openapi.q-net.or.kr",
-        "count": 160,
-        "host": "openapi.q-net.or.kr"
       },
       {
         "key": "openapi.jeonju.go.kr",
@@ -1992,7 +1992,7 @@
       },
       {
         "key": "data.ekape.or.kr",
-        "count": 90,
+        "count": 97,
         "host": "data.ekape.or.kr"
       },
       {
@@ -2016,19 +2016,24 @@
         "host": "data.geoje.go.kr"
       },
       {
+        "key": "data.uiryeong.go.kr",
+        "count": 79,
+        "host": "data.uiryeong.go.kr"
+      },
+      {
         "key": "data.kric.go.kr",
         "count": 78,
         "host": "data.kric.go.kr"
       },
       {
-        "key": "data.uiryeong.go.kr",
-        "count": 72,
-        "host": "data.uiryeong.go.kr"
-      },
-      {
         "key": "data.dongjak.go.kr",
         "count": 70,
         "host": "data.dongjak.go.kr"
+      },
+      {
+        "key": "c.q-net.or.kr",
+        "count": 67,
+        "host": "c.q-net.or.kr"
       },
       {
         "key": "openapi.epost.go.kr:80",
@@ -2064,11 +2069,6 @@
         "key": "www.chungnam.go.kr",
         "count": 62,
         "host": "www.chungnam.go.kr"
-      },
-      {
-        "key": "c.q-net.or.kr",
-        "count": 60,
-        "host": "c.q-net.or.kr"
       },
       {
         "key": "www.lofin365.go.kr",
@@ -2196,14 +2196,14 @@
         "host": "www.anyang.go.kr"
       },
       {
+        "key": "www.korad.or.kr",
+        "count": 26,
+        "host": "www.korad.or.kr"
+      },
+      {
         "key": "www.yuseong.go.kr",
         "count": 26,
         "host": "www.yuseong.go.kr"
-      },
-      {
-        "key": "www.korad.or.kr",
-        "count": 24,
-        "host": "www.korad.or.kr"
       },
       {
         "key": "info.childcare.go.kr",
@@ -2231,6 +2231,11 @@
         "host": "www.xn--6-6v7en42by2es7i6jc.com"
       },
       {
+        "key": "openapi.epost.go.kr",
+        "count": 18,
+        "host": "openapi.epost.go.kr"
+      },
+      {
         "key": "www.iwest.co.kr",
         "count": 18,
         "host": "www.iwest.co.kr"
@@ -2244,11 +2249,6 @@
         "key": "ecos.bok.or.kr",
         "count": 16,
         "host": "ecos.bok.or.kr"
-      },
-      {
-        "key": "openapi.epost.go.kr",
-        "count": 16,
-        "host": "openapi.epost.go.kr"
       },
       {
         "key": "scienceon.kisti.re.kr",
@@ -2321,6 +2321,11 @@
         "host": "www.lawmaking.go.kr"
       },
       {
+        "key": "openapi.kpx.or.kr",
+        "count": 10,
+        "host": "openapi.kpx.or.kr"
+      },
+      {
         "key": "www.fairdata.go.kr",
         "count": 10,
         "host": "www.fairdata.go.kr"
@@ -2344,11 +2349,6 @@
         "key": "data.floodmap.go.kr",
         "count": 9,
         "host": "data.floodmap.go.kr"
-      },
-      {
-        "key": "openapi.kpx.or.kr",
-        "count": 9,
-        "host": "openapi.kpx.or.kr"
       },
       {
         "key": "thegoodnight.daegu.go.kr",
@@ -2419,6 +2419,11 @@
         "key": "www.wamis.go.kr:8080",
         "count": 7,
         "host": "www.wamis.go.kr:8080"
+      },
+      {
+        "key": "api.odcloud.kr",
+        "count": 6,
+        "host": "api.odcloud.kr"
       },
       {
         "key": "data.gwanak.go.kr",
@@ -2519,11 +2524,6 @@
         "key": "www.happysd.or.kr",
         "count": 4,
         "host": "www.happysd.or.kr"
-      },
-      {
-        "key": "api.odcloud.kr",
-        "count": 3,
-        "host": "api.odcloud.kr"
       },
       {
         "key": "dgfca.or.kr",
@@ -2799,12 +2799,12 @@
     "by_kind": [
       {
         "key": "data_go_kr_gateway",
-        "count": 6110,
+        "count": 6865,
         "kind": "data_go_kr_gateway"
       },
       {
         "key": "external_endpoint",
-        "count": 5757,
+        "count": 5802,
         "kind": "external_endpoint"
       },
       {
