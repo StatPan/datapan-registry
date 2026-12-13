@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter, defaultdict
+from functools import cache
 import csv
 import hashlib
 import importlib.util
@@ -65,6 +66,12 @@ def strict_json(raw):
     return json.loads(raw, object_pairs_hook=unique, parse_constant=reject_constant)
 
 
+@cache
+def run_receipt_validator():
+    path = ROOT / "schemas/datapan.runtime-freshness-run-receipt.v1.schema.json"
+    return jsonschema.Draft202012Validator(strict_json(bounded(path, MiB)), format_checker=jsonschema.FormatChecker())
+
+
 def read_run(directory):
     run_id = directory.name
     require(re.fullmatch(r"[1-9][0-9]{0,19}", run_id), "invalid monthly run directory")
@@ -80,8 +87,8 @@ def read_run(directory):
         require(all(m.file_size <= limits[m.filename] for m in members), "receipt ZIP member exceeds byte limit")
         receipt = strict_json(z.read("run-receipt.json"))
         raw = z.read("verification.json")
-    require(receipt["schema_version"] == "datapan.runtime-freshness-run-receipt.v1" and receipt["run_id"] == run_id,
-            "monthly receipt run ID or schema mismatch")
+    run_receipt_validator().validate(receipt)
+    require(receipt["run_id"] == run_id, "monthly receipt run ID mismatch")
     require(receipt["combined_verification"] == {"path": "consolidated/verification.json", "bytes": len(raw), "sha256": sha(raw)},
             "combined verification binding mismatch")
     verification = strict_json(raw)
@@ -89,7 +96,11 @@ def read_run(directory):
     require(verification.get("run_id", run_id) == run_id and isinstance(rows, list) and len(rows) <= 2000,
             "verification run ID or results shape mismatch")
     keys = []
+    statuses = Counter()
+    status_names = ("verified", "failed", "skipped", "unknown")
     for row in rows:
+        status = row.get("status")
+        statuses[status if status in status_names else "unknown"] += 1
         key = row["identity_key"]
         require(isinstance(key, str) and 0 < len(key) <= 512, "invalid verification identity")
         keys.append(key)
@@ -102,7 +113,20 @@ def read_run(directory):
     equality = receipt["identity_equality"]
     require(len(keys) == len(set(keys)) and equality["equal"] is True and equality["planned"] == equality["reported"] == exact,
             "receipt operation identity set mismatch")
-    return {"run_id": run_id, "artifact_id": metadata[0], "sha256": metadata[1]}, rows
+    shards = receipt["shards"]
+    summary = receipt["summary"]
+    require(summary["expected_shards"] == summary["shards"] == len(shards)
+            and {shard["shard_index"] for shard in shards} == set(range(len(shards)))
+            and summary["planned_operations"] == summary["reported_results"] == len(rows)
+            and len(rows) == sum(shard["operation_count"] for shard in shards), "receipt shard or result counts mismatch")
+    verification_summary = verification["summary"]
+    require(type(verification_summary["total"]) is int and verification_summary["total"] == len(rows)
+            and all(type(verification_summary[name]) is int and statuses[name] == summary[name] == verification_summary[name]
+                    for name in status_names), "receipt status counts mismatch")
+    # A listed digest is only a receipt association, not proof of a row's
+    # membership in the plan. Some historical receipts repeat the last plan.
+    plan_digests = {shard["batch_plan"]["sha256"] for shard in shards}
+    return {"run_id": run_id, "artifact_id": metadata[0], "sha256": metadata[1]}, rows, plan_digests
 
 
 class Evidence:
@@ -263,7 +287,7 @@ def observations(runs):
     require(0 < len(directories) <= 62 and all(p.is_dir() and not p.is_symlink() for p in directories),
             "monthly input must contain only 1–62 run directories")
     for directory in directories:
-        receipt, rows = read_run(directory)
+        receipt, rows, plan_digests = read_run(directory)
         receipts.append(receipt)
         for row in rows:
             key, operation = row["identity_key"], row["operation"]
@@ -272,8 +296,10 @@ def observations(runs):
             code = provider_status.get("code")
             binding = row.get("contract_binding")
             if row["status"] == "failed" and type(row.get("http_status")) is int and row["http_status"] == 200 and isinstance(code, str) and code in CODES:
-                selected[key, operation].append((receipt["run_id"], code, binding))
-            if row["status"] == "verified" and binding:
+                known_envelope = provider_status.get("ok") is False and provider_status.get("source") == "resultCode/resultMsg"
+                listed_plan = binding is not None and binding["plan_sha256"] in plan_digests
+                selected[key, operation].append((receipt["run_id"], code, binding, known_envelope, listed_plan))
+            if row["status"] == "verified" and binding and binding["plan_sha256"] in plan_digests:
                 verified[key, operation].append((receipt["run_id"], binding["contract_sha256"]))
     require(len({r["artifact_id"] for r in receipts}) == len(receipts), "monthly artifact ID reused across runs")
     return receipts, selected, verified
@@ -304,10 +330,18 @@ def current_registrations(evidence, keys):
     return registrations
 
 
+def is_result_code_path(path):
+    if path["kind"] == "json_pointer":
+        return path["value"].rsplit("/", 1)[-1] == "resultCode"
+    return path["kind"] == "xml_qname_path" and path["segments"][-1]["local_name"] == "resultCode"
+
+
 def classify(evidence, key, operation, failures, registrations):
-    codes = {code for _, code, _ in failures}
-    row = {"identity_key": key, "operation": operation, "code_counts": dict(Counter(code for _, code, _ in failures)),
-           "failed_run_ids": sorted({run_id for run_id, _, _ in failures})}
+    codes = {code for _, code, _, envelope, _ in failures if envelope}
+    row = {"identity_key": key, "operation": operation, "code_counts": dict(Counter(code for _, code, _, _, _ in failures)),
+           "failed_run_ids": sorted({run_id for run_id, _, _, _, _ in failures}),
+           "unlisted_plan_failure_rows": sum(not listed for _, _, _, _, listed in failures),
+           "unrecognized_envelope_failure_rows": sum(not envelope for _, _, _, envelope, _ in failures)}
     matches = registrations[key]
     if len(matches) != 1:
         return row | {"disposition": "conflict" if matches else "unknown",
@@ -318,10 +352,12 @@ def classify(evidence, key, operation, failures, registrations):
         binding and (binding["source_id"] != "data_go_kr"
                      or f"data_go_kr:{binding['dataset_id']}:{binding['operation_key']}" != key
                      or any(binding[k] != contract[k] for k in FIELDS))
-        for _, _, binding in failures
+        for _, _, binding, _, _ in failures
     ):
         return row | {"disposition": "conflict", "blocking_reason": "runtime_registration_binding_mismatch"}
-    if not contract["contract_complete"] or any(not binding for _, _, binding in failures):
+    if not codes:
+        return row | {"disposition": "unknown", "blocking_reason": "unrecognized_failure_envelope"}
+    if not contract["contract_complete"] or any(not binding for _, _, binding, _, _ in failures):
         return row | {"disposition": "unknown", "blocking_reason": "missing_complete_runtime_contract_binding"}
     if hint is not None and "1" in codes:
         row["catalogue_hint"] = hint
@@ -331,6 +367,10 @@ def classify(evidence, key, operation, failures, registrations):
     document, ref = exact
     row["document_evidence"] = ref
     candidates, errors, ambiguous = facts(evidence, document, ref, codes)
+    # The receipt's source tag identifies a named field family, not its exact
+    # response path or scalar type. Keep fact discovery independent of runtime classification.
+    candidates = [item for item in candidates if is_result_code_path(item["provider_result_codes"]["path"])]
+    errors = [item for item in errors if is_result_code_path(item["provider_result_codes"]["path"])]
     if errors:
         row["documented_error_facts"] = errors
     covered = {code for candidate in candidates for code in candidate["matching_literals"]}
@@ -356,7 +396,7 @@ def classify(evidence, key, operation, failures, registrations):
         if reviewed_matches:
             row["existing_review"] = {"assertion": assertion_ref, "review": assertion["review"],
                                       "matching_literals": sorted({code for c in reviewed_matches for code in c["matching_literals"]})}
-    return row | {"disposition": "recoverable"}
+    return row | {"disposition": "unknown", "blocking_reason": "observed_envelope_exact_path_and_type_unproven"}
 
 
 def audit(root, runs):
@@ -369,12 +409,15 @@ def audit(root, runs):
         row["later_verified_run_ids"] = sorted({
             run for run, contract_sha in verified[key, operation]
             if any(binding and binding["contract_sha256"] == contract_sha and int(run) > int(failed_run)
-                   for failed_run, _, binding in failures)
+                   for failed_run, _, binding, _, listed in failures if listed)
         })
         rows.append(row)
     counts = Counter(row["disposition"] for row in rows)
     return {"verified_receipts": receipts, "summary": {
         "failure_rows": sum(map(len, selected.values())), "distinct_operation_identities": len(rows),
+        "unlisted_plan_failure_rows": sum(row["unlisted_plan_failure_rows"] for row in rows),
+        "unrecognized_envelope_failure_rows": sum(row["unrecognized_envelope_failure_rows"] for row in rows),
+        "documentary_candidate_operations": sum("documentary_candidates" in row for row in rows),
         "recoverable": counts["recoverable"], "unknown": counts["unknown"], "conflict": counts["conflict"],
         "catalogue_hint_only": sum("catalogue_hint" in row and row["disposition"] == "unknown" for row in rows),
         "existing_reviewed_positive": sum("existing_review" in row for row in rows),
