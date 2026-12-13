@@ -415,9 +415,26 @@ def validate_stored_subject_row(
     row: Mapping[str, Any], *, root: pathlib.Path = ROOT,
 ) -> dict[str, Any]:
     """Require the pinned OA-109 link plus exactly its active declaration operation."""
+    return _validate_stored_subject_row(row, superseded=False, root=root)
+
+
+def migrate_superseded_subject_row(row: Mapping[str, Any], *, root: pathlib.Path = ROOT) -> dict[str, Any]:
+    """Migrate an exact old stored row without adding an API contract or changing its facts."""
+    _validate_stored_subject_row(row, superseded=True, root=root)
+    migrated = copy.deepcopy(dict(row))
+    migrated["operations"] = [migrated["operations"][0], migrated["operations"][-1]]
+    migrated["operations"][-1]["source"]["raw"]["operation_declaration_sha256"] = DECLARATION_SHA256
+    validate_stored_subject_row(migrated, root=root)
+    return migrated
+
+
+def _validate_stored_subject_row(
+    row: Mapping[str, Any], *, superseded: bool, root: pathlib.Path,
+) -> dict[str, Any]:
     snapshot = load_historical_subject_snapshot(root)
     original = snapshot["subject_row"]
-    original["operations"] = _active_source_links(original)
+    if not superseded:
+        original["operations"] = _active_source_links(original)
     operations = row.get("operations")
     if not isinstance(operations, list) or len(operations) != len(original["operations"]) + 1:
         raise DeclarationError("portal_stored_operation_set_mismatch")
@@ -453,6 +470,8 @@ def validate_stored_subject_row(
     expected["operations"] = [
         *copy.deepcopy(original["operations"]), build_operation(original, observed_guide, root=root),
     ]
+    if superseded:
+        expected["operations"][-1]["source"]["raw"]["operation_declaration_sha256"] = SUPERSEDED_DECLARATION_SHA256
     if _without_request_count(row) != _without_request_count(expected):
         raise DeclarationError("portal_stored_subject_differs_from_pinned_historical_transform")
     return expected

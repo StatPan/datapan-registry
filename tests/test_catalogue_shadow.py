@@ -557,12 +557,42 @@ class ShadowTests(unittest.TestCase):
                         shadow.apply_detail(original, observed[identity], {**resolver, "urls": [wrong_url]})
                 extra = deepcopy(original)
                 extra["operations"].append({"endpoint": "https://agency.example/unreviewed"})
-                with self.assertRaisesRegex(detail.Unverified, "declared_operation_contract|reviewed_seoul_link_identity_mismatch"):
+                with self.assertRaisesRegex(detail.Unverified, "declared_operation_contract|reviewed_seoul_owner_set_mismatch"):
                     shadow.apply_detail(extra, observed[identity], self.fetch(identity))
         forged = deepcopy(historical)
         forged["operations"][1]["name"] += " unproven"
         with self.assertRaisesRegex(detail.Unverified, "declared_operation_contract"):
             shadow.apply_detail(forged, observed["15056854"], self.fetch("15056854"))
+        for variant in ("missing", "duplicate", "foreign"):
+            invalid = deepcopy(prior)
+            if variant == "missing":
+                del invalid["15057982"]
+            elif variant == "duplicate":
+                invalid["15057982"]["operations"].append(deepcopy(oa101))
+            else:
+                invalid["42"] = {"operations": [deepcopy(oa101)]}
+            with self.subTest(variant=variant), self.assertRaisesRegex(detail.Unverified, "reviewed_seoul_owner_set_mismatch"):
+                shadow.apply_detail(historical, observed["15056854"], self.fetch("15056854"), owner_rows=invalid)
+        changed_uddi = deepcopy(observed["15056854"])
+        shadow.raw(changed_uddi)["id"] = "uddi:wrong"
+        with self.assertRaisesRegex(detail.Unverified, "reviewed_seoul_link_identity_mismatch"):
+            shadow.apply_detail(historical, changed_uddi, self.fetch("15056854"), owner_rows=prior)
+        list_drift = deepcopy(observed["15056854"])
+        shadow.raw(list_drift)["list_title"] += " changed"
+        active = candidate["15056854"]
+        with self.assertRaisesRegex(detail.Unverified, "reviewed_seoul_list_metadata_requires_review"):
+            shadow.apply_detail(active, list_drift, self.fetch("15056854"), owner_rows=candidate)
+        legacy = deepcopy(historical)
+        shadow.raw(legacy).pop("guide_url")
+        operation = shadow.seoul.build_operation(historical, None)
+        shadow.raw(operation)["operation_declaration_sha256"] = shadow.seoul.SUPERSEDED_DECLARATION_SHA256
+        legacy["operations"].append(operation)
+        legacy_owners = {**prior, "15056854": legacy}
+        migrated = shadow.apply_detail(legacy, observed["15056854"], self.fetch("15056854"), owner_rows=legacy_owners)
+        self.assertEqual(migrated["operations"], [oa109, shadow.seoul.build_operation(historical, None)])
+        shadow.raw(operation)["operation_declaration_sha256"] = "0" * 64
+        with self.assertRaisesRegex(detail.Unverified, "declared_operation_contract"):
+            shadow.apply_detail(legacy, observed["15056854"], self.fetch("15056854"), owner_rows=legacy_owners)
         wrong_owner = deepcopy(observed["15057982"])
         wrong_owner["id"] = shadow.raw(wrong_owner)["list_id"] = "42"
         with self.assertRaisesRegex(detail.Unverified, "reviewed_seoul_link_identity_mismatch"):

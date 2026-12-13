@@ -813,7 +813,12 @@ def reviewed_oa109_transition(before: dict[str, Any], after: dict[str, Any]) -> 
     if before.get("provider") != subject["provider"] or before.get("id") != subject["portal_dataset_id"]:
         return False
     try:
-        SEOUL_OPERATION_DECLARATION.active_link_operations(before)
+        try:
+            SEOUL_OPERATION_DECLARATION.active_link_operations(before)
+        except SEOUL_OPERATION_DECLARATION.DeclarationError:
+            migrated = SEOUL_OPERATION_DECLARATION.migrate_superseded_subject_row(before)
+            if migrated.get("operations") != after.get("operations"):
+                return False
         SEOUL_OPERATION_DECLARATION.validate_stored_subject_row(after)
     except (KeyError, TypeError, ValueError):
         return False
@@ -1210,6 +1215,10 @@ def compose_registries(
             reason_codes = source_errors
         elif candidate_op_errors:
             reason_codes = candidate_op_errors
+        elif evidence_valid and reviewed_oa109_transition(before, after):
+            # The exact source and active inventories have been independently
+            # pinned. Keep their reviewed order rather than merging old links.
+            disposition = "accept_changed"
         elif base_op_errors and canonical_json_bytes(before) != canonical_json_bytes(after):
             reason_codes = ["baseline_operation_provenance_invalid"]
         elif before_has_ops and not after_has_ops:
@@ -1223,10 +1232,6 @@ def compose_registries(
                 retained_ops = sorted(base_ops_by_id)
                 disposition = "retain_enrichment"
                 tags.add("retained_enrichment_not_refreshed")
-        elif evidence_valid and reviewed_oa109_transition(before, after):
-            # The exact source and active inventories have been independently
-            # pinned. Keep their reviewed order rather than merging old links.
-            disposition = "accept_changed"
         elif before_has_ops and after_has_ops and (base_ops_by_id.keys() - candidate_ops_by_id.keys()):
             # Producer completeness is not proof that a removed source operation
             # is authoritatively deleted. Keep the old row whole until there is

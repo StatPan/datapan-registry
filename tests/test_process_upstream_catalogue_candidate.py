@@ -716,6 +716,13 @@ receipt={"status":status,"inputs":{"baseline_sha256":digest(pathlib.Path(a.basel
         self.assertEqual(migrated["composed_registry"], [composed_row])
         self.assertEqual(migrated["semantic_diff"]["api_decisions"][0]["disposition"], "accept_changed")
         self.assertTrue(composer.reviewed_oa109_transition(subject, composed_row))
+        superseded = copy.deepcopy(composed_row)
+        superseded["operations"][1:1] = copy.deepcopy(subject["operations"][1:])
+        superseded["operations"][-1]["source"]["raw"]["operation_declaration_sha256"] = (
+            helper.SUPERSEDED_DECLARATION_SHA256
+        )
+        self.assertEqual(helper.migrate_superseded_subject_row(superseded), composed_row)
+        self.assertTrue(composer.reviewed_oa109_transition(superseded, composed_row))
         forged = copy.deepcopy(composed_row)
         forged["operations"].insert(1, copy.deepcopy(subject["operations"][1]))
         self.assertFalse(composer.reviewed_oa109_transition(subject, forged))

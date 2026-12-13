@@ -27,7 +27,7 @@ from catalogue_shadow_input import latest_observation
 
 import seoul_oa109_operation_declaration as seoul
 
-POLICY = "catalogue-reconcile-v8"
+POLICY = "catalogue-reconcile-v9"
 DECLARATIONS = seoul.DECLARATION_PATH.parent
 RIGHTS_FIELDS = ("ownership_grounds", "share_scope_nm", "license", "lic", "third_party_rights",
                  "license_type", "rights", "is_charged")
@@ -237,24 +237,91 @@ def declared_portal_dataset_ids(directory=DECLARATIONS):
     return frozenset(identities)
 
 
-def reviewed_seoul_link(previous, observed, detail, row, result):
+def reviewed_seoul_target(oa):
+    return f"http://data.seoul.go.kr/dataList/datasetView.do?infId={oa}&srvType=A&serviceKind=1"
+
+
+def reviewed_seoul_ids(url):
+    if not isinstance(url, str):
+        return set()
+    try:
+        parsed = urlsplit(url)
+        if parsed.hostname == "data.seoul.go.kr" and parsed.path == "/dataList/datasetView.do":
+            return set(parse_qs(parsed.query).get("infId", [])) & seoul.REVIEWED_OA_OWNERS.keys()
+    except ValueError:
+        pass
+    return set()
+
+
+def validate_reviewed_seoul_owners(rows, *, legacy):
+    """Check all owners and reject duplicate or foreign OA links before publication."""
+    owner = seoul.DECLARATION["subject"]["portal_dataset_id"]
+    for oa, identity in seoul.REVIEWED_OA_OWNERS.items():
+        entry = rows.get(identity)
+        if not entry or entry.get("provider") != "data.go.kr":
+            raise Unverified("reviewed_seoul_owner_set_mismatch")
+        if identity != owner:
+            reviewed_metadata_owner(entry, reviewed_seoul_target(oa))
+    seen = Counter()
+    for identity, entry in rows.items():
+        for operation in entry.get("operations", []):
+            for oa in reviewed_seoul_ids(operation.get("endpoint")):
+                if identity == seoul.REVIEWED_OA_OWNERS[oa]:
+                    seen[oa] += 1
+                elif not (legacy and identity == owner and oa != "OA-109"):
+                    raise Unverified("reviewed_seoul_owner_set_mismatch")
+    if seen != Counter(dict.fromkeys(seoul.REVIEWED_OA_OWNERS, 1)):
+        raise Unverified("reviewed_seoul_owner_set_mismatch")
+
+
+def reviewed_metadata_owner(entry, target):
+    identity = entry.get("id")
+    ops = entry.get("operations", [])
+    source_url = f"https://www.data.go.kr/catalog/{identity}/openapi.json"
+    if (len(ops) != 1 or ops[0].get("endpoint") != target
+            or entry.get("source", {}).get("system") != "data.go.kr"
+            or entry.get("source", {}).get("url") != source_url
+            or raw(entry).get("api_type") != "LINK" or raw(entry).get("list_id") != identity
+            or ops[0].get("source", {}).get("system") != "data.go.kr"
+            or ops[0].get("source", {}).get("url") != source_url
+            or raw(ops[0]).get("list_id") != identity
+            or not raw(entry).get("id") or raw(ops[0]).get("id") != raw(entry).get("id")
+            or raw(ops[0]).get("api_type") != "LINK" or raw(ops[0]).get("operation_url") != target
+            or raw(ops[0]).get("operation_declaration_id") is not None
+            or any(ops[0].get(field) for field in ("request_params", "response_params", "default_params"))):
+        raise Unverified("reviewed_seoul_owner_set_mismatch")
+    return ops[0]
+
+
+def apply_reviewed_seoul_transition(previous):
+    try:
+        return {**deepcopy(previous), "operations": seoul.active_link_operations(previous)}
+    except (KeyError, TypeError, ValueError):
+        try:
+            return seoul.migrate_superseded_subject_row(previous)
+        except (KeyError, TypeError, ValueError):
+            try:
+                seoul.validate_stored_subject_row(previous)
+            except (KeyError, TypeError, ValueError) as exc:
+                raise Unverified("declared_operation_contract") from exc
+            return deepcopy(previous)
+
+
+def reviewed_seoul_link(previous, observed, detail, row, result, owner_rows):
     """Check ownership and apply only the pinned OA-109 legacy-to-active projection."""
     identity = row.get("id")
     urls = detail["urls"]
-    mentioned = set()
-    for url in urls:
-        parsed = urlsplit(url)
-        if parsed.hostname == "data.seoul.go.kr" and parsed.path == "/dataList/datasetView.do":
-            mentioned.update(set(parse_qs(parsed.query).get("infId", [])) & seoul.REVIEWED_OA_OWNERS.keys())
+    mentioned = set().union(*(reviewed_seoul_ids(url) for url in urls))
     if not mentioned and identity not in seoul.REVIEWED_OA_OWNERS.values():
         return None
     if len(mentioned) != 1:
         raise Unverified("reviewed_seoul_link_identity_mismatch")
     oa, = mentioned
-    target = f"http://data.seoul.go.kr/dataList/datasetView.do?infId={oa}&srvType=A&serviceKind=1"
+    target = reviewed_seoul_target(oa)
     if (seoul.REVIEWED_OA_OWNERS[oa] != identity or urls != [target] or not previous
             or observed.get("provider") != "data.go.kr" or previous.get("provider") != "data.go.kr"
             or observed.get("id") != identity or raw(observed).get("list_id") != identity
+            or not raw(previous).get("id") or raw(observed).get("id") != raw(previous).get("id")
             or observed.get("source", {}).get("system") != "data.go.kr"
             or raw(observed).get("api_type") != "LINK"
             or any(not isinstance(detail.get(field), str) or not re.fullmatch(r"[0-9a-f]{64}", detail[field])
@@ -275,39 +342,23 @@ def reviewed_seoul_link(previous, observed, detail, row, result):
     if identity != seoul.DECLARATION["subject"]["portal_dataset_id"]:
         # The other owners already have one canonical link. Do not synthesize
         # a link or use this migration to prune any other historical endpoints.
-        ops = previous.get("operations", [])
-        source_url = f"https://www.data.go.kr/catalog/{identity}/openapi.json"
-        if (len(ops) != 1 or ops[0].get("endpoint") != target
-                or previous.get("source", {}).get("url") != source_url
-                or raw(previous).get("list_id") != identity
-                or ops[0].get("source", {}).get("system") != "data.go.kr"
-                or ops[0].get("source", {}).get("url") != source_url
-                or raw(ops[0]).get("list_id") != identity
-                or not raw(previous).get("id") or raw(ops[0]).get("id") != raw(previous).get("id")
-                or raw(ops[0]).get("api_type") != "LINK"
-                or raw(ops[0]).get("operation_url") != target
-                or raw(ops[0]).get("operation_declaration_id") is not None
-                or any(ops[0].get(field) for field in ("request_params", "response_params", "default_params"))):
-            raise Unverified("reviewed_seoul_link_identity_mismatch")
+        kept = reviewed_metadata_owner(previous, target)
         if incoming:
-            check_link_contract(ops[0], incoming[0])
+            check_link_contract(kept, incoming[0])
         return row
-    try:
-        links = seoul.active_link_operations(previous)
-    except (KeyError, TypeError, ValueError):
-        try:
-            stored = seoul.validate_stored_subject_row(previous)
-        except (KeyError, TypeError, ValueError) as exc:
-            raise Unverified("declared_operation_contract") from exc
-        if incoming:
-            check_link_contract(stored["operations"][0], incoming[0])
-        return deepcopy(previous)
+    updated = apply_reviewed_seoul_transition(previous)
     if incoming:
-        check_link_contract(links[0], incoming[0])
-    # Do not apply unrelated list metadata changes; the exact source row must
-    # stay independently verifiable, and this approval is for its links only.
-    updated = {**deepcopy(previous), "operations": links}
-    if result is not None and links != previous["operations"]:
+        check_link_contract(updated["operations"][0], incoming[0])
+    if updated == previous and list_view(previous) != list_view(observed):
+        raise Unverified("reviewed_seoul_list_metadata_requires_review")
+    if updated != previous:
+        if owner_rows is None:
+            raise Unverified("reviewed_seoul_owner_set_mismatch")
+        validate_reviewed_seoul_owners(owner_rows, legacy=True)
+        validate_reviewed_seoul_owners({**owner_rows, identity: updated}, legacy=False)
+    # Publish only the reviewed inventory correction. A changed list remains
+    # visible as a separate review hold on the next reconciliation.
+    if result is not None and updated != previous:
         result["link_convergence"] = {"before": operation_urls(previous), "after": operation_urls(updated),
                                       "collector_url_absent": not incoming and not any(map(url_declared, declarations))}
     return updated
@@ -358,7 +409,7 @@ def converge_link(previous, observed, detail, row, result, declared_ids=None):
     return row
 
 
-def apply_detail(previous, observed, detail, *, result=None, declared_ids=None):
+def apply_detail(previous, observed, detail, *, result=None, declared_ids=None, owner_rows=None):
     if any(raw(observed).get(k) == "Y" for k in ("is_deleted", "is_list_deleted")):
         raise Unverified("upstream_tombstone_requires_review")
     if previous and any((rights_view(previous, k) != rights_view(observed, k)
@@ -405,7 +456,7 @@ def apply_detail(previous, observed, detail, *, result=None, declared_ids=None):
         if (not detail_urls or not all(isinstance(url, str) for url in detail_urls)
                 or (detail.get("resolver_sha256") and len(detail_urls) != 1)):
             raise Unverified("link_operation_identity_unmatched")
-        reviewed = reviewed_seoul_link(previous, observed, detail, row, result)
+        reviewed = reviewed_seoul_link(previous, observed, detail, row, result, owner_rows)
         if reviewed is not None:
             return reviewed
         expected = set(detail_urls)
@@ -621,7 +672,8 @@ def reconcile(root, base, observed, evidence, proof, base_digest, maximum, fetch
                               reason=detail["kind"])
                 continue
             previous = base.get(identity)
-            updated = apply_detail(previous, incoming, detail, result=result, declared_ids=declared_ids)
+            updated = apply_detail(previous, incoming, detail, result=result, declared_ids=declared_ids,
+                                   owner_rows=candidate)
             if fresh and previous and detail["kind"] == "rest" and "route_migration" not in result:
                 # An unverified Swagger alias alone cannot rewrite canonical routes.
                 if any(old.get("endpoint") != new.get("endpoint") or old.get("name") != new.get("name")
@@ -692,7 +744,8 @@ def hold_class(reason, list_action):
         return "Incomplete verification"
     if reason == "operation_parameter_contract_requires_review":
         return "Parameter contract"
-    if reason in {"link_operation_identity_unmatched", "reviewed_seoul_link_identity_mismatch"}:
+    if reason in {"link_operation_identity_unmatched", "reviewed_seoul_link_identity_mismatch",
+                  "reviewed_seoul_owner_set_mismatch", "reviewed_seoul_list_metadata_requires_review"}:
         return "Unmatched LINK contract"
     if reason == "link_host_not_registered":
         return "Unregistered LINK host"
