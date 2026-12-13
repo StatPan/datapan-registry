@@ -4,6 +4,7 @@ import importlib
 import hashlib
 import http.client
 import json
+import math
 import time
 from collections import deque
 import datetime as dt
@@ -142,6 +143,15 @@ class Budget:
         self.throttles = 0
         self.stop_reason = None
         self.failures = deque(maxlen=20)
+
+    def remaining_portal_slots(self):
+        """Optimistic paced request starts, not a request-count limiter."""
+        if self.throttled:
+            return 0
+        if self.deadline is None:
+            return None
+        earliest = max(self.clock(), self.next_request.get(urllib.parse.urlsplit(PORTAL).hostname, 0))
+        return max(0, math.ceil(self.deadline - earliest))
 
     def check_time(self, delay=0):
         if self.deadline is not None and self.clock() + delay >= self.deadline:

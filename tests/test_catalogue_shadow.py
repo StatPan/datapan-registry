@@ -34,19 +34,168 @@ class ShadowTests(unittest.TestCase):
         return {"kind": "upstream_present"} if absent else {"kind": "rest", "operations": [
             {"url": URL, "verified_url": URL, "method": "GET"}]}
 
-    def run_shadow(self, base, incoming, *, observation="a", digest="base", complete=True, budget=20, count=None, previous_count=0, fresh=False):
-        def setup_budget(maximum, debit):
-            return detail.Budget(maximum, debit, lambda *_: (200, "", None), sleep=lambda _: None)
+    def run_shadow(self, base, incoming, *, observation="a", digest="base", complete=True, budget=20, count=None, previous_count=0,
+                   fresh=False, rotate=False, transport=lambda *_: (200, "", None), deadline=None,
+                   observed_at="2026-12-09T04:49:10Z"):
+        clock = [0]
+
+        def sleep(delay):
+            clock[0] += delay
+
+        def setup_budget(maximum, debit, **kwargs):
+            return detail.Budget(maximum, debit, transport, sleep=sleep, clock=lambda: clock[0], **kwargs)
 
         with patch.object(shadow, "Budget", setup_budget):
             return shadow.reconcile(self.root, shadow.rows_by_id(base), shadow.rows_by_id(incoming),
                                     {"snapshot": {"records": len(incoming) if count is None else count},
                                      "collection": {"complete": complete}, "baseline": {"records": previous_count}},
-                                    {"observation_id": observation, "observed_at": "2026-12-09T04:49:10Z"},
-                                    digest, budget, self.fetch, fresh=fresh)
+                                    {"observation_id": observation, "observed_at": observed_at},
+                                    digest, budget, self.fetch, fresh=fresh, rotate=rotate, deadline=deadline)
 
     def read(self, name):
         return json.loads((self.root / name).read_bytes())
+
+    def test_rotation_resumes_across_observations_and_never_counts_omissions(self):
+        rows = [row(str(i)) for i in range(1, 6)]
+        for item in rows:
+            shadow.raw(item["operations"][0])["operation_url"] = URL
+        self.run_shadow(rows, rows, fresh=True, rotate=True, budget=None, deadline=2)
+        first = self.read(shadow.ROTATION_REPORT)
+        self.assertEqual((first["attempted"], first["remaining"], first["stop_reason"]), (2, 3, "wall_time"))
+        self.assertEqual(first["counts"]["verified_unchanged"], 2)
+        self.assertEqual(first["rotation_portal_slots_at_start"], 2)
+        omitted = self.calls[0]
+        latest = [item for item in rows if item["id"] != omitted]
+        self.run_shadow(latest, latest, fresh=True, rotate=True, observation="b", budget=10)
+        second = self.read(shadow.ROTATION_REPORT)
+        self.assertNotIn(omitted, second["per_id"])
+        self.assertEqual((second["cycle"], second["attempted"], second["remaining"]), (1, 4, 0))
+        self.assertEqual(len(set(self.calls)), len(self.calls))
+        self.assertIsNotNone(second["cycle_completed_at"])
+        self.run_shadow(latest, latest, fresh=True, rotate=True, observation="b", budget=10)
+        self.assertEqual(len(self.calls), 5)
+        self.run_shadow(latest, latest, fresh=True, rotate=True, observation="c", budget=1)
+        self.assertEqual(self.read(shadow.ROTATION_REPORT)["cycle"], 2)
+
+    def test_delta_first_and_rotation_has_no_promotion_authority(self):
+        stable, changed = row("1"), row("2")
+        base = [stable, changed, row("3")]
+        incoming = [stable, row("2", "changed")]
+        self.run_shadow(base, incoming, fresh=True, rotate=True, budget=2)
+        self.assertEqual(set(self.calls), {"2", "3"})  # Both promotion deltas before stable.
+        first = self.read(shadow.ROTATION_REPORT)
+        self.assertEqual(first["delta_attempted"], 2)
+        self.assertNotIn("3", first["per_id"])
+        self.assertEqual(first["per_id"]["1"]["status"], "not_attempted")
+        report = self.run_shadow(base, incoming, fresh=True, rotate=True, budget=2)
+        shadow.promotion_report(self.root, report, shadow.rows_by_id(base))
+        self.assertEqual(self.calls[-1], "1")
+        self.assertEqual(set(report["per_id"]), {"2", "3"})
+        self.assertEqual(set(self.read("promotion-diff.json")), {"2"})
+        self.assertEqual(self.read("candidate.registry.json")[0], stable)
+        self.assertEqual(self.read(shadow.ROTATION_REPORT)["per_id"]["1"]["status"], "verified_unchanged")
+        self.assertEqual(self.read("checkpoint.json")["requests"], 2)
+        self.assertEqual(len(list((self.root / "details").glob("*.json"))), 2)
+
+    def test_rotation_new_ids_join_behind_existing_queue(self):
+        rows = [row("1"), row("2"), row("3")]
+        self.run_shadow(rows, rows, fresh=True, rotate=True, budget=1)
+        later = [*rows, row("4")]
+        self.run_shadow(later, later, fresh=True, rotate=True, observation="b", budget=2)
+        self.assertEqual(set(self.calls), {"1", "2", "3"})
+        self.assertEqual(self.read(shadow.ROTATION_REPORT)["per_id"]["4"]["status"], "not_attempted")
+
+    def test_rotation_recovers_open_attempt_without_repeating_it(self):
+        proof = {"observation_id": "a", "observed_at": "2026-12-09T04:49:10Z"}
+        cursor = shadow.DetailRotation(self.root, proof, usable_list=True)
+        cursor.begin("1")  # Simulate process loss before the outcome can be appended.
+        rows = [row("1"), row("2")]
+        self.run_shadow(rows, rows, fresh=True, rotate=True)
+        self.assertEqual(self.calls, ["2"])
+        status = self.read(shadow.ROTATION_REPORT)["per_id"]["1"]
+        self.assertEqual((status["status"], status["reason"], status["requests"]),
+                         ("incomplete", "attempt_interrupted", None))
+
+    def test_rotation_does_not_rollback_or_restart_on_older_observation(self):
+        stable = row("1")
+        self.run_shadow([stable], [stable], fresh=True, rotate=True, observation="b",
+                        observed_at="2026-12-10T04:49:10Z")
+        cursor = (self.root / shadow.ROTATION_CURSOR).read_bytes()
+        self.run_shadow([stable], [stable], fresh=True, rotate=True, observation="a")
+        self.assertEqual(self.read(shadow.ROTATION_REPORT)["stop_reason"], "older_observation")
+        self.assertEqual((self.root / shadow.ROTATION_CURSOR).read_bytes(), cursor)
+        self.assertEqual(self.calls, ["1"])
+
+    def test_rotation_drift_does_not_edit_stable_rows(self):
+        stable = row("1")
+        fetch = self.fetch
+
+        def drift(identity, kind, absent, budget, **kwargs):
+            record = fetch(identity, kind, absent, budget, **kwargs)
+            record["operations"][0]["verified_url"] = "https://apis.data.go.kr/unlisted"
+            return record
+
+        self.fetch = drift
+        report = self.run_shadow([stable], [stable], fresh=True, rotate=True)
+        self.assertEqual(report["per_id"], {})
+        self.assertEqual(self.read("candidate.registry.json"), [stable])
+        self.assertEqual(self.read(shadow.ROTATION_REPORT)["unverified_by_reason"], {"detail_differs_from_canonical": 1})
+
+    def test_rotation_rejects_partial_list_without_erasing_cursor(self):
+        rows = [row("1"), row("2")]
+        self.run_shadow(rows, rows, fresh=True, rotate=True, budget=1)
+        cursor = (self.root / shadow.ROTATION_CURSOR).read_bytes()
+        self.run_shadow(rows, rows[:1], fresh=True, rotate=True, observation="b", complete=False)
+        self.assertEqual(self.read(shadow.ROTATION_REPORT)["stop_reason"], "incomplete_list")
+        self.assertEqual((self.root / shadow.ROTATION_CURSOR).read_bytes(), cursor)
+        self.assertEqual(len(self.calls), 1)
+
+    def test_rotation_throttle_stops_all_later_requests(self):
+        rows = [row("1"), row("2")]
+        requests = []
+
+        def throttle(url, _):
+            requests.append(url)
+            return 429, "do not expose the body", "10"
+
+        self.run_shadow(rows, rows, fresh=True, rotate=True, transport=throttle)
+        result = self.read(shadow.ROTATION_REPORT)
+        self.assertEqual((result["attempted"], result["remaining"], result["stop_reason"]),
+                         (1, 1, "upstream_throttled"))
+        self.assertEqual(result["unverified_by_reason"], {"upstream_throttled": 1})
+        self.assertEqual(requests, [URL])
+
+    def test_rotation_mid_detail_timeout_preserves_outcome_and_resumes(self):
+        rows = [row("1"), row("2")]
+        original_fetch = self.fetch
+
+        def fetch(identity, kind, absent, budget, **kwargs):
+            value = original_fetch(identity, kind, absent, budget, **kwargs)
+            budget.get(URL, 0)
+            return value
+
+        self.fetch = fetch
+        self.run_shadow(rows, rows, fresh=True, rotate=True, budget=None, deadline=1)
+        first_attempt = self.calls[0]
+        result = self.read(shadow.ROTATION_REPORT)
+        self.assertEqual(result["per_id"][first_attempt]["status"], "incomplete")
+        self.assertEqual(result["per_id"][first_attempt]["reason"], "wall_time")
+        cursor = self.root / shadow.ROTATION_CURSOR
+        with cursor.open("ab") as output:
+            output.write(b'{"partial')
+        self.run_shadow(rows, rows, fresh=True, rotate=True, observation="b", budget=2)
+        self.assertEqual(len(set(self.calls)), 2)
+        self.assertEqual(self.read(shadow.ROTATION_REPORT)["remaining"], 0)
+
+    def test_diagnostic_rights_and_exception_text_never_change_candidate(self):
+        baseline, observed = row("1"), row("1")
+        baseline["rights"] = {"policy": "byo_local_only"}
+        observed["rights"] = {"policy": "hosted_pack_ok"}
+        report = self.run_shadow([baseline], [observed], fresh=True, rotate=True)
+        self.assertEqual(report["per_id"], {})
+        self.assertEqual(self.read(shadow.ROTATION_REPORT)["unverified_by_reason"], {"license_or_rights_change": 1})
+        self.assertEqual(self.read("candidate.registry.json"), [baseline])
+        self.assertEqual(shadow.rotation_reason("sensitive upstream response"), "unclassified_detail_failure")
 
     def test_resume_uses_pinned_collector_even_when_a_newer_observation_exists(self):
         collector = importlib.import_module("catalogue_shadow_input")

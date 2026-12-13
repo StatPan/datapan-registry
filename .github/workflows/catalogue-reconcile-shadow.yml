@@ -1,8 +1,13 @@
 name: Catalogue reconcile shadow
 
-run-name: ${{ inputs.collector_run && format('Catalogue {0} / resume {1}', inputs.collector_run, inputs.resume_dry_run || '0') || 'Catalogue shadow dry run' }}
+run-name: ${{ inputs.collector_run && format('Catalogue {0} / resume {1}', inputs.collector_run, inputs.resume_dry_run || '0') || (github.event_name == 'schedule' && 'Catalogue keyless detail rotation' || 'Catalogue shadow dry run') }}
 
 on:
+  schedule:
+    # Do not compete with the normal 02:17 and 14:49 UTC collector windows.
+    - cron: '07 06 * * *'
+    - cron: '11 11 * * *'
+    - cron: '11 23 * * *'
   workflow_dispatch:
     inputs:
       collector_run:
@@ -28,13 +33,16 @@ permissions:
 
 concurrency:
   group: catalogue-reconcile-shadow
-  cancel-in-progress: false
+  # Retain queued collector-linked work even if a scheduled rotation arrives.
+  queue: max
 
 jobs:
   reconcile:
     if: >-
-      inputs.collector_run == '' ||
-      (github.ref_name == github.event.repository.default_branch && inputs.replay_dry_run == '')
+      (github.event_name == 'schedule' && github.ref_name == github.event.repository.default_branch) ||
+      (github.event_name == 'workflow_dispatch' &&
+       (inputs.collector_run == '' ||
+        (github.ref_name == github.event.repository.default_branch && inputs.replay_dry_run == '')))
     runs-on: ubuntu-latest
     env:
       PYTHONDONTWRITEBYTECODE: "1"
@@ -55,7 +63,7 @@ jobs:
       - name: Set shadow output directory
         run: echo "OUTPUT=$RUNNER_TEMP/catalogue-shadow" >> "$GITHUB_ENV"
       - name: Restore previous detail records and optional comparison evidence
-        if: inputs.replay_dry_run == ''
+        if: github.event_name == 'workflow_dispatch' && inputs.replay_dry_run == ''
         env:
           GH_TOKEN: ${{ github.token }}
           COMPARE: ${{ inputs.previous_shadow_run }}
@@ -64,7 +72,7 @@ jobs:
           set -euo pipefail
           mkdir -p "$OUTPUT"
           endpoint="repos/$GITHUB_REPOSITORY/actions/workflows/catalogue-reconcile-shadow.yml"
-          prior=$(gh api -X GET "$endpoint/runs" -f branch="$GITHUB_REF_NAME" -f status=success -F per_page=10 \
+          prior=$(gh api -X GET "$endpoint/runs" -f branch="$GITHUB_REF_NAME" -f event=workflow_dispatch -f status=success -F per_page=10 \
             --jq '[.workflow_runs[] | select(.head_repository.full_name == .repository.full_name)] | first | .id // empty')
           if [[ -n "$RESUME" ]]; then
             [[ "$RESUME" =~ ^[1-9][0-9]*$ ]]
@@ -92,17 +100,58 @@ jobs:
           if [[ -n "$COMPARE" ]]; then
             restore "$COMPARE" "$RUNNER_TEMP/shadow-compare"
           fi
+      - name: Restore the latest trusted detail rotation cursor
+        id: rotation-cursor
+        continue-on-error: ${{ github.event_name == 'workflow_dispatch' }}
+        if: github.event_name == 'schedule' || inputs.collector_run != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$OUTPUT"
+          endpoint="repos/$GITHUB_REPOSITORY/actions/workflows/catalogue-reconcile-shadow.yml"
+          runs=$(gh api -X GET "$endpoint/runs" -f branch="$GITHUB_REF_NAME" -f status=completed -F per_page=50 \
+            --jq '.workflow_runs[] | select(.head_repository.full_name == .repository.full_name and
+                   .path == ".github/workflows/catalogue-reconcile-shadow.yml" and
+                   (.event == "schedule" or (.event == "workflow_dispatch" and
+                   (.display_title | test("^Catalogue [1-9][0-9]* / resume (0|[1-9][0-9]*)$"))))) |
+                   [.id, .run_attempt, .updated_at] | @tsv')
+          # Download only the dedicated cursor artifact. A newer run that failed
+          # before upload must not erase progress; use the next eligible receipt.
+          while IFS=$'\t' read -r run attempt _; do
+            [[ -n "$run" ]] || continue
+            [[ "$run" =~ ^[1-9][0-9]*$ && "$attempt" =~ ^[1-9][0-9]*$ ]]
+            name="catalogue-detail-rotation-$run-$attempt"
+            found=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/artifacts?name=$name" \
+              --jq '.artifacts[] | select(.expired == false) | .name')
+            [[ -n "$found" ]] || continue
+            [[ "$found" == "$name" ]]
+            gh run download "$run" -n "$name" -D "$RUNNER_TEMP/rotation-prior"
+            cursor="$RUNNER_TEMP/rotation-prior/detail-rotation-cursor.jsonl"
+            [[ -f "$cursor" && ! -L "$cursor" ]]
+            mv "$cursor" "$OUTPUT/"
+            break
+          done < <(printf '%s\n' "$runs" | sort -t $'\t' -k3,3r -k1,1nr)
+      - name: Run scheduled keyless detail rotation without a promotion candidate
+        if: github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          python scripts/reconcile-catalogue-shadow.py --rotation-only \
+            --repository "$GITHUB_REPOSITORY" --default-branch "$DEFAULT_BRANCH" --output "$OUTPUT"
       - name: Bind the resumed checkpoint to the collector
         if: inputs.collector_run != '' && inputs.resume_dry_run != ''
         env:
           COLLECTOR_RUN_ID: ${{ inputs.collector_run }}
         run: jq -e --arg id "$COLLECTOR_RUN_ID" '.observation.producer_run_id == $id' "$RUNNER_TEMP/shadow-prior/evidence.json"
       - name: Build and check the dry promotion patch
-        if: inputs.replay_dry_run == ''
+        if: github.event_name == 'workflow_dispatch' && inputs.replay_dry_run == ''
         env:
           GH_TOKEN: ${{ github.token }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
           COLLECTOR_RUN_ID: ${{ inputs.collector_run }}
+          ROTATION_CURSOR_RESTORE: ${{ steps.rotation-cursor.outcome }}
         run: |
           set -euo pipefail
           if [[ -n "$COLLECTOR_RUN_ID" ]]; then
@@ -110,19 +159,26 @@ jobs:
             bash scripts/await-catalogue-workflow.sh "$COLLECTOR_RUN_ID"
           fi
           args=()
+          if [[ -n "$COLLECTOR_RUN_ID" ]]; then
+            if [[ "$ROTATION_CURSOR_RESTORE" == success ]]; then
+              args+=(--rotate-details)
+            else
+              echo '::warning::Keyless rotation skipped: trusted cursor restore failed.'
+            fi
+          fi
           if [[ -f "$RUNNER_TEMP/shadow-compare/evidence.json" ]]; then
             args+=(--previous-report "$RUNNER_TEMP/shadow-compare/evidence.json")
           fi
           python scripts/reconcile-catalogue-shadow.py --dry-promotion \
             --repository "$GITHUB_REPOSITORY" --default-branch "$DEFAULT_BRANCH" --output "$OUTPUT" "${args[@]}"
       - name: Set up uv for exact candidate regeneration
-        if: inputs.collector_run == ''
+        if: github.event_name == 'workflow_dispatch' && inputs.collector_run == ''
         uses: astral-sh/setup-uv@v7
         with:
           version: '0.11.8'
           enable-cache: false
       - name: Regenerate and check release evidence without writing to the remote
-        if: inputs.collector_run == ''
+        if: github.event_name == 'workflow_dispatch' && inputs.collector_run == ''
         env:
           GH_TOKEN: ${{ github.token }}
           REPLAY: ${{ inputs.replay_dry_run }}
@@ -148,16 +204,31 @@ jobs:
             } >> "$GITHUB_STEP_SUMMARY"
           fi
       - name: Upload shadow evidence and checkpoint
-        if: always()
+        if: always() && github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v7
         with:
           name: catalogue-shadow-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ env.OUTPUT }}/
+          path: |
+            ${{ env.OUTPUT }}/
+            !${{ env.OUTPUT }}/detail-rotation*
           if-no-files-found: error
           retention-days: 30
 
+      - name: Upload diagnostic cursor independently of promotion
+        if: always() && (github.event_name == 'schedule' || inputs.collector_run != '')
+        # A diagnostic upload fault must not block promotion of the delta patch.
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: catalogue-detail-rotation-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ env.OUTPUT }}/detail-rotation-cursor.jsonl
+            ${{ env.OUTPUT }}/detail-rotation.json
+          if-no-files-found: warn
+          retention-days: 30
+
       - name: Dispatch verified-only promotion for this checkpoint
-        if: inputs.collector_run != ''
+        if: github.event_name == 'workflow_dispatch' && inputs.collector_run != ''
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
