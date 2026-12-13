@@ -366,7 +366,7 @@ class CatalogueAckReplayTests(unittest.TestCase):
         self.git("remote", "add", "origin", str(scratch / "origin.git"))
         self.git("commit", "--allow-empty", "-m", "base")
         self.base = self.git("rev-parse", "HEAD")
-        manifest = b'{"artifacts":[{"path":"registry.json"}]}\n'
+        manifest = b'{"artifacts":[{"path":"registry.json"},{"path":"release-report.json"}]}\n'
         (self.root / "manifest.json").write_bytes(manifest)
         self.manifest_sha = hashlib.sha256(manifest).hexdigest()
         self.git("add", "manifest.json")
@@ -493,6 +493,47 @@ class CatalogueAckReplayTests(unittest.TestCase):
         self.github.remote_main_sha = merged
         self.assert_blocked_without_write("catalogue_ack_source_not_landed", run=self.new_publisher(2))
 
+    def advance_main_to_next_catalogue(self):
+        self.git("commit", "--allow-empty", "-m", "Newer verified catalogue", "-m",
+                 f"Catalogue-observation: {'b' * 64}\nCatalogue-manifest: {self.manifest_sha}")
+        self.git("push", "origin", "HEAD:refs/heads/main")
+        self.github.remote_main_sha = self.git("rev-parse", "HEAD")
+
+    def test_old_publisher_cannot_create_a_new_ack_after_catalogue_advances(self):
+        self.advance_main_to_next_catalogue()
+        self.assert_blocked_without_write("catalogue_ack_source_not_current")
+        self.assertIsNone(self.checked_ack())
+
+    def test_main_movement_before_create_blocks_the_ack_write(self):
+        real_git = RECOVERY._catalogue_git
+
+        def move_before_final_check(root, *args, **kwargs):
+            if "commit-tree" in args:
+                self.advance_main_to_next_catalogue()
+            self.assertNotEqual(args[0], "push")
+            return real_git(root, *args, **kwargs)
+
+        with mock.patch.object(RECOVERY, "_catalogue_git", side_effect=move_before_final_check):
+            with self.assertRaisesRegex(RECOVERY.RecoveryError, "current_main_moved"):
+                self.execute()
+        self.assertFalse(self.tip())
+
+    def test_existing_historical_ack_is_read_only_and_does_not_confirm_current(self):
+        self.execute()
+        accepted = self.tip()
+        self.advance_main_to_next_catalogue()
+        with mock.patch.object(RECOVERY, "_catalogue_git", wraps=RECOVERY._catalogue_git) as git:
+            self.assertEqual(self.execute()["outcome"], "catalogue_historical_read_back_confirmed")
+        self.assertEqual(self.tip(), accepted)
+        self.assertFalse(any(call.args[1] == "push" for call in git.call_args_list))
+
+    def test_api_archive_digest_is_required_even_with_a_parseable_receipt(self):
+        artifact = self.github.artifact_objects[self.run["id"]]["artifacts"][0]
+        artifact.pop("digest")
+        self.assert_blocked_without_write("catalogue_publication_archive_digest_missing")
+        artifact["digest"] = "sha256:" + "8" * 64
+        self.assert_blocked_without_write("publication_archive_digest_mismatch")
+
     def test_publisher_title_or_immutable_readback_drift_cannot_create_ack(self):
         event = dict(self.run, display_title=f"Catalogue publication {'9' * 40}")
         self.assert_blocked_without_write("catalogue_publisher_title_mismatch", run=event)
@@ -503,10 +544,15 @@ class CatalogueAckReplayTests(unittest.TestCase):
             ("revision", "9" * 40, "publication_anonymous_revision_mismatch"),
             ("release_manifest", "unknown", "catalogue_publication_read_back_mismatch"),
             ("artifacts", receipt["publication"]["artifacts"] + 1, "catalogue_publication_read_back_mismatch"),
+            ("inventory_floor", 1, "catalogue_publication_read_back_inventory_mismatch"),
         ):
             with self.subTest(field=field):
                 changed = copy.deepcopy(receipt)
-                changed["anonymous_verification"][field] = value
+                if field == "inventory_floor":
+                    changed["publication"]["artifacts"] = value
+                    changed["anonymous_verification"]["artifacts"] = value
+                else:
+                    changed["anonymous_verification"][field] = value
                 archive = make_receipt_archive(changed, json.loads(binding_raw))
                 self.github.archives[artifact["id"]] = archive
                 artifact.update(size_in_bytes=len(archive), digest="sha256:" + hashlib.sha256(archive).hexdigest())
@@ -609,7 +655,7 @@ class PublicationAckRecoveryIncidentTests(unittest.TestCase):
             base = git("rev-parse", "HEAD")
             git("push", "origin", "HEAD:refs/heads/main")
             for number, mode in ((1, "workflow_dispatch"), (2, "schedule")):
-                manifest = json.dumps({"release": number}).encode()
+                manifest = json.dumps({"release": number, "artifacts": [{"path": "registry.json"}]}).encode()
                 (checkout / "manifest.json").write_bytes(manifest)
                 manifest_sha = hashlib.sha256(manifest).hexdigest()
                 git("add", "manifest.json")

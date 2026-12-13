@@ -452,6 +452,11 @@ def verify_receipt(
             or exact_positive_int(verification.get("artifacts"), "catalogue_read_back_artifacts") != count
         ):
             raise RecoveryError("catalogue_publication_read_back_mismatch")
+        manifest = parse_json(source_manifest.stdout, label="catalogue_source_manifest")
+        artifacts = manifest.get("artifacts") if isinstance(manifest, dict) else None
+        # Distribution can include extra assets but must cover the full source inventory.
+        if not isinstance(artifacts, list) or not artifacts or len(artifacts) > count:
+            raise RecoveryError("catalogue_publication_read_back_inventory_mismatch")
     if source_tree is not None:
         exact_sha(source_tree, SHA1, "publication_source_tree_sha")
         tree = subprocess.run(
@@ -547,7 +552,7 @@ def _catalogue_ack_ref(source: str) -> str:
     return ACK_PREFIX + exact_sha(source, SHA1, "catalogue_ack_source_sha")
 
 
-def _catalogue_ack_tip(root: pathlib.Path, ref: str) -> str | None:
+def _catalogue_remote_tip(root: pathlib.Path, ref: str) -> str | None:
     result = _catalogue_git(root, "ls-remote", "--refs", "origin", ref)
     if not result:
         return None
@@ -611,7 +616,7 @@ def read_catalogue_ack(
     """
     ref = _catalogue_ack_ref(source)
     exact_sha(manifest_sha256, SHA256, "catalogue_ack_manifest_sha256")
-    tip = _catalogue_ack_tip(root, ref)
+    tip = _catalogue_remote_tip(root, ref)
     if expected_oid is not None and tip != exact_sha(expected_oid, SHA1, "catalogue_ack_expected_oid"):
         raise RecoveryError("catalogue_ack_ref_moved")
     if tip is None:
@@ -636,7 +641,7 @@ def read_catalogue_ack(
         _catalogue_git(root, "cat-file", "blob", blob), label="catalogue_ack", maximum=MAX_CATALOGUE_ACK_BYTES,
     )
     ack = _validate_catalogue_ack_document(document, source, manifest_sha256)
-    if _catalogue_ack_tip(root, ref) != tip:
+    if _catalogue_remote_tip(root, ref) != tip:
         raise RecoveryError("catalogue_ack_ref_moved")
     return ack
 
@@ -1021,6 +1026,8 @@ class PublicationAckRecovery:
         if declared_length is not None and (not declared_length.isdigit() or int(declared_length) != len(raw_archive)):
             raise RecoveryError("publication_archive_content_length_mismatch")
         digest_value = artifact.get("digest")
+        if catalogue is not None and digest_value is None:
+            raise RecoveryError("catalogue_publication_archive_digest_missing")
         if digest_value is not None:
             expected_digest = str(digest_value)
             if expected_digest.startswith("sha256:"):
@@ -1516,8 +1523,8 @@ class PublicationAckRecovery:
             raise RecoveryError("already_acknowledged_publication_ambiguous")
         return len(matches) == 1
 
-    def acknowledge_verified_catalogue(self, verified: Mapping[str, Any], expected_source: str) -> None:
-        """Acknowledge a fast-forwarded deterministic promotion outside the legacy C journal."""
+    def acknowledge_verified_catalogue(self, verified: Mapping[str, Any], expected_source: str) -> bool:
+        """Validate or create the ACK, returning whether it covers the current catalogue source."""
         ack = catalogue_ack_document(verified)
         publication = ack["publication"]
         source = publication["source_sha"]
@@ -1525,9 +1532,16 @@ class PublicationAckRecovery:
             raise RecoveryError("catalogue_ack_source_mismatch")
         manifest_sha = publication["manifest_sha256"]
         root = self.root
-        _catalogue_git(root, "fetch", "--no-tags", "origin", "+refs/heads/main:refs/remotes/origin/main")
+        main_ref = "refs/heads/main"
+        _catalogue_git(root, "fetch", "--no-tags", "origin", f"+{main_ref}:refs/remotes/origin/main")
+        main_sha = exact_sha(
+            _catalogue_git(root, "rev-parse", "--verify", "refs/remotes/origin/main").decode().strip(),
+            SHA1, "catalogue_ack_main_sha",
+        )
+        if main_sha != self.controller_sha:
+            raise RecoveryError("current_main_moved")
         # A merge's side parent is not a landed deterministic promotion.
-        if source.encode() not in _catalogue_git(root, "rev-list", "--first-parent", "refs/remotes/origin/main").splitlines():
+        if source.encode() not in _catalogue_git(root, "rev-list", "--first-parent", main_sha).splitlines():
             raise RecoveryError("catalogue_ack_source_not_landed")
         parents = _catalogue_git(root, "show", "-s", "--format=%P", source).split()
         manifest = _catalogue_git(root, "show", f"{source}:manifest.json")
@@ -1543,11 +1557,18 @@ class PublicationAckRecovery:
         ):
             raise RecoveryError("catalogue_ack_commit_binding_mismatch")
 
+        current_source = _catalogue_git(
+            root, "log", "--first-parent", "-1", "--format=%H", "--grep=^Catalogue-observation: ", main_sha,
+        ).strip() == source.encode()
         prior = read_catalogue_ack(root, source, manifest_sha)
         if prior is not None:
             if prior != ack:
                 raise RecoveryError("catalogue_ack_authenticated_identity_conflict")
-            return
+            if _catalogue_remote_tip(root, main_ref) != main_sha:
+                raise RecoveryError("current_main_moved")
+            return current_source
+        if not current_source:
+            raise RecoveryError("catalogue_ack_source_not_current")
 
         ref = _catalogue_ack_ref(source)
         receipt = canonical_json(ack) + b"\n"
@@ -1558,6 +1579,8 @@ class PublicationAckRecovery:
             "-c", "user.email=41898282+github-actions[bot]@users.noreply.github.com",
             "commit-tree", tree, "-p", source, "-m", CATALOGUE_ACK_SUBJECT,
         ).decode().strip()
+        if _catalogue_remote_tip(root, main_ref) != main_sha:
+            raise RecoveryError("current_main_moved")
         try:
             # Empty lease means create only, including if a concurrent ACK is
             # a descendant of this commit. No observed history may be changed.
@@ -1571,6 +1594,9 @@ class PublicationAckRecovery:
             raise RecoveryError("catalogue_ack_persistence_uncertain")
         if persisted != ack:
             raise RecoveryError("catalogue_ack_authenticated_identity_conflict")
+        if _catalogue_remote_tip(root, main_ref) != main_sha:
+            raise RecoveryError("current_main_moved")
+        return True
 
     def handle_verified_catalogue_publisher(self, initial: Mapping[str, Any], attempt: int | None) -> bool:
         title = initial.get("display_title")
@@ -1583,11 +1609,14 @@ class PublicationAckRecovery:
             verified = self.authenticate_publisher(initial, expected_attempt=attempt)
             if verified is None:
                 raise RecoveryError("catalogue_publisher_did_not_publish")
-            self.acknowledge_verified_catalogue(verified, match[1])
+            current = self.acknowledge_verified_catalogue(verified, match[1])
         except (RecoveryError, subprocess.SubprocessError, OSError) as exc:
             alert(str(exc) if isinstance(exc, RecoveryError) else "catalogue_ack_persistence_failed")
             raise
-        self.summary["outcome"] = "catalogue_read_back_confirmed"
+        if current:
+            self.summary["outcome"] = "catalogue_read_back_confirmed"
+        elif self.summary["outcome"] != "catalogue_read_back_confirmed":
+            self.summary["outcome"] = "catalogue_historical_read_back_confirmed"
         self.summary["github_requests"] = self.api.request_count
         return True
 
