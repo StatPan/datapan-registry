@@ -174,12 +174,32 @@ COMPLETENESS_VALIDATOR_DECLARATION_DEPENDENCIES = frozenset({
     "contracts/provider-operation-declarations/superseded/data-go-kr-15056854-oa-109-search-last-train-time.v1.json",
     "contracts/provider-operation-declarations/data-go-kr-15056854-historical-subject-0085.v1.json",
 })
-COMPLETENESS_VALIDATOR_SOURCE_DEPENDENCIES = (
-    COMPLETENESS_VALIDATOR_CODE_DEPENDENCIES | COMPLETENESS_VALIDATOR_SCHEMA_DEPENDENCIES
-    # Candidate mode deliberately uses the old fixture implementation and
-    # declaration together; do not overlay the successor on that replay.
-    | (COMPLETENESS_VALIDATOR_DECLARATION_DEPENDENCIES if CHECKED_OUT_ROOT == _REPO_ROOT else frozenset())
-)
+
+
+def _completeness_validator_source_dependencies(source_root: pathlib.Path) -> frozenset[str]:
+    dependencies = COMPLETENESS_VALIDATOR_CODE_DEPENDENCIES | COMPLETENESS_VALIDATOR_SCHEMA_DEPENDENCIES
+    # Select after fixture setup: the historical helper and its declarations
+    # belong to the same checkout. Only the live helper needs the newer files.
+    if source_root == _REPO_ROOT:
+        dependencies |= COMPLETENESS_VALIDATOR_DECLARATION_DEPENDENCIES
+    return dependencies
+
+
+class CompletenessValidatorSourceDependenciesTest(unittest.TestCase):
+    def test_active_declaration_closure_follows_fixture_source_checkout(self) -> None:
+        superseded = (
+            "contracts/provider-operation-declarations/superseded/"
+            "data-go-kr-15056854-oa-109-search-last-train-time.v1.json"
+        )
+        for mode, source_root, needs_superseded in (
+            ("main", _REPO_ROOT, True),
+            ("candidate replay", _REPO_ROOT / "historical-fixture", False),
+        ):
+            with self.subTest(mode=mode):
+                dependencies = _completeness_validator_source_dependencies(source_root)
+                self.assertEqual(superseded in dependencies, needs_superseded)
+                self.assertIn("scripts/seoul_oa109_operation_declaration.py", dependencies)
+                self.assertIn("schemas/datapan.data-go-kr-operation-manifest.v1.schema.json", dependencies)
 
 
 def _fixture_file_snapshot(path: pathlib.Path) -> tuple[int, ...]:
@@ -2672,6 +2692,7 @@ class CompletenessProofRollupTest(unittest.TestCase):
             previous = pinned_repository_inputs.setdefault(relative, pin)
             if previous != pin:
                 raise AssertionError(f"input index gives conflicting repository pins for {relative}")
+        validator_dependencies = _completeness_validator_source_dependencies(CHECKED_OUT_ROOT)
         needed_paths = {
             MODULE.SCOPE_REGISTRY_PATH, MODULE.POLICY_PATH,
             MODULE.ROLLUP_SCHEMA_PATH,
@@ -2679,7 +2700,7 @@ class CompletenessProofRollupTest(unittest.TestCase):
             "schemas/datapan.completeness-proof-identities.v1.schema.json",
             "schemas/datapan.completeness-proof-inputs.v1.schema.json",
             "schemas/datapan.completeness-proof-policy.v1.schema.json",
-            *COMPLETENESS_VALIDATOR_SOURCE_DEPENDENCIES,
+            *validator_dependencies,
             *(item["path"] for item in index["inputs"] if item.get("root") == "repository"),
         }
         current_manifest = json.loads((CHECKED_OUT_ROOT / "manifest.json").read_bytes())
@@ -2708,7 +2729,7 @@ class CompletenessProofRollupTest(unittest.TestCase):
                 raise AssertionError(f"input-index and release-manifest pins conflict for {relative}")
             if pin is None:
                 pin = manifest_pin
-            if pin is None and relative in COMPLETENESS_VALIDATOR_SOURCE_DEPENDENCIES:
+            if pin is None and relative in validator_dependencies:
                 tracked_bytes = subprocess.check_output(
                     ["git", "show", f"{fixture_source_revision}:{relative}"], cwd=CHECKED_OUT_ROOT,
                 )
