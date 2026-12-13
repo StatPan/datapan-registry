@@ -33,24 +33,34 @@ def main() -> int:
     parser.add_argument(
         "--require-pre-publication",
         action="store_true",
-        help="require exactly one Data catalog receipt and one distinct 600-second Health live-release receipt",
+        help="require manifest artifact verification, a successful observed Data catalog receipt with both artifacts, and a verified 600-second Health live receipt",
     )
+    parser.add_argument("--data-candidate-path", help="candidate file path relative to the Data producer artifact root")
+    parser.add_argument("--data-full-diff-path", help="full-diff file path relative to the Data producer artifact root")
     parser.add_argument("--producer-artifact-root", action="append", default=[], metavar="REPOSITORY=PATH")
     parser.add_argument("--admission-time", default=datetime.now(timezone.utc).isoformat(), help="RFC3339 admission time; defaults to current UTC time")
     args = parser.parse_args()
     try:
         schema = admission.load_json(args.schema)
         policy = admission.load_json(args.policy)
-        manifest, manifest_sha256, source_sha256 = admission.validate_manifest(args.manifest, check_artifacts=args.check_manifest_artifacts)
-        del manifest
+        _, manifest_sha256, source_sha256 = admission.validate_manifest(
+            args.manifest, check_artifacts=args.check_manifest_artifacts or args.require_pre_publication,
+        )
         admitted_at = admission.parse_time(args.admission_time, "--admission-time")
         artifact_roots = producer_artifact_roots(args.producer_artifact_root)
         receipts = [admission.load_json(path) for path in args.receipts]
         for path, receipt in zip(args.receipts, receipts, strict=True):
-            admission.validate_receipt(receipt, schema=schema, policy=policy, policy_path=args.policy, manifest_path=args.manifest, manifest_sha256=manifest_sha256, source_sha256=source_sha256, artifact_roots=artifact_roots, admitted_at=admitted_at, label=path.as_posix())
+            admission.validate_receipt(
+                receipt, schema=schema, policy=policy, policy_path=args.policy, manifest_path=args.manifest,
+                manifest_sha256=manifest_sha256, source_sha256=source_sha256, artifact_roots=artifact_roots,
+                admitted_at=admitted_at, label=path.as_posix(), pre_publication=args.require_pre_publication,
+            )
         run_id = admission.validate_runtime_completeness(receipts) if args.require_runtime_completeness else "not_required"
         if args.require_pre_publication:
-            admission.validate_required_pre_publication(receipts)
+            admission.validate_required_pre_publication(
+                receipts, policy=policy, artifact_roots=artifact_roots, admitted_at=admitted_at,
+                candidate_path=args.data_candidate_path, full_diff_path=args.data_full_diff_path,
+            )
         elif args.require_health_live_release:
             admission.validate_required_live_release(receipts)
     except Exception as exc:  # noqa: BLE001

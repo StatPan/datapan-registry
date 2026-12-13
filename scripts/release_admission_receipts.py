@@ -14,8 +14,13 @@ from typing import Any
 import jsonschema
 
 SCHEMA_VERSION = "datapan.release-receipt-admission.v1"
+CATALOG_KIND = "catalog_observation"
+DATA_RECEIPT_SCHEMA_VERSION = "datapan.catalog-observation-receipt.v1"
+DATA_SUCCESS_OUTCOMES = ("no_change", "material_change")
+DATA_MAX_AGE_SECONDS = 86_400
 RUNTIME_KIND = "runtime_freshness_shard"
 LIVE_KIND = "health_live_observation"
+LIVE_MAX_AGE_SECONDS = 600
 RUNTIME_SCOPE = {"provider": "data_go_kr", "subject": "runtime_freshness_rotating_shard"}
 HEALTH_PLAN_VERSION_DECISION = "reports/release-version-decision.json"
 
@@ -59,9 +64,9 @@ def rooted_file(root: pathlib.Path, raw_path: object, label: str) -> pathlib.Pat
     return candidate
 
 
-def canonical_digest(receipt: dict[str, Any]) -> str:
+def canonical_digest(receipt: dict[str, Any], digest_field: str = "receipt_digest") -> str:
     value = copy.deepcopy(receipt)
-    value.pop("receipt_digest", None)
+    value.pop(digest_field, None)
     encoded = json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
     return hashlib.sha256(encoded).hexdigest()
 
@@ -320,7 +325,7 @@ def validate_execution_plan(execution_plan: dict[str, Any], manifest_path: pathl
         raise ValueError(f"{label}: Health execution plan manifest binding does not match")
 
 
-def validate_receipt(receipt: dict[str, Any], *, schema: dict[str, Any], policy: dict[str, Any], policy_path: pathlib.Path, manifest_path: pathlib.Path, manifest_sha256: str, source_sha256: str, artifact_roots: dict[str, pathlib.Path], admitted_at: datetime, label: str) -> None:
+def validate_receipt(receipt: dict[str, Any], *, schema: dict[str, Any], policy: dict[str, Any], policy_path: pathlib.Path, manifest_path: pathlib.Path, manifest_sha256: str, source_sha256: str, artifact_roots: dict[str, pathlib.Path], admitted_at: datetime, label: str, pre_publication: bool = False) -> None:
     validate_schema(receipt, schema, label)
     scan_redaction(receipt, policy, label)
     if receipt.get("receipt_digest") != canonical_digest(receipt):
@@ -382,11 +387,15 @@ def validate_receipt(receipt: dict[str, Any], *, schema: dict[str, Any], policy:
             label,
         )
         if kind == LIVE_KIND:
+            if pre_publication and receipt["outcome"] == "verified" and any(
+                shard.get("terminal_state") != "verified" for shard in aggregate["shards"]
+            ):
+                raise ValueError(f"{label}: verified Health live outcome requires verified shards")
             validate_live_health_freshness(
                 aggregate,
                 generated_at=generated_at,
                 admitted_at=admitted_at,
-                max_age_seconds=max_age_seconds,
+                max_age_seconds=min(max_age_seconds, LIVE_MAX_AGE_SECONDS) if pre_publication else max_age_seconds,
                 label=label,
             )
 
@@ -398,28 +407,140 @@ def validate_required_live_release(receipts: list[dict[str, Any]]) -> dict[str, 
     return live[0]
 
 
-def validate_required_pre_publication(receipts: list[dict[str, Any]]) -> tuple[dict[str, Any], dict[str, Any]]:
-    """Require the only two receipt kinds eligible before publication.
+def data_receipt_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    value = dict(pairs)
+    if len(value) != len(pairs):
+        raise ValueError("duplicate Data receipt field")
+    return value
 
-    A rotating freshness shard is valuable supplementary evidence, but it is
-    not the bounded live-release observation.  Likewise, a consumer receipt
-    is necessarily post-publication evidence.  Keeping this check separate
-    from per-receipt validation makes the caller opt into an explicit sealed
-    two-producer boundary rather than accidentally admitting one good input.
+
+def validate_data_observation(
+    catalog: dict[str, Any], *, policy: dict[str, Any], artifact_roots: dict[str, pathlib.Path],
+    admitted_at: datetime, candidate_path: str | None, full_diff_path: str | None,
+) -> None:
+    producer = catalog["producer"]
+    try:
+        receipt_path = producer_artifact_path(producer, artifact_roots, "receipt_path", "Data observation")
+        receipt_bytes = receipt_path.read_bytes()
+        if receipt_path.suffix != ".json":
+            raise ValueError("non-JSON Data receipt path")
+    except (OSError, RuntimeError, ValueError):
+        raise ValueError("strict admission requires readable Data observation receipt bytes inside the producer root") from None
+    if hashlib.sha256(receipt_bytes).hexdigest() != producer["receipt_sha256"]:
+        raise ValueError("Data observation receipt digest does not match artifact bytes")
+    try:
+        evidence = json.loads(receipt_bytes.decode("utf-8"), object_pairs_hook=data_receipt_object)
+        scan_redaction(evidence, policy, "Data observation receipt")
+    except (ValueError, RecursionError):
+        raise ValueError("Data observation receipt must be unambiguous, redacted UTF-8 JSON") from None
+    if not isinstance(evidence, dict) or evidence.get("schema_version") != DATA_RECEIPT_SCHEMA_VERSION:
+        raise ValueError("strict admission requires the Data observed catalog receipt schema")
+    provenance = evidence.get("provenance")
+    if (
+        not isinstance(provenance, dict)
+        or set(provenance) != {"kind", "observed_provider_evidence"}
+        or provenance.get("kind") != "observed_provider"
+        or provenance.get("observed_provider_evidence") is not True
+    ):
+        raise ValueError("strict admission requires observed Data evidence, not synthetic fixtures")
+    if evidence.get("outcome") != catalog["outcome"] or evidence.get("collection") != {"state": "complete"}:
+        raise ValueError("Data observation outcome does not match a successful collection")
+    if evidence.get("collector") != {"revision": producer["revision"]}:
+        raise ValueError("Data observation producer revision does not match admission")
+    if evidence.get("registry_baseline") != {
+        "reference": "manifest.json",
+        "sha256": catalog["registry"]["manifest_sha256"],
+        "binding_kind": "registry_candidate_manifest",
+    }:
+        raise ValueError("Data observation Registry baseline does not match the admitted manifest")
+    try:
+        digest = canonical_digest(evidence, "receipt_sha256")
+    except (ValueError, RecursionError):
+        raise ValueError("Data observation receipt cannot be canonically encoded") from None
+    if evidence.get("receipt_sha256") != digest:
+        raise ValueError("Data observation canonical receipt digest does not match")
+    try:
+        observed_at = parse_time(evidence.get("observation_time"), "Data observation_time")
+    except (ValueError, OverflowError):
+        raise ValueError("Data observation_time must be a valid zoned timestamp") from None
+    if observed_at > admitted_at:
+        raise ValueError("Data observation_time is in the future of admission time")
+    if (admitted_at - observed_at).total_seconds() > DATA_MAX_AGE_SECONDS:
+        raise ValueError("Data observation_time is stale at admission time")
+    # Data emits generated_at as the observation normalized to whole UTC seconds.
+    if observed_at.replace(microsecond=0) != parse_time(catalog["generated_at"], "Data generated_at"):
+        raise ValueError("Data observation_time does not match the admission envelope")
+    redaction = as_dict(evidence.get("redaction"), "Data observation redaction")
+    if (
+        set(redaction) != {"credential_values_present", "credential_bearing_urls_present", "raw_response_bodies_present"}
+        or any(value is not False for value in redaction.values())
+    ):
+        raise ValueError("Data observation redaction assertions are not safe")
+
+    validate_data_artifacts(
+        evidence, root=artifact_roots[producer["repository"]], receipt_path=receipt_path,
+        candidate_path=candidate_path, full_diff_path=full_diff_path,
+    )
+
+
+def validate_data_artifacts(
+    evidence: dict[str, Any], *, root: pathlib.Path, receipt_path: pathlib.Path,
+    candidate_path: str | None, full_diff_path: str | None,
+) -> None:
+    # The receipt records digests, not filenames. Require explicit caller-supplied
+    # locators and verify both files inside the same immutable Data artifact root.
+    if not candidate_path or not full_diff_path:
+        raise ValueError("strict admission requires Data candidate and full-diff artifact paths")
+    counts = as_dict(evidence.get("counts"), "Data observation counts")
+    resolved_paths = {receipt_path}
+    for field, relative, count, expected_count in (
+        ("candidate", candidate_path, "record_count", "current_records"),
+        ("full_diff", full_diff_path, "change_count", "changes"),
+    ):
+        metadata = as_dict(evidence.get(field), f"Data observation {field} binding")
+        value = metadata.get(count)
+        if type(value) is not int or value < 0 or type(counts.get(expected_count)) is not int or counts[expected_count] != value:
+            raise ValueError(f"Data {field} count does not match observation counts")
+        if field == "full_diff" and (value > 0) != (evidence["outcome"] == "material_change"):
+            raise ValueError("Data full_diff count does not match the collection outcome")
+        try:
+            path = rooted_file(root, relative, field)
+            digest = file_digest(path)
+        except (OSError, RuntimeError, ValueError):
+            raise ValueError(f"Data {field} artifact must be readable inside the producer root") from None
+        if path in resolved_paths:
+            raise ValueError("Data receipt, candidate and full-diff must be distinct files")
+        resolved_paths.add(path)
+        if metadata.get("sha256") != digest:
+            raise ValueError(f"Data {field} digest does not match artifact bytes")
+
+
+def validate_required_pre_publication(
+    receipts: list[dict[str, Any]], *, policy: dict[str, Any], artifact_roots: dict[str, pathlib.Path],
+    admitted_at: datetime, candidate_path: str | None, full_diff_path: str | None,
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Require successful bound release evidence after native envelope validation.
+
+    Rotating Health shards and post-publication CLI receipts are ineligible.
+    Standalone validation can still inspect unsuccessful or historical receipts.
     """
-    allowed_kinds = {"catalog_observation", LIVE_KIND}
+    allowed_kinds = {CATALOG_KIND, LIVE_KIND}
     kinds = [receipt.get("receipt_kind") for receipt in receipts]
-    if len(receipts) != 2 or any(kind not in allowed_kinds for kind in kinds):
-        raise ValueError(
-            "pre-publication admission requires only one catalog_observation and one health_live_observation receipt"
-        )
-    catalog = [receipt for receipt in receipts if receipt.get("receipt_kind") == "catalog_observation"]
-    live = [receipt for receipt in receipts if receipt.get("receipt_kind") == LIVE_KIND]
-    if len(catalog) != 1 or len(live) != 1:
+    if len(receipts) != 2 or set(kinds) != allowed_kinds:
         raise ValueError(
             "pre-publication admission requires exactly one catalog_observation and one health_live_observation receipt"
         )
-    return catalog[0], live[0]
+    by_kind = {receipt["receipt_kind"]: receipt for receipt in receipts}
+    catalog, live = by_kind[CATALOG_KIND], by_kind[LIVE_KIND]
+    if catalog.get("outcome") not in DATA_SUCCESS_OUTCOMES:
+        raise ValueError("pre-publication admission requires a successful Data collection outcome")
+    if live.get("outcome") != "verified":
+        raise ValueError("pre-publication admission requires a verified Health live outcome")
+    validate_data_observation(
+        catalog, policy=policy, artifact_roots=artifact_roots, admitted_at=admitted_at,
+        candidate_path=candidate_path, full_diff_path=full_diff_path,
+    )
+    return catalog, live
 
 
 def validate_runtime_completeness(receipts: list[dict[str, Any]]) -> str:

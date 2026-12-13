@@ -108,8 +108,8 @@ class ReleaseAdmissionReceiptTest(unittest.TestCase):
         value["receipt_digest"] = admission.canonical_digest(value)
         return value
 
-    def validate(self, receipt: dict, *, admission_time: str = "2026-07-22T00:05:00Z") -> None:
-        admission.validate_receipt(receipt, schema=self.schema, policy=self.policy, policy_path=self.policy_path, manifest_path=self.manifest_path, manifest_sha256=self.manifest_digest, source_sha256=self.source_digest, artifact_roots=self.artifact_roots, admitted_at=admission.parse_time(admission_time, "test admission time"), label="fixture")
+    def validate(self, receipt: dict, *, admission_time: str = "2026-07-22T00:05:00Z", pre_publication: bool = False) -> None:
+        admission.validate_receipt(receipt, schema=self.schema, policy=self.policy, policy_path=self.policy_path, manifest_path=self.manifest_path, manifest_sha256=self.manifest_digest, source_sha256=self.source_digest, artifact_roots=self.artifact_roots, admitted_at=admission.parse_time(admission_time, "test admission time"), label="fixture", pre_publication=pre_publication)
 
     def test_all_producer_kinds_are_admitted_with_immutable_bindings(self) -> None:
         for kind in self.policy["producer_contracts"]:
@@ -311,10 +311,57 @@ class ReleaseAdmissionReceiptTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "health_live_observation"):
             admission.validate_required_live_release([self.receipt(admission.RUNTIME_KIND, shard=0)])
 
+    def observed_catalog(self) -> tuple[dict, dict]:
+        envelope = self.receipt("catalog_observation")
+        self.data_root = self.artifact_roots[envelope["producer"]["repository"]]
+        candidate = self.data_root / "candidate.json"
+        full_diff = self.data_root / "full-diff.json"
+        candidate.write_bytes(b'{"records":[]}\n')
+        full_diff.write_bytes(b'{"changes":[]}\n')
+        producer = {
+            "schema_version": "datapan.catalog-observation-receipt.v1",
+            "provenance": {"kind": "observed_provider", "observed_provider_evidence": True},
+            "collector": {"revision": envelope["producer"]["revision"]},
+            "observation_time": envelope["generated_at"],
+            "registry_baseline": {"reference": "manifest.json", "binding_kind": "registry_candidate_manifest", "sha256": self.manifest_digest},
+            "outcome": "no_change",
+            "collection": {"state": "complete"},
+            "counts": {"previous_records": 0, "current_records": 0, "changes": 0},
+            "redaction": {"credential_values_present": False, "credential_bearing_urls_present": False, "raw_response_bodies_present": False},
+            "catalog_inputs": {"previous_normalized_candidate_sha256": "1" * 64, "current_normalized_candidate_sha256": "1" * 64},
+            "candidate": {"sha256": admission.file_digest(candidate), "record_count": 0},
+            "full_diff": {"sha256": admission.file_digest(full_diff), "change_count": 0, "summary": {"counts": {"new": 0, "changed": 0, "deleted": 0, "unchanged": 0}, "changes": []}},
+        }
+        self.bind_catalog_bytes(envelope, producer)
+        return envelope, producer
+
+    def bind_catalog_bytes(self, envelope: dict, evidence: dict | bytes, *, sign: bool = True) -> None:
+        if isinstance(evidence, dict):
+            if sign:
+                unsigned = {key: value for key, value in evidence.items() if key != "receipt_sha256"}
+                encoded = json.dumps(unsigned, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
+                evidence["receipt_sha256"] = hashlib.sha256(encoded).hexdigest()
+            evidence = json.dumps(evidence).encode()
+        (self.data_root / envelope["producer"]["receipt_path"]).write_bytes(evidence)
+        envelope["producer"]["receipt_sha256"] = hashlib.sha256(evidence).hexdigest()
+        envelope["receipt_digest"] = admission.canonical_digest(envelope)
+
+    def validate_pre_publication(
+        self, receipts: list[dict], *, admitted_at: str = "2026-07-22T00:05:00Z",
+        candidate_path: str | None = "candidate.json", full_diff_path: str | None = "full-diff.json",
+    ) -> tuple[dict, dict]:
+        for receipt in receipts:
+            self.validate(receipt, admission_time=admitted_at, pre_publication=True)
+        return admission.validate_required_pre_publication(
+            receipts, policy=self.policy, artifact_roots=self.artifact_roots,
+            admitted_at=admission.parse_time(admitted_at, "test admission time"),
+            candidate_path=candidate_path, full_diff_path=full_diff_path,
+        )
+
     def test_pre_publication_requires_exactly_data_and_live_health_receipts(self) -> None:
-        catalog = self.receipt("catalog_observation")
+        catalog, _ = self.observed_catalog()
         live = self.receipt(admission.LIVE_KIND)
-        self.assertEqual(admission.validate_required_pre_publication([catalog, live]), (catalog, live))
+        self.assertEqual(self.validate_pre_publication([live, catalog]), (catalog, live))
         invalid_packets = [
             [catalog],
             [live],
@@ -326,9 +373,147 @@ class ReleaseAdmissionReceiptTest(unittest.TestCase):
         for packet in invalid_packets:
             with self.subTest(kinds=[receipt["receipt_kind"] for receipt in packet]):
                 with self.assertRaisesRegex(ValueError, "catalog_observation.*health_live_observation"):
-                    admission.validate_required_pre_publication(packet)
+                    admission.validate_required_pre_publication(
+                        packet, policy=self.policy, artifact_roots=self.artifact_roots,
+                        admitted_at=admission.parse_time("2026-07-22T00:05:00Z", "test admission time"),
+                        candidate_path="candidate.json", full_diff_path="full-diff.json",
+                    )
 
-    def test_checked_in_pre_publication_fixture_packet_is_sealed_and_guarded(self) -> None:
+    def test_pre_publication_requires_successful_outcomes_but_keeps_diagnostics(self) -> None:
+        catalog, _ = self.observed_catalog()
+        live = self.receipt(admission.LIVE_KIND)
+        failed_catalog = {**catalog, "outcome": "collection_failure"}
+        failed_catalog["receipt_digest"] = admission.canonical_digest(failed_catalog)
+        with self.assertRaisesRegex(ValueError, "successful Data"):
+            self.validate_pre_publication([failed_catalog, live])
+        for state in ("failed", "skipped", "unknown"):
+            with self.subTest(state=state):
+                aggregate = admission.load_json(self.aggregate_path)
+                aggregate["aggregate"]["terminal_state"] = state
+                for shard in aggregate["shards"]:
+                    shard["terminal_state"] = state
+                self.aggregate_path.write_text(json.dumps(aggregate), encoding="utf-8")
+                live["producer"]["aggregate_sha256"] = live["producer"]["receipt_sha256"] = admission.file_digest(self.aggregate_path)
+                live["outcome"] = live["live_execution"]["terminal_state"] = state
+                live["receipt_digest"] = admission.canonical_digest(live)
+                with self.assertRaisesRegex(ValueError, "verified Health"):
+                    self.validate_pre_publication([catalog, live])
+
+    def test_pre_publication_rejects_verified_health_aggregate_with_nonverified_shard(self) -> None:
+        catalog, _ = self.observed_catalog()
+        live = self.receipt(admission.LIVE_KIND)
+        aggregate = admission.load_json(self.aggregate_path)
+        aggregate["shards"][0]["terminal_state"] = "failed"
+        self.aggregate_path.write_text(json.dumps(aggregate), encoding="utf-8")
+        live["producer"]["aggregate_sha256"] = live["producer"]["receipt_sha256"] = admission.file_digest(self.aggregate_path)
+        live["receipt_digest"] = admission.canonical_digest(live)
+        self.validate(live)
+        with self.assertRaisesRegex(ValueError, "requires verified shards"):
+            self.validate_pre_publication([catalog, live])
+
+    def test_pre_publication_validates_actual_data_observation_time(self) -> None:
+        catalog, evidence = self.observed_catalog()
+        live = self.receipt(admission.LIVE_KIND)
+        catalog["generated_at"] = "2026-07-21T00:05:00Z"
+        evidence["observation_time"] = "2026-07-21T09:05:00+09:00"
+        self.bind_catalog_bytes(catalog, evidence)
+        self.validate_pre_publication([catalog, live])  # exactly 24 hours
+        for timestamp, error in (
+            ("2026-07-21T00:04:59Z", "stale"),
+            ("2026-07-22T00:05:01Z", "future"),
+            ("2026-07-21T00:05:01Z", "does not match"),
+        ):
+            with self.subTest(timestamp=timestamp):
+                evidence["observation_time"] = timestamp
+                self.bind_catalog_bytes(catalog, evidence)
+                with self.assertRaisesRegex(ValueError, f"Data observation_time.*{error}"):
+                    self.validate_pre_publication([catalog, live])
+
+    def test_pre_publication_rejects_invalid_data_provenance_bindings_and_digests(self) -> None:
+        catalog, evidence = self.observed_catalog()
+        live = self.receipt(admission.LIVE_KIND)
+        for field, replacement, error in (
+            ("provenance", {"kind": "synthetic_fixture", "observed_provider_evidence": False}, "synthetic"),
+            ("collector", {"revision": "b" * 40}, "producer revision"),
+            ("registry_baseline", {**evidence["registry_baseline"], "sha256": "b" * 64}, "Registry baseline"),
+            ("registry_baseline", {**evidence["registry_baseline"], "reference": "prior/manifest.json"}, "Registry baseline"),
+            ("outcome", "material_change", "outcome"),
+            ("collection", {"state": "failure"}, "outcome"),
+            ("receipt_sha256", "b" * 64, "canonical receipt digest"),
+            ("candidate", None, "candidate binding"),
+            ("full_diff", None, "full_diff binding"),
+        ):
+            with self.subTest(field=field):
+                self.bind_catalog_bytes(catalog, {**evidence, field: replacement}, sign=field != "receipt_sha256")
+                with self.assertRaisesRegex(ValueError, error):
+                    self.validate_pre_publication([catalog, live])
+        for raw, marker in (
+            (b'not JSON: serviceKey=PRIVATE_TEST_VALUE', "PRIVATE_TEST_VALUE"),
+            (b'{"identity":"PRIVATE_TEST_VALUE"}', "PRIVATE_TEST_VALUE"),
+            (b'{"duplicate":1,"duplicate":2}', "duplicate"),
+        ):
+            with self.subTest(raw=raw):
+                self.bind_catalog_bytes(catalog, raw)
+                with self.assertRaisesRegex(ValueError, "redacted UTF-8 JSON") as error:
+                    self.validate_pre_publication([catalog, live])
+                self.assertNotIn(marker, str(error.exception))
+
+    def test_pre_publication_requires_exact_data_candidate_and_full_diff_bytes(self) -> None:
+        catalog, _ = self.observed_catalog()
+        live = self.receipt(admission.LIVE_KIND)
+        for arguments, error in (
+            ({"candidate_path": None}, "requires Data candidate and full-diff"),
+            ({"full_diff_path": None}, "requires Data candidate and full-diff"),
+            ({"candidate_path": "not-present.json"}, "candidate artifact"),
+            ({"full_diff_path": "../outside.json"}, "full_diff artifact"),
+        ):
+            with self.subTest(arguments=arguments):
+                with self.assertRaisesRegex(ValueError, error):
+                    self.validate_pre_publication([catalog, live], **arguments)
+        for filename, field in (("candidate.json", "candidate"), ("full-diff.json", "full_diff")):
+            with self.subTest(filename=filename):
+                path = self.data_root / filename
+                exact = path.read_bytes()
+                path.write_bytes(exact + b" ")
+                with self.assertRaisesRegex(ValueError, f"{field} digest"):
+                    self.validate_pre_publication([catalog, live])
+                path.write_bytes(exact)
+        outside = self.root / "outside.json"
+        outside.write_bytes((self.data_root / "candidate.json").read_bytes())
+        (self.data_root / "escape.json").symlink_to(outside)
+        with self.assertRaisesRegex(ValueError, "candidate artifact"):
+            self.validate_pre_publication([catalog, live], candidate_path="escape.json")
+
+    def test_strict_cli_checks_native_manifest_and_both_data_artifacts(self) -> None:
+        catalog, _ = self.observed_catalog()
+        live = self.receipt(admission.LIVE_KIND)
+        inputs = []
+        for name, receipt in (("catalog", catalog), ("live", live)):
+            path = self.root / f"{name}.json"
+            path.write_text(json.dumps(receipt), encoding="utf-8")
+            inputs.append(str(path))
+        command = [
+            sys.executable, str(ROOT / "scripts" / "validate-release-admission-receipts.py"),
+            "--manifest", str(self.manifest_path),
+            "--policy", str(self.policy_path),
+            "--require-pre-publication", "--admission-time", "2026-07-22T00:09:59Z",
+            "--producer-artifact-root", f"StatPan/datapan-data={self.data_root}",
+            "--producer-artifact-root", f"StatPan/datapan-health={self.artifact_roots['StatPan/datapan-health']}",
+            *inputs,
+        ]
+        paths = ["--data-candidate-path", "candidate.json", "--data-full-diff-path", "full-diff.json"]
+        result = subprocess.run(command + paths, cwd=ROOT, capture_output=True, text=True, check=False)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("receipts=2", result.stdout)
+        missing = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, check=False)
+        self.assertEqual(missing.returncode, 1)
+        self.assertIn("requires Data candidate and full-diff", missing.stderr)
+        (self.root / "data" / "registry.json").write_bytes(b"{}\n")
+        drift = subprocess.run(command + paths, cwd=ROOT, capture_output=True, text=True, check=False)
+        self.assertEqual(drift.returncode, 1)
+        self.assertIn("manifest artifact digest mismatch", drift.stderr)
+
+    def test_checked_in_pre_publication_fixture_packet_is_not_live_evidence(self) -> None:
         fixture_root = pathlib.Path("tests/fixtures/release-admission")
         command = [
             sys.executable,
@@ -345,15 +530,15 @@ class ReleaseAdmissionReceiptTest(unittest.TestCase):
             f"StatPan/datapan-health={fixture_root / 'producer-artifacts' / 'datapan-health'}",
             str(fixture_root / "catalog-observation.json"),
         ]
-        successful = subprocess.run(
+        historical = subprocess.run(
             [*command, str(fixture_root / "health-live-observation.json")],
             cwd=ROOT,
             text=True,
             capture_output=True,
             check=False,
         )
-        self.assertEqual(successful.returncode, 0, successful.stderr)
-        self.assertIn("receipts=2", successful.stdout)
+        self.assertEqual(historical.returncode, 1)
+        self.assertIn("Data observed catalog receipt schema", historical.stderr)
 
         generic_substitution = subprocess.run(
             [*command, str(fixture_root / "runtime-freshness-shard-0.json")],
