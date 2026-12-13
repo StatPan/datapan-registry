@@ -7,7 +7,8 @@ from pathlib import Path
 import stat
 import tempfile
 import unittest
-from zipfile import ZipFile, ZipInfo
+from unittest.mock import patch
+from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 
 spec = importlib.util.spec_from_file_location(
@@ -177,6 +178,53 @@ class RegistryVisionMetricsTest(unittest.TestCase):
                 with self.subTest(name=name), self.assertRaisesRegex(vision.InputError, "archive_members_invalid"):
                     with bundle([(name, b"report")]):
                         pass
+
+    def test_dry_promotion_checkout_is_bounded_and_never_read(self):
+        sources = {"candidate.registry.json": self.candidate, "evidence.json": b"{}", "promotion-diff.json": b"{}"}
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "dry-promotion.zip"
+
+            def bundle(extra):
+                with ZipFile(path, "w", compression=ZIP_DEFLATED) as archive:
+                    for name, value in [*sources.items(), *extra]:
+                        archive.writestr(name, value)
+                return vision.shadow_files(path, vision.sha(b"{}"), vision.sha(b"{}"), vision.sha(path.read_bytes()))
+
+            checkout = [("datapan-cli/", b""), ("datapan-cli/go.mod", b"module fixture"),
+                        ("datapan-cli/.git/config", b"ignored")]
+            checkout.extend((f"datapan-cli/internal/pkg/{n}.go", b"ignored") for n in range(304))
+            original = ZipFile.open
+
+            def open_named(archive, name, *args, **kwargs):
+                self.assertNotIn("datapan-cli/", name if isinstance(name, str) else name.filename)
+                return original(archive, name, *args, **kwargs)
+
+            accepted = bundle(checkout)
+            with patch.object(ZipFile, "open", open_named), accepted as result:
+                self.assertEqual(result[2], self.candidate)
+
+            symlink = ZipInfo("datapan-cli/linked")
+            symlink.create_system = 3
+            symlink.external_attr = stat.S_IFLNK << 16
+            invalid = (
+                ([("datapan-cli/../escape", b"x")], "shadow_cli_subtree_entry_invalid"),
+                ([("datapan-cli/a//b", b"x")], "shadow_cli_subtree_entry_invalid"),
+                ([("datapan-cli/a\\b", b"x")], "shadow_cli_subtree_entry_invalid"),
+                ([(symlink, b"go.mod")], "archive_members_invalid"),
+                ([("datapan-cli/one", b"x"), ("datapan-cli/one/child", b"x")], "shadow_cli_subtree_path_conflict"),
+                ([("datapan-cli/large", b"x" * ((8 << 20) + 1))], "shadow_cli_subtree_entry_invalid"),
+                ([(f"datapan-cli/large{n}", b"x" * (7 << 20)) for n in range(5)], "shadow_cli_subtree_limit_exceeded"),
+                ([(f"datapan-cli/entry{n}", b"") for n in range(4097)], "shadow_cli_subtree_limit_exceeded"),
+            )
+            for members, error in invalid:
+                with self.subTest(error=error), self.assertRaisesRegex(vision.InputError, error):
+                    with bundle(members):
+                        pass
+            with self.assertWarns(UserWarning):
+                duplicate = bundle([("datapan-cli/go.mod", b"x"), ("datapan-cli/go.mod", b"y")])
+            with self.assertRaisesRegex(vision.InputError, "archive_members_invalid"):
+                with duplicate:
+                    pass
 
     def test_fails_closed_on_omitted_id_and_incomplete_report(self):
         item = self.evidence["per_id"].pop("3")

@@ -120,6 +120,36 @@ def zip_members(archive, allow, *, optional=lambda name: False):
             and all(not stat.S_ISLNK(item.external_attr >> 16) for item in entries), "archive_members_invalid")
 
 
+def shadow_zip_members(archive):
+    """Allow the incidental dry-promotion CLI checkout without opening any of it."""
+    prefix = "datapan-cli/"
+    zip_members(archive, SHADOW_MEMBERS, optional=lambda name: name in RELEASE_SIDECARS | {
+        "checkpoint.json", "holds.md", "previous-checkpoint.json", "details/"
+    } or re.fullmatch(r"details/[0-9a-f]{64}\.json", name) is not None or name.startswith(prefix))
+    entries = archive.infolist()
+    require(all(item.file_size <= 1 << 20 for item in entries if item.filename in RELEASE_SIDECARS),
+            "shadow_sidecar_size_invalid")
+    cli = [item for item in entries if item.filename.startswith(prefix)]
+    require(len(cli) <= 4096 and sum(item.file_size for item in cli) <= 32 << 20,
+            "shadow_cli_subtree_limit_exceeded")
+    paths = {}
+    for item in cli:
+        name = item.filename
+        parts = tuple(name.rstrip("/").split("/"))
+        is_dir = item.is_dir()
+        kind = stat.S_IFMT(item.external_attr >> 16)
+        require(item.orig_filename == name and len(name) <= 1024 and name.isprintable()
+                and "\\" not in name and all(part not in {"", ".", ".."} for part in parts)
+                and ("/".join(parts) + ("/" if is_dir else "") == name)
+                and len(parts) <= 32 and parts not in paths
+                and kind in (0, stat.S_IFDIR if is_dir else stat.S_IFREG)
+                and (item.file_size == 0 if is_dir else item.file_size <= 8 << 20),
+                "shadow_cli_subtree_entry_invalid")
+        paths[parts] = is_dir
+    require(all(all(paths.get(parts[:depth], True) for depth in range(1, len(parts))) for parts in paths),
+            "shadow_cli_subtree_path_conflict")
+
+
 def by_id(values):
     require(isinstance(values, list), "registry_not_array")
     result = {}
@@ -483,11 +513,7 @@ def shadow_files(path, evidence_pin, promotion_pin, bundle_pin=None):
             lambda key: read(path / "details" / f"{key}.json", 8 * 1024 * 1024))
     else:
         with zipfile.ZipFile(BytesIO(pinned(path, bundle_pin))) as archive:
-            zip_members(archive, SHADOW_MEMBERS, optional=lambda name: name in RELEASE_SIDECARS | {
-                "checkpoint.json", "holds.md", "previous-checkpoint.json", "details/"
-            } or re.fullmatch(r"details/[0-9a-f]{64}\.json", name) is not None)
-            require(all(item.file_size <= 1 << 20 for item in archive.infolist()
-                        if item.filename in RELEASE_SIDECARS), "shadow_sidecar_size_invalid")
+            shadow_zip_members(archive)
             evidence, promotion = (archive.read(name) for name in ("evidence.json", "promotion-diff.json"))
             require(sha(evidence) == evidence_pin and sha(promotion) == promotion_pin, "shadow_input_digest_mismatch")
 

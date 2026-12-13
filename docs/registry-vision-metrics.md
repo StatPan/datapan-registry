@@ -27,8 +27,10 @@ uv run --no-project --python 3.12 --with jsonschema --with 'PyYAML==6.0.2' \
 ```
 
 `--shadow` can also be a ZIP if `--shadow-sha256` is supplied. A directory must
-contain `evidence.json`, `promotion-diff.json`, `candidate.registry.json`, and the referenced files in
-`details/`. The script reads archive members without extraction and reads only
+contain `evidence.json`, `promotion-diff.json`, `candidate.registry.json`, and
+referenced files in `details/`. The optional `datapan-cli/` checkout in a dry
+promotion ZIP is checked for path safety and size, then ignored without reading
+its members. The script reads evidence members without extraction and reads only
 pinned local Git blobs and LFS objects. It never executes code from a data
 archive or a historical revision. Output is deterministic JSON on stdout; a
 failed admission exits 1 with a fixed diagnostic on stderr and no report.
