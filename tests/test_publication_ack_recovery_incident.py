@@ -348,6 +348,230 @@ class IncidentGitHub:
         return run
 
 
+class CatalogueAckReplayTests(unittest.TestCase):
+    """Production catalogue ACK path with an offline API and real Git refs."""
+
+    def setUp(self):
+        sys.path.insert(0, str(ROOT / "scripts"))
+        self.addCleanup(sys.path.remove, str(ROOT / "scripts"))
+        from catalogue_verified_promotion import ACK_PREFIX
+
+        scratch = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.root = scratch / "controller"
+        self.root.mkdir()
+        self.git("init", "--bare", str(scratch / "origin.git"))
+        self.git("init", "--initial-branch=main")
+        self.git("config", "user.name", "Catalogue ACK fixture")
+        self.git("config", "user.email", "catalogue-ack@example.invalid")
+        self.git("remote", "add", "origin", str(scratch / "origin.git"))
+        self.git("commit", "--allow-empty", "-m", "base")
+        self.base = self.git("rev-parse", "HEAD")
+        manifest = b'{"artifacts":[{"path":"registry.json"}]}\n'
+        (self.root / "manifest.json").write_bytes(manifest)
+        self.manifest_sha = hashlib.sha256(manifest).hexdigest()
+        self.git("add", "manifest.json")
+        self.git("commit", "-m", "data: promote verified data.go.kr catalogue deltas [skip ci]", "-m",
+                 f"Catalogue-observation: {'a' * 64}\nCatalogue-slice: 41100000001000001\nCatalogue-manifest: {self.manifest_sha}")
+        self.source = self.git("rev-parse", "HEAD")
+        self.git("push", "origin", "HEAD:refs/heads/main")
+        self.ref = ACK_PREFIX + self.source
+        self.github = IncidentGitHub(read_json(FIXTURE / "pre-recovery-journal.json"), remote_main_sha=self.source)
+        self.run = self.new_publisher(1)
+        self.alert = self.enterContext(mock.patch("catalogue_verified_promotion.alert"))
+
+    def git(self, *args, data=None):
+        return subprocess.check_output(("git", *args), cwd=self.root, input=data, stderr=subprocess.PIPE).decode().strip()
+
+    def new_publisher(self, number):
+        run = self.github.add_publisher(
+            run_id=41100000000 + number, artifact_id=11200000000 + number,
+            source_sha=self.source, created_at="2026-10-04T10:00:00Z", git_root=self.root,
+            workflow_head=self.github.remote_main_sha,
+        )
+        run["display_title"] = f"Catalogue publication {self.source}"
+        self.github.publisher_runs = [run]
+        return run
+
+    def execute(self, *, run=None, mode="workflow_run"):
+        api = RECOVERY.GitHubApi("offline-test-token", transport=self.github)
+        recovery = RECOVERY.PublicationAckRecovery(self.root, REPOSITORY, api, None, now=lambda: INCIDENT_NOW)
+        return recovery.run(mode=mode, event={"workflow_run": run or self.run},
+                            current_ack_run_id=41200000000, current_ack_attempt=1)
+
+    def tip(self):
+        return self.git("ls-remote", "--refs", "origin", self.ref).split("\t")[0]
+
+    def checked_ack(self):
+        return RECOVERY.read_catalogue_ack(self.root, self.source, self.manifest_sha)
+
+    def make_ack_commit(self, raw, *, parent=None, subject=RECOVERY.CATALOGUE_ACK_SUBJECT,
+                        mode="100644", extra_entry=False):
+        blob = self.git("hash-object", "-w", "--stdin", data=raw)
+        entries = f"{mode} blob {blob}\tpublication-ack.json\n"
+        if extra_entry:
+            entries += f"100644 blob {blob}\textra.json\n"
+        tree = self.git("mktree", data=entries.encode())
+        return self.git("commit-tree", tree, "-p", parent or self.source, "-m", subject)
+
+    def seed_tip(self, oid):
+        # Force is confined to the adversarial local fixture, never the ACK writer.
+        self.git("push", "--force", "origin", f"{oid}:{self.ref}")
+
+    def assert_blocked_without_write(self, reason, *, run=None):
+        before = self.tip()
+        with mock.patch.object(RECOVERY, "_catalogue_git", wraps=RECOVERY._catalogue_git) as git:
+            with self.assertRaisesRegex(RECOVERY.RecoveryError, reason):
+                self.execute(run=run)
+        self.assertEqual(self.tip(), before)
+        self.assertFalse(any(call.args[1] == "push" for call in git.call_args_list))
+        self.assertTrue(all(method == "GET" for method, _ in self.github.requests))
+
+    def test_exact_attempt_replays_without_replacing_accepted_history(self):
+        self.assertIsNone(self.checked_ack())
+        self.assertEqual(self.execute()["outcome"], "catalogue_read_back_confirmed")
+        tip = self.tip()
+        ack = self.checked_ack()
+        self.assertEqual(ack["publisher_run_id"], self.run["id"])
+        self.assertEqual(ack["publisher_attempt"], self.run["run_attempt"])
+        self.assertEqual(ack["publication"]["source_sha"], self.source)
+        self.assertEqual(ack["publication"]["manifest_sha256"], self.manifest_sha)
+        self.assertEqual(self.git("show", "-s", "--format=%P", tip), self.source)
+        with mock.patch.object(RECOVERY, "_catalogue_git", wraps=RECOVERY._catalogue_git) as git:
+            self.assertEqual(self.execute(mode="schedule")["outcome"], "catalogue_read_back_confirmed")
+        self.assertEqual(self.tip(), tip)
+        self.assertFalse(any(call.args[1] == "push" for call in git.call_args_list))
+        self.alert.assert_not_called()
+
+    def test_replay_rejects_bare_ref_and_malformed_or_wrong_commit(self):
+        self.execute()
+        raw = RECOVERY.canonical_json(self.checked_ack())
+        for reason, oid in (
+            ("catalogue_ack_parent_mismatch", self.source),
+            ("catalogue_ack_parent_mismatch", self.make_ack_commit(raw, parent=self.base)),
+            ("catalogue_ack_subject_mismatch", self.make_ack_commit(raw, subject="Manual acknowledgement")),
+            ("catalogue_ack_tree_invalid", self.make_ack_commit(raw, mode="100755")),
+            ("catalogue_ack_tree_invalid", self.make_ack_commit(raw, extra_entry=True)),
+            ("catalogue_ack_invalid_json", self.make_ack_commit(b"{")),
+            ("duplicate_json_key", self.make_ack_commit(b'{"status":"verified",' + raw[1:])),
+            ("catalogue_ack_too_large", self.make_ack_commit(b" " * (RECOVERY.MAX_CATALOGUE_ACK_BYTES + 1))),
+        ):
+            with self.subTest(reason=reason, oid=oid):
+                self.seed_tip(oid)
+                self.assert_blocked_without_write(reason)
+
+    def test_replay_rejects_source_manifest_readback_and_publisher_identity_drift(self):
+        self.execute()
+        accepted = self.checked_ack()
+        for key, value, reason in (
+            ("status", "published", "catalogue_ack_document_invalid"),
+            ("source_sha", "1" * 40, "catalogue_ack_publication_identity_mismatch"),
+            ("manifest_sha256", "1" * 64, "catalogue_ack_publication_identity_mismatch"),
+            ("payload_revision", "1" * 40, "catalogue_ack_authenticated_identity_conflict"),
+            ("pointer_revision", "2" * 40, "catalogue_ack_authenticated_identity_conflict"),
+            ("receipt_sha256", "1" * 64, "catalogue_ack_authenticated_identity_conflict"),
+            ("publisher_run_id", self.run["id"] + 1, "catalogue_ack_authenticated_identity_conflict"),
+            ("publisher_attempt", self.run["run_attempt"] + 1, "catalogue_ack_authenticated_identity_conflict"),
+            ("publisher_attempt", True, "catalogue_ack_publisher_attempt_invalid"),
+            ("publisher_attempt", float(self.run["run_attempt"]), "catalogue_ack_publisher_attempt_invalid"),
+        ):
+            with self.subTest(key=key, value=value):
+                changed = copy.deepcopy(accepted)
+                target = changed["publication"] if key in changed["publication"] else changed
+                target[key] = value
+                self.seed_tip(self.make_ack_commit(RECOVERY.canonical_json(changed)))
+                self.assert_blocked_without_write(reason)
+
+    def test_different_authenticated_publisher_cannot_replace_accepted_history(self):
+        self.execute()
+        self.assert_blocked_without_write("catalogue_ack_authenticated_identity_conflict", run=self.new_publisher(2))
+
+    def test_source_on_side_parent_is_not_a_landed_catalogue_promotion(self):
+        tree = self.git("rev-parse", "HEAD^{tree}")
+        merged = self.git("commit-tree", tree, "-p", self.base, "-p", self.source, "-m", "Side-parent merge")
+        self.git("reset", "--hard", merged)
+        self.git("push", "origin", "HEAD:refs/heads/main")
+        self.github.remote_main_sha = merged
+        self.assert_blocked_without_write("catalogue_ack_source_not_landed", run=self.new_publisher(2))
+
+    def test_publisher_title_or_immutable_readback_drift_cannot_create_ack(self):
+        event = dict(self.run, display_title=f"Catalogue publication {'9' * 40}")
+        self.assert_blocked_without_write("catalogue_publisher_title_mismatch", run=event)
+        artifact = self.github.artifact_objects[self.run["id"]]["artifacts"][0]
+        receipt_raw, binding_raw = RECOVERY.extract_receipt_archive(self.github.archives[artifact["id"]])
+        receipt = json.loads(receipt_raw)
+        for field, value, reason in (
+            ("revision", "9" * 40, "publication_anonymous_revision_mismatch"),
+            ("release_manifest", "unknown", "catalogue_publication_read_back_mismatch"),
+            ("artifacts", receipt["publication"]["artifacts"] + 1, "catalogue_publication_read_back_mismatch"),
+        ):
+            with self.subTest(field=field):
+                changed = copy.deepcopy(receipt)
+                changed["anonymous_verification"][field] = value
+                archive = make_receipt_archive(changed, json.loads(binding_raw))
+                self.github.archives[artifact["id"]] = archive
+                artifact.update(size_in_bytes=len(archive), digest="sha256:" + hashlib.sha256(archive).hexdigest())
+                self.assert_blocked_without_write(reason)
+
+    def test_moved_advertised_ack_is_not_accepted(self):
+        self.execute()
+        previous = self.tip()
+        replacement = self.make_ack_commit(RECOVERY.canonical_json(self.checked_ack()) + b"\n\n")
+        real_git = RECOVERY._catalogue_git
+
+        def change_before_fetch(root, *args, **kwargs):
+            if args == ("fetch", "--no-tags", "origin", self.ref):
+                self.seed_tip(replacement)
+            return real_git(root, *args, **kwargs)
+
+        with mock.patch.object(RECOVERY, "_catalogue_git", side_effect=change_before_fetch):
+            with self.assertRaisesRegex(RECOVERY.RecoveryError, "catalogue_ack_ref_moved"):
+                self.execute()
+        self.assertEqual(self.tip(), replacement)
+        with self.assertRaisesRegex(RECOVERY.RecoveryError, "catalogue_ack_ref_moved"):
+            RECOVERY.read_catalogue_ack(self.root, self.source, self.manifest_sha, expected_oid=previous)
+
+    def test_ambiguous_push_is_resolved_only_by_exact_durable_ref_and_not_retried(self):
+        real_git = RECOVERY._catalogue_git
+        for landed in (False, True):
+            with self.subTest(landed=landed):
+                pushes = []
+
+                def lose_response(root, *args, **kwargs):
+                    if args[0] == "push":
+                        pushes.append(args)
+                        if landed:
+                            real_git(root, *args, **kwargs)
+                        raise RECOVERY.RecoveryError("catalogue_ack_git_unavailable")
+                    return real_git(root, *args, **kwargs)
+
+                with mock.patch.object(RECOVERY, "_catalogue_git", side_effect=lose_response):
+                    if landed:
+                        self.assertEqual(self.execute()["outcome"], "catalogue_read_back_confirmed")
+                    else:
+                        with self.assertRaisesRegex(RECOVERY.RecoveryError, "catalogue_ack_persistence_uncertain"):
+                            self.execute()
+                self.assertEqual(len(pushes), 1)
+                self.assertIn(f"--force-with-lease={self.ref}:", pushes[0])
+                self.assertEqual(bool(self.tip()), landed)
+
+    def test_conflicting_concurrent_ref_is_preserved(self):
+        winner = self.make_ack_commit(b"{}")
+        real_git = RECOVERY._catalogue_git
+        pushes = []
+
+        def seed_winner(root, *args, **kwargs):
+            if args[0] == "push":
+                pushes.append(args)
+                self.seed_tip(winner)
+            return real_git(root, *args, **kwargs)
+
+        with mock.patch.object(RECOVERY, "_catalogue_git", side_effect=seed_winner):
+            with self.assertRaisesRegex(RECOVERY.RecoveryError, "catalogue_ack_document_invalid"):
+                self.execute()
+        self.assertEqual(len(pushes), 1)
+        self.assertEqual(self.tip(), winner)
+
+
 class PublicationAckRecoveryIncidentTests(unittest.TestCase):
     def setUp(self) -> None:
         self.fixture = {
