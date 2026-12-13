@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-12T15:44:09Z",
+  "generated_at": "2026-12-13T16:05:13Z",
   "provider": "data.go.kr",
   "registry": "/home/runner/work/datapan-registry/datapan-registry/data/data-go-kr.registry.json",
   "source": "flag",
@@ -7,12 +7,12 @@
   "route_disposition": "/home/runner/work/datapan-registry/datapan-registry/reports/route-disposition.json",
   "summary": {
     "specs": 12462,
-    "operations": 21463,
-    "callable_operations": 21321,
+    "operations": 21461,
+    "callable_operations": 21319,
     "callable_operation_percent": 99.3,
     "data_go_kr_gateway_operations": 11975,
-    "external_endpoint_operations": 9297,
-    "registered_adapter_operations": 9287,
+    "external_endpoint_operations": 9295,
+    "registered_adapter_operations": 9285,
     "missing_adapter_operations": 29,
     "external_adapter_coverage_percent": 99.7,
     "approval_required_operations": 8152,
@@ -41,14 +41,14 @@
   },
   "evidence": {
     "present": true,
-    "generated_at": "2026-10-18T23:12:32.540022Z",
-    "total": 8781,
-    "verified": 3662,
-    "failed": 984,
-    "skipped": 4135,
+    "generated_at": "2026-12-13T09:11:04.587498Z",
+    "total": 17581,
+    "verified": 4230,
+    "failed": 1562,
+    "skipped": 11789,
     "unknown": 0,
-    "verified_percent": 41.7,
-    "evidence_operation_percent": 40.9
+    "verified_percent": 24.1,
+    "evidence_operation_percent": 81.9
   },
   "route_evidence": {
     "present": true,
@@ -505,8 +505,8 @@
         ],
         "adapter_status": "adapter",
         "specs": 75,
-        "operations": 136,
-        "external_endpoint_operations": 136,
+        "operations": 134,
+        "external_endpoint_operations": 134,
         "external_guide_specs": 28,
         "approval_required_operations": 51,
         "sample_ids": [
@@ -2992,7 +2992,7 @@
     ]
   },
   "adapters": {
-    "generated_at": "2026-12-13T01:01:25Z",
+    "generated_at": "2026-12-13T17:11:09Z",
     "datapan_version": "0.1.0-dev",
     "adapter_count": 138,
     "host_count": 173,

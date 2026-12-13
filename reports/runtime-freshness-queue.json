@@ -14,11 +14,11 @@
     "expire_days": 90
   },
   "summary": {
-    "supported_operations": 21467,
+    "supported_operations": 21465,
     "fresh_verified": 501,
-    "queued": 20966,
+    "queued": 20964,
     "ambiguous_evidence_records": 3,
-    "historical_evidence_records": 171,
+    "historical_evidence_records": 173,
     "never_evidenced": 3804,
     "unknown_timestamp": 6654,
     "stale": 70,
@@ -26,7 +26,7 @@
     "recent_non_verified": 794,
     "unbound": 152,
     "contract_changed": 781,
-    "unsupported_current_binding": 8711
+    "unsupported_current_binding": 8709
   },
   "queue": [
     {
@@ -115534,32 +115534,6 @@
       "operation": "역코드로 지하철 막차 시간표 검색 외부 링크 1",
       "operation_seq": null,
       "identity_key": "data_go_kr:15056854:역코드로 지하철 막차 시간표 검색 외부 링크 1",
-      "classification": "unsupported_current_binding",
-      "priority": 2,
-      "action": "resolve_current_operation_contract",
-      "reason": "incomplete_current_operation_contract: missing_upstream_operation_key, missing_exact_endpoint, missing_operation_manifest_identity",
-      "last_status": null,
-      "last_verified_at": null
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15056854",
-      "operation": "역코드로 지하철 막차 시간표 검색 외부 링크 2",
-      "operation_seq": null,
-      "identity_key": "data_go_kr:15056854:역코드로 지하철 막차 시간표 검색 외부 링크 2",
-      "classification": "unsupported_current_binding",
-      "priority": 2,
-      "action": "resolve_current_operation_contract",
-      "reason": "incomplete_current_operation_contract: missing_upstream_operation_key, missing_exact_endpoint, missing_operation_manifest_identity",
-      "last_status": null,
-      "last_verified_at": null
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15056854",
-      "operation": "역코드로 지하철 막차 시간표 검색 외부 링크 3",
-      "operation_seq": null,
-      "identity_key": "data_go_kr:15056854:역코드로 지하철 막차 시간표 검색 외부 링크 3",
       "classification": "unsupported_current_binding",
       "priority": 2,
       "action": "resolve_current_operation_contract",

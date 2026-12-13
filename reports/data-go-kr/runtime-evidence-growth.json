@@ -15,11 +15,11 @@
     "provider_index": "data/provider-index.json"
   },
   "coverage": {
-    "operations": 21463,
-    "callable_operations": 21321,
+    "operations": 21461,
+    "callable_operations": 21319,
     "data_go_kr_gateway_operations": 11975,
-    "external_endpoint_operations": 9297,
-    "registered_adapter_operations": 9287,
+    "external_endpoint_operations": 9295,
+    "registered_adapter_operations": 9285,
     "call_capable_adapters": 23
   },
   "evidence": {
@@ -55,7 +55,7 @@
   "verification_plan": {
     "planned_batches": 37,
     "planned_operations": 229,
-    "uncovered_gateway_candidates": 8707,
+    "uncovered_gateway_candidates": 3624,
     "uncovered_adapter_candidates": 4365,
     "missing_adapter_hosts": 11,
     "planned_by_kind": [
@@ -73,7 +73,7 @@
         "label": "gateway",
         "kind": "data_go_kr_gateway",
         "candidates": 11975,
-        "uncovered_candidates": 8707,
+        "uncovered_candidates": 3624,
         "planned_operations": 10,
         "output": ".datapan/verification/gateway-next.json"
       },
@@ -378,7 +378,7 @@
         "label": "seoul-open-data",
         "provider": "seoul-open-data",
         "kind": "external_endpoint",
-        "candidates": 163,
+        "candidates": 161,
         "uncovered_candidates": 21,
         "planned_operations": 10,
         "output": ".datapan/verification/seoul-open-data-next.json"
@@ -450,9 +450,9 @@
     ]
   },
   "evidence_dispositions": {
-    "unbound": 8607,
+    "unbound": 8605,
     "contract_changed": 781,
     "ambiguous": 3,
-    "historical": 171
+    "historical": 173
   }
 }

@@ -1,13 +1,13 @@
 {
   "manifest_binding": {
     "path": "reports/data-go-kr/operation-manifest.json",
-    "sha256": "bde9de6189933eff7d269bbf95a37cd8baa0c61f570fe47b13d1c2dfc896eeb7",
-    "source_snapshot_sha256": "68dd80aa372f9e0afcf30972f2a8799d18c014951af998b5e9f470ecc51ea8b9"
+    "sha256": "dfb1ca22f44ed4e1750a25d45dd4f59210434d9846455e916fcf4c305b000a85",
+    "source_snapshot_sha256": "5e6477055094a0d8b3adf2a4d53f465ee5e8f9e62f8815354f9802b4ebc6a9ca"
   },
   "schema_version": "datapan.operation-document-reconciliation.v2",
   "scope": {
     "inventory": "registered_rest_and_soap_operations_only",
-    "link_operations_excluded": 8522,
+    "link_operations_excluded": 8520,
     "operationless_catalog_entries_excluded": 473,
     "provider": "data.go.kr",
     "registered_protocols": {

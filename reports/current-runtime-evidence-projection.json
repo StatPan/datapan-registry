@@ -3,9 +3,9 @@
   "generated_at": "2026-12-13T09:11:04.587498Z",
   "inputs": {
     "registry": "data/data-go-kr.registry.json",
-    "registry_source_sha256": "68dd80aa372f9e0afcf30972f2a8799d18c014951af998b5e9f470ecc51ea8b9",
+    "registry_source_sha256": "5e6477055094a0d8b3adf2a4d53f465ee5e8f9e62f8815354f9802b4ebc6a9ca",
     "operation_manifest": "reports/data-go-kr/operation-manifest.json",
-    "operation_manifest_sha256": "bde9de6189933eff7d269bbf95a37cd8baa0c61f570fe47b13d1c2dfc896eeb7",
+    "operation_manifest_sha256": "dfb1ca22f44ed4e1750a25d45dd4f59210434d9846455e916fcf4c305b000a85",
     "latest_verification": "reports/latest-verification.json",
     "latest_verification_sha256": "2ccc84984e090cd3c7d09ce500a8247269be39ff0b03b84d9735e4f3d43edc86"
   },
@@ -15,9 +15,9 @@
     "expire_days": 90
   },
   "current_contracts": {
-    "operation_count": 21463,
+    "operation_count": 21461,
     "complete_operation_count": 12756,
-    "contract_set_sha256": "1c2c7731f289d0e5b885eb8171d4fe58b640eddd81a5040c8942c2310fc7910c"
+    "contract_set_sha256": "34b3663f7bfe6b4394d53ec8e8c42d03f764747a359fa7dad7aac5273875823b"
   },
   "provenance": {
     "admitted_runs": 16,
@@ -38,8 +38,8 @@
     "recent_non_verified": 794,
     "contract_changed": 781,
     "ambiguous": 3,
-    "unbound": 8607,
-    "historical": 171,
+    "unbound": 8605,
+    "historical": 173,
     "bound_current_eligible_operations": 501,
     "bound_current_stale_operations": 70,
     "bound_current_expired_operations": 0,
@@ -54736,48 +54736,6 @@
       "method_action_sha256": "deec0b3d25c9adad2379ba061adf6ea6d5a681cb4ae9791169766e4ff1f17ef6",
       "parameter_contract_sha256": "cb61dd50eee59942b11f73dd421e1581b19e62d151e56e7221a3a26a2cba40d7",
       "contract_sha256": "16a3808b417ab276ea5a3e56fae661e4466b7832490fba84e2b39debd33889eb",
-      "contract_complete": false,
-      "incomplete_reasons": [
-        "missing_upstream_operation_key",
-        "missing_exact_endpoint",
-        "missing_operation_manifest_identity"
-      ]
-    },
-    {
-      "source_id": "data_go_kr",
-      "identity_key": "data_go_kr:15056854:역코드로 지하철 막차 시간표 검색 외부 링크 2",
-      "dataset_id": "15056854",
-      "operation": "역코드로 지하철 막차 시간표 검색 외부 링크 2",
-      "operation_seq": null,
-      "upstream_api_id": "uddi:1ca4ede2-911d-486a-b374-e7cf8650d25c_201712281924",
-      "operation_manifest_id": null,
-      "upstream_operation_key": null,
-      "source_identity_sha256": "928ad3ed579b61e318a149e572afcb40d21e7e90581a999abb8293f7134bf61e",
-      "endpoint": null,
-      "method_action_sha256": "38b0a45ca6b900e21993a359b1f06fc6520b4c40e38d1134d73d8bc0c0db3af2",
-      "parameter_contract_sha256": "cb61dd50eee59942b11f73dd421e1581b19e62d151e56e7221a3a26a2cba40d7",
-      "contract_sha256": "229e1b09ef8c2a23ae493c0d25d80ce197bf8e43d98b196aea2da84e7c1059ca",
-      "contract_complete": false,
-      "incomplete_reasons": [
-        "missing_upstream_operation_key",
-        "missing_exact_endpoint",
-        "missing_operation_manifest_identity"
-      ]
-    },
-    {
-      "source_id": "data_go_kr",
-      "identity_key": "data_go_kr:15056854:역코드로 지하철 막차 시간표 검색 외부 링크 3",
-      "dataset_id": "15056854",
-      "operation": "역코드로 지하철 막차 시간표 검색 외부 링크 3",
-      "operation_seq": null,
-      "upstream_api_id": "uddi:1ca4ede2-911d-486a-b374-e7cf8650d25c_201712281924",
-      "operation_manifest_id": null,
-      "upstream_operation_key": null,
-      "source_identity_sha256": "928ad3ed579b61e318a149e572afcb40d21e7e90581a999abb8293f7134bf61e",
-      "endpoint": null,
-      "method_action_sha256": "c3f6e8966e80fdb92c20c999186017f9494400ef40293b5ccc3187237e31fa21",
-      "parameter_contract_sha256": "cb61dd50eee59942b11f73dd421e1581b19e62d151e56e7221a3a26a2cba40d7",
-      "contract_sha256": "5e00fa1f61be46ddffc0a1f7806f53302a3dae476599788c74da6406a431fcc1",
       "contract_complete": false,
       "incomplete_reasons": [
         "missing_upstream_operation_key",
@@ -634732,12 +634690,12 @@
     },
     {
       "evidence_record_sha256": "f2083c622403102728f105e4571adeee87a2e5fae8f30b7ea3ab0e5ff550956f",
-      "disposition": "unbound",
-      "reason": "immutable_exact_contract_binding_missing",
+      "disposition": "historical",
+      "reason": "no_current_operation_matches_legacy_identity",
       "source_id": "seoul-open-data",
       "dataset_id": "15056854",
       "operation": "역코드로 지하철 막차 시간표 검색 외부 링크 2",
-      "identity_key": "data_go_kr:15056854:역코드로 지하철 막차 시간표 검색 외부 링크 2",
+      "identity_key": null,
       "status": "verified",
       "verified_at": "2026-07-04T03:50:43Z",
       "run_id": null,
@@ -634749,12 +634707,12 @@
     },
     {
       "evidence_record_sha256": "d3ac5d96e1934efb6e4402dcbc041d93a8761a4643e06ce1a7f79e804e2261bd",
-      "disposition": "unbound",
-      "reason": "immutable_exact_contract_binding_missing",
+      "disposition": "historical",
+      "reason": "no_current_operation_matches_legacy_identity",
       "source_id": "seoul-open-data",
       "dataset_id": "15056854",
       "operation": "역코드로 지하철 막차 시간표 검색 외부 링크 3",
-      "identity_key": "data_go_kr:15056854:역코드로 지하철 막차 시간표 검색 외부 링크 3",
+      "identity_key": null,
       "status": "verified",
       "verified_at": "2026-07-04T03:50:43Z",
       "run_id": null,
