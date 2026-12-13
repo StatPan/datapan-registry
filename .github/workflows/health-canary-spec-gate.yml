@@ -18,6 +18,7 @@ jobs:
     uses: ./.github/workflows/catalogue-observation-watchdog.yml
 
   verify-canary-specs:
+    timeout-minutes: 10
     runs-on: ubuntu-latest
     steps:
       - name: Checkout registry without LFS
