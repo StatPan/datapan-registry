@@ -33,6 +33,31 @@ class GenerateOperationObservationPlanTests(unittest.TestCase):
         cls.schema = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
         cls.validator = jsonschema.Draft202012Validator(cls.schema, format_checker=jsonschema.FormatChecker())
 
+    def test_legacy_selector_enforces_each_explicit_sequence_pin(self):
+        policy_path = ROOT / "policy/health-probe-canaries.json"
+        ref = self.compiler.artifact_ref(policy_path, ROOT)
+        canary = {"operation_id": "dpr-op-00000007"}
+        operation = {"provenance": {"upstream_operation_key": "6836"}}
+        correction = {"source_path": "/original", "request_path": "/corrected", "upstream_operation_seq": "6836"}
+        for selection in (
+            canary,
+            dict(canary, upstream_operation_seq="6836"),
+            dict(canary, endpoint_correction=correction),
+            dict(canary, upstream_operation_seq="6836", endpoint_correction=correction),
+        ):
+            with self.subTest(selection=selection):
+                result = self.compiler.legacy_policy_record(selection, 0, ref, operation)
+                self.assertEqual(result.get("endpoint_correction"), selection.get("endpoint_correction"))
+        for pin in ("other", "", " ", None, 6836, True, [], {}):
+            with self.subTest(top_level_pin=pin), self.assertRaisesRegex(self.compiler.PlanError, "legacy canary upstream_operation_seq"):
+                self.compiler.legacy_policy_record(dict(canary, upstream_operation_seq=pin, endpoint_correction=correction), 0, ref, operation)
+            with self.subTest(correction_pin=pin), self.assertRaisesRegex(self.compiler.PlanError, r"endpoint_correction\.upstream_operation_seq"):
+                selection = dict(canary, upstream_operation_seq="6836", endpoint_correction=dict(correction, upstream_operation_seq=pin))
+                self.compiler.legacy_policy_record(selection, 0, ref, operation)
+        with self.assertRaisesRegex(self.compiler.PlanError, r"endpoint_correction\.upstream_operation_seq"):
+            operation["provenance"]["upstream_operation_key"] = "other"
+            self.compiler.legacy_policy_record(dict(canary, endpoint_correction=correction), 0, ref, operation)
+
     def test_legacy_ssis_selector_binds_native_route_without_legacy_correction(self):
         policy_path = ROOT / "policy/health-probe-canaries.json"
         canaries = json.loads(policy_path.read_text(encoding="utf-8"))["canaries"]
@@ -51,6 +76,15 @@ class GenerateOperationObservationPlanTests(unittest.TestCase):
                 operation["provenance"]["upstream_operation_key"] = sequence
                 native = self.compiler.legacy_policy_record(canary, index, ref, operation)
                 self.assertEqual(native, {key: value for key, value in legacy.items() if key != "endpoint_correction"})
+        matching = dict(canary, upstream_operation_seq="99991")
+        self.assertNotIn("endpoint_correction", self.compiler.legacy_policy_record(matching, index, ref, operation))
+        for pin in ("26193", "", None):
+            with self.subTest(top_level_pin=pin), self.assertRaisesRegex(self.compiler.PlanError, "legacy canary upstream_operation_seq"):
+                self.compiler.legacy_policy_record(dict(canary, upstream_operation_seq=pin), index, ref, operation)
+        for pin in ("wrong", "", None):
+            with self.subTest(correction_pin=pin), self.assertRaisesRegex(self.compiler.PlanError, r"endpoint_correction\.upstream_operation_seq"):
+                modified = dict(canary, endpoint_correction=dict(correction, upstream_operation_seq=pin))
+                self.compiler.legacy_policy_record(modified, index, ref, operation)
         operation["transport"]["endpoint"] += "/unreviewed"
         with self.assertRaisesRegex(self.compiler.PlanError, "differs from the reviewed identity"):
             self.compiler.legacy_policy_record(canary, index, ref, operation)
