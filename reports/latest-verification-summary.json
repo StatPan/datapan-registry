@@ -1,44 +1,44 @@
 {
-  "generated_at": "2026-11-18T02:58:33.819973Z",
+  "generated_at": "2026-12-13T09:11:04.587498Z",
   "source": "reports/latest-verification.json",
   "provider": "data.go.kr",
   "registry": "data/data-go-kr.registry.json",
   "limit": 0,
   "truncated": false,
   "summary": {
-    "total": 13581,
-    "verified": 4057,
-    "failed": 1213,
-    "skipped": 8311,
+    "total": 14381,
+    "verified": 4100,
+    "failed": 1237,
+    "skipped": 9044,
     "unknown": 0
   },
   "groups": {
     "by_status": [
       {
         "key": "skipped",
-        "count": 8311,
+        "count": 9044,
         "status": "skipped"
       },
       {
         "key": "verified",
-        "count": 4057,
+        "count": 4100,
         "status": "verified"
       },
       {
         "key": "failed",
-        "count": 1213,
+        "count": 1237,
         "status": "failed"
       }
     ],
     "by_reason": [
       {
         "key": "missing_required_params",
-        "count": 4897,
+        "count": 5450,
         "reason": "missing_required_params"
       },
       {
         "key": "approval_required",
-        "count": 2078,
+        "count": 2258,
         "reason": "approval_required"
       },
       {
@@ -202,6 +202,11 @@
         "reason": "korad_wadl_metadata_only"
       },
       {
+        "key": "OK",
+        "count": 15,
+        "reason": "OK"
+      },
+      {
         "key": "epost_unsupported_protocol",
         "count": 15,
         "reason": "epost_unsupported_protocol"
@@ -250,6 +255,11 @@
         "key": "mnd-open-data_request_failed",
         "count": 10,
         "reason": "mnd-open-data_request_failed"
+      },
+      {
+        "key": "정상",
+        "count": 10,
+        "reason": "정상"
       },
       {
         "key": "sisul_missing_required_params",
@@ -327,11 +337,6 @@
         "reason": "provider returned HTML instead of data"
       },
       {
-        "key": "정상",
-        "count": 5,
-        "reason": "정상"
-      },
-      {
         "key": "airport_missing_required_params",
         "count": 4,
         "reason": "airport_missing_required_params"
@@ -405,6 +410,11 @@
         "key": "Get \"https://apis.data.go.kr/6500000/jejuBusEcall/viewEcallDetail?numOfRows=1&pageNo=1&type=json&[redacted credential assignment] context deadline exceeded",
         "count": 2,
         "reason": "Get \"https://apis.data.go.kr/6500000/jejuBusEcall/viewEcallDetail?numOfRows=1&pageNo=1&type=json&[redacted credential assignment] context deadline exceeded"
+      },
+      {
+        "key": "INVALID_REQUEST_PARAMETER_ERROR - [crtrYm is required.]",
+        "count": 2,
+        "reason": "INVALID_REQUEST_PARAMETER_ERROR - [crtrYm is required.]"
       },
       {
         "key": "daejeon_http_404",
@@ -770,6 +780,11 @@
         "key": "Get \"https://apis.data.go.kr/1383000/mogefNew/nwRpdSelectList?numOfRows=1&pageNo=1&type=json&[redacted credential assignment] context deadline exceeded",
         "count": 1,
         "reason": "Get \"https://apis.data.go.kr/1383000/mogefNew/nwRpdSelectList?numOfRows=1&pageNo=1&type=json&[redacted credential assignment] context deadline exceeded"
+      },
+      {
+        "key": "Get \"https://apis.data.go.kr/1384000/idis/IdolbomMonitoringPerformanceService/getMonitorResultStatisticsList?numOfRows=1&pageNo=1&type=json&[redacted credential assignment] context deadline exceeded",
+        "count": 1,
+        "reason": "Get \"https://apis.data.go.kr/1384000/idis/IdolbomMonitoringPerformanceService/getMonitorResultStatisticsList?numOfRows=1&pageNo=1&type=json&[redacted credential assignment] context deadline exceeded"
       },
       {
         "key": "Get \"https://apis.data.go.kr/4840000/gyParkInfo/getPglAparkAsList?dataType=json&numOfRows=1&pageNo=1&[redacted credential assignment] context deadline exceeded",
@@ -1265,12 +1280,17 @@
         "key": "qnet_connection_validation_failed",
         "count": 1,
         "reason": "qnet_connection_validation_failed"
+      },
+      {
+        "key": "정상처리 (검색조건에 해당하는 결과가 없는 경우 포함)",
+        "count": 1,
+        "reason": "정상처리 (검색조건에 해당하는 결과가 없는 경우 포함)"
       }
     ],
     "by_provider": [
       {
         "key": "data.go.kr",
-        "count": 7780,
+        "count": 8580,
         "provider": "data.go.kr"
       },
       {
@@ -1937,7 +1957,7 @@
     "by_endpoint_host": [
       {
         "key": "apis.data.go.kr",
-        "count": 7626,
+        "count": 8426,
         "host": "apis.data.go.kr"
       },
       {
@@ -2809,7 +2829,7 @@
     "by_kind": [
       {
         "key": "data_go_kr_gateway",
-        "count": 7632,
+        "count": 8432,
         "kind": "data_go_kr_gateway"
       },
       {
