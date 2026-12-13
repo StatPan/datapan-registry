@@ -5,10 +5,13 @@ from __future__ import annotations
 
 import argparse
 import copy
+import hashlib
 import json
 import pathlib
 import sys
+from collections import defaultdict
 from typing import Any
+from urllib.parse import urlsplit
 
 import jsonschema
 
@@ -53,6 +56,171 @@ def select(queue: dict[str, Any], *, rotation_seed: int, shard_index: int, shard
         raise ValueError("selected queue identities must be non-empty and unique")
     selection = {"rotation_seed": rotation_seed, "shard_index": shard_index, "shard_count": shard_count, "batch_size": batch_size, "eligible_operations": len(eligible), "offset": offset, "selected_operations": len(selected), "wrapped": end > len(eligible)}
     return selected, selection
+
+
+# Pins the offline heuristic to the existing catalog verifier's auth and
+# pagination/format vocabulary (d4226321, internal/datago/verification.go).
+# Deliberately not copied: heuristic business values such as year=2024.
+_AUTH_PARAMS = frozenset({"servicekey", "service_key", "apikey", "api_key", "authapikey", "auth_api_key", "authkey", "auth_key"})
+_TRANSPORT_PARAMS = frozenset({
+    "pageno", "page_no", "page", "pageindex", "page_index",
+    "numofrows", "num_of_rows", "rows", "perpage", "per_page", "pagesize", "page_size", "limit",
+    "type", "_type", "datatype", "data_type", "returntype", "return_type", "resulttype", "result_type",
+})
+
+
+def _source_raw(entry: dict[str, Any]) -> dict[str, Any]:
+    source = entry.get("source")
+    raw = source.get("raw") if isinstance(source, dict) else None
+    return raw if isinstance(raw, dict) else {}
+
+
+def _parameter_names(params: Any) -> set[str] | None:
+    if not isinstance(params, list):
+        return None
+    names: set[str] = set()
+    for param in params:
+        name = param.get("name") if isinstance(param, dict) else None
+        if not isinstance(name, str) or not name.strip():
+            return None
+        names.add(name.strip())
+    return names
+
+
+def _normalize_param(name: str) -> str:
+    return name.lower().replace("-", "_").replace(" ", "_")
+
+
+def _already_callable(dataset: dict[str, Any], operation: dict[str, Any], entry: dict[str, Any]) -> bool:
+    """Conservative predictor of existing CLI preflight, not a call authorization."""
+    transport = entry.get("transport")
+    endpoint = operation.get("endpoint")
+    if (entry.get("protocol") != "REST" or not isinstance(transport, dict)
+            or transport.get("method") != "GET" or not isinstance(endpoint, str)
+            or transport.get("endpoint") != endpoint):
+        return False
+    try:
+        url = urlsplit(endpoint)
+    except ValueError:
+        return False
+    if (url.scheme != "https" or url.netloc.lower() not in {"apis.data.go.kr", "api.odcloud.kr"}
+            or not url.path or url.query or url.fragment):
+        return False
+    dataset_raw, operation_raw = _source_raw(dataset), _source_raw(operation)
+    raw = {**dataset_raw, **operation_raw}
+    if str(raw.get("api_type", "")).strip().upper() != "REST" or str(raw.get("data_format", "")).strip().upper() == "WMS":
+        return False
+    for approval in ("is_confirmed_for_dev_nm", "is_confirmed_for_prod_nm"):
+        # An operation-level auto value must not override a dataset-level hold.
+        declared = [source[approval] for source in (dataset_raw, operation_raw) if approval in source]
+        if not declared or any(not isinstance(value, str) or value.strip() != "자동승인" for value in declared):
+            return False
+    for value in (operation.get("method"), operation.get("http_method"), raw.get("method"), raw.get("http_method")):
+        if value is not None and value != "GET":
+            return False
+    if dataset.get("smoke") is not None:
+        # Smoke overrides are not covered by the existing operation binding.
+        return False
+    names = _parameter_names(operation.get("request_params"))
+    requirements = entry.get("requirements")
+    if names is None or not isinstance(requirements, dict) or names != _parameter_names(requirements.get("all_request_parameters")):
+        return False
+    defaults = operation.get("default_params", {})
+    if not isinstance(defaults, dict) or not defaults.keys() <= names:
+        return False
+    declared_auth = {param["name"].strip() for param in operation["request_params"] if param.get("auth") is True}
+    if any(name in declared_auth or _normalize_param(name) in _AUTH_PARAMS
+           or not isinstance(value, str) or not value.strip() for name, value in defaults.items()):
+        return False
+    return all(_normalize_param(name) in (_AUTH_PARAMS | _TRANSPORT_PARAMS) or name in defaults for name in names)
+
+
+def dataset_first_ring_offline(
+    queue_path: pathlib.Path, registry_path: pathlib.Path, operation_manifest_path: pathlib.Path,
+) -> list[dict[str, Any]]:
+    """Preview bound identities only; not wired to the executable batch CLI.
+
+    Walk one candidate per dataset at each depth, preferring non-skips and
+    then normal queue priority within the depth. Previously skipped but now
+    plausible candidates remain in the ring. This does not override manifest
+    eligibility or grant any permission to execute the selected operations.
+    """
+    queue = load(queue_path)
+    registry_bytes = registry_path.read_bytes()
+    registry_sha256 = hashlib.sha256(registry_bytes).hexdigest()
+    registry = json.loads(registry_bytes)
+    del registry_bytes
+    manifest_bytes = operation_manifest_path.read_bytes()
+    operation_manifest_sha256 = hashlib.sha256(manifest_bytes).hexdigest()
+    operation_manifest = json.loads(manifest_bytes)
+    del manifest_bytes
+    snapshot = operation_manifest.get("source_snapshot")
+    if not isinstance(snapshot, dict) or snapshot.get("sha256") != registry_sha256:
+        raise ValueError("operation manifest is not bound to the exact registry snapshot")
+    rows = {}
+    for row in queue["queue"]:
+        if row["source_id"] != "data_go_kr" or row["classification"] == "unsupported_current_binding":
+            continue
+        key = row["identity_key"]
+        if not key or key in rows:
+            raise ValueError("queue identities must be non-empty and unique")
+        rows[key] = row
+
+    manifest = operation_manifest_index(operation_manifest)
+    datasets = defaultdict(list)
+    seen = set()
+    for dataset in registry:
+        dataset_id = str(dataset["id"])
+        for index, operation in enumerate(dataset["operations"]):
+            key = operation_identity(dataset_id, operation)
+            if key not in rows:
+                continue
+            if key in seen:
+                raise ValueError(f"ambiguous canonical registry identity: {key}")
+            seen.add(key)
+            row = rows[key]
+            sequence = upstream_operation_key(operation)
+            if (row["dataset_id"], row["operation"], row["operation_seq"]) != (dataset_id, operation["name"], sequence):
+                raise ValueError(f"queue identity does not match canonical registry metadata: {key}")
+            source = operation.get("source", {})
+            if not isinstance(source, dict) or source.get("system") != "data.go.kr":
+                continue
+            entries = manifest.get((dataset_id, "data.go.kr", sequence or ""), [])
+            if len(entries) != 1 or not _already_callable(dataset, operation, entries[0]):
+                continue
+            contract = operation_contract(dataset, operation, index, entries[0])
+            if contract["contract_complete"]:
+                datasets[dataset_id].append({
+                    **row,
+                    "contract_binding": make_contract_binding(
+                        contract, source_snapshot_sha256=registry_sha256,
+                        operation_manifest_sha256=operation_manifest_sha256, identity_key=key,
+                    ),
+                })
+    if missing := rows.keys() - seen:
+        raise ValueError(f"queued identities missing from canonical registry: {sorted(missing)[:5]}")
+
+    def preference(row: dict[str, Any]) -> tuple[bool, int, str]:
+        return row.get("last_status") == "skipped", row["priority"], row["identity_key"]
+
+    ranked = [
+        (depth, row)
+        for group in datasets.values()
+        for depth, row in enumerate(sorted(group, key=preference))
+    ]
+    return [row for _, row in sorted(ranked, key=lambda item: (item[0], *preference(item[1])))]
+
+
+def select_dataset_first_offline(
+    ring: list[dict[str, Any]], *, rotation_seed: int, shard_index: int, shard_count: int, batch_size: int,
+) -> list[dict[str, Any]]:
+    """Take a disjoint shard of the rotating preview ring for a fixed seed."""
+    if rotation_seed < 0 or shard_count < 1 or not 0 <= shard_index < shard_count or batch_size < 1:
+        raise ValueError("invalid rotation or shard parameters")
+    if shard_count * batch_size > len(ring):
+        raise ValueError("all shards do not fit in the offline callable cohort")
+    offset = ((rotation_seed * shard_count + shard_index) * batch_size) % len(ring)
+    return [ring[(offset + i) % len(ring)] for i in range(batch_size)]
 
 
 def materialize(registry: list[Any], selected: list[dict[str, Any]]) -> list[dict[str, Any]]:
