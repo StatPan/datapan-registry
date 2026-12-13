@@ -1,0 +1,161 @@
+{
+  "artifact": {
+    "artifact_id": "15169514274",
+    "receipt": {
+      "bytes": 5572,
+      "path": "run-receipt.json",
+      "sha256": "3a60c7cd0a91deacab124699cb40aea5699d864623c29784a0fd159f109d8e1f"
+    },
+    "report": {
+      "bytes": 1580027,
+      "path": "verification.json",
+      "sha256": "0f75a4cbce9df2152d1704f67d365548087af615fa28637a175eefffcf6778b7"
+    },
+    "zip": {
+      "bytes": 166014,
+      "path": "receipt.zip",
+      "sha256": "1c767ec4d3be99f754e2ec7360eb071b826ddae73dbb9e951eb877d02f027f1c"
+    }
+  },
+  "derived_receipt": {
+    "bytes": 5572,
+    "path": "run-receipt.reproved.json",
+    "sha256": "e3648268d5c8befb67104923994bce2247ebb58edbdc4fd984756422ae1fb9f7"
+  },
+  "producer": {
+    "attempt": 1,
+    "event": "schedule",
+    "head_sha": "151da89679e34e3d7c034077c3a45a7c648b9de5",
+    "run_id": "45935170874",
+    "run_number": 153
+  },
+  "raw_repeated_batch_plan": {
+    "bytes": 122787,
+    "path": "collected/runtime-freshness-45935170874-shard-7/batch-plan.json",
+    "sha256": "164702a107b035f6b373a13fd5520ad289d4c06d0df77900ae01d5dd2f413572"
+  },
+  "schema_version": "datapan.runtime-freshness-plan-reproof.v1",
+  "shards": [
+    {
+      "batch_plan": {
+        "bytes": 123019,
+        "path": "collected/runtime-freshness-45935170874-shard-0/batch-plan.json",
+        "sha256": "edd2ab01d053cc928e4c0ba7fa4b5c7fcf34a5bed22cee914436cd820ae4e11a"
+      },
+      "identity_sha256": "75f57211bfea80145a0f5a639e7a1aeb5d1c3f1064d6a88d4d49e258b624b5ff",
+      "operation_count": 100,
+      "row_binding_sha256": "c62814010486e286d8b8ffc0ba10ece04b7ba17b9c871d8ddaa92dcd40cc4545",
+      "shard_index": 0
+    },
+    {
+      "batch_plan": {
+        "bytes": 124567,
+        "path": "collected/runtime-freshness-45935170874-shard-1/batch-plan.json",
+        "sha256": "6a6ff737fa8d8a861bc0c4c8e2a9ecca810da7592a789b151e48124a0f868014"
+      },
+      "identity_sha256": "d9da5b0d9f937dfc443cdd909ed9bd18898575509c6003a50e906c05430be4dd",
+      "operation_count": 100,
+      "row_binding_sha256": "fb8ddaacda68ea2b9266163bd1f11c5fe1bae52a46af9dddbc2eacdbf07cd138",
+      "shard_index": 1
+    },
+    {
+      "batch_plan": {
+        "bytes": 122420,
+        "path": "collected/runtime-freshness-45935170874-shard-2/batch-plan.json",
+        "sha256": "cb1a2a8e8a2474a06b6d32675adb95d5a4d56a84ce6d8e4493f6d7bfe2a3f674"
+      },
+      "identity_sha256": "038b3599010b9ab2ec8ef2b09d2c084268ca59b9d92ff1d13007a669628d4153",
+      "operation_count": 100,
+      "row_binding_sha256": "d18964e065b89cdeda9036a9807b010a4967a9080a4e2fb02d369a489e7c6cb1",
+      "shard_index": 2
+    },
+    {
+      "batch_plan": {
+        "bytes": 122094,
+        "path": "collected/runtime-freshness-45935170874-shard-3/batch-plan.json",
+        "sha256": "26046a75c3b1b7b8cc2e8c55d6b8cd0bb1c4c85f34ecb2a7a287b270b958c836"
+      },
+      "identity_sha256": "afdd8f594b69079019b154a12d42b2da923893a17e692c9e4bdfdc5a278b6505",
+      "operation_count": 100,
+      "row_binding_sha256": "35784b3d9a8512028e275f782045441e157a97dc475fd124b0759d77d33d1866",
+      "shard_index": 3
+    },
+    {
+      "batch_plan": {
+        "bytes": 122378,
+        "path": "collected/runtime-freshness-45935170874-shard-4/batch-plan.json",
+        "sha256": "3b0a1f049c03c16e5f494f370ea5d0099d81b95563b39daae2bd3b2f1e055e42"
+      },
+      "identity_sha256": "66e7052dce298b9cc41ca99765c98e1251bf5fa60f5d1f9605f6922864d8001e",
+      "operation_count": 100,
+      "row_binding_sha256": "663efa8ce147f6bcbeef35020034bd3f9e3669a6eb60a6f3a3353238072caafe",
+      "shard_index": 4
+    },
+    {
+      "batch_plan": {
+        "bytes": 121779,
+        "path": "collected/runtime-freshness-45935170874-shard-5/batch-plan.json",
+        "sha256": "5a8ea2ff053ac37da99387491cab310a372d6a649d99ce60ca8066ea57339e29"
+      },
+      "identity_sha256": "9cfbeda5fa5729ca302c1a804f9511be74919f638ce7ca49e30823f4388c6347",
+      "operation_count": 100,
+      "row_binding_sha256": "30f6ba436498d17afcee330cb5faa4dcf84969526d8069a6ea302a3d265eb784",
+      "shard_index": 5
+    },
+    {
+      "batch_plan": {
+        "bytes": 122196,
+        "path": "collected/runtime-freshness-45935170874-shard-6/batch-plan.json",
+        "sha256": "4193855cd5c5884746b90299a4773cc238f70605e40dcf8f4c1dab6ef60e0e96"
+      },
+      "identity_sha256": "2dce9c621e2d19c8c1a724274ade1d66d5ff3409e3f81c10349da53b477a53bb",
+      "operation_count": 100,
+      "row_binding_sha256": "797e40d89f339f42358e1fa0a39db9ded01a4c22488f601df69e094dfcdd9a8a",
+      "shard_index": 6
+    },
+    {
+      "batch_plan": {
+        "bytes": 122787,
+        "path": "collected/runtime-freshness-45935170874-shard-7/batch-plan.json",
+        "sha256": "164702a107b035f6b373a13fd5520ad289d4c06d0df77900ae01d5dd2f413572"
+      },
+      "identity_sha256": "066a88a4d606f436d1c07b7a57b94d1806154ad79c118209617208c489262c49",
+      "operation_count": 100,
+      "row_binding_sha256": "299d0a802d774408bf053faa9a139c9c7712b5797a547bf31d57f8bd8200132f",
+      "shard_index": 7
+    }
+  ],
+  "source": {
+    "code": {
+      ".github/workflows/runtime-freshness-verify.yml": "62f3663eefd8c9b986ab5e3853a95a2d03e2058e",
+      "schemas/datapan.runtime-freshness-batch.v1.schema.json": "0140440eb18512b453be74f95a4665d4d440a46c",
+      "scripts/consolidate-runtime-freshness-run.py": "d492612e2a31f09f1561556fffb74eff44491ce5",
+      "scripts/generate-runtime-freshness-batch.py": "681e6191c0b2ab941279f43b9e2c42cf7f146d13",
+      "scripts/materialize-canonical-registry.py": "e7a041919cafe8d7f3b0bfffa49e52ba0bad59bf",
+      "scripts/runtime_evidence_projection.py": "1d3dff0e55851b2e53d6e09eb225f2dbc47eb6b9"
+    },
+    "inputs": {
+      "data/data-go-kr.registry.json": {
+        "bytes": 139155499,
+        "git_blob": "fcd4a814348b7beff832737402b5ec22642d4228",
+        "sha256": "0520d0db0d9ee07b7cbccce0c08439d0b02be901bf10e8491187d96e59d7a0d0"
+      },
+      "manifest.json": {
+        "bytes": 201468,
+        "git_blob": "708fed54920c365de817bcc5cc0a1635eeeaf609",
+        "sha256": "76ebfdff0cd944e5ca2c506b934c311e7602d759fe295dfaa207c614aa9efb18"
+      },
+      "reports/data-go-kr/operation-manifest.json": {
+        "bytes": 24366827,
+        "git_blob": "3eafc460f79130d438b05edb418dd3e0a2f9c59e",
+        "sha256": "b68601aee31acdb90b0a655dcb079c185af2c7fdd107333712c9b84e6a2700be"
+      },
+      "reports/runtime-freshness-queue.json": {
+        "bytes": 10773826,
+        "git_blob": "ec4385267a4791c9ccacc657972091178a9c79a8",
+        "sha256": "394645ef20f03aa5948ce69d211374ed45618a0bb8c373682fccd5e8620d0e55"
+      }
+    }
+  },
+  "status": "re-proven"
+}
