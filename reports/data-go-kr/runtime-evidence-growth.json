@@ -24,19 +24,19 @@
   },
   "evidence": {
     "scope": "current_contract_bound_within_expiry",
-    "total": 1296,
-    "current_bound_observations": 1296,
-    "fresh_verified": 459,
-    "verified": 515,
-    "failed": 547,
+    "total": 1365,
+    "current_bound_observations": 1365,
+    "fresh_verified": 501,
+    "verified": 557,
+    "failed": 574,
     "skipped": 234,
     "unknown": 0,
-    "coverage_percent": 6.0,
-    "success_coverage_percent": 2.1,
+    "coverage_percent": 6.4,
+    "success_coverage_percent": 2.3,
     "by_kind": [
       {
         "key": "data_go_kr_gateway",
-        "count": 887
+        "count": 956
       },
       {
         "key": "external_endpoint",
@@ -48,8 +48,8 @@
     "target_percent": 10,
     "target_basis": "fresh_verified_current_contract",
     "target_evidence_total": 2147,
-    "fresh_verified_total": 459,
-    "remaining_to_target": 1688,
+    "fresh_verified_total": 501,
+    "remaining_to_target": 1646,
     "status": "below_target"
   },
   "verification_plan": {
@@ -413,19 +413,19 @@
     {
       "kind": "runtime_evidence_below_target",
       "severity": "warning",
-      "message": "1688 fresh verified current-contract runtime results remain before the success growth target."
+      "message": "1646 fresh verified current-contract runtime results remain before the success growth target."
     }
   ],
   "historical_evidence": {
-    "total": 16781,
-    "verified": 4187,
-    "failed": 1535,
-    "skipped": 11059,
+    "total": 17581,
+    "verified": 4230,
+    "failed": 1562,
+    "skipped": 11789,
     "unknown": 0,
     "by_kind": [
       {
         "key": "data_go_kr_gateway",
-        "count": 10832
+        "count": 11626
       },
       {
         "key": "external_endpoint",
@@ -442,12 +442,16 @@
       {
         "key": "service_root",
         "count": 19
+      },
+      {
+        "key": "wms",
+        "count": 6
       }
     ]
   },
   "evidence_dispositions": {
     "unbound": 8607,
-    "contract_changed": 760,
+    "contract_changed": 781,
     "ambiguous": 3,
     "historical": 171
   }

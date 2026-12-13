@@ -104,7 +104,7 @@
       "kind": "source_runtime_remediation_map",
       "schema": "https://schemas.datapan.dev/datapan.source-runtime-remediation-map.v1.schema.json",
       "bytes": 8075,
-      "sha256": "14ce565f171e8930fb176b2a8a6e2e7bd7e46701767095150b4596b04a726217",
+      "sha256": "bb12bee17dac3d406c5c373332dfd0481c9a38b34cc10debbd53b288abee1cbe",
       "required": true
     },
     {
@@ -194,7 +194,7 @@
       "kind": "registry_impact_plan",
       "schema": "https://schemas.datapan.dev/datapan.registry-impact-plan.v1.schema.json",
       "bytes": 11519,
-      "sha256": "da5077966085af3a01f32a6c7f440120120d3d8b7575d81a703225ed7aaca850",
+      "sha256": "e70c906242aeb540dcc80350f57768ccd8c23747df6fbf62b597c8017dc3d25b",
       "required": true
     },
     {
@@ -212,7 +212,7 @@
       "kind": "source_report_inventory",
       "schema": "https://schemas.datapan.dev/datapan.source-report-inventory.v1.schema.json",
       "bytes": 59029,
-      "sha256": "e67614124f9f5d964537ceb2381805a03502bbb15dab7f9d91dc2786bb5b5555",
+      "sha256": "f47db186f3ddf0f00da2d388454364e399cbcd08d6505c7db58b120bc87aa05e",
       "required": true
     },
     {
@@ -221,7 +221,7 @@
       "kind": "release_distribution_footprint",
       "schema": "https://schemas.datapan.dev/datapan.release-distribution-footprint.v1.schema.json",
       "bytes": 2201,
-      "sha256": "ec2c8d99703faf73eee54b0ca4d3c960baa5584f0be22c80f6d602d6603ca8b8",
+      "sha256": "f6d2a78dbf45798ecbda48cd85a8fec923442e627ac8974a26a39e472c7afdea",
       "required": true
     },
     {
@@ -476,7 +476,7 @@
     ],
     "release_distribution_footprint": "reports/release-distribution-footprint.json",
     "canonical_registry_bytes": 141380996,
-    "manifest_bound_bytes_excluding_self": 346468970,
+    "manifest_bound_bytes_excluding_self": 349857508,
     "large_monolith_threshold_bytes": 100000000,
     "registry_footprint_status": "large_monolith_shard_additive",
     "canonical_registry_required": true,

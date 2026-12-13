@@ -6,39 +6,39 @@
   "limit": 0,
   "truncated": false,
   "summary": {
-    "total": 16781,
-    "verified": 4187,
-    "failed": 1535,
-    "skipped": 11059,
+    "total": 17581,
+    "verified": 4230,
+    "failed": 1562,
+    "skipped": 11789,
     "unknown": 0
   },
   "groups": {
     "by_status": [
       {
         "key": "skipped",
-        "count": 11059,
+        "count": 11789,
         "status": "skipped"
       },
       {
         "key": "verified",
-        "count": 4187,
+        "count": 4230,
         "status": "verified"
       },
       {
         "key": "failed",
-        "count": 1535,
+        "count": 1562,
         "status": "failed"
       }
     ],
     "by_reason": [
       {
         "key": "missing_required_params",
-        "count": 6375,
+        "count": 6777,
         "reason": "missing_required_params"
       },
       {
         "key": "approval_required",
-        "count": 3348,
+        "count": 3670,
         "reason": "approval_required"
       },
       {
@@ -48,7 +48,7 @@
       },
       {
         "key": "HTTP 에러",
-        "count": 280,
+        "count": 284,
         "reason": "HTTP 에러"
       },
       {
@@ -58,7 +58,7 @@
       },
       {
         "key": "NORMAL SERVICE",
-        "count": 124,
+        "count": 125,
         "reason": "NORMAL SERVICE"
       },
       {
@@ -247,9 +247,19 @@
         "reason": "jeonju_http_405_method_not_allowed"
       },
       {
+        "key": "HTTP 400",
+        "count": 11,
+        "reason": "HTTP 400"
+      },
+      {
         "key": "oneclick_connection_refused",
         "count": 11,
         "reason": "oneclick_connection_refused"
+      },
+      {
+        "key": "정상",
+        "count": 11,
+        "reason": "정상"
       },
       {
         "key": "andong_missing_required_params",
@@ -262,14 +272,14 @@
         "reason": "mnd-open-data_request_failed"
       },
       {
-        "key": "정상",
-        "count": 10,
-        "reason": "정상"
-      },
-      {
         "key": "sisul_missing_required_params",
         "count": 9,
         "reason": "sisul_missing_required_params"
+      },
+      {
+        "key": "success",
+        "count": 9,
+        "reason": "success"
       },
       {
         "key": "oneclick_request_timeout",
@@ -282,9 +292,9 @@
         "reason": "pqis_service_key_not_registered"
       },
       {
-        "key": "HTTP 400",
+        "key": "HTTP 503",
         "count": 7,
-        "reason": "HTTP 400"
+        "reason": "HTTP 503"
       },
       {
         "key": "humetro_service_access_denied",
@@ -315,6 +325,11 @@
         "key": "uiryeong_service_key_not_registered",
         "count": 6,
         "reason": "uiryeong_service_key_not_registered"
+      },
+      {
+        "key": "unsupported_protocol_wms",
+        "count": 6,
+        "reason": "unsupported_protocol_wms"
       },
       {
         "key": "airport_service_key_not_registered",
@@ -1227,6 +1242,11 @@
         "reason": "NO_DATA"
       },
       {
+        "key": "SUCCESS",
+        "count": 1,
+        "reason": "SUCCESS"
+      },
+      {
         "key": "car365_http_400",
         "count": 1,
         "reason": "car365_http_400"
@@ -1310,7 +1330,7 @@
     "by_provider": [
       {
         "key": "data.go.kr",
-        "count": 10980,
+        "count": 11780,
         "provider": "data.go.kr"
       },
       {
@@ -1977,7 +1997,7 @@
     "by_endpoint_host": [
       {
         "key": "apis.data.go.kr",
-        "count": 10826,
+        "count": 11626,
         "host": "apis.data.go.kr"
       },
       {
@@ -2849,7 +2869,7 @@
     "by_kind": [
       {
         "key": "data_go_kr_gateway",
-        "count": 10832,
+        "count": 11626,
         "kind": "data_go_kr_gateway"
       },
       {
@@ -2871,6 +2891,11 @@
         "key": "malformed_endpoint",
         "count": 14,
         "kind": "malformed_endpoint"
+      },
+      {
+        "key": "wms",
+        "count": 6,
+        "kind": "wms"
       }
     ]
   }
