@@ -85,4 +85,4 @@ jobs:
           if [[ -n "$PRODUCER_RUN_ATTEMPT" ]]; then
             args+=(--run-attempt "$PRODUCER_RUN_ATTEMPT")
           fi
-          uv run --no-project --python 3.12 --with jsonschema --with 'PyYAML==6.0.2' python scripts/promote_runtime_freshness_import.py "${args[@]}"
+          uv run --no-project --python 3.12 --with jsonschema --with 'PyYAML==6.0.2' python -I -B scripts/promote_runtime_freshness_import.py "${args[@]}"

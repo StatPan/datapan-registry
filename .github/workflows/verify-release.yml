@@ -375,7 +375,7 @@ jobs:
           python -m unittest tests/test_consolidate_runtime_freshness_run.py
           DATAPAN_CI_BIN="${RUNNER_TEMP}/datapan-ci-bin" python -m unittest tests/test_import_runtime_freshness_run.py
           python -m unittest tests/test_project_runtime_freshness_recovery.py
-          python -m unittest tests/test_apply_runtime_freshness_import.py tests/test_promote_runtime_freshness_import.py
+          python -m unittest tests/test_apply_runtime_freshness_import.py tests/test_promote_runtime_freshness_import.py tests/test_runtime_freshness_plan_reproof.py
           set +e
           wait "${FRESHNESS_INTEGRATION_PID}"
           FRESHNESS_INTEGRATION_RC=$?

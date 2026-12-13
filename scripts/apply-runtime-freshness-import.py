@@ -8,7 +8,7 @@ import json
 import hashlib
 import os
 import pathlib
-import shlex
+import runpy
 import shutil
 import subprocess
 import sys
@@ -16,6 +16,14 @@ import tempfile
 from typing import Any
 
 import jsonschema
+
+SCRIPTS = str(pathlib.Path(__file__).resolve().parent)
+if SCRIPTS not in sys.path:
+    sys.path.insert(0, SCRIPTS)
+
+from runtime_freshness_historical_import import (  # noqa: E402
+    is_historical, snapshot_bundle, validate_archive,
+)
 
 
 def load(path: pathlib.Path) -> dict[str, Any]:
@@ -48,20 +56,27 @@ def run_pipeline(
     admission: pathlib.Path,
     producer: dict[str, str],
     proof_identity: dict[str, Any] | None = None,
+    producer_bundle: pathlib.Path | None = None,
 ) -> dict[str, Any]:
     python = sys.executable
+    bundle_args = ["--producer-bundle", str(producer_bundle)] if producer_bundle is not None else []
+    input_python = [python, "-I", "-B"] if bundle_args else [python]
     proposal = pathlib.Path(".datapan/runtime-freshness/import-proposal.json")
     execute([
-        python, "scripts/import-runtime-freshness-run.py",
+        *input_python, "scripts/import-runtime-freshness-run.py",
         "--report", str(report),
         "--receipt", str(run_receipt),
         "--datapan-command", datapan_command,
         "--proposal-output", proposal.as_posix(),
-        "--apply",
+        "--apply", *bundle_args,
     ], cwd=worktree)
-    execute([python, "scripts/project-runtime-freshness-recovery.py", "--report", str(report), "--run-receipt", str(run_receipt), "--receipt-output", import_receipt.as_posix()], cwd=worktree)
+    recovery_command = [
+        *input_python, "scripts/project-runtime-freshness-recovery.py", "--report", str(report),
+        "--run-receipt", str(run_receipt), "--receipt-output", import_receipt.as_posix(), *bundle_args,
+    ]
+    execute(recovery_command, cwd=worktree)
     admission_command = [
-        python, "scripts/generate-runtime-freshness-import-admission.py",
+        *input_python, "scripts/generate-runtime-freshness-import-admission.py",
         "--root", ".",
         "--proposal", proposal.as_posix(),
         "--report", str(report),
@@ -90,7 +105,7 @@ def run_pipeline(
         # --write runs the full ledger check before accepting its fixed point.
         execute([python, "scripts/refresh-release-ledger-evidence.py", "--write"], cwd=worktree)
         execute([python, "scripts/validate-runtime-evidence-growth.py"], cwd=worktree)
-        execute([python, "scripts/project-runtime-freshness-recovery.py", "--report", str(report), "--run-receipt", str(run_receipt), "--receipt-output", import_receipt.as_posix(), "--check"], cwd=worktree)
+        execute(recovery_command + ["--check"], cwd=worktree)
         execute(admission_command + ["--check"], cwd=worktree)
     finally:
         pointer.write_bytes(pointer_bytes)
@@ -140,6 +155,47 @@ def validate_replay(
     return value
 
 
+def validate_historical_replay_proof(
+    worktree: pathlib.Path, run_id: str, admission: pathlib.Path, import_receipt: pathlib.Path,
+    proof_identity: dict[str, Any],
+) -> None:
+    from runtime_freshness_import_proof import path_for, validate
+
+    def git(*args: str) -> bytes:
+        return subprocess.check_output(
+            ["git", "--no-replace-objects", *args], cwd=worktree, stderr=subprocess.DEVNULL,
+        )
+
+    def single_introduction(path: pathlib.Path) -> str:
+        introductions = git("log", "--first-parent", "--full-history", "-m", "--no-renames",
+                            "--diff-filter=A", "--format=%H", "HEAD", "--", path.as_posix()).splitlines()
+        if len(introductions) != 1:
+            raise ValueError("ambiguous historical proof introduction")
+        return introductions[0].decode("ascii")
+
+    try:
+        if git("rev-parse", "--is-shallow-repository").strip() != b"false":
+            raise ValueError("historical replay needs complete first-parent history")
+        proof_path = path_for(run_id)
+        introduced = single_introduction(admission)
+        if any(single_introduction(path) != introduced for path in (proof_path, import_receipt)):
+            raise ValueError("historical admission and proof introduced separately")
+        parents = git("show", "--no-patch", "--format=%P", introduced).decode("ascii").split()
+        if len(parents) != 1:
+            raise ValueError("historical fast-forward import must have a single introducing parent")
+        originals = [git("show", f"{introduced}:{path.as_posix()}")
+                     for path in (proof_path, admission, import_receipt)]
+        if originals != [(worktree / path).read_bytes() for path in (proof_path, admission, import_receipt)]:
+            raise ValueError("historical replay no longer matches immutable introduction")
+        proof, original_admission, original_receipt = originals
+        validate(proof, original_admission, original_receipt, expected_base=parents[0])
+        record = json.loads(proof)
+        if any(record[key] != proof_identity[key] for key in ("run_attempt", "artifact_sha256")):
+            raise ValueError("historical_replay_producer_mismatch")
+    except (OSError, ValueError, KeyError, TypeError, subprocess.CalledProcessError):
+        raise ValueError("historical_replay_proof_rejected") from None
+
+
 def apply_transaction(
     root: pathlib.Path,
     report: pathlib.Path,
@@ -149,13 +205,30 @@ def apply_transaction(
     admission: pathlib.Path,
     producer: dict[str, str],
     proof_identity: dict[str, Any] | None = None,
+    producer_bundle: pathlib.Path | None = None,
 ) -> dict[str, Any]:
     require_clean(root)
     report, run_receipt = report.resolve(), run_receipt.resolve()
     with tempfile.TemporaryDirectory(prefix="datapan-runtime-import-") as directory:
-        worktree = pathlib.Path(directory) / "worktree"
+        target = pathlib.Path(directory)
+        historical = is_historical(producer["run_id"])
+        snapshot = None
+        if producer_bundle is not None:
+            snapshot = target / "producer"
+            snapshot_bundle(producer_bundle, snapshot)
+            report, run_receipt = validate_archive(snapshot, report, run_receipt, producer, proof_identity)
+        elif historical:
+            raise ValueError("historical_producer_evidence_missing")
+        source_revision = "HEAD"
+        if historical and snapshot is not None:
+            importer = runpy.run_path(str(pathlib.Path(SCRIPTS) / "import-runtime-freshness-run.py"))
+            importer["validate_input"](report, run_receipt, load(report), load(run_receipt), snapshot)
+            source_revision = execute(["git", "rev-parse", "HEAD"], cwd=root, capture=True).strip()
+            if proof_identity is None or proof_identity.get("base_sha") != source_revision:
+                raise ValueError("historical_transaction_base_mismatch")
+        worktree = target / "worktree"
         execute(
-            ["git", "-c", "core.hooksPath=/dev/null", "worktree", "add", "--detach", str(worktree), "HEAD"],
+            ["git", "-c", "core.hooksPath=/dev/null", "worktree", "add", "--detach", str(worktree), source_revision],
             cwd=root,
             env={"GIT_LFS_SKIP_SMUDGE": "1"},
         )
@@ -169,6 +242,9 @@ def apply_transaction(
                 producer=producer,
             )
             if existing is not None:
+                if historical:
+                    assert proof_identity is not None  # Required and checked by validate_archive.
+                    validate_historical_replay_proof(worktree, producer["run_id"], admission, import_receipt, proof_identity)
                 return {
                     "status": "no_change",
                     "run_id": existing["run_id"],
@@ -177,6 +253,8 @@ def apply_transaction(
                     "changed_files": [],
                 }
             pipeline_args = {"proof_identity": proof_identity} if proof_identity is not None else {}
+            if snapshot is not None:
+                pipeline_args["producer_bundle"] = snapshot
             proposal = run_pipeline(worktree, report, run_receipt, datapan_command, import_receipt, admission, producer, **pipeline_args)
             execute(["git", "add", "-N", "."], cwd=worktree)
             patch = execute(["git", "diff", "--binary", "--no-ext-diff", "HEAD"], cwd=worktree, capture=True)
@@ -212,6 +290,7 @@ def main() -> int:
     parser.add_argument("--producer-run-url", required=True)
     parser.add_argument("--fast-forward-artifact-sha256")
     parser.add_argument("--fast-forward-run-attempt", type=int)
+    parser.add_argument("--producer-bundle", type=pathlib.Path)
     args = parser.parse_args()
     try:
         root = pathlib.Path(execute(["git", "rev-parse", "--show-toplevel"], cwd=pathlib.Path.cwd(), capture=True).strip())
@@ -232,7 +311,10 @@ def main() -> int:
                 "artifact_sha256": args.fast_forward_artifact_sha256,
                 "run_attempt": args.fast_forward_run_attempt,
             }
-        result = apply_transaction(root, args.report, args.run_receipt, args.datapan_command, output, admission, producer, proof_identity)
+        result = apply_transaction(
+            root, args.report, args.run_receipt, args.datapan_command, output, admission, producer,
+            proof_identity, args.producer_bundle,
+        )
         print(json.dumps(result, ensure_ascii=False, sort_keys=True))
         return 0
     except Exception as exc:  # noqa: BLE001

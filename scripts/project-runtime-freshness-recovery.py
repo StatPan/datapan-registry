@@ -109,10 +109,11 @@ def timestamp(result: dict[str, Any], fallback: str) -> str:
 def build(
     report_path: pathlib.Path, run_receipt_path: pathlib.Path, catalog_path: pathlib.Path,
     observations_path: pathlib.Path, receipt_output: pathlib.Path,
+    producer_bundle: pathlib.Path | None = None,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     report, run_receipt = load(report_path), load(run_receipt_path)
     importer = importer_module()
-    importer.validate_receipt(report_path, report, run_receipt)
+    importer.validate_input(report_path, run_receipt_path, report, run_receipt, producer_bundle)
     catalog, observations, policy = load(catalog_path), load(observations_path), load(POLICY)
     source_id = str(catalog.get("source_id"))
     allowed = {str(row["failure_class"]) for row in policy.get("classes", []) if isinstance(row, dict)}
@@ -197,9 +198,12 @@ def main() -> int:
     parser.add_argument("--receipt-output", type=pathlib.Path, required=True)
     parser.add_argument("--observations-output", type=pathlib.Path, default=pathlib.Path("reports/failure-observations.json"))
     parser.add_argument("--check", action="store_true")
+    parser.add_argument("--producer-bundle", type=pathlib.Path)
     args = parser.parse_args()
     try:
-        receipt, observations = build(args.report, args.run_receipt, args.catalog, args.observations, args.receipt_output)
+        receipt, observations = build(
+            args.report, args.run_receipt, args.catalog, args.observations, args.receipt_output, args.producer_bundle,
+        )
         rendered_receipt = json.dumps(receipt, ensure_ascii=False, indent=2) + "\n"
         rendered_observations = json.dumps(observations, ensure_ascii=False, indent=2) + "\n"
         if args.check:
