@@ -76,14 +76,14 @@ class DatasetFirstOfflineTest(unittest.TestCase):
             "classification": "never_evidenced", "priority": 2, "last_status": status,
         }
         self.queue["queue"].append(row)
-        entry = {
-            "operation_id": f"manifest-{dataset_id}-{sequence}", "protocol": "REST",
-            "provenance": {"source_system": "data.go.kr", "provider": "data.go.kr", "dataset_id": dataset_id,
-                           "upstream_operation_key": sequence, "operation_name": operation["name"]},
-            "transport": {"endpoint": operation["endpoint"], "method": "GET"},
-            "requirements": {"all_request_parameters": [{"name": name} for name in params]},
-            "eligibility": {"status": "approval_required"},
-        }
+        generator = MODULE._manifest_generator()
+        generator.REGISTRY = self.paths[1]
+        generator.REGISTRY.write_bytes(b"[]")
+        # Use the producer for the happy-path fixture; leave explicit corruptions
+        # to the individual tests.
+        entry = generator.build([{**dataset, "operations": [{
+            **operation, "request_params": operation.get("request_params") or [],
+        }]}])["operations"][0]
         self.manifest["operations"].append(entry)
         return row, operation, entry
 
@@ -144,6 +144,22 @@ class DatasetFirstOfflineTest(unittest.TestCase):
         before = deepcopy((self.registry, self.queue))
         self.assertEqual([r["operation_seq"] for r in self.ring()], ["2"])
         self.assertEqual((self.registry, self.queue), before)
+
+    def test_rejects_credential_defaults_manifest_drift_bad_id_and_invalid_escape(self):
+        self.add("a", "1")
+        _, _, authorization = self.add("a", "2", params=("Authorization",), default_params={"Authorization": "not-allowed"})
+        self.assertEqual(authorization["requirements"]["auth_parameter_names"], ["Authorization"])
+        _, _, page = self.add("a", "3")
+        page["requirements"]["all_request_parameters"][1]["location"] = "path"
+        _, _, blank = self.add("a", "4")
+        blank["operation_id"] = ""
+        self.add("a", "5", endpoint="https://apis.data.go.kr/test/%ZZ")
+        _, _, wrong = self.add("a", "6")
+        wrong["operation_id"] = "0" * 64
+        _, _, alias = self.add("a", "7", params=("pageNo",), default_params={"pageNo": "1"})
+        alias["requirements"]["auth_parameter_names"] = ["pageNo"]
+        self.add("a", "8", endpoint="https://apis.data.go.kr/test/%41")
+        self.assertEqual([r["operation_seq"] for r in self.ring()], ["1", "8"])
 
     def test_exact_binding_preserved_and_changed_snapshot_rejected(self):
         self.add("a", "1")
