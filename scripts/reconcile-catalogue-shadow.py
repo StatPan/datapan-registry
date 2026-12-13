@@ -920,6 +920,7 @@ def reconcile(root, base, observed, evidence, proof, base_digest, maximum, fetch
             continue
         fingerprint = detail_fingerprint(incoming, action, key["observation_id"], fresh=fresh)
         requests_before = budget.used
+        aligned = None
         try:
             cache_key = (identity, fingerprint)
             record = details.get(cache_key)
@@ -978,14 +979,24 @@ def reconcile(root, base, observed, evidence, proof, base_digest, maximum, fetch
         finally:
             requests = budget.used - requests_before
             delta_attempted += bool(requests)
-            if rotation is not None and not absent:
+            # Cached details and old review dispositions are not fresh evaluations.
+            if rotation is not None and not absent and requests:
                 try:
                     # A throttled attempt is a classified failure, but its delta
                     # remains retryable under the existing promotion contract.
                     diagnostic = ({**result, "error": True} if result.get("reason") in
                                   {"upstream_throttled", "high_failure_rate"} else result)
-                    if requests:  # Cached details and old review dispositions are not fresh evaluations.
-                        rotation.record(identity, "delta", diagnostic, requests)
+                    # Match standalone rotation: a candidate can preserve canonical
+                    # metadata even when the observed requiredness scope changed.
+                    if aligned is not None:
+                        try:
+                            check_requiredness(aligned, requiredness)
+                        except Unverified as exc:
+                            diagnostic = {"disposition": "needs_review", "error": True, "reason": str(exc)}
+                        except RecursionError:
+                            diagnostic = {"disposition": "needs_review", "error": True,
+                                          "reason": "detail_contract_invalid"}
+                    rotation.record(identity, "delta", diagnostic, requests)
                 except OSError:
                     rotation = None
                     rotation_error = "rotation_cursor_write_failed"

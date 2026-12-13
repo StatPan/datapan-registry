@@ -87,6 +87,39 @@ class ShadowTests(unittest.TestCase):
         self.assertEqual(self.read("candidate.registry.json")[0], baseline)
         self.assertNotIn("required", incoming["operations"][0]["request_params"][2])
 
+    def test_delta_diagnostic_checks_observed_proof_without_changing_promotion(self):
+        baseline, _, proof = self.requiredness_fixture("1")
+        incoming = deepcopy(baseline)  # Explicit flags still match the pinned proof.
+        incoming["operations"][0]["source"]["url"] = "different_proof_scope"
+        shadow.raw(incoming)["list_title"] = "changed"
+        base, observed, proofs = {"1": baseline}, {"1": incoming}, {"1": proof}
+
+        original_root = self.root
+        self.root = original_root / "promotion"
+        original = self.run_shadow([baseline], [incoming], fresh=True, requiredness=proofs)
+        shadow.promotion_report(self.root, original, base)
+        expected_candidate = (self.root / "candidate.registry.json").read_bytes()
+        expected_promotion = self.read("promotion-diff.json")["1"]["after"]
+
+        self.root = original_root / "attached"
+        attached = self.run_shadow([baseline], [incoming], fresh=True, rotate=True, requiredness=proofs)
+        shadow.promotion_report(self.root, attached, base)
+        self.assertEqual((self.root / "candidate.registry.json").read_bytes(), expected_candidate)
+        self.assertEqual(self.read("promotion-diff.json")["1"]["after"], expected_promotion)
+        self.assertEqual(attached["per_id"]["1"]["disposition"], "verified_update")
+        linked = self.read(shadow.ROTATION_REPORT)["per_id"]["1"]
+        self.assertEqual(linked["phase"], "delta")
+
+        self.root = original_root / "standalone"
+        self.root.mkdir()
+        rotation = shadow.DetailRotation(self.root, attached["observation"], usable_list=True)
+        budget = detail.Budget(None, lambda: None, lambda *_: (200, "", None))
+        standalone = shadow.rotate_details(rotation, base, observed, budget, self.fetch, set(), {},
+                                           requiredness=proofs)["per_id"]["1"]
+        expected = ("unverified", "official_requiredness_scope_requires_review")
+        self.assertEqual((standalone["status"], standalone.get("reason")), expected)
+        self.assertEqual((linked["status"], linked.get("reason")), expected)
+
     def test_standalone_rotation_classifies_mixed_proof_and_resumes_cursor(self):
         base, observed, proofs = {}, {}, {}
         for identity in ("1", "2", "3"):
