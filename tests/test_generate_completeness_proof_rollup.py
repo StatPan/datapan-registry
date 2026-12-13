@@ -1717,7 +1717,7 @@ class CompletenessProofRollupTest(unittest.TestCase):
                 raise ValueError("shallow source boundary metadata is unavailable") from error
             if not source_shallow_bytes:
                 raise ValueError("shallow source boundary metadata is empty")
-        subprocess.run(
+        run_replay(
             ["git", "clone", "--quiet", "--shared", "--no-checkout", str(source_root), str(repository)],
             check=True,
             env=environment,
@@ -1805,7 +1805,7 @@ class CompletenessProofRollupTest(unittest.TestCase):
             fetch_args.append("--unshallow")
         fetch_args.extend([str(source_root), f"{trusted_main}:refs/remotes/origin/main"])
         try:
-            subprocess.run(
+            run_replay(
                 fetch_args,
                 cwd=repository,
                 check=True,
@@ -3322,7 +3322,7 @@ class CompletenessProofRollupTest(unittest.TestCase):
             expected_main: str | None = None,
             after_clone: object | None = None,
         ) -> tuple[tuple[str, str] | None, list[dict[str, object]], Exception | None]:
-            original_run = subprocess.run
+            original_run = run_replay
             fetch_snapshots: list[dict[str, object]] = []
 
             def native_output(args: list[str], *, cwd: pathlib.Path) -> str:
@@ -3376,7 +3376,7 @@ class CompletenessProofRollupTest(unittest.TestCase):
                 return result
 
             try:
-                with mock.patch.object(subprocess, "run", side_effect=intercept):
+                with mock.patch.dict(self._clone_disposable_at_verified_main.__globals__, run_replay=intercept):
                     clone_result = self._clone_disposable_at_verified_main(
                         source_root, destination, expected_main=expected_main,
                     )
@@ -3868,7 +3868,7 @@ class CompletenessProofRollupTest(unittest.TestCase):
             )
             loose_commit = source / ".git/objects" / trusted_main[:2] / trusted_main[2:]
             self.assertTrue(loose_commit.is_file())
-            real_run = subprocess.run
+            real_run = run_replay
             removed_commit = False
 
             def remove_commit_after_shared_clone(*args: object, **kwargs: object) -> subprocess.CompletedProcess[bytes]:
@@ -3885,7 +3885,7 @@ class CompletenessProofRollupTest(unittest.TestCase):
                     removed_commit = True
                 return result
 
-            with mock.patch.object(subprocess, "run", side_effect=remove_commit_after_shared_clone):
+            with mock.patch.dict(self._clone_disposable_at_verified_main.__globals__, run_replay=remove_commit_after_shared_clone):
                 with self.assertRaises(subprocess.CalledProcessError) as captured:
                     self._clone_disposable_at_verified_main(source, destination)
 
@@ -3929,7 +3929,7 @@ class CompletenessProofRollupTest(unittest.TestCase):
             )
             loose_commit = source / ".git/objects" / trusted_main[:2] / trusted_main[2:]
             self.assertTrue(loose_commit.is_file())
-            real_run = subprocess.run
+            real_run = run_replay
             removed_commit = False
 
             def remove_commit_after_shared_clone(*args: object, **kwargs: object) -> subprocess.CompletedProcess[bytes]:
@@ -3947,7 +3947,7 @@ class CompletenessProofRollupTest(unittest.TestCase):
                 return result
 
             with mock.patch.object(shutil, "disk_usage", side_effect=FileNotFoundError("fixture path vanished")):
-                with mock.patch.object(subprocess, "run", side_effect=remove_commit_after_shared_clone):
+                with mock.patch.dict(self._clone_disposable_at_verified_main.__globals__, run_replay=remove_commit_after_shared_clone):
                     with self.assertRaises(subprocess.CalledProcessError) as captured:
                         self._clone_disposable_at_verified_main(source, destination)
 
@@ -3990,7 +3990,7 @@ class CompletenessProofRollupTest(unittest.TestCase):
             temp_manifest = temp_root / "manifest.json"
             temp_manifest.unlink()
             shutil.copy2(ROOT / "manifest.json", temp_manifest)
-            subprocess.run(
+            run_replay(
                 [sys.executable, "scripts/sync-release-manifest-artifacts.py", "--write"],
                 cwd=temp_root, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             )
@@ -6937,7 +6937,7 @@ class CompletenessProofRollupTest(unittest.TestCase):
             generator = [sys.executable, "scripts/generate-completeness-proof-rollup.py"]
 
             def generate() -> tuple[bytes, bytes]:
-                result = subprocess.run(
+                result = run_replay(
                     [*generator, "--repo-root", str(repository), "--write"],
                     cwd=repository, env=environment, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False,
                 )
@@ -6982,7 +6982,7 @@ class CompletenessProofRollupTest(unittest.TestCase):
             self.assertEqual(second_json, first_json)
             self.assertEqual(second_markdown, first_markdown)
 
-            check = subprocess.run(
+            check = run_replay(
                 [*generator, "--repo-root", str(repository), "--check"],
                 cwd=repository, env=environment, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False,
             )

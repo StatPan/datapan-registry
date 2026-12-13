@@ -151,7 +151,7 @@ class ReplayWorkspaceTest(unittest.TestCase):
         self.assertEqual(replay._depth, 0)
 
     @unittest.skipIf(replay.fcntl is None, "requires POSIX process groups and flock")
-    def test_reaped_leader_does_not_keep_active_group_members(self) -> None:
+    def test_command_exit_stops_descendants_before_supervisor_is_reaped(self) -> None:
         witness = self.root / "grandchild.lock"
         grandchild = (
             'import fcntl, signal, sys; '
@@ -162,11 +162,19 @@ class ReplayWorkspaceTest(unittest.TestCase):
             'import subprocess, sys; child = subprocess.Popen(sys.argv[1:], stdout=subprocess.PIPE); '
             'assert child.stdout.readline() == b"ready\\n"'
         )
-        with replay.replay_workspace(prefix="descendant-", dir=self.root):
-            with replay.replay_child([sys.executable, "-c", leader, sys.executable, "-c", grandchild, str(witness)]) as child:
-                self.assertEqual(child.wait(timeout=5), 0)
-                with witness.open() as file, self.assertRaises(BlockingIOError):
-                    replay.fcntl.flock(file, replay.fcntl.LOCK_EX | replay.fcntl.LOCK_NB)
+        original_kill = os.killpg
+
+        def kill_owned_group(group: int, signum: int) -> None:
+            self.assertEqual(os.getpgid(group), group)
+            with witness.open() as file, self.assertRaises(BlockingIOError):
+                replay.fcntl.flock(file, replay.fcntl.LOCK_EX | replay.fcntl.LOCK_NB)
+            original_kill(group, signum)
+
+        with mock.patch.object(os, "killpg", side_effect=kill_owned_group) as kill:
+            with replay.replay_workspace(prefix="descendant-", dir=self.root):
+                with replay.replay_child([sys.executable, "-c", leader, sys.executable, "-c", grandchild, str(witness)]) as child:
+                    self.assertEqual(child.wait(), 0)
+            kill.assert_called_once()
         with witness.open() as file:
             # The exiting grandchild may not yet have been scheduled after KILL.
             deadline = time.monotonic() + 5
@@ -178,6 +186,17 @@ class ReplayWorkspaceTest(unittest.TestCase):
                     if time.monotonic() >= deadline:
                         raise
                     time.sleep(0.01)
+
+    def test_captured_output_drains_and_status_survives_group_cleanup(self) -> None:
+        command = [sys.executable, "-c", "import sys; print('x' * 200000); print('warning', file=sys.stderr); sys.exit(9)"]
+        with replay.replay_workspace(prefix="captured-", dir=self.root):
+            with self.assertRaises(subprocess.CalledProcessError) as caught:
+                replay.run_replay(command, capture_output=True, check=True)
+            with self.assertRaises(FileNotFoundError):
+                replay.run_replay([str(self.root / "missing-command")])
+        self.assertEqual(caught.exception.returncode, 9)
+        self.assertEqual(caught.exception.stdout, b"x" * 200000 + b"\n")
+        self.assertEqual(caught.exception.stderr, b"warning\n")
 
     def test_completeness_discovery_keeps_methods_independently_shardable(self) -> None:
         discover = runpy.run_path(str(ROOT / "scripts/run-parallel-unittest.py"))["discover_test_groups"]

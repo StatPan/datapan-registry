@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import atexit
 import errno
+import json
 import os
 import signal
 import stat
@@ -23,6 +24,7 @@ import tempfile
 import threading
 import time
 import warnings
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack, contextmanager
 from pathlib import Path
 
@@ -183,45 +185,100 @@ def enter_fixture(add_cleanup, context):
         raise
 
 
+# The supervisor is the group leader. It reports the command's exit status
+# without exiting or being reaped, so its PID cannot be reused before cleanup.
+_SUPERVISE = """
+import json, os, signal, subprocess, sys
+with os.fdopen(int(sys.argv[1]), "w") as status:
+    try:
+        result = [subprocess.call(sys.argv[2:]), None]
+    except OSError as exc:
+        result = [None, [exc.errno, exc.strerror, exc.filename]]
+    json.dump(result, status)
+while True:
+    signal.pause()
+"""
+
+
+class _SupervisedChild:
+    def __init__(self, command, process, status, stop):
+        self.args = command
+        self.stdout = process.stdout
+        self.stderr = process.stderr
+        self._status = status
+        self._stop = stop
+
+    def wait(self) -> int:
+        # Reading to EOF blocks until the supervisor has reported status and
+        # closed this private pipe, not until the supervisor is reaped.
+        payload = self._status.read()
+        if not payload:
+            raise RuntimeError(f"replay supervisor exited without reporting status: {self.args!r}")
+        returncode, error = json.loads(payload)
+        self._stop()
+        if error is not None:
+            raise OSError(*error)
+        return returncode
+
+
 @contextmanager
 def replay_child(command, **kwargs):
-    """Stop and reap an interrupted child before its workspace is removed."""
-    if os.name == "posix":
-        kwargs["start_new_session"] = True
+    """Own the entire POSIX child group until its supervisor is reaped."""
     with ExitStack() as resources:
         def stop(child):
             with _defer_interruptions():
+                if child.returncode is not None:
+                    return
                 if os.name == "posix":
-                    # A reaped leader can still have group members. A live
-                    # process at a reaped leader's PID is not ours; do not
-                    # signal that ID if it has already been reused.
+                    # No wait or poll of this process has occurred. Even if
+                    # already exited, its PID is ours until we reap it below.
                     try:
-                        if child.returncode is not None:
-                            try:
-                                os.getpgid(child.pid)
-                            except ProcessLookupError:
-                                pass
-                            else:
-                                return
                         os.killpg(child.pid, signal.SIGKILL)
                     except ProcessLookupError:
                         pass
-                elif child.returncode is None:
+                else:
                     child.kill()
                 child.wait()
 
         with _defer_interruptions():
-            child = resources.enter_context(subprocess.Popen(command, **kwargs))
-            resources.callback(stop, child)
-        yield child
+            if os.name != "posix":
+                child = resources.enter_context(subprocess.Popen(command, **kwargs))
+                resources.callback(stop, child)
+                handle = child
+            else:
+                read_fd, write_fd = os.pipe()
+                try:
+                    status = resources.enter_context(os.fdopen(read_fd))
+                    child = resources.enter_context(subprocess.Popen(
+                        [sys.executable, "-I", "-c", _SUPERVISE, str(write_fd), *command],
+                        start_new_session=True, pass_fds=(write_fd,), **kwargs,
+                    ))
+                    resources.callback(stop, child)
+                finally:
+                    os.close(write_fd)
+                handle = _SupervisedChild(command, child, status, lambda: stop(child))
+        yield handle
 
 
 def run_replay(command, *, check=False, capture_output=False, **kwargs):
     if capture_output:
         kwargs.update(stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-    with replay_child(command, **kwargs) as child:
-        stdout, stderr = child.communicate()
-        result = subprocess.CompletedProcess(command, child.returncode, stdout, stderr)
-        if check:
-            result.check_returncode()
-        return result
+    if os.name == "posix":
+        # Drain captured output while the command runs. On interruption or
+        # exit, stop the group before joining readers (a grandchild may hold a
+        # pipe open). Keep the reads inside the lifetime of the pipe objects.
+        with ThreadPoolExecutor(max_workers=2) as readers:
+            with replay_child(command, **kwargs) as child:
+                stdout_read = readers.submit(child.stdout.read) if child.stdout is not None else None
+                stderr_read = readers.submit(child.stderr.read) if child.stderr is not None else None
+                returncode = child.wait()
+                stdout = stdout_read.result() if stdout_read is not None else None
+                stderr = stderr_read.result() if stderr_read is not None else None
+    else:
+        with replay_child(command, **kwargs) as child:
+            stdout, stderr = child.communicate()
+            returncode = child.returncode
+    result = subprocess.CompletedProcess(command, returncode, stdout, stderr)
+    if check:
+        result.check_returncode()
+    return result
