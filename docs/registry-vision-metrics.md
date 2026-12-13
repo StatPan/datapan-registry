@@ -13,6 +13,9 @@ suspect files. `--revision` is the Registry state being measured, not the
 report script revision. `--base-revision` is the canonical row set reconciled
 by the shadow run (it may differ from both the producer revision and measured
 revision). All times are explicit UTC; use an as-of after these inputs existed.
+The maximum committer clock on the first-parent chain is a lower bound on
+availability, not an authenticated publication clock. Backdating a promotion
+cannot make it available before its parent; a shallow history is rejected.
 
 ```sh
 uv run --no-project --python 3.12 --with jsonschema --with 'PyYAML==6.0.2' \
@@ -24,7 +27,7 @@ uv run --no-project --python 3.12 --with jsonschema --with 'PyYAML==6.0.2' \
 ```
 
 `--shadow` can also be a ZIP if `--shadow-sha256` is supplied. A directory must
-contain `evidence.json`, `promotion-diff.json`, and the referenced files in
+contain `evidence.json`, `promotion-diff.json`, `candidate.registry.json`, and the referenced files in
 `details/`. The script reads archive members without extraction and reads only
 pinned local Git blobs and LFS objects. It never executes code from a data
 archive or a historical revision. Output is deterministic JSON on stdout; a
@@ -47,7 +50,7 @@ are not returned. The IDs and fixed reason codes are intentional audit output.
   counts only the wire action `added` with a verified update; it is not
   evidence-backed daily additions. Updates do not imply new IDs.
 - **V2, target ≤24 h:** compare each audited promotion `after` hash to the
-  actual canonical row hash at the supplied Registry commit. Report the count
+  candidate row hash and then to the actual canonical row hash at the supplied Registry commit. Report the count
   not reflected and the oldest `as-of − verified_at` in whole seconds, or
   `null` if none. This is for the supplied verification batch, not a global
   pending ledger. In a partially retried batch, report the known pending count
@@ -56,7 +59,8 @@ are not returned. The IDs and fixed reason codes are intentional audit output.
   reason codes with IDs. Listed records are the V3 catalogue scope. Report
   omitted observations separately; absence is not proof of deletion. Failed
   retries are counted as failures and also shown in the retry queue; unattempted
-  retries appear only in the queue. Unknown reasons are bucketed without
+  retries appear only in the queue. Unsupported preflight rows are not counted
+  as detail attempts, and their count remains visible. Unknown reasons are bucketed without
   emitting raw text. Also report evaluated and not-revalidated counts; the
   unverified total is not the entire catalogue minus V1.
 
@@ -72,7 +76,9 @@ A `null` age does not become zero when calculating a delta.
 Gross newly covered and aged-out IDs are distinct within the UTC day **through
 as-of**, not the two-point net. They require a prior day-opening baseline
 (23:59:59 UTC), the same admitted cohort and registered subset, compatible
-freshness windows, unchanged Registry/operation-manifest history, and an
-available bounded first-parent history of contract evidence projections.
+freshness windows, and an available bounded first-parent history. Each step
+binds its projection to its own Registry and manifest; contributing exact
+operation contracts must remain unchanged. Unrelated metadata changes alone
+do not invalidate the series.
 Missing comparability leaves those fields `null`. No addition is inferred
 from catalogue updates or from counting the same dataset's operations twice.

@@ -4,9 +4,10 @@ from datetime import timedelta
 import importlib.util
 from io import BytesIO
 from pathlib import Path
+import stat
 import tempfile
 import unittest
-from zipfile import ZipFile
+from zipfile import ZipFile, ZipInfo
 
 
 spec = importlib.util.spec_from_file_location(
@@ -18,8 +19,10 @@ spec.loader.exec_module(vision)
 class RegistryVisionMetricsTest(unittest.TestCase):
     def setUp(self):
         self.observed = {"1": self.row("1"), "2": self.row("2"), "4": self.row("4")}
-        self.base = {"1": "0" * 64, "3": "1" * 64, "4": "2" * 64}
-        self.head = {**self.base, "1": "a" * 64}
+        baseline = [self.row(key) for key in ("1", "3", "4")]
+        self.base = vision.row_hashes(vision.encode(baseline))
+        self.candidate = vision.encode([{**baseline[0], "title": "changed"}, *baseline[1:]])
+        self.head = vision.row_hashes(self.candidate)
         self.verified_at = "2026-12-13T03:00:00Z"
         self.producer_end = vision.timestamp("2026-12-13T01:00:00Z")
         self.as_of = vision.timestamp("2026-12-13T05:00:00Z")
@@ -32,7 +35,7 @@ class RegistryVisionMetricsTest(unittest.TestCase):
         self.evidence = {
             "key": {"canonical_sha256": "f" * 64, "policy": self.policy, "observation_id": self.obs_id},
             "status": "pending", "list_completeness": "unknown", "list_integrity": "count_matched",
-            "candidate_sha256": "e" * 64, "counts": {"changed": 2, "added": 1, "possibly_removed": 1},
+            "candidate_sha256": vision.sha(self.candidate), "counts": {"changed": 2, "added": 1, "possibly_removed": 1},
             "dispositions": {"verified_update": 1, "needs_review": 2, "retry_pending": 1},
             "errors": 2, "errors_by_class": {"catalog_identity_missing": 1, "https://private.invalid/secret": 1},
             "pending": 1, "stable_not_revalidated": 0, "promotion_rows": 1,
@@ -62,8 +65,8 @@ class RegistryVisionMetricsTest(unittest.TestCase):
         self.records[self.address] = data
 
     def report(self):
-        return vision.reconciliation(self.evidence, vision.encode(self.diff), self.records.__getitem__, self.observed,
-                                     self.base, self.head, "f" * 64, "0" * 64, self.producer_end, self.as_of)
+        return vision.reconciliation(self.evidence, vision.encode(self.diff), self.candidate, self.records.__getitem__,
+                                     self.observed, self.base, self.head, "f" * 64, self.producer_end, self.as_of)
 
     def finalize(self):
         row = self.evidence["per_id"]["4"]
@@ -113,6 +116,67 @@ class RegistryVisionMetricsTest(unittest.TestCase):
         self.evidence["promotion_diff_bytes"] = len(vision.encode(self.diff))
         with self.assertRaisesRegex(vision.InputError, "promotion_row_binding_mismatch"):
             self.report()
+
+    def test_candidate_tamper_with_recomputed_input_pins(self):
+        self.candidate += b" "
+        with self.assertRaisesRegex(vision.InputError, "promotion_candidate_digest_mismatch"):
+            self.report()
+        candidate = vision.load(self.candidate)
+        candidate[0]["title"] = "edited"
+        self.candidate = vision.encode(candidate)
+        self.evidence["candidate_sha256"] = vision.sha(self.candidate)
+        with self.assertRaisesRegex(vision.InputError, "promotion_row_binding_mismatch"):
+            self.report()
+        self.diff["1"]["after"] = vision.row_hashes(self.candidate)["1"]
+        candidate[1]["title"] = "unverified change"
+        self.candidate = vision.encode(candidate)
+        self.evidence["candidate_sha256"] = vision.sha(self.candidate)
+        with self.assertRaisesRegex(vision.InputError, "promotion_candidate_row_set_mismatch"):
+            self.report()
+
+    def test_transport_attempt_is_counted_but_unsupported_preflight_is_not(self):
+        self.evidence["per_id"]["2"].update(disposition="unsupported_coverage", error=False,
+                                             reason="unsupported_detail_kind")
+        self.evidence["per_id"]["4"].update(error=True, reason="detail_transport_failed")
+        self.evidence["dispositions"] = {"verified_update": 1, "needs_review": 1, "retry_pending": 1,
+                                         "unsupported_coverage": 1}
+        self.evidence["errors_by_class"] = {"catalog_identity_missing": 1, "detail_transport_failed": 1}
+        self.evidence["promotion_counts"]["holds"] = 1
+        _, _, _, report = self.report()
+        self.assertEqual(report["listed_evaluated_count"], 2)
+        self.assertEqual(report["listed_not_attempted_count"], 1)
+        self.assertEqual(report["listed"]["by_reason"], {"detail_transport_failed": {"count": 1, "ids": ["4"]}})
+        self.assertEqual(report["listed"]["retry_pending_ids"], ["4"])
+
+    def test_backdated_chain_does_not_appear_before_its_latest_ancestor(self):
+        rows = ["tip 2026-12-12T15:44:09+00:00", "middle 2026-12-12T15:00:00+00:00",
+                "parent 2026-12-13T09:20:17+09:00", "root 2026-12-12T00:00:00+00:00"]
+        clocks = vision.ancestry_clocks(rows)
+        self.assertEqual(clocks["tip"], vision.timestamp("2026-12-13T00:20:17Z"))
+        self.assertEqual(clocks["tip"], clocks["middle"])
+        self.assertGreater(clocks["tip"], vision.timestamp("2026-12-12T23:59:59Z"))
+
+    def test_genuine_zip_sidecars_are_optional_but_bounded_and_regular(self):
+        inputs = {"candidate.registry.json": self.candidate, "evidence.json": b"{}", "promotion-diff.json": b"{}"}
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "shadow.zip"
+            def bundle(extra):
+                with ZipFile(path, "w") as archive:
+                    for name, value in [*inputs.items(), *extra]:
+                        archive.writestr(name, value)
+                return vision.shadow_files(path, vision.sha(b"{}"), vision.sha(b"{}"), vision.sha(path.read_bytes()))
+            with bundle([(name, b"report") for name in sorted(vision.RELEASE_SIDECARS)]) as result:
+                self.assertEqual(result[2], self.candidate)
+            with self.assertRaisesRegex(vision.InputError, "shadow_sidecar_size_invalid"):
+                with bundle([("release-diff-stat.txt", b"x" * ((1 << 20) + 1))]):
+                    pass
+            symlink = ZipInfo("release-sha256.txt")
+            symlink.create_system = 3
+            symlink.external_attr = stat.S_IFLNK << 16
+            for name in ("../release-sha256.txt", "release-diff-unexpected.txt", symlink):
+                with self.subTest(name=name), self.assertRaisesRegex(vision.InputError, "archive_members_invalid"):
+                    with bundle([(name, b"report")]):
+                        pass
 
     def test_fails_closed_on_omitted_id_and_incomplete_report(self):
         item = self.evidence["per_id"].pop("3")

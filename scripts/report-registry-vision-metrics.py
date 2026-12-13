@@ -31,6 +31,8 @@ MAX_BYTES = 256 * 1024 * 1024
 REPORT_SCHEMA = "datapan.registry-vision-metrics.v1"
 MEMBERS = {"candidate.registry.json", "catalog-diff.json", "upstream-refresh-evidence.json",
            "upstream-refresh-work-packet.json"}
+SHADOW_MEMBERS = {"candidate.registry.json", "evidence.json", "promotion-diff.json"}
+RELEASE_SIDECARS = {"release-diff-stat.txt", "release-diff-numstat.txt", "release-sha256.txt"}
 ACTIONS = {"added", "changed", "possibly_removed", "periodic"}
 DISPOSITIONS = {"verified_update", "verified_unchanged", "checked_retained", "needs_review",
                 "unsupported_coverage", "retry_pending"}
@@ -42,7 +44,7 @@ REASONS = frozenset("""
     operation_identity_unmatched_or_ambiguous operation_parameter_contract_requires_review
     unsupported_displayed_request_address unsupported_probe_target operation_route_or_identity_change
     unsupported_detail_kind upstream_missing upstream_throttled request_budget incomplete_list
-    time_budget upstream_unresponsive detail_fetch_failed link_invalid_response_headers
+    time_budget upstream_unresponsive detail_fetch_failed detail_transport_failed link_invalid_response_headers
 """.split())
 
 
@@ -150,6 +152,9 @@ class GitSource:
         self.root = root
         self.common = Path(self.git("rev-parse", "--path-format=absolute", "--git-common-dir").decode().strip())
 
+        require(self.git("rev-parse", "--is-shallow-repository") == b"false\n", "registry_history_incomplete")
+        self.clocks = {}
+
     def git(self, *args):
         return subprocess.run(["git", "--no-replace-objects", "-C", str(self.root), *args],
                               check=True, capture_output=True, timeout=60,
@@ -160,7 +165,10 @@ class GitSource:
         return revision
 
     def clock(self, revision):
-        return datetime.fromisoformat(self.git("show", "-s", "--format=%cI", revision).decode().strip())
+        if revision not in self.clocks:
+            rows = self.git("log", "--first-parent", "--format=%H %cI", revision).decode().splitlines()
+            self.clocks.update(ancestry_clocks(rows))
+        return self.clocks[revision]
 
     def blob(self, revision, path):
         size = int(self.git("cat-file", "-s", f"{revision}:{path}"))
@@ -182,10 +190,26 @@ class GitSource:
         return data
 
 
-def verify_asset(data, manifest, path):
+def ancestry_clocks(rows):
+    """A backdated commit cannot predate any of its first-parent ancestors."""
+    result = {}
+    latest = datetime.min.replace(tzinfo=timezone.utc)
+    for row in reversed(rows):
+        revision, committed = row.split(" ", 1)
+        latest = max(latest, datetime.fromisoformat(committed).astimezone(timezone.utc))
+        result[revision] = latest
+    return result
+
+
+def asset_receipt(manifest, path):
     matches = [item for item in manifest["artifacts"] if item["path"] == path]
-    require(len(matches) == 1 and matches[0]["bytes"] == len(data) and matches[0]["sha256"] == sha(data),
-            "release_asset_binding_mismatch")
+    require(len(matches) == 1, "release_asset_binding_mismatch")
+    return matches[0]
+
+
+def verify_asset(data, manifest, path):
+    receipt = asset_receipt(manifest, path)
+    require(receipt["bytes"] == len(data) and receipt["sha256"] == sha(data), "release_asset_binding_mismatch")
 
 
 def validate_schema(source, revision, release, name, value):
@@ -219,7 +243,8 @@ def operation_index(source, revision, release, registry_bytes):
     return sha(data), exact
 
 
-def eligible_ids(projection, exact, *, as_of, registry_sha, manifest_sha, latest_sha):
+def eligible_ids(projection, exact, *, as_of, registry_sha, manifest_sha, latest_sha, contracts=None,
+                 exact_success=None):
     inputs = projection["inputs"]
     require(inputs == {"registry": REGISTRY, "registry_source_sha256": registry_sha,
                        "operation_manifest": OPERATIONS, "operation_manifest_sha256": manifest_sha,
@@ -231,6 +256,9 @@ def eligible_ids(projection, exact, *, as_of, registry_sha, manifest_sha, latest
             "runtime_projection_clock_mismatch")
     operations = {item["identity_key"]: item for item in projection["operations"]}
     require(len(operations) == len(projection["operations"]), "duplicate_projection_operation")
+    if contracts is not None:
+        contracts.update((op["operation_manifest_id"], (op["dataset_id"], op["contract_sha256"], op["contract_complete"]))
+                         for op in operations.values() if op["operation_manifest_id"] in exact)
     seen, covered = set(), {}
     for item in projection["current_evidence"]:
         identity = item["identity_key"]
@@ -248,6 +276,8 @@ def eligible_ids(projection, exact, *, as_of, registry_sha, manifest_sha, latest
             require(op["source_id"] == SOURCE and key == op["dataset_id"], "eligible_operation_identity_mismatch")
             if verified >= as_of - timedelta(days=fresh):
                 covered[key] = max(verified, covered.get(key, verified))
+                if exact_success is not None:
+                    exact_success[op["operation_manifest_id"]] = verified
     return clock, fresh, covered
 
 
@@ -309,6 +339,13 @@ def repair_unicode(value):
     return value
 
 
+def attempted(item):
+    if item.get("error") or item.get("detail_sha256"):
+        return True
+    return (item["disposition"] not in {"retry_pending", "unsupported_coverage"}
+            and item.get("reason") != "unsupported_detail_kind")
+
+
 def classify(items, observed):
     buckets = {"listed": {}, "omitted": {}}
     retry, unknown = {"listed": [], "omitted": []}, {"listed": [], "omitted": []}
@@ -325,8 +362,8 @@ def classify(items, observed):
             unknown[scope].append(key)
         if disposition == "retry_pending":
             retry[scope].append(key)
-            if not item.get("error"):
-                continue
+        if not attempted(item):
+            continue
         buckets[scope].setdefault(reason if known else "unknown_reason", []).append(key)
     result = {}
     for scope, groups in buckets.items():
@@ -339,8 +376,8 @@ def classify(items, observed):
     return unresolved, result
 
 
-def reconciliation(evidence, promotion_bytes, read_detail, observed, base_hashes, head_hashes,
-                   base_sha, head_sha, producer_end, as_of):
+def reconciliation(evidence, promotion_bytes, candidate_bytes, read_detail, observed, base_hashes, head_hashes,
+                   base_sha, producer_end, as_of):
     policy = evidence["key"]["policy"]
     require(policy in {f"catalogue-reconcile-v{n}" for n in (6, 7, 8, 9)}
             and evidence["status"] == "pending" and evidence.get("reason") is None
@@ -399,18 +436,20 @@ def reconciliation(evidence, promotion_bytes, read_detail, observed, base_hashes
                          "changed": sum(items[key]["list_diff"] == "changed" for key in updates),
                          "verified": len(updates), "holds": dispositions["needs_review"],
                          "pending": dispositions["retry_pending"]}, "promotion_accounting_mismatch")
+    require(sha(candidate_bytes) == evidence["candidate_sha256"], "promotion_candidate_digest_mismatch")
+    candidate = row_hashes(candidate_bytes)
+    require(base_hashes.keys() <= candidate.keys()
+            and {key for key, value in candidate.items() if value != base_hashes.get(key)} == updates,
+            "promotion_candidate_row_set_mismatch")
     pending = []
     for key, delta in diff.items():
         item = items[key]
         require(set(delta) == {"before", "after", "detail", "verified_at"}
-                and delta["before"] == base_hashes.get(key) and hex_digest(delta["after"])
+                and delta["before"] == base_hashes.get(key) and delta["after"] == candidate[key]
                 and delta["before"] != delta["after"] and delta["detail"] == item["detail_sha256"]
                 and delta["verified_at"] == item["verified_at"], "promotion_row_binding_mismatch")
         if delta["after"] != head_hashes.get(key):
             pending.append(audited[key])
-    # If HEAD is byte-identical to the candidate, no claimed change can be unlanded.
-    require(hex_digest(evidence["candidate_sha256"]) and (not pending or head_sha != evidence["candidate_sha256"]),
-            "promotion_candidate_binding_mismatch")
     unresolved, v3 = classify(items, observed)
     v2 = {"state": "partial" if dispositions["retry_pending"] else "verified_batch",
           "target_max_age_seconds": 86400, "verified_update_count": len(updates),
@@ -419,10 +458,12 @@ def reconciliation(evidence, promotion_bytes, read_detail, observed, base_hashes
           "known_verified_pending_count": len(pending),
           "oldest_verified_pending_age_seconds": int((as_of - min(pending)).total_seconds())
           if pending and not dispositions["retry_pending"] else None}
+    listed_attempted = sum(attempted(items[key]) for key in listed)
+    omitted_attempted = sum(attempted(item) for key, item in items.items() if key not in listed)
     v3.update(target_listed_unverified_count=0, evaluated_or_queued_count=len(items),
-              listed_evaluated_count=len(listed) - v3["listed"]["retry_pending_count"],
-              listed_evaluated_fraction=round((len(listed) - v3["listed"]["retry_pending_count"]) / len(observed), 8),
-              omitted_evaluated_count=len(items) - len(listed) - v3["omitted"]["retry_pending_count"],
+              listed_evaluated_count=listed_attempted, listed_not_attempted_count=len(listed) - listed_attempted,
+              listed_evaluated_fraction=round(listed_attempted / len(observed), 8),
+              omitted_evaluated_count=omitted_attempted, omitted_not_attempted_count=len(items) - len(listed) - omitted_attempted,
               listed_not_revalidated_count=len(observed) - len(listed),
               state="partial" if dispositions["retry_pending"] else "evaluated_subset")
     return unresolved, wire["added"], v2, v3
@@ -437,13 +478,16 @@ def shadow_files(path, evidence_pin, promotion_pin, bundle_pin=None):
     if bundle_pin is None:
         require(path.is_dir() and not path.is_symlink() and not (path / "details").is_symlink(),
                 "invalid_shadow_directory")
-        yield pinned(path / "evidence.json", evidence_pin), pinned(path / "promotion-diff.json", promotion_pin), (
+        yield pinned(path / "evidence.json", evidence_pin), pinned(path / "promotion-diff.json", promotion_pin), read(
+            path / "candidate.registry.json"), (
             lambda key: read(path / "details" / f"{key}.json", 8 * 1024 * 1024))
     else:
         with zipfile.ZipFile(BytesIO(pinned(path, bundle_pin))) as archive:
-            zip_members(archive, {"evidence.json", "promotion-diff.json"}, optional=lambda name: name in {
-                "candidate.registry.json", "checkpoint.json", "holds.md", "previous-checkpoint.json", "details/"
+            zip_members(archive, SHADOW_MEMBERS, optional=lambda name: name in RELEASE_SIDECARS | {
+                "checkpoint.json", "holds.md", "previous-checkpoint.json", "details/"
             } or re.fullmatch(r"details/[0-9a-f]{64}\.json", name) is not None)
+            require(all(item.file_size <= 1 << 20 for item in archive.infolist()
+                        if item.filename in RELEASE_SIDECARS), "shadow_sidecar_size_invalid")
             evidence, promotion = (archive.read(name) for name in ("evidence.json", "promotion-diff.json"))
             require(sha(evidence) == evidence_pin and sha(promotion) == promotion_pin, "shadow_input_digest_mismatch")
 
@@ -452,7 +496,7 @@ def shadow_files(path, evidence_pin, promotion_pin, bundle_pin=None):
                 require(archive.getinfo(name).file_size <= 8 * 1024 * 1024, "detail_size_invalid")
                 return archive.read(name)
 
-            yield evidence, promotion, detail
+            yield evidence, promotion, archive.read("candidate.registry.json"), detail
 
 
 def snapshot(source, args):
@@ -484,8 +528,8 @@ def snapshot(source, args):
         require(len(producer_assets) == 1 and producer_base["path"] == REGISTRY
                 and all(producer_base[key] == producer_assets[0][key] for key in ("bytes", "sha256")),
                 "producer_registry_baseline_mismatch")
-        unresolved, added, v2, v3 = reconciliation(evidence, shadow[1], shadow[2], observed, base_hashes,
-                                                     head_hashes, base_sha, head_sha, producer_end, as_of)
+        unresolved, added, v2, v3 = reconciliation(evidence, shadow[1], shadow[2], shadow[3], observed,
+                                                     base_hashes, head_hashes, base_sha, producer_end, as_of)
     registered = ((set(exact.values()) & observed.keys()) - unresolved)
     verified = {key: eligible[key] for key in registered & eligible.keys()}
     denominator = len(observed)
@@ -519,34 +563,63 @@ def projection_history(source, current, prior):
     if (not commits or len(commits) > 256 or source.git("rev-parse", f"{commits[-1]}^1").decode().strip() != start
             or source.clock(end).astimezone(timezone.utc).date() != timestamp(now["as_of"]).date()):
         return None
-    # Churn attributed to evidence requires unchanged Registry/manifest and one fixed cohort.
-    if source.git("log", "--first-parent", "--format=%H", f"{start}..{end}", "--", REGISTRY, OPERATIONS):
-        return None
-    revisions = source.git("rev-list", "--first-parent", "--reverse", f"{start}..{end}", "--", PROJECTION).decode().splitlines()
+    # Replay projection, source and manifest changes, including metadata-only promotions.
+    revisions = source.git("rev-list", "--first-parent", "--reverse", f"{start}..{end}", "--",
+                           REGISTRY, OPERATIONS, PROJECTION, LATEST).decode().splitlines()
     inputs = now["inputs"]
     fresh = inputs["runtime_fresh_days"]
     as_of, last_clock = timestamp(now["as_of"]), timestamp(previous["as_of"])
-    # Require a UTC day-opening baseline. Otherwise coverage before the baseline is unknown.
     midnight = as_of.replace(hour=0, minute=0, second=0, microsecond=0)
     if midnight - last_clock > timedelta(seconds=1):
         return None
-    steps = []
-    for revision in revisions:
-        clock = source.clock(revision).astimezone(timezone.utc)
-        if not last_clock < clock <= as_of or clock.date() != as_of.date():
+    # Bind each projection to its own revision, not the final revision's bytes.
+    # Reuse validated source/manifest only when the Git object identities and receipts match.
+    source_cache = {}
+    snapshots = []
+    for revision in [start, *revisions]:
+        clock = last_clock if revision == start else source.clock(revision)
+        if revision != start and (not last_clock <= clock <= as_of or clock.date() != as_of.date()):
             return None
         release = load(source.blob(revision, "manifest.json"))
+        receipts = [asset_receipt(release, path) for path in (REGISTRY, OPERATIONS, EXPECTED)]
+        blob_ids = source.git("rev-parse", *(f"{revision}:{path}" for path in (REGISTRY, OPERATIONS, EXPECTED)))
+        cache_key = (blob_ids, tuple((receipt["sha256"], receipt["bytes"]) for receipt in receipts))
+        if cache_key not in source_cache:
+            registry = source.registry(revision, manifest=release)
+            source_cache[cache_key] = operation_index(source, revision, release, registry)
+            del registry
+        manifest_sha, exact = source_cache[cache_key]
         projection = load(source.asset(revision, release, PROJECTION))
         validate_schema(source, revision, release, "current-runtime-evidence-projection", projection)
-        _, window, eligible = eligible_ids(projection, exact, as_of=clock, registry_sha=inputs["registry_sha256"],
-                                           manifest_sha=inputs["operation_manifest_sha256"],
-                                           latest_sha=sha(source.asset(revision, release, LATEST)))
+        contracts, successes = {}, {}
+        _, window, eligible = eligible_ids(projection, exact, as_of=clock, registry_sha=receipts[0]["sha256"],
+                                           manifest_sha=manifest_sha, latest_sha=sha(source.asset(revision, release, LATEST)),
+                                           contracts=contracts, exact_success=successes)
         if window != fresh:
             return None
-        steps.append((clock, {key: eligible[key] for key in registered & eligible.keys()}))
+        covered = {key: eligible[key] for key in registered & eligible.keys()}
+        snapshots.append((clock, covered, contracts, successes))
         last_clock = clock
+    # Require unchanged exact operation contracts for every contributing dataset at every step.
+    # A metadata change outside those contributors does not reset the series.
+    stable = dict(snapshots[0][2])
+    for _, _, contracts, _ in snapshots[1:]:
+        stable = {key: contract for key, contract in stable.items() if contracts.get(key) == contract}
+    steps = []
+    for clock, covered, _, successes in snapshots:
+        stable_covered = {}
+        for operation in stable.keys() & successes.keys():
+            key = stable[operation][0]
+            if key in registered:
+                verified = successes[operation]
+                stable_covered[key] = max(verified, stable_covered.get(key, verified))
+        if stable_covered != covered:
+            return None
+        steps.append((clock, covered))
+    if steps[0][1] != initial or set(final) - steps[-1][1].keys():
+        return None
     steps.append((as_of, final))
-    return evidence_transitions(initial, steps, fresh, revisions)
+    return evidence_transitions(initial, steps[1:], fresh, revisions)
 
 
 def evidence_transitions(initial, steps, fresh_days, revisions):
