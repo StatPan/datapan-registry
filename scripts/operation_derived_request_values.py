@@ -32,15 +32,15 @@ _MAX_CAPTURE_AGE = timedelta(days=30)
 # An unqualified code label is neutral only on a wire EQ slot; it does not
 # replace the independent code table or the exact-day operator evidence.
 _PORTAL_EQ_TEXT = {
-    "cond[BASE_DATE::EQ]": {"기준일과 일치", "exact day"},
-    "cond[OPN_ATMY_GRP_CD::EQ]": {"개방자치단체코드", "이상 여부 코드(001: 정상, 002: 이상)"},
-    "cond[exmn_ymd::EQ]": {"검색값과 조사일자가 일치하는 데이터를 검색"},
-    "cond[clcln_ymd::EQ]": {"검색값과 정산일자가 일치하는 데이터를 검색"},
-    "cond[spmt_ymd::EQ]": {"검색값과 출하일자가 일치하는 데이터를 검색"},
-    "cond[trhl_cd::EQ]": {"검색값과 공판장코드가 일치하는 데이터를 검색"},
-    "cond[ctgry_cd::EQ]": {"검색값과 부류코드가 일치하는 데이터를 검색"},
-    "cond[item_cd::EQ]": {"검색값과 품목코드가 일치하는 데이터를 검색"},
-    "cond[sgg_cd::EQ]": {"검색값과 시군구코드가 일치하는 데이터를 검색"},
+    "cond[BASE_DATE::EQ]": ("date", {"기준일과 일치", "exact day"}),
+    "cond[OPN_ATMY_GRP_CD::EQ]": ("code", {"개방자치단체코드", "이상 여부 코드(001: 정상, 002: 이상)"}),
+    "cond[exmn_ymd::EQ]": ("date", {"검색값과 조사일자가 일치하는 데이터를 검색"}),
+    "cond[clcln_ymd::EQ]": ("date", {"검색값과 정산일자가 일치하는 데이터를 검색"}),
+    "cond[spmt_ymd::EQ]": ("date", {"검색값과 출하일자가 일치하는 데이터를 검색"}),
+    "cond[trhl_cd::EQ]": ("code", {"검색값과 공판장코드가 일치하는 데이터를 검색"}),
+    "cond[ctgry_cd::EQ]": ("code", {"검색값과 부류코드가 일치하는 데이터를 검색"}),
+    "cond[item_cd::EQ]": ("code", {"검색값과 품목코드가 일치하는 데이터를 검색"}),
+    "cond[sgg_cd::EQ]": ("code", {"검색값과 시군구코드가 일치하는 데이터를 검색"}),
 }
 _RAW_PARAMETER_KEYS = frozenset({"name", "description", "type", "required", "in", "default", "example", "x-example",
                                  "format", "enum", "minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum",
@@ -527,7 +527,8 @@ def _verified_query(dataset_id, official_id, endpoint, record, raw, source_sha, 
 
 
 def _operator_blocker(facts, document, kinds):
-    """Require agreement from every declaration, independent of the reviewed kind."""
+    """Check raw semantics first; a misclassified review must not mask a source conflict."""
+    blocker = None
     for name, fact in facts.items():
         if not fact["required"]:
             continue
@@ -536,23 +537,25 @@ def _operator_blocker(facts, document, kinds):
         for mirror in fact.get("corroborating_pointers", []):
             row = _pointer(document, mirror.removeprefix("#").rsplit("/", 1)[0])
             texts.append(_description(row, "paramtrDc"))
+        statements = {text.strip() for text in texts}
+        if (name == "cond[BASE_DATE::EQ]" and
+                "데이터기준일자(YYYYMMDD) 미만의 값(해당 일자기준의 상태값을 확인할 수 있습니다.)" in statements):
+            return "conflicting_date_operator"
         if name.startswith("cond[") and _NAME.fullmatch(name):
-            allowed = _PORTAL_EQ_TEXT.get(name, ())
+            expected, allowed = _PORTAL_EQ_TEXT.get(name, (None, ()))
         elif kinds.get(name) == "date":
-            allowed = ("exact day", "기준일과 일치")
+            expected, allowed = "date", ("exact day", "기준일과 일치")
         elif kinds.get(name) == "code":
-            allowed = ("exact code", "코드와 일치")
+            expected, allowed = "code", ("exact code", "코드와 일치")
         else:
             continue
-        for text in texts:
-            if text.strip() not in allowed:
-                # Preserve the frozen cohort's specific diagnosis. Unrecognized
-                # prose is not necessarily a contradiction, but never proves EQ.
-                if (name == "cond[BASE_DATE::EQ]" and text.strip() ==
-                        "데이터기준일자(YYYYMMDD) 미만의 값(해당 일자기준의 상태값을 확인할 수 있습니다.)"):
-                    return "conflicting_date_operator"
-                return "unproven_official_eq_semantics"
-    return None
+        if len(statements) != 1 or not statements.issubset(allowed):
+            blocker = "unproven_official_eq_semantics"
+        elif name in kinds and kinds[name] != expected and not blocker:
+            # A scope-only replay may have no reviewed kind. Full evaluation
+            # independently requires coverage of every mandatory parameter.
+            blocker = "official_eq_kind_mismatch"
+    return blocker
 
 
 def _description(record, field):
@@ -634,6 +637,8 @@ def evaluate(*, scope, evaluation_time, authorities, refs, blobs):
             _require(_parameter(parameter) and (not parameter.startswith("cond[") or kind in ("date", "code")),
                      "unsafe_parameter")
             _require(isinstance(kind, str) and kind in _KINDS, "unsupported_parameter_kind")
+            if parameter in _PORTAL_EQ_TEXT:
+                _require(kind == _PORTAL_EQ_TEXT[parameter][0], "official_eq_kind_mismatch")
         _require(len({_parameter_base(name) for name in parameters}) == len(parameters), "parameter_alias_conflict")
         values, dates, codes = {}, [], []
         for parameter, kind in sorted(parameters.items(), key=lambda item: (item[1] != "date", item[0])):

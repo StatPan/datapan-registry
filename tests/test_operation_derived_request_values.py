@@ -73,11 +73,11 @@ class Fixture:
     def add(self, role, parameter=None, **payload):
         return self.pin(role, parameter, {"evidence": self.record(role, parameter, **payload)})
 
-    def date(self, *, operators=None, windows=None, zone="Asia/Seoul", fmt="YYYYMMDD"):
-        self.add("rule", DATE, kind="date", format=fmt, timezone=zone,
+    def date(self, *, operators=None, windows=None, zone="Asia/Seoul", fmt="YYYYMMDD", parameter=DATE):
+        self.add("rule", parameter, kind="date", format=fmt, timezone=zone,
                  windows=windows if windows is not None else [["2026-11-15", "2026-12-16"],
                                                                ["2026-12-10", "2026-12-13"]])
-        self.add("operator", DATE, operators=["EQ"] if operators is None else operators,
+        self.add("operator", parameter, operators=["EQ"] if operators is None else operators,
                  meaning="exact_completed_local_calendar_day", timezone=zone)
 
     def code(self, *, value="001", member="bounded-member", row_member="bounded-member", duplicate=False, parameter=CODE,
@@ -287,6 +287,22 @@ class DerivedValuesTest(unittest.TestCase):
                 with self.subTest(name=name, text=text):
                     source["mirror"][1]["paramtrDc"] = text
                     self.assertEqual(contract._operator_blocker(facts, source, {}), "unproven_official_eq_semantics")
+
+    def test_portal_eq_slot_and_reviewed_kind_cannot_be_swapped(self):
+        for name, wrong in [(DATE, "code"), (CODE, "date")]:
+            fixture = Fixture(**{name: wrong})
+            getattr(fixture, wrong)(parameter=name)
+            self.assertEqual(fixture.run(project=True),
+                             ({"status": "rejected", "reason": "official_eq_kind_mismatch"}, None))
+        for name, (expected, phrases) in contract._PORTAL_EQ_TEXT.items():
+            facts = {name: {"required": True, "pointer": "#/swagger/required"}}
+            for phrase in phrases:
+                with self.subTest(name=name, phrase=phrase):
+                    source = {"swagger": {"description": phrase}}
+                    self.assertIsNone(contract._operator_blocker(facts, source, {name: expected}))
+                    wrong = "code" if expected == "date" else "date"
+                    self.assertEqual(contract._operator_blocker(facts, source, {name: wrong}),
+                                     "official_eq_kind_mismatch")
 
     def test_raw_value_constraints_are_typed_and_fail_closed(self):
         for declaration, kind, value, reason in [
@@ -499,7 +515,7 @@ def read_original_capture(capture_root, dataset_id):
     return source.read_bytes()
 
 
-def portal_pair_fixture(operation, raw, date_kind, mutate=None):
+def portal_pair_fixture(operation, raw, date_kind, mutate=None, *, code_kind="code"):
     row = operation.source
     capture = dict(row["capture"])
     if mutate is not None:
@@ -509,18 +525,18 @@ def portal_pair_fixture(operation, raw, date_kind, mutate=None):
         payload = html.escape(json.dumps(document, ensure_ascii=False)).replace("`", "&#96;").encode()
         raw = raw[:start] + payload + raw[end:]
         capture.update(swagger_byte_range=[start, start + len(payload)], sha256=hashlib.sha256(raw).hexdigest())
-    slots = {DATE: date_kind, CODE: "code", "pageNo": "page", "numOfRows": "page_size"}
+    slots = {DATE: date_kind, CODE: code_kind, "pageNo": "page", "numOfRows": "page_size"}
     f = Fixture(**slots)
     f.scope = (operation.identity, row["official_operation_id"], "v1", operation.operation_id, operation.digest)
     f.canonical = operation.preimage
     f.add("operation", parameters=slots, access="public_free_unrestricted", effect="reviewed_bounded_read_only",
           gate="unconditional_exact_query", method="GET", endpoint=operation.endpoint)
     f.add("joint", parameters=list(slots), mode="independent")
-    if date_kind == "date":
-        f.date()
-    else:
-        f.code(parameter=DATE)
-    f.code()
+    for name in (DATE, CODE):
+        if slots[name] == "date":
+            f.date(parameter=name)
+        else:
+            f.code(parameter=name)
     f.add("rule", "pageNo", kind="page", minima=[1], maximum=10)
     f.add("rule", "numOfRows", kind="page_size", minima=[1], maximum=100)
     query = f.record("query", **{name: row[name] for name in ("parameters", "operation_pointer", "operation_name")},
@@ -550,6 +566,7 @@ def assert_original_pair_blocks(capture_root):
                     contract._pointer(document, check.removeprefix("#").rsplit("/", 1)[0])["paramtrDc"] = code_mirror
             parameter.update((updates or {}).get(name, {}))
 
+    status = "이상 여부 코드(001: 정상, 002: 이상)"
     cases = [
         (None, "conflicting_date_operator"),
         (lambda d, f: change(d, f), None),
@@ -564,14 +581,19 @@ def assert_original_pair_blocks(capture_root):
         (lambda d, f: change(d, f, updates={"pageNo": {"type": "integer", "minimum": 2, "maximum": 10}}),
          "official_value_constraint_conflict"),
         (lambda d, f: change(d, f, updates={CODE: {"pattern": "[0-9]+"}}), "unsupported_official_value_constraint"),
-        (lambda d, f: change(d, f, updates={CODE: {"description": "이상 여부 코드(001: 정상, 002: 이상)"}}), None),
+        (lambda d, f: change(d, f, updates={CODE: {"description": status}}), "unproven_official_eq_semantics"),
+        (lambda d, f: change(d, f, code_mirror=status), "unproven_official_eq_semantics"),
+        (lambda d, f: change(d, f, updates={CODE: {"description": status}}, code_mirror=status), None),
     ]
     for text in ("기준일 < 20261201", "기준일 != 20261213", "기준일 ≠ 20261213", "기준일과 같지 않음",
                  "기준일(YYYYMMDD) 이전", "기준일과 일치 또는 이후", ""):
         cases.append((lambda d, f, text=text: change(d, f, description=text), "unproven_official_eq_semantics"))
-    for date_kind in ("date", "code"):
+    for date_kind, code_kind in (("date", "code"), ("code", "code"), ("date", "date"), ("code", "date")):
         for mutate, reason in cases:
-            f = portal_pair_fixture(operation, raw, date_kind, mutate)
+            if (date_kind, code_kind) != ("date", "code") and reason in (
+                    None, "official_value_constraint_conflict", "unsupported_official_value_constraint"):
+                reason = "official_eq_kind_mismatch"
+            f = portal_pair_fixture(operation, raw, date_kind, mutate, code_kind=code_kind)
             outcome, projection = f.run(project=True)
             if reason is None:
                 if outcome["status"] != "derived_complete" or projection is None:
