@@ -2653,11 +2653,21 @@ class CompletenessProofRollupTest(unittest.TestCase):
             if relative in manifest_pins:
                 raise AssertionError(f"current release manifest repeats an artifact path: {relative}")
             manifest_pins[relative] = pin
-        fixture_source_revision = subprocess.check_output(
-            ["git", "rev-parse", "--verify", "HEAD^{commit}"], cwd=CHECKED_OUT_ROOT, text=True,
-        ).strip()
+        fixture_source_revisions = {
+            root: subprocess.check_output(
+                ["git", "rev-parse", "--verify", "HEAD^{commit}"], cwd=root, text=True,
+            ).strip()
+            for root in {_REPO_ROOT, CHECKED_OUT_ROOT}
+        }
         for relative in sorted(needed_paths):
-            source_path = CHECKED_OUT_ROOT / relative
+            # In candidate mode CHECKED_OUT_ROOT supplies historical fixture
+            # evidence, not this revision's pinned declaration implementation.
+            is_declaration_dependency = (
+                relative in COMPLETENESS_VALIDATOR_DECLARATION_DEPENDENCIES
+                or relative == "scripts/seoul_oa109_operation_declaration.py"
+            )
+            dependency_root = _REPO_ROOT if is_declaration_dependency else CHECKED_OUT_ROOT
+            source_path = dependency_root / relative
             destination_path = repository / relative
             if not source_path.is_file():
                 raise AssertionError(f"required source for pinned completeness fixture is missing: {relative}")
@@ -2670,8 +2680,9 @@ class CompletenessProofRollupTest(unittest.TestCase):
             if pin is None:
                 pin = manifest_pin
             if pin is None and relative in COMPLETENESS_VALIDATOR_SOURCE_DEPENDENCIES:
+                fixture_source_revision = fixture_source_revisions[dependency_root]
                 tracked_bytes = subprocess.check_output(
-                    ["git", "show", f"{fixture_source_revision}:{relative}"], cwd=CHECKED_OUT_ROOT,
+                    ["git", "show", f"{fixture_source_revision}:{relative}"], cwd=dependency_root,
                 )
                 pin = (len(tracked_bytes), MODULE.sha256_bytes(tracked_bytes))
                 if source_bytes != tracked_bytes:
