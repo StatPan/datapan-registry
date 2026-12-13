@@ -14,7 +14,10 @@ import subprocess
 import sys
 import tempfile
 from datetime import datetime
+from functools import cache
 from typing import Any
+
+import jsonschema
 
 
 FORBIDDEN_KEYS = {
@@ -78,24 +81,87 @@ def reported_identities(report: dict[str, Any]) -> set[str]:
     return identities
 
 
-RESULT_SCHEMA = pathlib.Path(__file__).resolve().parents[1] / "schemas/datapan.verification.v1.schema.json"
-_RESULT_FIELDS: set[str] | None = None
+SCHEMA_DIR = pathlib.Path(__file__).resolve().parents[1] / "schemas"
+RESULT_SCHEMA = SCHEMA_DIR / "datapan.verification.v1.schema.json"
+RECEIPT_SCHEMA = SCHEMA_DIR / "datapan.runtime-freshness-run-receipt.v1.schema.json"
+SHA256 = re.compile(r"[a-f0-9]{64}")
 
 
-def verification_result_fields() -> set[str]:
-    global _RESULT_FIELDS
-    if _RESULT_FIELDS is None:
-        schema = json.loads(RESULT_SCHEMA.read_text(encoding="utf-8"))
-        properties = schema.get("$defs", {}).get("result", {}).get("properties")
-        if not isinstance(properties, dict) or not properties:
-            raise ValueError("verification result schema properties are missing")
-        _RESULT_FIELDS = set(properties)
-    return _RESULT_FIELDS
+@cache
+def verification_schema() -> dict[str, Any]:
+    return load(RESULT_SCHEMA)
+
+
+@cache
+def verification_result_fields() -> frozenset[str]:
+    properties = verification_schema()["$defs"]["result"]["properties"]
+    if not isinstance(properties, dict) or not properties:
+        raise ValueError("verification result schema properties are missing")
+    return frozenset(properties)
 
 
 def importable_result(result: dict[str, Any]) -> dict[str, Any]:
     allowed = verification_result_fields()
-    return {key: value for key, value in result.items() if key in allowed}
+    # Raw CLI timing is diagnostic only, even if a future result schema names it.
+    # This projection also defines the historical import receipt's result hash.
+    return {key: value for key, value in result.items() if key in allowed and key != "duration_ms"}
+
+
+@cache
+def binding_validator() -> jsonschema.Draft202012Validator:
+    return jsonschema.Draft202012Validator(verification_schema()["$defs"]["contract_binding"])
+
+
+@cache
+def bound_receipt_validator() -> jsonschema.Draft202012Validator:
+    return jsonschema.Draft202012Validator(load(RECEIPT_SCHEMA), format_checker=jsonschema.FormatChecker())
+
+
+def validate_result_diagnostics_and_bindings(results: list[dict[str, Any]], receipt: dict[str, Any]) -> None:
+    bound_plans: collections.Counter[str] = collections.Counter()
+    for index, row in enumerate(results):
+        label = f"verification result[{index}]"
+        if "duration_ms" in row and (type(row["duration_ms"]) is not int or row["duration_ms"] < 0):
+            raise ValueError(f"{label}: duration_ms must be a nonnegative integer")
+        if "contract_binding" not in row:
+            continue  # A genuinely unbound legacy row is not an invalid present binding.
+        binding = row["contract_binding"]
+        if not binding_validator().is_valid(binding):
+            # JSON Schema error messages can include the untrusted input value.
+            raise ValueError(f"{label}: contract_binding does not match the verification schema")
+        for field, value in binding.items():
+            if field.endswith("_sha256") and not SHA256.fullmatch(value):
+                raise ValueError(f"{label}: contract_binding digest is not an exact SHA-256")
+        identity = f"data_go_kr:{binding['dataset_id']}:{binding['operation_key']}"
+        if (
+            binding["source_id"] != "data_go_kr"
+            or binding["dataset_id"] != row.get("dataset_id")
+            or binding["identity_key"] != identity
+            or binding["identity_key"] != row["identity_key"]
+        ):
+            raise ValueError(f"{label}: contract_binding identity does not match the result")
+        if binding["run_id"] != receipt.get("run_id"):
+            raise ValueError(f"{label}: contract_binding run_id does not match the receipt")
+        bound_plans[binding["plan_sha256"]] += 1
+
+    if not bound_plans:
+        return
+    if not bound_receipt_validator().is_valid(receipt):
+        raise ValueError("bound run receipt does not match the run receipt schema")
+    shards = receipt["shards"]
+    summary = receipt["summary"]
+    if (
+        len(shards) != summary["shards"]
+        or len(shards) != summary["expected_shards"]
+        or {shard["shard_index"] for shard in shards} != set(range(len(shards)))
+        or sum(shard["operation_count"] for shard in shards) != summary["planned_operations"]
+    ):
+        raise ValueError("bound run receipt shard counts do not reconcile")
+    # Receipt-only imports have plan digests and sizes, not the plan payloads.
+    # Check digest membership and capacity; per-operation proof needs the plans.
+    plans = {shard["batch_plan"]["sha256"]: shard["operation_count"] for shard in shards}
+    if len(plans) != len(shards) or any(count > plans.get(digest, 0) for digest, count in bound_plans.items()):
+        raise ValueError("contract_binding plan_sha256 does not reconcile with receipt shard plans")
 
 
 def counts(report: dict[str, Any]) -> dict[str, int]:
@@ -123,7 +189,7 @@ def validate_receipt(report_path: pathlib.Path, report: dict[str, Any], receipt:
         raise ValueError("receipt is missing combined_verification")
     content = report_path.read_bytes()
     digest = hashlib.sha256(content).hexdigest()
-    if combined.get("sha256") != digest or combined.get("bytes") != len(content):
+    if combined.get("sha256") != digest or type(combined.get("bytes")) is not int or combined["bytes"] != len(content):
         raise ValueError("sanitized verification digest or byte count does not match receipt")
     observed = counts(report)
     summary = receipt.get("summary")
@@ -136,8 +202,8 @@ def validate_receipt(report_path: pathlib.Path, report: dict[str, Any], receipt:
         "skipped": summary.get("skipped"),
         "unknown": summary.get("unknown"),
     }
-    if observed != expected:
-        raise ValueError(f"receipt result counts do not reconcile: expected {expected}, got {observed}")
+    if any(type(value) is not int for value in expected.values()) or observed != expected:
+        raise ValueError("receipt result counts do not reconcile")
 
     equality = receipt.get("identity_equality")
     if not isinstance(equality, dict):
@@ -156,9 +222,9 @@ def validate_receipt(report_path: pathlib.Path, report: dict[str, Any], receipt:
     identities = reported_identities(report)
     reported_digest = identity_set_digest(identities)
     reported_count = len(identities)
-    if reported.get("count") != reported_count or reported.get("sha256") != reported_digest:
+    if type(reported.get("count")) is not int or reported["count"] != reported_count or reported.get("sha256") != reported_digest:
         raise ValueError("reported identity count or digest disagrees with sanitized verification")
-    if planned.get("count") != summary.get("planned_operations"):
+    if type(planned.get("count")) is not int or planned["count"] != summary.get("planned_operations"):
         raise ValueError("planned identity count disagrees with receipt summary")
     if reported.get("count") != summary.get("reported_results"):
         raise ValueError("reported identity count disagrees with receipt summary")
@@ -168,8 +234,9 @@ def validate_receipt(report_path: pathlib.Path, report: dict[str, Any], receipt:
         or planned.get("sha256") != reported.get("sha256")
     ):
         raise ValueError("planned and reported identity sets are not exactly equal")
-    if summary.get("planned_operations") != observed["total"]:
+    if type(summary.get("planned_operations")) is not int or summary["planned_operations"] != observed["total"]:
         raise ValueError("planned_operations and reported status counts do not reconcile")
+    validate_result_diagnostics_and_bindings(report["results"], receipt)
     return observed
 
 
