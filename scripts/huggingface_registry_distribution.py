@@ -22,6 +22,7 @@ SCHEMA_VERSION = "datapan.huggingface-distribution.v1"
 DEFAULT_DATASET = "StatPan/datapan-registry"
 INDEX_NAME = ".datapan-hf-artifacts.json"
 POINTER_PATH = "release/distribution-manifest.json"
+SOURCE_REGISTRY_PATH = "data/data-go-kr.registry.json"
 SOURCE_POLICY_PATH = "policy/release-receipt-admission.json"
 SIDECAR_ERROR = 3
 
@@ -298,6 +299,7 @@ def write_anonymous_sidecar(
 ) -> None:
     """Project a completed full readback into the redacted admission schema."""
     import jsonschema
+    from referencing import Registry
 
     source = load_object(source_binding)
     revision = source.get("source_sha")
@@ -314,9 +316,13 @@ def write_anonymous_sidecar(
 
     manifest = json.loads(manifest_bytes)
     remote_artifacts = {record["path"]: record for record in pointer["artifacts"]}
-    registry_records = [record for record in manifest["artifacts"] if record["path"] == manifest["source_registry"]]
-    if len(registry_records) != 1:
-        raise DistributionError("source manifest does not bind exactly one Registry artifact")
+    if manifest["source_registry"] != SOURCE_REGISTRY_PATH:
+        raise DistributionError("source manifest does not name the canonical Registry path")
+    registry_records = [record for record in manifest["artifacts"] if record["path"] == SOURCE_REGISTRY_PATH]
+    if len(registry_records) != 1 or registry_records[0].get("kind") != "registry":
+        raise DistributionError("source manifest does not bind exactly one canonical Registry artifact")
+    if remote_artifacts.get(SOURCE_REGISTRY_PATH, {}).get("kind") != "registry":
+        raise DistributionError("verified payload is missing the canonical Registry artifact kind")
     for record in manifest["artifacts"]:
         remote = remote_artifacts.get(record["path"])
         if remote is None or any(remote[key] != record[key] for key in ("bytes", "sha256")):
@@ -340,7 +346,8 @@ def write_anonymous_sidecar(
     encoded = json.dumps(sidecar, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
     sidecar["receipt_sha256"] = hashlib.sha256(encoded).hexdigest()
     schema = {"$defs": load_object(schema_path)["$defs"], "$ref": "#/$defs/anonymousVerification"}
-    if not jsonschema.Draft202012Validator(schema).is_valid(sidecar):
+    # All references must resolve inside the trusted schema; never retrieve a remote schema.
+    if not jsonschema.Draft202012Validator(schema, registry=Registry()).is_valid(sidecar):
         raise DistributionError("anonymous sidecar does not match the redacted schema")
     target = output.with_suffix(".tmp")
     target.write_text(json.dumps(sidecar, indent=2, sort_keys=True) + "\n", encoding="utf-8")
@@ -453,17 +460,25 @@ def main() -> int:
                 and args.pointer_url == resolve_url(DEFAULT_DATASET, "main", POINTER_PATH)
             ):
                 parser.error("anonymous sidecar requires a bound source, trusted schema, and exact public revisions")
+            sidecar_clear = True
             if args.anonymous_sidecar:
-                args.anonymous_sidecar.unlink(missing_ok=True)
+                try:
+                    args.anonymous_sidecar.unlink(missing_ok=True)
+                except OSError:
+                    # Still perform the actual public readback. Never admit or overwrite stale evidence.
+                    sidecar_clear = False
             result, pointer, pointer_sha256 = read_remote(
                 args.pointer_url, args.expected_revision, args.require_artifact, args.expected_pointer_revision,
             )
             if args.anonymous_sidecar:
                 verified_at = datetime.now(timezone.utc)
                 try:
+                    if not sidecar_clear:
+                        raise DistributionError("stale sidecar could not be removed")
                     write_anonymous_sidecar(*sidecar_args, pointer, pointer_sha256, verified_at)
-                except (DistributionError, OSError, ValueError, KeyError, TypeError, ImportError, RecursionError):
-                    # Missing sidecar blocks admission; do not alter existing publication/ACK or rollback semantics.
+                except Exception:
+                    # This is the sidecar-only boundary, after successful public readback. Even schema
+                    # resolution or filesystem errors block upload without signaling pointer failure.
                     print(json.dumps(result, sort_keys=True))
                     print("anonymous readback succeeded but no admission sidecar could be produced", file=sys.stderr)
                     return SIDECAR_ERROR

@@ -3,8 +3,11 @@ import hashlib
 import importlib.util
 import io
 import json
+import os
+import subprocess
 import pathlib
 import tempfile
+import textwrap
 from datetime import datetime, timezone
 import unittest
 from unittest import mock
@@ -68,6 +71,30 @@ class HuggingFaceRegistryDistributionTest(unittest.TestCase):
             ".datapan/hf-source-binding.json", ".datapan/hf-publication-receipt.json",
         ])
         self.assertIn("name: huggingface-registry-anonymous-verification", workflow)
+
+    def test_workflow_classifies_readback_and_sidecar_exit_statuses(self):
+        workflow_path = MODULE_PATH.parents[1] / ".github/workflows/huggingface-distribution.yml"
+        workflow = workflow_path.read_text()
+        readback = workflow.split("id: anonymous-readback", 1)[1].split("      - name:", 1)[0]
+        body = textwrap.dedent(readback.split("run: |\n", 1)[1])
+        sidecar = workflow.split("- name: Upload redacted anonymous verification sidecar", 1)[1]
+        self.assertIn("if: steps.anonymous-readback.outputs.sidecar_ready == 'true'", sidecar)
+        for verifier_code, step_code in ((0, 0), (3, 0), (1, 1), (2, 2)):
+            with self.subTest(verifier_code=verifier_code), tempfile.TemporaryDirectory() as raw:
+                root = pathlib.Path(raw)
+                (root / ".datapan").mkdir()
+                output = root / "github-output"
+                # Run only the workflow shell branch, never GitHub Actions or the network verifier.
+                stubs = (f'python() {{ echo verification; return {verifier_code}; }}\n'
+                         'jq() { echo test-revision; }\n')
+                proc = subprocess.run(["bash", "-e", "-o", "pipefail"], input=stubs + body, text=True,
+                                      capture_output=True, cwd=root,
+                                      env={**os.environ, "RUNNER_TEMP": raw, "GITHUB_OUTPUT": str(output)})
+                self.assertEqual(proc.returncode, step_code, proc.stderr)
+                self.assertEqual((root / ".datapan/hf-public-verification.json").exists(), step_code == 0)
+                self.assertEqual(output.exists(), verifier_code == 0)
+                if output.exists():
+                    self.assertEqual(output.read_text(), "sidecar_ready=true\n")
 
     def fixture(self, root: pathlib.Path) -> pathlib.Path:
         data = root / "data" / "registry.json"
@@ -340,8 +367,6 @@ class HuggingFaceRegistryDistributionTest(unittest.TestCase):
         payload_revision, pointer_revision, source_revision = "a" * 40, "b" * 40, "c" * 40
         registry_content = b'{"registry": true}\n'
         policy_content = b'{"policy": true}\n'
-        registry = {"path": "data/data-go-kr.registry.json", "bytes": len(registry_content), "sha256": digest(registry_content)}
-        source_manifest = json.dumps({"source_registry": registry["path"], "artifacts": [registry]}).encode() + b"\n"
         extra_content = b"artifact\n"
         extra = {"path": "release/extra.json", "bytes": len(extra_content), "sha256": digest(extra_content)}
         schema_path = MODULE_PATH.parents[1] / "schemas/datapan.post-publication-admission.v1.schema.json"
@@ -350,16 +375,40 @@ class HuggingFaceRegistryDistributionTest(unittest.TestCase):
             (None, 0), ("stable bytes differ", 1), ("payload is corrupt", 1),
             ("different source manifest bytes", MODULE.SIDECAR_ERROR),
             ("registry missing", MODULE.SIDECAR_ERROR), ("policy missing", MODULE.SIDECAR_ERROR),
+            ("alternate registry path", MODULE.SIDECAR_ERROR), ("invalid source kind", MODULE.SIDECAR_ERROR),
+            ("invalid remote kind", MODULE.SIDECAR_ERROR), ("malformed schema ref", MODULE.SIDECAR_ERROR),
+            ("malformed schema defs", MODULE.SIDECAR_ERROR), ("stale directory", MODULE.SIDECAR_ERROR),
+            ("stale directory and corrupt payload", 1),
         ):
             with self.subTest(problem=problem), tempfile.TemporaryDirectory() as raw:
                 root = pathlib.Path(raw)
                 sidecar_path = root / "sidecar.json"
-                sidecar_path.write_text("stale evidence")
+                stale_directory = problem in {"stale directory", "stale directory and corrupt payload"}
+                if stale_directory:
+                    sidecar_path.mkdir()  # unlink() fails even for a privileged test runner.
+                else:
+                    sidecar_path.write_text("stale evidence")
+                registry = {
+                    "path": "data/alternate.json" if problem == "alternate registry path" else "data/data-go-kr.registry.json",
+                    "kind": "report" if problem == "invalid source kind" else "registry",
+                    "bytes": len(registry_content), "sha256": digest(registry_content),
+                }
+                source_manifest = json.dumps({"source_registry": registry["path"], "artifacts": [registry]}).encode() + b"\n"
+                admission_schema_path = schema_path
+                if problem in {"malformed schema ref", "malformed schema defs"}:
+                    broken = json.loads(schema_path.read_text())
+                    if problem == "malformed schema ref":
+                        broken["$defs"]["anonymousVerification"]["properties"]["binding"]["$ref"] = "#/$defs/absent"
+                    else:
+                        broken["$defs"] = []
+                    admission_schema_path = root / "bad-schema.json"
+                    admission_schema_path.write_text(json.dumps(broken))
                 source_binding = root / "source-binding.json"
                 source_binding.write_text(json.dumps({"repository": dataset, "status": "bound", "source_sha": source_revision,
                                                      "manifest_sha256": digest(source_manifest), "redacted_field": "not emitted"}))
                 payload_manifest = source_manifest + (b"\n" if problem == "different source manifest bytes" else b"")
-                items = [extra] if problem == "registry missing" else [registry, extra]
+                remote_registry = {**registry, "kind": "report"} if problem == "invalid remote kind" else registry
+                items = [extra] if problem == "registry missing" else [remote_registry, extra]
                 pointer = {
                     "schema_version": MODULE.SCHEMA_VERSION, "dataset": {"id": dataset, "revision": payload_revision},
                     "release_manifest": {"path": "manifest.json", "bytes": len(payload_manifest), "sha256": digest(payload_manifest)},
@@ -372,11 +421,11 @@ class HuggingFaceRegistryDistributionTest(unittest.TestCase):
                     resolve(dataset, pointer_revision, MODULE.POINTER_PATH): pointer_bytes + (b"\n" if problem == "stable bytes differ" else b""),
                     resolve(dataset, payload_revision, "manifest.json"): payload_manifest,
                     resolve(dataset, payload_revision, registry["path"]): registry_content,
-                    resolve(dataset, payload_revision, extra["path"]): b"wrong\n" if problem == "payload is corrupt" else extra_content,
+                    resolve(dataset, payload_revision, extra["path"]): b"wrong\n" if problem in {"payload is corrupt", "stale directory and corrupt payload"} else extra_content,
                 }
 
                 def read(url, destination):
-                    self.assertFalse(sidecar_path.exists(), "sidecar emitted before full readback")
+                    self.assertEqual(sidecar_path.exists(), stale_directory, "sidecar emitted before full readback")
                     destination.write_bytes(remote[url])
 
                 def source_blob(revision, path):
@@ -390,7 +439,7 @@ class HuggingFaceRegistryDistributionTest(unittest.TestCase):
 
                 argv = ["verify.py", "verify-remote", "--expected-revision", payload_revision,
                         "--expected-pointer-revision", pointer_revision, "--source-binding", str(source_binding),
-                        "--admission-schema", str(schema_path), "--anonymous-sidecar", str(sidecar_path)]
+                        "--admission-schema", str(admission_schema_path), "--anonymous-sidecar", str(sidecar_path)]
                 before = datetime.now(timezone.utc)
                 with (mock.patch("sys.argv", argv), mock.patch.object(MODULE, "download", side_effect=read) as download,
                       mock.patch.object(MODULE, "source_blob", side_effect=source_blob),
@@ -400,7 +449,10 @@ class HuggingFaceRegistryDistributionTest(unittest.TestCase):
                     self.assertEqual(json.loads(stdout.getvalue()), {"status": "verified", "dataset": dataset,
                                      "revision": payload_revision, "artifacts": len(items), "release_manifest": "verified"})
                 if problem:
-                    self.assertFalse(sidecar_path.exists())
+                    self.assertEqual(sidecar_path.exists(), stale_directory)
+                    if stale_directory:
+                        self.assertTrue(sidecar_path.is_dir())
+                        self.assertEqual([call.args[0] for call in download.call_args_list], list(remote))
                     continue
                 self.assertEqual([call.args[0] for call in download.call_args_list], list(remote))
                 evidence = json.loads(sidecar_path.read_bytes())
