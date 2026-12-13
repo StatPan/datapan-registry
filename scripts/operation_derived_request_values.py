@@ -508,7 +508,10 @@ def _verified_query(dataset_id, official_id, endpoint, record, raw, source_sha, 
 def _has_date_operator_conflict(facts, document, date_fields):
     """Do not let reviewed EQ semantics override verified provider text or its mirror."""
     for name, fact in facts.items():
-        if not fact["required"] or name not in date_fields:
+        # The wire comparator is independently observed. A review cannot avoid
+        # its distinct semantics by describing an EQ parameter as a code.
+        is_eq = _NAME.fullmatch(name) and name.startswith("cond[")
+        if not fact["required"] or (name not in date_fields and not is_eq):
             continue
         root = fact["pointer"].removeprefix("#").removesuffix("/required")
         parameter = _pointer(document, root)

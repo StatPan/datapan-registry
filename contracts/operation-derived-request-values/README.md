@@ -39,8 +39,9 @@ Call `evaluate` (or `evaluate_for_rotation`) with five keyword arguments:
   the #998 extractor independently revalidates source dataset, rights, HTTPS
   operation identity, exact unique query declarations, required bools,
   sibling aliases, mirror conflicts and conditional hints. For reviewed date
-  slots, explicit conflicting operator language in the raw declaration or
-  corroborating portal mirror rejects even a complete independent EQ review.
+  slots and every exact required `cond[NAME::EQ]`, explicit conflicting
+  operator language in the raw declaration or corroborating portal mirror
+  rejects even a complete independent review, regardless of reviewed kind.
   For a supported
   Swagger paging or format rule the same raw pin adds `#/...` to select the
   actual declaration; minimum, maximum or enum must match the review.
@@ -138,7 +139,8 @@ three native-preimage regression fixtures are `15154966:64641`,
 hash-pinned snapshots rather than inventing extra fields. The read-only cohort
 harness runs the same canonical and source validators, and first exercises the complete
   evaluator on the real `15154966:64641` capture with synthetic reviewed inputs
-  that must not produce a projection. The cohort run does not mint an
+  that must not produce a projection even if the date field is marked `code`.
+  The cohort run does not mint an
 operation-safety review or derive an input from #998 requiredness alone.
 
 Reproduce the per-operation TSV on the exact frozen catalogue, manifest and

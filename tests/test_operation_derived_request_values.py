@@ -79,16 +79,16 @@ class Fixture:
         self.add("operator", DATE, operators=["EQ"] if operators is None else operators,
                  meaning="exact_completed_local_calendar_day", timezone=zone)
 
-    def code(self, *, value="001", member="bounded-member", row_member="bounded-member", duplicate=False,
+    def code(self, *, value="001", member="bounded-member", row_member="bounded-member", duplicate=False, parameter=CODE,
              valid_from="2026-12-01T00:00:00Z"):
-        row = self.record("row", CODE, table="official-admin", member=row_member, value=value)
+        row = self.record("row", parameter, table="official-admin", member=row_member, value=value)
         row["valid_from"] = valid_from
-        table = self.record("table", CODE, table="official-admin", rows=[row])
+        table = self.record("table", parameter, table="official-admin", rows=[row])
         raw_row = {key: row[key] for key in ("table", "member", "value", "valid_from", "valid_until")}
-        self.pin("table", CODE, {"evidence": table}, source={"original": [raw_row] * (2 if duplicate else 1)})
-        self.refs["row", CODE] = replace(self.refs["table", CODE], role="row", pointer="/evidence/rows/0",
+        self.pin("table", parameter, {"evidence": table}, source={"original": [raw_row] * (2 if duplicate else 1)})
+        self.refs["row", parameter] = replace(self.refs["table", parameter], role="row", pointer="/evidence/rows/0",
                                          source_pointer="/original/0")
-        self.add("rule", CODE, kind="code", table="official-admin", member=member)
+        self.add("rule", parameter, kind="code", table="official-admin", member=member)
 
     def run(self, at=EVAL, *, project=False, **overrides):
         args = dict(scope=self.scope, evaluation_time=at, authorities=AUTHORITIES,
@@ -268,6 +268,8 @@ class DerivedValuesTest(unittest.TestCase):
         source = {"swagger": [{"description": "exact day"}], "mirror": [{"paramtrDc": "기준일 미만"}]}
         self.assertTrue(contract._has_date_operator_conflict(facts, source, {"cutoffDay"}))
         self.assertFalse(contract._has_date_operator_conflict(facts, source, {"otherDay"}))
+        eq_facts = {"cond[BASE_DATE::EQ]": facts["cutoffDay"]}
+        self.assertTrue(contract._has_date_operator_conflict(eq_facts, source, set()))
         source["mirror"][0]["paramtrDc"] = "exact day"
         self.assertFalse(contract._has_date_operator_conflict(facts, source, {"cutoffDay"}))
 
@@ -473,26 +475,30 @@ def assert_original_pair_blocks(capture_root):
     operation = frozen_operations()["data_go_kr:15154966:64641"]
     row = operation.source
     capture = row["capture"]
-    slots = {DATE: "date", CODE: "code", "pageNo": "page", "numOfRows": "page_size"}
-    f = Fixture(**slots)
-    f.scope = (operation.identity, row["official_operation_id"], "v1", operation.operation_id, operation.digest)
-    f.canonical = operation.preimage
-    # Strong synthetic reviews cannot override an actual contradiction in the authentic source.
-    f.add("operation", parameters=slots, access="public_free_unrestricted", effect="reviewed_bounded_read_only",
-          gate="unconditional_exact_query", method="GET", endpoint=operation.endpoint)
-    f.add("joint", parameters=list(slots), mode="independent")
-    f.date()
-    f.code()
-    f.add("rule", "pageNo", kind="page", minima=[1], maximum=10)
-    f.add("rule", "numOfRows", kind="page_size", minima=[1], maximum=100)
-    query = f.record("query", **{name: row[name] for name in ("parameters", "capture", "operation_pointer", "operation_name")})
-    query["captured_at"] = capture["retrieved_at"]
-    f.pin("query", None, {"evidence": query}, source=read_original_capture(capture_root, operation.dataset_id),
-          source_pointer="bytes:%d:%d" % tuple(capture["swagger_byte_range"]))
-    f.refs["query", None] = replace(f.refs["query", None], source_url=capture["url"])
-    outcome, projection = f.run(project=True)
-    if outcome != {"status": "rejected", "reason": "conflicting_date_operator"} or projection is not None:
-        raise AssertionError("synthetic review overrode a real EQ/미만 source conflict")
+    for date_kind in ("date", "code"):
+        slots = {DATE: date_kind, CODE: "code", "pageNo": "page", "numOfRows": "page_size"}
+        f = Fixture(**slots)
+        f.scope = (operation.identity, row["official_operation_id"], "v1", operation.operation_id, operation.digest)
+        f.canonical = operation.preimage
+        # Strong synthetic reviews cannot override an actual contradiction in the authentic source.
+        f.add("operation", parameters=slots, access="public_free_unrestricted", effect="reviewed_bounded_read_only",
+              gate="unconditional_exact_query", method="GET", endpoint=operation.endpoint)
+        f.add("joint", parameters=list(slots), mode="independent")
+        if date_kind == "date":
+            f.date()
+        else:
+            f.code(parameter=DATE)
+        f.code()
+        f.add("rule", "pageNo", kind="page", minima=[1], maximum=10)
+        f.add("rule", "numOfRows", kind="page_size", minima=[1], maximum=100)
+        query = f.record("query", **{name: row[name] for name in ("parameters", "capture", "operation_pointer", "operation_name")})
+        query["captured_at"] = capture["retrieved_at"]
+        f.pin("query", None, {"evidence": query}, source=read_original_capture(capture_root, operation.dataset_id),
+              source_pointer="bytes:%d:%d" % tuple(capture["swagger_byte_range"]))
+        f.refs["query", None] = replace(f.refs["query", None], source_url=capture["url"])
+        outcome, projection = f.run(project=True)
+        if outcome != {"status": "rejected", "reason": "conflicting_date_operator"} or projection is not None:
+            raise AssertionError("synthetic review overrode a real EQ/미만 source conflict")
 
 
 def replay_cohort(capture_root, prior_tsv, output):
