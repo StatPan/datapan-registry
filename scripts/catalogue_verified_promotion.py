@@ -16,6 +16,9 @@ import subprocess
 import time
 import zipfile
 
+from catalogue_shadow_input import latest_observation
+from catalogue_side_effect import claim, claim_continuation, request
+
 
 SHADOW = "catalogue-reconcile-shadow.yml"
 VERIFY = "verify-release.yml"
@@ -77,25 +80,97 @@ def read_shadow(run_id, attempt, *, dry_branch=None):
     branch = dry_branch or "main"
     event = "workflow_dispatch"
     initial = exact_run(run_id, SHADOW, branch=branch, event=event)
+    require(initial.get("id") == run_id and initial.get("status") == "completed"
+            and SHA.fullmatch(initial.get("head_sha", "")), "reconcile_run_identity_mismatch")
     if not dry_branch:
-        require(re.fullmatch(r"Catalogue [1-9][0-9]* / resume (?:0|[1-9][0-9]*)", initial["display_title"]),
-                "not_an_automated_reconcile_run")
+        marker = re.fullmatch(r"Catalogue ([1-9][0-9]*) / resume (?:0|[1-9][0-9]*)", initial["display_title"])
+        require(marker and attempt == 1, "not_an_automated_reconcile_run")
     eligible = {"success", "failure"} if dry_branch else {"success"}
     require(initial.get("conclusion") in eligible and initial.get("run_attempt") == attempt,
             "reconcile_run_not_successful")
     records = api(f"actions/runs/{run_id}/artifacts?per_page=100")
-    require(records["total_count"] < 100, "ambiguous_reconcile_artifacts")
+    require(type(records["total_count"]) is int and records["total_count"] == len(records["artifacts"]) < 100,
+            "ambiguous_reconcile_artifacts")
     matches = [item for item in records["artifacts"] if item["name"] == f"catalogue-shadow-{run_id}-{attempt}"
                and not item["expired"]]
     require(len(matches) == 1, "reconcile_artifact_missing_or_ambiguous")
     artifact = matches[0]
+    origin = artifact["workflow_run"]
+    require(origin["id"] == run_id and origin["head_sha"] == initial["head_sha"] and origin["head_branch"] == branch
+            and origin["repository_id"] == origin["head_repository_id"] == initial["repository"]["id"]
+            and type(artifact["id"]) is int and artifact["id"] > 0 and artifact["expired"] is False,
+            "reconcile_artifact_origin_mismatch")
     require(0 < artifact["size_in_bytes"] <= 128 * 1024 * 1024, "reconcile_artifact_too_large")
     data = command("gh", "api", f"repos/{REPOSITORY}/actions/artifacts/{artifact['id']}/zip", binary=True)
     require(len(data) == artifact["size_in_bytes"] and artifact.get("digest") == f"sha256:{digest(data)}",
             "reconcile_artifact_digest_mismatch")
     after = exact_run(run_id, SHADOW, branch=branch, event=event, sha=initial["head_sha"])
-    require(after["run_attempt"] == attempt and after["conclusion"] == initial["conclusion"], "reconcile_attempt_changed")
-    return zipfile.ZipFile(io.BytesIO(data)), initial["head_sha"]
+    require(all(after[key] == initial[key] for key in ("id", "status", "run_attempt", "conclusion", "display_title")),
+            "reconcile_attempt_changed")
+    archive = zipfile.ZipFile(io.BytesIO(data))
+    if not dry_branch:
+        report = json.loads(member(archive, "evidence.json", 16 << 20))
+        require(report["observation"]["producer_run_id"] == marker[1], "reconcile_collector_mismatch")
+        if report["pending"]:
+            validate_resume(report, json.loads(member(archive, "checkpoint.json", 16 << 20)))
+    return archive, initial["head_sha"]
+
+
+# Producer v9 persists only classified, non-transient holds. Unknown future
+# classes require review before they can suppress a fetch on resume.
+REVIEW_REASONS = frozenset("""
+    link_invalid_response_headers detail_response_too_large unsupported_displayed_request_address
+    link_identity_or_url_invalid link_host_not_registered link_operation_missing catalog_identity_invalid
+    listed_dataset_detail_missing catalog_invalid_json catalog_invalid_dataset catalog_identity_missing
+    catalog_identity_conflicting unsupported_detail_kind malformed_detail_operations no_detail_operations
+    unsupported_probe_target detail_operations_not_fully_verified link_operation_contract_requires_review
+    declared_operation_contract reviewed_seoul_link_identity_mismatch reviewed_seoul_owner_set_mismatch
+    reviewed_seoul_list_metadata_requires_review link_operation_identity_unmatched upstream_tombstone_requires_review
+    license_or_rights_change operation_kind_change existing_tombstone_requires_review list_field_clear_requires_review
+    list_detail_conflict operation_identity_unmatched_or_ambiguous operation_route_invalid incomplete_detail_verification
+    verified_operation_missing_list_spec operation_method_not_representable operation_parameter_contract_requires_review
+    official_requiredness_scope_requires_review detail_differs_from_canonical operation_route_or_identity_change
+""".split())
+
+
+def known_review_reason(reason):
+    if reason in REVIEW_REASONS:
+        return True
+    # Budget.get never returns a transport failure, transient or throttled
+    # status. fetch_detail persists every other non-200 response as a hold.
+    match = re.fullmatch(r"(?:catalog|detail|link_resolver)_http_([1-4][0-9]{2})", reason)
+    return bool(match and int(match[1]) not in {200, 408, 425, 429})
+
+
+def validate_resume(report, checkpoint):
+    key = report["key"]
+    require(isinstance(checkpoint, dict) and checkpoint.get("key") == key
+            and type(checkpoint.get("requests")) is int and checkpoint["requests"] >= 0
+            and type(report["requests_total"]) is int and checkpoint["requests"] == report["requests_total"]
+            and isinstance(checkpoint.get("attempts"), dict) and isinstance(checkpoint.get("review"), dict)
+            and key["policy"] == importlib.import_module("reconcile-catalogue-shadow").POLICY
+            and isinstance(report["per_id"], dict) and type(report["pending"]) is int
+            and report["pending"] == sum(item["disposition"] == "retry_pending" for item in report["per_id"].values()),
+            "reconcile_checkpoint_mismatch")
+    # Attempt history carries across observations. Counts are independent of
+    # this checkpoint's request count; require bounded signed counters.
+    require(all(re.fullmatch(r"[0-9]+", identity) and type(count) is int and 0 <= count < 2**31
+                for identity, count in checkpoint["attempts"].items()),
+            "reconcile_attempt_counter_invalid")
+    for identity, reason in checkpoint["review"].items():
+        # A rebase can retire an old held row. If still present it must be
+        # the exact reported hold, never a pending or verified row.
+        item = report["per_id"].get(identity)
+        require(re.fullmatch(r"[0-9]+", identity) and isinstance(reason, str)
+                and known_review_reason(reason)
+                and (item is None or (item["disposition"] == "needs_review" and item.get("reason") == reason)),
+                "reconcile_review_mismatch")
+    # Re-admit the immutable producer's archive, not the title or a new provider
+    # observation. A different attempt, artifact, list or digest invalidates it.
+    proof = report["observation"]
+    _, _, admitted = latest_observation(REPOSITORY, "main", proof["producer_run_id"])
+    require(admitted == proof and proof["observation_id"] == key["observation_id"],
+            "reconcile_observation_mismatch")
 
 
 def member(archive, name, limit):
@@ -187,6 +262,10 @@ def compose(archive, baseline, now):
 
 
 def dispatch(workflow, ref, inputs):
+    if workflow == SHADOW:
+        status, _ = request(f"actions/workflows/{workflow}/dispatches", {"ref": ref, "inputs": inputs})
+        require(status in {200, 201, 204}, "continuation_dispatch_unconfirmed")
+        return
     args = ["-X", "POST", "-H", "X-GitHub-Api-Version: 2026-03-10", "-f", f"ref={ref}"]
     for name, value in inputs.items():
         args.extend(("-F" if value in {"true", "false"} else "-f", f"inputs[{name}]={value}"))
@@ -281,19 +360,28 @@ def land(base, head):
 
 
 def audit_pr(branch, output, identity, sha, counts):
+    require(SHA.fullmatch(sha) and branch == BRANCH_PREFIX + sha, "promotion_branch_mismatch")
     prs = api("pulls", "-X", "GET", "-f", f"head=StatPan:{branch}", "-f", "base=main", "-f", "state=all")
-    require(len(prs) <= 1, "promotion_pr_ambiguous")
+    require(isinstance(prs, list) and len(prs) <= 1, "promotion_pr_ambiguous")
+
+    def checked(pr):
+        require(pr["state"] == "open" and pr["head"]["sha"] == sha and pr["head"]["ref"] == branch
+                and pr["head"]["repo"]["full_name"] == pr["base"]["repo"]["full_name"] == REPOSITORY
+                and pr["base"]["ref"] == "main" and type(pr["number"]) is int and pr["number"] > 0,
+                "promotion_pr_identity_mismatch")
+        return pr["number"]
+
     if prs:
-        require(prs[0]["state"] == "open" and prs[0]["head"]["sha"] == sha, "promotion_pr_identity_mismatch")
-        return prs[0]["number"]
+        return checked(prs[0])
     body = (f"Verified-only data.go.kr promotion for observation `{identity}`.\n\n"
             f"Candidate `{sha}`; exact full release CI is required before a non-force fast-forward.\n\n"
             + promotion_summary(counts, "Candidate rows") + "\n\n"
             + (output / "holds.md").read_text() + "\n🤖 Generated with [Claude Code](https://claude.com/claude-code)")
-    pr = api("pulls", "-X", "POST", "-f", f"head={branch}", "-f", "base=main",
-             "-f", "title=Promote verified data.go.kr catalogue deltas", "-f", f"body={body}")
-    require(pr["head"]["sha"] == sha, "created_promotion_pr_head_mismatch")
-    return pr["number"]
+    require(claim(f"audit/{sha}", sha), "promotion_pr_creation_unconfirmed")
+    status, data = request("pulls", {"head": branch, "base": "main", "body": body,
+                                     "title": "Promote verified data.go.kr catalogue deltas"})
+    require(status == 201, "promotion_pr_creation_unconfirmed")
+    return checked(json.loads(data))
 
 
 def stage_generated():
@@ -326,9 +414,13 @@ def prepare_release(base, stamp, identity, output, cli=None, *, slice_id=None):
     if not cli.exists():
         cli.mkdir()
         command("git", "-C", str(cli), "init", "-q")
-        command("git", "-C", str(cli), "fetch", "--depth=1", "https://github.com/StatPan/datapan-cli.git",
-                helper.pinned_cli_revision(Path.cwd()), timeout=180)
-        command("git", "-C", str(cli), "checkout", "--detach", "FETCH_HEAD")
+        pin = helper.pinned_cli_revision(Path.cwd())
+        ref = "refs/catalogue/cli/" + pin
+        command("git", "-C", str(cli), "fetch", "--no-tags", "--no-write-fetch-head", "--depth=1",
+                "https://github.com/StatPan/datapan-cli.git", f"{pin}:{ref}", timeout=180)
+        require(command("git", "-C", str(cli), "rev-parse", ref + "^{commit}").strip() == pin,
+                "unexpected_cli_revision")
+        command("git", "-C", str(cli), "checkout", "--detach", pin)
     from canonical_update_pr import update_registry_manifest_artifact
 
     registry = Path(REGISTRY)
@@ -394,7 +486,14 @@ def report_landed(counts):
             output.write(f"### Catalogue promotion\n\n{line}\n")
 
 
-def continue_reconcile(report, run):
+def continuation_window_open(day):
+    # Leave two transport timeouts between a send and the UTC reset. A slow
+    # history read or slot collision cannot spend yesterday's capacity today.
+    now = dt.datetime.now(dt.timezone.utc)
+    return now.date() == day == (now + dt.timedelta(minutes=1)).date()
+
+
+def continue_reconcile(report, run, producer_sha):
     if not report["pending"]:
         return
     if report.get("pending_unchanged"):
@@ -414,14 +513,34 @@ def continue_reconcile(report, run):
     rows = api(f"actions/workflows/{SHADOW}/runs", "-X", "GET", "-f", "branch=main",
                "-f", "event=workflow_dispatch", "-F", "per_page=100",
                "-f", f"created=>={today - dt.timedelta(days=1)}")
-    require(rows["total_count"] <= len(rows["workflow_runs"]), "continuation_history_incomplete")
+    require(type(rows["total_count"]) is int and rows["total_count"] == len(rows["workflow_runs"]),
+            "continuation_history_incomplete")
     continuations = [row for row in rows["workflow_runs"]
                      if re.fullmatch(r"Catalogue [1-9][0-9]* / resume [1-9][0-9]*", row["display_title"])]
-    if any(row["display_title"] == marker and (row["status"] != "completed" or row["conclusion"] == "success")
-           for row in continuations):
+    if any(row["display_title"] == marker for row in continuations):
         return
-    if sum(dt.datetime.fromisoformat(row["created_at"]).date() == today for row in continuations) >= 8:
+    visible = sum(dt.datetime.fromisoformat(row["created_at"]).date() == today for row in continuations)
+    if visible >= 8:
         print("::warning::UTC-day continuation limit reached; pending rows remain in the checkpoint.", flush=True)
+        return
+    require(re.fullmatch(r"[1-9][0-9]*", str(collector)) and type(run) is int and run > 0,
+            "invalid_continuation_identity")
+    # A legacy checkpoint may already have dispatched before this protocol
+    # existed. Its absence from Actions history cannot authorize a new POST.
+    if not SHA.fullmatch(producer_sha) or not git("ls-tree", producer_sha, "--", "scripts/catalogue_side_effect.py").strip():
+        print("::warning::Pre-fence checkpoint; awaiting the next observation.", flush=True)
+        return
+    if not continuation_window_open(today):
+        print("::warning::Continuation deferred at the UTC budget boundary.", flush=True)
+        return
+    if not claim_continuation(collector, run, today, visible, remote_tip):
+        print("::warning::Continuation already reserved or UTC budget unavailable; no retry.", flush=True)
+        return
+    if not continuation_window_open(today):
+        # Durable positive proof of NOT sending, written only on this return
+        # path. A lost workflow POST never creates an unsent marker.
+        claim(f"unsent/{today}/{collector}/{run}", os.environ["GITHUB_SHA"])
+        print("::warning::Continuation reservation crossed the UTC budget boundary; not dispatched.", flush=True)
         return
     dispatch(SHADOW, "main", {"collector_run": collector, "resume_dry_run": str(run),
                               "previous_shadow_run": str(run)})
@@ -439,11 +558,11 @@ def recover_landed():
     published_at = dt.datetime.fromisoformat(git("show", "-s", "--format=%aI", source).strip())
     if dt.datetime.now(dt.timezone.utc) - published_at >= dt.timedelta(days=1):
         return  # do not restart the workflow against an obsolete observation
-    archive, _ = read_shadow(run, attempt)
+    archive, producer_sha = read_shadow(run, attempt)
     with archive:
         report = json.loads(member(archive, "evidence.json", 16 << 20))
         require(observation_id(archive) == commit_trailers(source)[TRAILER], "landed_slice_observation_mismatch")
-        continue_reconcile(report, run)
+        continue_reconcile(report, run, producer_sha)
 
 
 def await_publication_ack(source):
@@ -494,7 +613,7 @@ def promote(run, attempt, output):
             counts = promotion_counts(report, patch)
             if candidate is None:
                 report_landed(counts)
-                continue_reconcile(report, run)
+                continue_reconcile(report, run, producer_sha)
                 return
             Path(".datapan").mkdir(exist_ok=True)
             Path(".datapan/catalogue-release-baseline.json").write_bytes(Path(REGISTRY).read_bytes())
@@ -530,12 +649,14 @@ def alert(reason):
     title = "Automated data.go.kr canonical promotion needs attention"
     url = f"https://github.com/{REPOSITORY}/actions/runs/{os.environ['GITHUB_RUN_ID']}"
     body = f"Gate: `{reason}`\n\nRun: {url}"
-    page = api("issues", "-X", "GET", "-f", "state=open", "-F", "per_page=100")
-    matches = [item for item in page if item["title"] == title and "pull_request" not in item]
-    if matches:
-        api(f"issues/{matches[0]['number']}", "-X", "PATCH", "-f", f"body={body}")
-    else:
-        api("issues", "-X", "POST", "-f", f"title={title}", "-f", f"body={body}")
+    # Stable repository-owned incident, not a non-unique title lookup. PATCH
+    # the same resource even after closure, timeout or a concurrent alert.
+    issue = api("issues/1023")
+    require(issue["id"] == 6981217423 and issue["number"] == 1023 and issue["title"] == title
+            and issue["user"]["login"] == "StatPan" and "pull_request" not in issue,
+            "catalogue_alert_identity_mismatch")
+    if issue["state"] != "open" or issue["body"] != body:
+        api("issues/1023", "-X", "PATCH", "-f", "state=open", "-f", f"body={body}")
 
 
 def main():

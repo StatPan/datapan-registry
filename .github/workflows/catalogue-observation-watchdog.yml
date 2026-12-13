@@ -4,7 +4,7 @@ on:
   workflow_call:
 
 permissions:
-  actions: write
+  actions: read
   contents: read
 
 jobs:
@@ -16,7 +16,7 @@ jobs:
         with:
           lfs: false
           persist-credentials: false
-      - name: Dispatch the collector if no successful observation in 12 hours
+      - name: Report overdue observations independently of native collector recovery
         env:
           GH_TOKEN: ${{ github.token }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}

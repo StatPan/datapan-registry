@@ -23,7 +23,7 @@ MAX_ADMITTED_OBSERVATIONS = 256
 LOOKBACK_DAYS = 30
 HEX64 = re.compile(r"[a-f0-9]{64}")
 SHA256_API = re.compile(r"sha256:([a-f0-9]{64})")
-MAX_DISCOVERY_PAGES = 3
+MAX_DISCOVERY_PAGES = 10  # 30 days of four ordinary + 24 native recovery ticks/day
 MAX_EXACT_RUNS = 5
 MAX_ARTIFACT_RESOLUTIONS = 5
 MAX_API_REQUESTS = 40
@@ -176,6 +176,7 @@ def _page_collection(
 
 def _run_rows(
     budget: GitHubReadBudget, *, repository: str, default_branch: str, now: dt.datetime,
+    lookback_days: int = LOOKBACK_DAYS,
 ) -> tuple[int, list[dict[str, Any]]]:
     repo_q = urllib.parse.quote(repository, safe="/")
     workflow = budget.get(f"repos/{repo_q}/actions/workflows/upstream-catalog-refresh.yml")
@@ -185,7 +186,7 @@ def _run_rows(
         or workflow.get("path") != PRODUCER_WORKFLOW_PATH or workflow.get("state") != "active"
     ):
         raise HandoffError("handoff_producer_workflow_identity_invalid")
-    cutoff = (now - dt.timedelta(days=LOOKBACK_DAYS)).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+    cutoff = (now - dt.timedelta(days=lookback_days)).replace(microsecond=0).isoformat().replace("+00:00", "Z")
     query = urllib.parse.urlencode({"branch": default_branch, "created": f">={cutoff}"})
     endpoint = f"repos/{repo_q}/actions/workflows/{workflow_id}/runs?{query}"
     rows = _page_collection(budget, endpoint, collection_key="workflow_runs", max_pages=MAX_DISCOVERY_PAGES)

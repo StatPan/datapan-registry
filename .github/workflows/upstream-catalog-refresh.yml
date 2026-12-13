@@ -1,4 +1,5 @@
 name: Upstream catalog refresh
+run-name: ${{ github.event_name == 'schedule' && github.event.schedule == '23 * * * *' && 'Overdue upstream catalogue recovery' || 'Upstream catalog refresh' }}
 
 on:
   schedule:
@@ -7,6 +8,8 @@ on:
     - cron: "37 08 * * *"
     - cron: "49 14 * * *"
     - cron: "17 20 * * *"
+    # Enable only with a reviewed paced CLI pin and sticky HTTP 429 stop.
+    # - cron: "23 * * * *"
   workflow_dispatch:
 
 permissions:
@@ -37,6 +40,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          SCHEDULE: ${{ github.event.schedule }}
         run: bash scripts/catalogue-observation-clock.sh window
 
       - name: Materialize manifest-bound canonical registry
@@ -51,6 +55,10 @@ jobs:
           repository: StatPan/datapan-cli
           ref: d4226321c1a4c6c7aa091753dc6f03f4ab04cddd
           path: datapan-cli
+
+      - name: Identify native overdue recovery
+        if: github.event_name == 'schedule' && github.event.schedule == '23 * * * *'
+        run: echo "Native overdue-only recovery"
 
       - name: Setup Go
         if: steps.window.outputs.fresh == 'false'
@@ -93,6 +101,7 @@ jobs:
           echo "exit_code=${status}" >> "${GITHUB_OUTPUT}"
 
       - name: Upload snapshot, diff, evidence, and work packet
+        id: producer
         if: always() && steps.window.outputs.fresh == 'false'
         uses: actions/upload-artifact@v7
         with:
@@ -128,6 +137,6 @@ jobs:
         if: steps.window.outputs.fresh == 'false' && github.ref_name == github.event.repository.default_branch
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          gh workflow run catalogue-reconcile-shadow.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME" \
-            -f collector_run="$GITHUB_RUN_ID"
+          UPLOAD_ID: ${{ steps.producer.outputs.artifact-id }}
+        working-directory: datapan-registry
+        run: python3 scripts/catalogue_chain_handoff.py upstream-catalog-refresh.yml

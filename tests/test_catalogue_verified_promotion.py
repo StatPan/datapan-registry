@@ -166,45 +166,47 @@ class CataloguePromotionTests(unittest.TestCase):
             tip.assert_called_with(ACK_PREFIX + sha)
 
 
+    @mock.patch.object(promotion, "continuation_window_open", lambda *_: True)
+    @mock.patch.object(promotion, "claim_continuation", lambda *_: True)
+    @mock.patch.object(promotion, "git", lambda *_: "fenced")
     def test_continuation_uses_exact_checkpoint_and_honors_stop_signals(self):
         report = {"pending": 629, "list_completeness": "unknown", "http_429": 0,
                   "stop_reason": "wall_time", "observation": {"producer_run_id": "42"}}
         with mock.patch.object(promotion, "api", return_value={"total_count": 0, "workflow_runs": []}) as listing, \
                 mock.patch.object(promotion, "dispatch") as dispatch:
-            promotion.continue_reconcile(report, 100)
+            promotion.continue_reconcile(report, 100, "a" * 40)
             dispatch.assert_called_once_with(promotion.SHADOW, "main", {
                 "collector_run": "42", "resume_dry_run": "100", "previous_shadow_run": "100",
             })
             dispatch.reset_mock()
             for override in ({"pending": 0}, {"http_429": 1}, {"stop_reason": "high_failure_rate"},
                              {"list_completeness": "incomplete"}, {"pending_unchanged": True}):
-                promotion.continue_reconcile(report | override, 100)
+                promotion.continue_reconcile(report | override, 100, "a" * 40)
             listing.assert_called_once()
             dispatch.assert_not_called()
             now = dt.datetime.now(dt.timezone.utc).isoformat()
             recent = [{"display_title": f"Catalogue 42 / resume {r}", "created_at": now,
                        "status": "completed", "conclusion": "success"} for r in range(100, 108)]
             listing.return_value = {"total_count": 8, "workflow_runs": recent}
-            promotion.continue_reconcile(report, 100)  # duplicate handoff
-            promotion.continue_reconcile(report, 108)  # ninth continuation today
+            promotion.continue_reconcile(report, 100, "a" * 40)  # duplicate handoff
+            promotion.continue_reconcile(report, 108, "a" * 40)  # ninth continuation today
             dispatch.assert_not_called()
 
-    def test_cancelled_continuation_can_retry_but_counts_toward_daily_limit(self):
+    def test_cancelled_continuation_cannot_prove_no_provider_reads(self):
         report = {"pending": 629, "list_completeness": "unknown", "http_429": 0, "stop_reason": "wall_time",
                   "observation": {"producer_run_id": "42"}}
         row = {"display_title": "Catalogue 42 / resume 100", "created_at": dt.datetime.now(dt.timezone.utc).isoformat(),
                "status": "completed", "conclusion": "cancelled"}
         with mock.patch.object(promotion, "api", return_value={"total_count": 1, "workflow_runs": [row]}) as listing, \
                 mock.patch.object(promotion, "dispatch") as dispatch:
-            promotion.continue_reconcile(report, 100)
-            dispatch.assert_called_once()
-            dispatch.reset_mock()
+            promotion.continue_reconcile(report, 100, "a" * 40)
+            dispatch.assert_not_called()
             for status, conclusion in (("queued", None), ("completed", "success")):
                 row.update(status=status, conclusion=conclusion)
-                promotion.continue_reconcile(report, 100)
+                promotion.continue_reconcile(report, 100, "a" * 40)
             row.update(status="completed", conclusion="cancelled")
             listing.return_value = {"total_count": 8, "workflow_runs": [row] * 8}
-            promotion.continue_reconcile(report, 100)
+            promotion.continue_reconcile(report, 100, "a" * 40)
             dispatch.assert_not_called()
 
     def test_ack_recovery_callback_cannot_displace_queued_exact_promotion(self):
@@ -290,6 +292,8 @@ class CataloguePromotionTests(unittest.TestCase):
             self.assertEqual([call.args[0] for call in dispatch.call_args_list], [promotion.PUBLISH, promotion.ACK])
             dispatch.assert_called_with(promotion.ACK, "main", {"publisher_run": "42", "publisher_attempt": "1"})
 
+    @mock.patch.object(promotion, "continuation_window_open", lambda *_: True)
+    @mock.patch.object(promotion, "claim_continuation", lambda *_: True)
     def test_late_ack_recovers_exact_landed_slice_with_629_pending_once(self):
         sha = "a" * 40
         observed = dt.datetime.now(dt.timezone.utc) - dt.timedelta(minutes=41)

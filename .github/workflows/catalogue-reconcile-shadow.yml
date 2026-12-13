@@ -42,7 +42,7 @@ jobs:
       (github.event_name == 'schedule' && github.ref_name == github.event.repository.default_branch) ||
       (github.event_name == 'workflow_dispatch' &&
        (inputs.collector_run == '' ||
-        (github.ref_name == github.event.repository.default_branch && inputs.replay_dry_run == '')))
+        (github.ref_name == github.event.repository.default_branch && inputs.replay_dry_run == '' && github.run_attempt == '1')))
     runs-on: ubuntu-latest
     env:
       PYTHONDONTWRITEBYTECODE: "1"
@@ -175,7 +175,11 @@ jobs:
         if: inputs.collector_run != '' && inputs.resume_dry_run != ''
         env:
           COLLECTOR_RUN_ID: ${{ inputs.collector_run }}
-        run: jq -e --arg id "$COLLECTOR_RUN_ID" '.observation.producer_run_id == $id' "$RUNNER_TEMP/shadow-prior/evidence.json"
+        run: |
+          jq -e --arg id "$COLLECTOR_RUN_ID" --slurpfile checkpoint "$OUTPUT/checkpoint.json" '
+            .observation.producer_run_id == $id and .observation.observation_id == .key.observation_id and
+            .key == $checkpoint[0].key and .requests_total == $checkpoint[0].requests
+          ' "$RUNNER_TEMP/shadow-prior/evidence.json"
       - name: Build and check the dry promotion patch
         if: github.event_name == 'workflow_dispatch' && inputs.replay_dry_run == ''
         env:
@@ -235,6 +239,7 @@ jobs:
             } >> "$GITHUB_STEP_SUMMARY"
           fi
       - name: Upload shadow evidence and checkpoint
+        id: producer
         if: always() && github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v7
         with:
@@ -271,6 +276,5 @@ jobs:
         if: github.event_name == 'workflow_dispatch' && inputs.collector_run != ''
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          gh workflow run catalogue-verified-promotion.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME" \
-            -f shadow_run="$GITHUB_RUN_ID" -f shadow_attempt="$GITHUB_RUN_ATTEMPT"
+          UPLOAD_ID: ${{ steps.producer.outputs.artifact-id }}
+        run: python3 scripts/catalogue_chain_handoff.py catalogue-reconcile-shadow.yml
