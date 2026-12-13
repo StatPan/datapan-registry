@@ -42,9 +42,17 @@ Call `evaluate` (or `evaluate_for_rotation`) with five keyword arguments:
   slots and every exact required `cond[NAME::EQ]`, explicit conflicting
   operator language in the raw declaration or corroborating portal mirror
   rejects even a complete independent review, regardless of reviewed kind.
+  A malformed raw or mirrored description rejects rather than being treated
+  as absent. Symbols and contextual range wording are recognized without
+  treating status labels like `이상 여부` as numeric comparisons.
   For a supported
   Swagger paging or format rule the same raw pin adds `#/...` to select the
   actual declaration; minimum, maximum or enum must match the review.
+  Independently pinned rules cannot bypass raw declaration constraints: each
+  selected wire value must also satisfy the exact declaration's scalar type,
+  enum, bounds and supported length/format limits. Unsupported constraints
+  (such as patterns), malformed constraints and mismatches reject rather
+  than being dropped. Defaults and examples are never value sources.
   The remaining semantic roles require structured issuer facts matching the
   reviewed fields (not capture/authority metadata or the canonical digest
   preimage). No unsupported prose or unrelated span qualifies by pinning.

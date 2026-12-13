@@ -27,7 +27,13 @@ _URL = re.compile(r"https://[A-Za-z0-9.-]+(/[A-Za-z0-9_.~/-]*)?")
 _CODE = re.compile(r"[0-9]{1,7}")
 _SELECTOR = re.compile(r"[ -~]{0,1024}")
 _MAX_CAPTURE_AGE = timedelta(days=30)
-_SOURCE_DATE_CONFLICT = re.compile(r"미만|이하|초과|이상|\bless than\b|\bgreater than\b|\bbefore\b|\bafter\b", re.I)
+_SOURCE_DATE_CONFLICT = re.compile(
+    r"[<>≤≥≦≧]|미만|이하|초과|(?:\d|일자|기준일|날짜|일시|시점|년|월|일)\s*(?:이상|이전|이후)|"
+    r"\bless than\b|\bgreater than\b|\bbefore\b|\bafter\b", re.I
+)
+_RAW_PARAMETER_KEYS = frozenset({"name", "description", "type", "required", "in", "default", "example", "x-example",
+                                 "format", "enum", "minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum",
+                                 "minLength", "maxLength", "multipleOf"})
 _OP = re.compile(r"data_go_kr:[0-9]{1,16}:[0-9]{1,16}")
 # #993 receipt rule, restricted to the UTC whole-second precision of this contract.
 _TIMESTAMP = re.compile(
@@ -156,6 +162,7 @@ class _Evidence:
         self.raw = {}
         self.sources = {}
         self.query_facts = None
+        self.query_declarations = {}
         self.blobs = blobs
         _require(isinstance(refs, tuple) and len(refs) <= 128, "invalid_evidence_refs")
         for ref in refs:
@@ -454,13 +461,14 @@ def _official_query(evidence, operation):
     kinds = operation.get("parameters")
     _require(isinstance(kinds, dict), "invalid_parameter_contract")
     date_fields = {name for name, kind in kinds.items() if kind == "date"}
-    flags, blockers = _verified_query(evidence.scope[0].split(":")[1], evidence.scope[1], operation["endpoint"], record,
+    flags, blockers, declarations = _verified_query(evidence.scope[0].split(":")[1], evidence.scope[1], operation["endpoint"], record,
                                      evidence._bytes(ref.source_sha256), ref.source_sha256, ref.source_url,
                                      ref.source_pointer, date_fields=date_fields)
     if blockers:
         raise _Blocked("rejected", blockers[0])
     _require(record["capture"].get("retrieved_at") == record["captured_at"], "official_query_capture_mismatch")
     evidence.query_facts = ref, record
+    evidence.query_declarations = declarations
     return flags
 
 
@@ -502,7 +510,9 @@ def _verified_query(dataset_id, official_id, endpoint, record, raw, source_sha, 
         blockers.append("conditional_query_requirement")
     if _has_date_operator_conflict(observed, document, date_fields):
         blockers.append("conflicting_date_operator")
-    return {name: fact["required"] for name, fact in observed.items()}, tuple(blockers)
+    declarations = {name: _pointer(document, fact["pointer"].removeprefix("#").removesuffix("/required"))
+                    for name, fact in observed.items()}
+    return {name: fact["required"] for name, fact in observed.items()}, tuple(blockers), declarations
 
 
 def _has_date_operator_conflict(facts, document, date_fields):
@@ -511,17 +521,75 @@ def _has_date_operator_conflict(facts, document, date_fields):
         # The wire comparator is independently observed. A review cannot avoid
         # its distinct semantics by describing an EQ parameter as a code.
         is_eq = _NAME.fullmatch(name) and name.startswith("cond[")
-        if not fact["required"] or (name not in date_fields and not is_eq):
+        if not fact["required"]:
             continue
         root = fact["pointer"].removeprefix("#").removesuffix("/required")
         parameter = _pointer(document, root)
-        texts = [parameter.get("description")]
+        texts = [_description(parameter, "description")]
         for mirror in fact.get("corroborating_pointers", []):
             row = _pointer(document, mirror.removeprefix("#").rsplit("/", 1)[0])
-            texts.append(row.get("paramtrDc"))
-        if any(isinstance(text, str) and _SOURCE_DATE_CONFLICT.search(text) for text in texts):
+            texts.append(_description(row, "paramtrDc"))
+        if (name in date_fields or is_eq) and any(_SOURCE_DATE_CONFLICT.search(text) for text in texts):
             return True
     return False
+
+
+def _description(record, field):
+    value = record.get(field, "")
+    _require(isinstance(value, str), "malformed_official_parameter_description")
+    return value
+
+
+def _check_official_value(declaration, kind, value):
+    """Conjoin raw Swagger constraints with the independently reviewed value rule."""
+    _description(declaration, "description")
+    _require(declaration.keys() <= _RAW_PARAMETER_KEYS, "unsupported_official_value_constraint")
+    is_paging = kind in ("page", "page_size")
+    source_type = declaration.get("type")
+    source_format = declaration.get("format")
+    if source_type == "string":
+        wire_value = value
+        if source_format == "date":
+            _require(kind == "date" and _matches(_DAY, value), "official_value_constraint_conflict")
+        else:
+            _require("format" not in declaration, "unsupported_official_value_constraint")
+        for field, comparator in (("minLength", int.__ge__), ("maxLength", int.__le__)):
+            if field not in declaration:
+                continue
+            limit = declaration[field]
+            _require(type(limit) is int and limit >= 0, "malformed_official_value_constraint")
+            _require(comparator(len(value), limit), "official_value_constraint_conflict")
+        _require(not declaration.keys() & {"minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "multipleOf"},
+                 "unsupported_official_value_constraint")
+    elif source_type == "integer" and is_paging:
+        _require("format" not in declaration or source_format in ("int32", "int64"),
+                 "unsupported_official_value_constraint")
+        _require(not declaration.keys() & {"minLength", "maxLength"}, "malformed_official_value_constraint")
+        wire_value = int(value)
+        minimum, maximum = declaration.get("minimum"), declaration.get("maximum")
+        for field, bound in (("minimum", minimum), ("maximum", maximum)):
+            _require(field not in declaration or type(bound) is int, "malformed_official_value_constraint")
+        for field, bound in (("exclusiveMinimum", minimum), ("exclusiveMaximum", maximum)):
+            _require(field not in declaration or (type(declaration[field]) is bool and bound is not None),
+                     "malformed_official_value_constraint")
+        # Paging derives the documented minimum, not any convenient in-range value.
+        _require(minimum is None or wire_value == minimum + declaration.get("exclusiveMinimum", False),
+                 "official_value_constraint_conflict")
+        _require(maximum is None or wire_value <= maximum - declaration.get("exclusiveMaximum", False),
+                 "official_value_constraint_conflict")
+        if "multipleOf" in declaration:
+            divisor = declaration["multipleOf"]
+            _require(type(divisor) is int and divisor > 0, "malformed_official_value_constraint")
+            _require(wire_value % divisor == 0, "official_value_constraint_conflict")
+    else:
+        raise _Blocked("rejected", "unsupported_official_value_constraint")
+    if "enum" in declaration:
+        allowed = declaration["enum"]
+        _require(isinstance(allowed, list) and bool(allowed)
+                 and all(type(member) is type(wire_value) for member in allowed)
+                 and len(set(allowed)) == len(allowed), "malformed_official_value_constraint")
+        _require(wire_value in allowed and (kind not in ("page", "page_size", "format") or len(allowed) == 1),
+                 "official_value_constraint_conflict")
 
 
 def evaluate(*, scope, evaluation_time, authorities, refs, blobs):
@@ -561,6 +629,8 @@ def evaluate(*, scope, evaluation_time, authorities, refs, blobs):
                 values[parameter], first, last = _latest_completed(evidence, parameter, rule)
                 dates.append((first, last))
             _check_canonical_value(constraints.get(parameter, {}), kind, values[parameter])
+            if parameter in evidence.query_declarations:
+                _check_official_value(evidence.query_declarations[parameter], kind, values[parameter])
         _joint(evidence, values, dates, codes)
         return {"contract": CONTRACT, "status": "derived_complete", "binding_kind": "derived",
                 "scope": list(scope), "evaluated_at": evaluation_time, "default_params": dict(sorted(values.items())),

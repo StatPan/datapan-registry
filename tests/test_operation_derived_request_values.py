@@ -2,6 +2,7 @@
 
 import csv
 import hashlib
+import html
 import importlib.util
 import json
 import subprocess
@@ -273,6 +274,20 @@ class DerivedValuesTest(unittest.TestCase):
         source["mirror"][0]["paramtrDc"] = "exact day"
         self.assertFalse(contract._has_date_operator_conflict(facts, source, {"cutoffDay"}))
 
+    def test_raw_value_constraints_are_typed_and_fail_closed(self):
+        for declaration, kind, value, reason in [
+            ({"type": "string", "enum": ["999"]}, "code", "001", "official_value_constraint_conflict"),
+            ({"type": "integer", "minimum": 2}, "page", "1", "official_value_constraint_conflict"),
+            ({"type": "integer", "exclusiveMinimum": True}, "page_size", "1", "malformed_official_value_constraint"),
+            ({"type": "integer", "enum": [True]}, "page_size", "1", "malformed_official_value_constraint"),
+            ({"type": "string", "pattern": ".*"}, "code", "001", "unsupported_official_value_constraint"),
+            ({"type": "string", "minLength": 4}, "code", "001", "official_value_constraint_conflict"),
+        ]:
+            with self.subTest(declaration=declaration), self.assertRaisesRegex(contract._Blocked, reason):
+                contract._check_official_value(declaration, kind, value)
+        contract._check_official_value({"type": "string", "enum": ["001", "002"]}, "code", "001")
+        contract._check_official_value({"type": "integer", "minimum": 1, "maximum": 10}, "page", "1")
+
     def test_swagger_rule_reads_the_exact_pinned_declaration(self):
         f = Fixture(pageNo="page")
         f.add("rule", "pageNo", kind="page", minima=[1], maximum=9)
@@ -470,35 +485,75 @@ def read_original_capture(capture_root, dataset_id):
     return source.read_bytes()
 
 
-def assert_original_pair_blocks(capture_root):
-    """Exercise the complete evaluator with authentic contradictory #998 source bytes."""
-    operation = frozen_operations()["data_go_kr:15154966:64641"]
+def portal_pair_fixture(operation, raw, date_kind, mutate=None):
     row = operation.source
-    capture = row["capture"]
+    capture = dict(row["capture"])
+    if mutate is not None:
+        document = contract._requiredness_extractor().detail(raw, operation.dataset_id, capture)
+        mutate(document, row["parameters"])
+        start, end = capture["swagger_byte_range"]
+        payload = html.escape(json.dumps(document, ensure_ascii=False)).replace("`", "&#96;").encode()
+        raw = raw[:start] + payload + raw[end:]
+        capture.update(swagger_byte_range=[start, start + len(payload)], sha256=hashlib.sha256(raw).hexdigest())
+    slots = {DATE: date_kind, CODE: "code", "pageNo": "page", "numOfRows": "page_size"}
+    f = Fixture(**slots)
+    f.scope = (operation.identity, row["official_operation_id"], "v1", operation.operation_id, operation.digest)
+    f.canonical = operation.preimage
+    f.add("operation", parameters=slots, access="public_free_unrestricted", effect="reviewed_bounded_read_only",
+          gate="unconditional_exact_query", method="GET", endpoint=operation.endpoint)
+    f.add("joint", parameters=list(slots), mode="independent")
+    if date_kind == "date":
+        f.date()
+    else:
+        f.code(parameter=DATE)
+    f.code()
+    f.add("rule", "pageNo", kind="page", minima=[1], maximum=10)
+    f.add("rule", "numOfRows", kind="page_size", minima=[1], maximum=100)
+    query = f.record("query", **{name: row[name] for name in ("parameters", "operation_pointer", "operation_name")},
+                     capture=capture)
+    query["captured_at"] = capture["retrieved_at"]
+    f.pin("query", None, {"evidence": query}, source=raw,
+          source_pointer="bytes:%d:%d" % tuple(capture["swagger_byte_range"]))
+    f.refs["query", None] = replace(f.refs["query", None], source_url=capture["url"])
+    return f
+
+
+def assert_original_pair_blocks(capture_root):
+    """Exercise full evaluation on an authentic source and adversarially modified copies."""
+    operation = frozen_operations()["data_go_kr:15154966:64641"]
+    raw = read_original_capture(capture_root, operation.dataset_id)
+
+    def change(document, fields, *, description="기준일과 일치", mirror="기준일과 일치", updates=None):
+        for name, fact in fields.items():
+            pointer = fact["pointer"].removeprefix("#").removesuffix("/required")
+            parameter = contract._pointer(document, pointer)
+            if name == DATE:
+                parameter["description"] = description
+                for check in fact.get("corroborating_pointers", []):
+                    contract._pointer(document, check.removeprefix("#").rsplit("/", 1)[0])["paramtrDc"] = mirror
+            parameter.update((updates or {}).get(name, {}))
+
+    cases = [
+        (None, "conflicting_date_operator"),
+        (lambda d, f: change(d, f, description="기준일 < 20261201"), "conflicting_date_operator"),
+        (lambda d, f: change(d, f, mirror="기준일 이전"), "conflicting_date_operator"),
+        (lambda d, f: change(d, f, description=["기준일 미만"]), "malformed_official_parameter_description"),
+        (lambda d, f: change(d, f, updates={CODE: {"enum": ["999"]}}), "official_value_constraint_conflict"),
+        (lambda d, f: change(d, f, updates={DATE: {"enum": ["999"]}}), "official_value_constraint_conflict"),
+        (lambda d, f: change(d, f, updates={"pageNo": {"type": "integer", "minimum": 2, "maximum": 10}}),
+         "official_value_constraint_conflict"),
+        (lambda d, f: change(d, f, updates={CODE: {"pattern": "[0-9]+"}}), "unsupported_official_value_constraint"),
+        (lambda d, f: change(d, f, updates={CODE: {"description": "이상 여부 코드(001: 정상, 002: 이상)"}}), None),
+    ]
     for date_kind in ("date", "code"):
-        slots = {DATE: date_kind, CODE: "code", "pageNo": "page", "numOfRows": "page_size"}
-        f = Fixture(**slots)
-        f.scope = (operation.identity, row["official_operation_id"], "v1", operation.operation_id, operation.digest)
-        f.canonical = operation.preimage
-        # Strong synthetic reviews cannot override an actual contradiction in the authentic source.
-        f.add("operation", parameters=slots, access="public_free_unrestricted", effect="reviewed_bounded_read_only",
-              gate="unconditional_exact_query", method="GET", endpoint=operation.endpoint)
-        f.add("joint", parameters=list(slots), mode="independent")
-        if date_kind == "date":
-            f.date()
-        else:
-            f.code(parameter=DATE)
-        f.code()
-        f.add("rule", "pageNo", kind="page", minima=[1], maximum=10)
-        f.add("rule", "numOfRows", kind="page_size", minima=[1], maximum=100)
-        query = f.record("query", **{name: row[name] for name in ("parameters", "capture", "operation_pointer", "operation_name")})
-        query["captured_at"] = capture["retrieved_at"]
-        f.pin("query", None, {"evidence": query}, source=read_original_capture(capture_root, operation.dataset_id),
-              source_pointer="bytes:%d:%d" % tuple(capture["swagger_byte_range"]))
-        f.refs["query", None] = replace(f.refs["query", None], source_url=capture["url"])
-        outcome, projection = f.run(project=True)
-        if outcome != {"status": "rejected", "reason": "conflicting_date_operator"} or projection is not None:
-            raise AssertionError("synthetic review overrode a real EQ/미만 source conflict")
+        for mutate, reason in cases:
+            f = portal_pair_fixture(operation, raw, date_kind, mutate)
+            outcome, projection = f.run(project=True)
+            if reason is None:
+                if outcome["status"] != "derived_complete" or projection is None:
+                    raise AssertionError("non-comparative code label rejected a synthetic admissible binding")
+            elif outcome != {"status": "rejected", "reason": reason} or projection is not None:
+                raise AssertionError(f"full source regression expected {reason}, got {outcome.get('reason', outcome['status'])}")
 
 
 def replay_cohort(capture_root, prior_tsv, output):
@@ -521,7 +576,7 @@ def replay_cohort(capture_root, prior_tsv, output):
         disposition, scope_status = "rejected", "not_verified"
         try:
             raw = read_original_capture(capture_root, operation.dataset_id)
-            flags, blockers = contract._verified_query(operation.dataset_id, row["official_operation_id"],
+            flags, blockers, _ = contract._verified_query(operation.dataset_id, row["official_operation_id"],
                                                                   operation.endpoint, row, raw, capture["sha256"],
                                                                   capture["url"], f"bytes:{start}:{end}",
                                                               date_fields={DATE} if identity in pairs else set())
