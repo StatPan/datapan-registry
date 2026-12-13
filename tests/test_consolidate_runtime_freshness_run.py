@@ -60,6 +60,10 @@ class ConsolidateRuntimeFreshnessRunTest(unittest.TestCase):
             self.assertTrue(equality["equal"])
             self.assertEqual(equality["planned"], equality["reported"])
             self.assertEqual(equality["planned"]["count"], 2)
+            for index, shard in enumerate(report["shards"]):
+                plan = root / f"shard-{index}" / "batch-plan.json"
+                self.assertEqual(shard["batch_plan"]["path"], plan.relative_to(root).as_posix())
+                self.assertEqual(shard["batch_plan"]["sha256"], hashlib.sha256(plan.read_bytes()).hexdigest())
             self.assertEqual(
                 [row["identity_key"] for row in self.read_json(combined)["results"]],
                 ["data_go_kr:d:o0", "data_go_kr:d:o1"],

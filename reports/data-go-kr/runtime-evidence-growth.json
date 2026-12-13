@@ -24,19 +24,19 @@
   },
   "evidence": {
     "scope": "current_contract_bound_within_expiry",
-    "total": 911,
-    "current_bound_observations": 911,
-    "fresh_verified": 372,
-    "verified": 428,
-    "failed": 249,
+    "total": 932,
+    "current_bound_observations": 932,
+    "fresh_verified": 390,
+    "verified": 446,
+    "failed": 252,
     "skipped": 234,
     "unknown": 0,
-    "coverage_percent": 4.2,
-    "success_coverage_percent": 1.7,
+    "coverage_percent": 4.3,
+    "success_coverage_percent": 1.8,
     "by_kind": [
       {
         "key": "data_go_kr_gateway",
-        "count": 502
+        "count": 523
       },
       {
         "key": "external_endpoint",
@@ -48,8 +48,8 @@
     "target_percent": 10,
     "target_basis": "fresh_verified_current_contract",
     "target_evidence_total": 2147,
-    "fresh_verified_total": 372,
-    "remaining_to_target": 1775,
+    "fresh_verified_total": 390,
+    "remaining_to_target": 1757,
     "status": "below_target"
   },
   "verification_plan": {
@@ -413,19 +413,19 @@
     {
       "kind": "runtime_evidence_below_target",
       "severity": "warning",
-      "message": "1775 fresh verified current-contract runtime results remain before the success growth target."
+      "message": "1757 fresh verified current-contract runtime results remain before the success growth target."
     }
   ],
   "historical_evidence": {
-    "total": 14381,
-    "verified": 4100,
-    "failed": 1237,
-    "skipped": 9044,
+    "total": 15181,
+    "verified": 4118,
+    "failed": 1240,
+    "skipped": 9823,
     "unknown": 0,
     "by_kind": [
       {
         "key": "data_go_kr_gateway",
-        "count": 8432
+        "count": 9232
       },
       {
         "key": "external_endpoint",
@@ -447,7 +447,7 @@
   },
   "evidence_dispositions": {
     "unbound": 8607,
-    "contract_changed": 233,
+    "contract_changed": 290,
     "ambiguous": 3,
     "historical": 171
   }
