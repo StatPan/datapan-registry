@@ -32,6 +32,30 @@ class HealthEndpointTest(unittest.TestCase):
         self.assertNotIn("secret-marker", str(result))
         self.assertNotIn("?", result["path"])
 
+    def test_explicit_top_level_sequence_pin_optional_but_enforced(self):
+        selection = {"operation_id": "dpr-op-00000001"}
+        dataset = {"id": "15000480"}
+        operation = {"endpoint": "https://apis.data.go.kr/example", "source": {"raw": {"operation_seq": "123"}}}
+        expected = {"scheme": "https", "host": "apis.data.go.kr", "path": "/example"}
+        self.assertEqual(MODULE.resolve_endpoint(selection, dataset, operation), expected)
+        self.assertEqual(MODULE.resolve_endpoint(dict(selection, upstream_operation_seq="123"), dataset, operation), expected)
+        for pin in ("124", "", " ", None, 123, True, [], {}):
+            with self.subTest(pin=pin), self.assertRaisesRegex(ValueError, "legacy canary upstream_operation_seq"):
+                MODULE.resolve_endpoint(dict(selection, upstream_operation_seq=pin), dataset, operation)
+
+    def test_explicit_sequence_pins_cannot_mask_each_other(self):
+        selection, dataset, operation = self.inputs()
+        selection["upstream_operation_seq"] = "6836"
+        self.assertEqual(MODULE.resolve_endpoint(selection, dataset, operation)["path"], MODULE.KORAD_METHOD)
+        selection["upstream_operation_seq"] = "other"
+        with self.assertRaisesRegex(ValueError, "legacy canary upstream_operation_seq"):
+            MODULE.resolve_endpoint(selection, dataset, operation)
+        selection["upstream_operation_seq"] = "6836"
+        for pin in ("other", "", " ", None, 6836, True, [], {}):
+            with self.subTest(pin=pin), self.assertRaisesRegex(ValueError, r"endpoint_correction\.upstream_operation_seq"):
+                selection["endpoint_correction"]["upstream_operation_seq"] = pin
+                MODULE.resolve_endpoint(selection, dataset, operation)
+
     def test_missing_method_correction_fails_closed(self):
         selection, dataset, operation = self.inputs()
         selection.pop("endpoint_correction")
@@ -80,6 +104,23 @@ class HealthEndpointTest(unittest.TestCase):
                 operation = {"endpoint": endpoint, "source": {"raw": {"operation_seq": sequence}}}
                 self.assertEqual(MODULE.resolve_endpoint(selection, dataset, operation), expected)
                 self.assertEqual(MODULE.resolve_endpoint({"operation_id": selection["operation_id"]}, dataset, operation), expected)
+
+    def test_ssis_sequence_pin_exception_only_applies_to_native_route_correction(self):
+        selection = {"operation_id": MODULE.SSIS_RESOURCE_CANARY_ID, "endpoint_correction": MODULE.SSIS_RESOURCE_V2_CORRECTION}
+        dataset = {"id": MODULE.SSIS_RESOURCE_DATASET_ID}
+        for path, seq in (
+            ("http://apis.data.go.kr" + MODULE.SSIS_RESOURCE_V1_PATH, "26193"),
+            ("https://apis.data.go.kr" + MODULE.SSIS_RESOURCE_V2_PATH, "71297"),
+        ):
+            operation = {"endpoint": path, "source": {"raw": {"operation_seq": seq}}}
+            self.assertEqual(MODULE.resolve_endpoint(dict(selection, upstream_operation_seq=seq), dataset, operation)["path"], MODULE.SSIS_RESOURCE_V2_PATH)
+            for pin in ("wrong", "", None):
+                with self.subTest(seq=seq, pin=pin), self.assertRaisesRegex(ValueError, "legacy canary upstream_operation_seq"):
+                    MODULE.resolve_endpoint(dict(selection, upstream_operation_seq=pin), dataset, operation)
+            for pin in ("wrong", "", None):
+                correction = dict(MODULE.SSIS_RESOURCE_V2_CORRECTION, upstream_operation_seq=pin)
+                with self.subTest(seq=seq, correction_pin=pin), self.assertRaisesRegex(ValueError, r"endpoint_correction\.upstream_operation_seq"):
+                    MODULE.resolve_endpoint(dict(selection, endpoint_correction=correction), dataset, operation)
 
     def test_ssis_rejects_unreviewed_or_mixed_source_identities(self):
         host = "apis.data.go.kr"
