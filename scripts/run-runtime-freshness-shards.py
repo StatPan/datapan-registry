@@ -3,10 +3,13 @@
 
 from __future__ import annotations
 
+import ctypes
+import hashlib
 import json
 import math
 import os
 import re
+import shutil
 import signal
 import stat
 import subprocess
@@ -34,6 +37,9 @@ VERIFY_SECONDS = 600
 MERGE_SECONDS = 120
 RECEIPT_SECONDS = 120
 MAX_PACKET_BYTES = 16 * 1024 * 1024
+REGISTRY_SOURCE = Path("data/data-go-kr.registry.json")
+OPERATION_MANIFEST = Path("reports/data-go-kr/operation-manifest.json")
+THROTTLE_CODES = {"22", "23", "429"}
 STATUSES = {"verified", "failed", "skipped", "unknown"}
 # Stable Registry catalog-report fields are not a throttle wire. Reject raw
 # request data rather than copying it into staged evidence.
@@ -204,7 +210,18 @@ def row_key(row: dict) -> tuple[str, str]:
     return pair
 
 
-def plan_members(plan: dict, *, shard: int, seed: int, size: int) -> dict:
+def digest_file(path: Path, budget: Budget, deadline: float) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        while block := stream.read(1024 * 1024):
+            budget.remaining(deadline)
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def plan_members(plan: dict, *, shard: int, seed: int, size: int, snapshot: dict) -> dict:
+    if plan["registry_snapshot"] != snapshot:
+        raise GuardStop("shard plan does not match trusted registry snapshot")
     selection = plan["selection"]  # batch schema was checked first
     operations = plan["operations"]
     if any(selection[key] != value for key, value in {
@@ -212,13 +229,40 @@ def plan_members(plan: dict, *, shard: int, seed: int, size: int) -> dict:
         "selected_operations": size,
     }.items()) or len(operations) != size:
         raise GuardStop("plan does not match shard selection")
+    for row in operations:
+        binding = row.get("contract_binding")
+        if binding is not None and (
+            binding["source_snapshot_sha256"] != snapshot["source_sha256"]
+            or binding["operation_manifest_sha256"] != snapshot["operation_manifest_sha256"]
+            or binding["identity_key"] != row["identity_key"]
+            or binding["dataset_id"] != row["dataset_id"]
+            or binding["source_id"] != "data_go_kr"
+        ):
+            raise GuardStop("shard operation binding does not match trusted plan")
     members = {row_key(row): row["identity_key"] for row in operations}
     if len(members) != size or len(set(members.values())) != size:
         raise GuardStop("ambiguous plan members")
     return members
 
 
+def is_throttle_code(value: object) -> bool:
+    return type(value) in (int, str) and str(value).strip() in THROTTLE_CODES
+
+
+def stop_on_observed_throttle(report: dict) -> None:
+    results = report.get("results")
+    for row in results if isinstance(results, list) else ():
+        if not isinstance(row, dict):
+            continue
+        provider = row.get("provider_status")
+        if row.get("http_status") in (429, "429") or (
+            isinstance(provider, dict) and any(is_throttle_code(provider.get(field)) for field in ("code", "reason_code"))
+        ):
+            raise GuardStop("provider throttle: entire freshness run stopped")
+
+
 def report_members(report: dict, planned: dict, *, limit: int) -> dict:
+    stop_on_observed_throttle(report)
     results = report.get("results")
     if not isinstance(results, list):
         raise GuardStop("missing verification results")
@@ -229,11 +273,14 @@ def report_members(report: dict, planned: dict, *, limit: int) -> dict:
             raise GuardStop("malformed verification member")
         provider_status = row.get("provider_status")
         http_status = row.get("http_status")
-        if http_status == 429 or (isinstance(provider_status, dict) and provider_status.get("code") in (22, "22")):
-            raise GuardStop("provider throttle: entire freshness run stopped")
         if (http_status is not None and (type(http_status) is not int or not 100 <= http_status <= 599)
                 or provider_status is not None and not isinstance(provider_status, dict)):
             raise GuardStop("malformed verification outcome metadata")
+        if isinstance(provider_status, dict) and any(
+            type(provider_status[field]) not in (str, int)
+            for field in ("code", "reason_code") if field in provider_status
+        ):
+            raise GuardStop("malformed provider code")
         key = row_key(row)
         status = row.get("status")
         if (key not in planned or key in members or row.get("identity_key", planned[key]) != planned[key]
@@ -254,6 +301,35 @@ def report_members(report: dict, planned: dict, *, limit: int) -> dict:
     return members
 
 
+class Publication:
+    """Track only this run's directory across cleanup, cancellation and timeout."""
+
+    def __init__(self, output: Path) -> None:
+        self.output = output
+        self.identity: tuple[int, int] | None = None
+
+    def promote(self, candidate: Path) -> None:
+        # GNU/Linux renameat2 gives an atomic no-replace operation. Path.rename
+        # can silently replace an empty directory created after a preflight.
+        rename = ctypes.CDLL(None).renameat2
+        rename.argtypes = (ctypes.c_int, ctypes.c_char_p, ctypes.c_int, ctypes.c_char_p, ctypes.c_uint)
+        rename.restype = ctypes.c_int
+        info = candidate.stat()
+        self.identity = (info.st_dev, info.st_ino)
+        at_fdcwd, rename_noreplace = -100, 1
+        if rename(at_fdcwd, os.fsencode(candidate), at_fdcwd, os.fsencode(self.output), rename_noreplace):
+            raise GuardStop("could not admit completed freshness output")
+
+    def rollback(self) -> None:
+        if self.identity is not None:
+            try:
+                info = self.output.lstat()
+            except FileNotFoundError:
+                return
+            if (info.st_dev, info.st_ino) == self.identity:
+                shutil.rmtree(self.output)
+
+
 def run_shards(*, root: Path, output: Path, verifier: Verifier, merge_binary: Path,
                rotation_seed: int, batch_size: int, timeout: str, run_id: str,
                job_started: float, verify_env: Mapping[str, str]) -> None:
@@ -263,10 +339,23 @@ def run_shards(*, root: Path, output: Path, verifier: Verifier, merge_binary: Pa
     executable/default adapter, version override, or old-CLI fallback.
     """
     budget = Budget(job_started)
+    publication = Publication(output.absolute())
     try:
-        with _interruptible():
-            _run_shards(root.resolve(), output.absolute(), verifier, merge_binary,
-                        rotation_seed, batch_size, timeout, run_id, verify_env, budget)
+        try:
+            with _interruptible():
+                try:
+                    _run_shards(root.resolve(), publication, verifier, merge_binary,
+                                rotation_seed, batch_size, timeout, run_id, verify_env, budget)
+                    budget.remaining(budget.deadline)
+                except BaseException:
+                    # Keep signal handling installed until owned output is gone.
+                    with _defer_interruptions():
+                        publication.rollback()
+                    raise
+        except BaseException:
+            # Also cover an interruption while leaving the signal context.
+            publication.rollback()
+            raise
     except GuardStop:
         raise
     except Exception:
@@ -275,13 +364,19 @@ def run_shards(*, root: Path, output: Path, verifier: Verifier, merge_binary: Pa
         raise GuardStop("freshness step failed or produced invalid evidence") from None
 
 
-def _run_shards(root: Path, output: Path, verifier: Verifier, merge_binary: Path, rotation_seed: int,
+def _run_shards(root: Path, publication: Publication, verifier: Verifier, merge_binary: Path, rotation_seed: int,
                 batch_size: int, timeout: str, run_id: str, verify_env: Mapping[str, str], budget: Budget) -> None:
     if (not verifier or not merge_binary.is_absolute() or rotation_seed < 0 or batch_size < 1
             or not re.fullmatch(r"[0-9]+", run_id) or not re.fullmatch(r"[1-9][0-9]*(?:ms|s|m)", timeout)):
         raise GuardStop("invalid staging inputs")
+    output = publication.output
     if os.path.lexists(output):
         raise GuardStop("staging output already exists")
+    pin_deadline = budget.step(PLAN_SECONDS)
+    snapshot = {
+        "source_sha256": digest_file(root / REGISTRY_SOURCE, budget, pin_deadline),
+        "operation_manifest_sha256": digest_file(root / OPERATION_MANIFEST, budget, pin_deadline),
+    }
     schema = load_packet(root / "schemas/datapan.runtime-freshness-batch.v1.schema.json")
     validator = jsonschema.Draft202012Validator(schema, format_checker=jsonschema.FormatChecker())
     with tempfile.TemporaryDirectory(prefix=".freshness-private-", dir=output.parent) as work:
@@ -313,7 +408,7 @@ def _run_shards(root: Path, output: Path, verifier: Verifier, merge_binary: Path
             if not validator.is_valid(plan):
                 raise GuardStop("invalid batch plan schema")
             check_safe(plan)
-            members = plan_members(plan, shard=shard, seed=rotation_seed, size=batch_size)
+            members = plan_members(plan, shard=shard, seed=rotation_seed, size=batch_size, snapshot=snapshot)
             if planned.keys() & members.keys() or identities.intersection(members.values()):
                 raise GuardStop("overlapping shard plans")
             planned.update(members)
@@ -329,10 +424,18 @@ def _run_shards(root: Path, output: Path, verifier: Verifier, merge_binary: Path
             code = run_step(argv, cwd=root, env=verify_env, budget=budget, deadline=verify_deadline)
             completed = time.monotonic()  # after the CLI exits and group cleanup returns
             try:
+                raw_report = load_packet(report)
+            except (OSError, ValueError, GuardStop):
+                raw_report = None
+            if raw_report is not None:
+                stop_on_observed_throttle(raw_report)
+            try:
                 evidence = verifier.inspect(report, shard_inputs, code)
             except Exception:
                 raise GuardStop("verification adapter could not read throttle evidence") from None
             check_throttle(evidence)
+            if raw_report is None:
+                raise GuardStop("missing or malformed raw verification report")
             verification = load_packet(report)
             reported.update(report_members(verification, members, limit=batch_size))
             # Preserve the current stable verify exit semantics, not a guessed
@@ -367,9 +470,8 @@ def _run_shards(root: Path, output: Path, verifier: Verifier, merge_binary: Path
         for path in (consolidated / "run-receipt.json", consolidated / "verification.json"):
             check_safe(load_packet(path, SHARDS * MAX_PACKET_BYTES))
         budget.remaining(receipt_deadline)
-        if os.path.lexists(output):
-            raise GuardStop("staging output already exists")
-        candidate.rename(output)
+        publication.promote(candidate)
+        budget.remaining(receipt_deadline)
 
 
 if __name__ == "__main__":

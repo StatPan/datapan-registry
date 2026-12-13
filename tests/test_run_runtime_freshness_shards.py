@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import json
 import os
@@ -54,6 +55,17 @@ class SupervisorTest(unittest.TestCase):
     def setUp(self):
         directory = self.enterContext(tempfile.TemporaryDirectory())
         self.base = Path(directory)
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        (self.root / "scripts").symlink_to(ROOT / "scripts", target_is_directory=True)
+        (self.root / "schemas").symlink_to(ROOT / "schemas", target_is_directory=True)
+        self.snapshot = {}
+        for key, path in (("source_sha256", MODULE.REGISTRY_SOURCE),
+                          ("operation_manifest_sha256", MODULE.OPERATION_MANIFEST)):
+            input_file = self.root / path
+            input_file.parent.mkdir(parents=True, exist_ok=True)
+            contents = key.encode()
+            input_file.write_bytes(contents)
+            self.snapshot[key] = hashlib.sha256(contents).hexdigest()
         self.output = self.base / "output"
         self.merge_binary = self.base / "no-real-cli"
         self.clock = Clock()
@@ -70,7 +82,7 @@ class SupervisorTest(unittest.TestCase):
         self.verify_env = {"MOCK_SENTINEL": "not a credential"}
 
     def run_shards(self, **overrides):
-        arguments = dict(root=ROOT, output=self.output, verifier=self, merge_binary=self.merge_binary,
+        arguments = dict(root=self.root, output=self.output, verifier=self, merge_binary=self.merge_binary,
                          rotation_seed=19, batch_size=1, timeout="20s", run_id="123", job_started=90.0,
                          verify_env=self.verify_env)
         MODULE.run_shards(**(arguments | overrides))
@@ -86,7 +98,7 @@ class SupervisorTest(unittest.TestCase):
         return self.evidence(shard)
 
     def run_step(self, argv, *, cwd, env, budget, deadline):
-        self.assertEqual(cwd, ROOT)
+        self.assertEqual(cwd, self.root)
         self.deadlines.append(deadline)
         self.assertLessEqual(deadline, budget.deadline - MODULE.CLEANUP_SECONDS)
         if argv[0] == "fake-verify":
@@ -109,7 +121,7 @@ class SupervisorTest(unittest.TestCase):
             plan = {
                 "schema_version": "datapan.runtime-freshness-batch.v1", "generated_at": "2026-01-01T10:00:00Z",
                 "queue": "mock-queue", "registry": "mock-registry",
-                "registry_snapshot": {"source_sha256": "a" * 64, "operation_manifest_sha256": "a" * 64},
+                "registry_snapshot": self.snapshot.copy(),
                 "selection": {"rotation_seed": 19, "shard_index": shard, "shard_count": 8, "batch_size": 1,
                               "selected_operations": 1, "eligible_operations": 8, "offset": shard, "wrapped": False},
                 "operations": [{"dataset_id": "dataset", "operation": f"op-{shard}", "priority": 1,
@@ -199,13 +211,61 @@ class SupervisorTest(unittest.TestCase):
                 self.assertEqual(self.calls, [("plan", 0), ("verify", 0), ("inspect", 0)])
                 self.assert_not_admitted()
 
-    def test_observed_429_and_provider_22_stop_even_with_inconsistent_adapter(self):
-        for outcome in ({"http_status": 429}, {"provider_status": {"code": "22"}}):
+    def test_raw_throttle_cannot_be_overridden_by_adapter_or_success_fields(self):
+        outcomes = [{"http_status": 429}]
+        for code in (22, "23", "429"):
+            outcomes.extend((
+                {"http_status": 200, "provider_status": {"code": code, "reason_code": "00", "ok": True}},
+                {"http_status": 200, "provider_status": {"code": "00", "reason_code": code, "ok": True}},
+            ))
+        for outcome in outcomes:
             with self.subTest(outcome=outcome):
-                self.report_mutation = lambda _, path: write(path, report([read(path)["results"][0] | outcome]))
+                self.calls.clear()
+
+                def mutate(shard, path):
+                    if shard == 2:
+                        write(path, report([read(path)["results"][0] | outcome]))
+
+                self.report_mutation = mutate
                 with self.assertRaisesRegex(MODULE.GuardStop, "provider throttle"):
                     self.run_shards()
+                self.assertEqual(self.calls, [(step, i) for i in (0, 1) for step in ("plan", "verify", "inspect")]
+                                 + [("plan", 2), ("verify", 2)])
                 self.assert_not_admitted()
+
+    def test_rejects_rebound_shard_snapshot_or_manifest_before_cli(self):
+        for key in self.snapshot:
+            for shard in (0, 2):
+                with self.subTest(key=key, shard=shard):
+                    self.calls.clear()
+
+                    def rebind(current, plan):
+                        if current == shard:
+                            plan["registry_snapshot"][key] = "9" * 64
+
+                    self.plan_mutation = rebind
+                    with self.assertRaisesRegex(MODULE.GuardStop, "trusted registry snapshot"):
+                        self.run_shards()
+                    self.assertEqual(self.calls[-1], ("plan", shard))
+                    self.assert_not_admitted()
+
+    def test_rejects_rebound_operation_contract_before_cli(self):
+        def rebind(_shard, plan):
+            row = plan["operations"][0]
+            row["contract_binding"] = {
+                "schema_version": "datapan.runtime-freshness-plan-contract-binding.v1",
+                "identity_key": row["identity_key"], "source_id": "data_go_kr", "dataset_id": row["dataset_id"],
+                "upstream_api_id": "fixture", "operation_key": "fixture", "source_identity_sha256": "1" * 64,
+                "method_action_sha256": "2" * 64, "parameter_contract_sha256": "3" * 64,
+                "contract_sha256": "4" * 64, "source_snapshot_sha256": "5" * 64,
+                "operation_manifest_sha256": self.snapshot["operation_manifest_sha256"],
+            }
+
+        self.plan_mutation = rebind
+        with self.assertRaisesRegex(MODULE.GuardStop, "trusted plan"):
+            self.run_shards()
+        self.assertEqual(self.calls, [("plan", 0)])
+        self.assert_not_admitted()
 
     def test_plan_overlap_stops_before_second_verification(self):
         def overlap(shard, plan):
@@ -245,6 +305,53 @@ class SupervisorTest(unittest.TestCase):
         with self.assertRaisesRegex(MODULE.GuardStop, "output already exists"):
             self.run_shards()
         self.assertEqual(self.calls, [])
+
+    def test_final_rename_timeout_and_signal_roll_back(self):
+        promote = MODULE.Publication.promote
+        for outcome in ("deadline", "signal"):
+            with self.subTest(outcome=outcome):
+                self.clock.now = 100
+
+                def interrupted(publication, candidate):
+                    promote(publication, candidate)
+                    if outcome == "deadline":
+                        self.clock.now += 4000
+                    else:
+                        signal.raise_signal(signal.SIGTERM)
+
+                error = MODULE.GuardStop if outcome == "deadline" else KeyboardInterrupt
+                with patch.object(MODULE.Publication, "promote", interrupted), self.assertRaises(error):
+                    self.run_shards()
+                self.assert_not_admitted()
+
+    def test_scratch_cleanup_error_rolls_back_admitted_output(self):
+        cleanup = tempfile.TemporaryDirectory.cleanup
+
+        def fail_after_cleanup(directory):
+            cleanup(directory)
+            raise OSError("mock scratch cleanup error")
+
+        with patch.object(tempfile.TemporaryDirectory, "cleanup", fail_after_cleanup):
+            with self.assertRaisesRegex(MODULE.GuardStop, "freshness step failed"):
+                self.run_shards()
+        self.assert_not_admitted()
+
+    def test_final_admission_cannot_replace_concurrent_empty_output(self):
+        promote = MODULE.Publication.promote
+        other = None
+
+        def race(publication, candidate):
+            nonlocal other
+            self.output.mkdir()
+            other = self.output.stat().st_ino
+            promote(publication, candidate)
+
+        with patch.object(MODULE.Publication, "promote", race):
+            with self.assertRaisesRegex(MODULE.GuardStop, "could not admit"):
+                self.run_shards()
+        self.assertEqual(self.output.stat().st_ino, other)
+        self.assertEqual(list(self.output.iterdir()), [])
+        self.assertEqual(list(self.base.iterdir()), [self.output])
 
     def test_leaking_adapter_exception_is_replaced(self):
         error_with_raw_values = MODULE.GuardStop("mock-sensitive-value")

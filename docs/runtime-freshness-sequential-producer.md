@@ -48,10 +48,17 @@ The #969 selector and #971 receipt-compatibility tests remain separate.
    out and resume. Prove the released CLI stops further requests to the
    throttled host on the first 429 or code `22`, with no in-shard retry of
    that request. Once the CLI exits, the supervisor checks its evidence before
-   any further subprocess. The CLI must not detach processes from its group.
+   any further subprocess. The supervisor independently rejects quota or
+   throttle codes `22`, `23` and `429` observed in either raw report provider
+   code field, even if adapter metadata says there was no stop. The CLI must
+   not detach processes from its group.
    A successful observation allows the next CLI verification only after at
    least one monotonic second from the prior CLI completion/group cleanup.
-   Failure, cancellation, overlap, or timeout never admits a partial run.
+   The supervisor compares each shard's declared registry and manifest hashes
+   (including any operation bindings) against the local trusted input bytes.
+   Use an owned same-filesystem staging parent on Linux for atomic no-replace
+   publication. Failure, cancellation, overlap, or timeout never admits a
+   partial run; upload still requires successful supervisor completion.
 5. Keep the rotator inputs and the exact eight `batch-plan.json`,
    `verification.json`, `exit-code.txt` triples. Run existing `catalog verify
    merge` once with eight explicit `--input` paths in shard order, and the
