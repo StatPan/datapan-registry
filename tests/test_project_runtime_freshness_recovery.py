@@ -34,10 +34,12 @@ class ProjectRuntimeFreshnessRecoveryTest(unittest.TestCase):
             json.dumps([identity], ensure_ascii=False, separators=(",", ":")).encode("utf-8")
         ).hexdigest()
         identity_set = {"count": 1, "sha256": identity_digest}
+        binding = result.get("contract_binding")
         self.write(run_receipt, {
+            "schema_version": "datapan.runtime-freshness-run-receipt.v1",
             "generated_at": "2026-07-11T12:00:00Z",
             "run_id": run_id,
-            "summary": {"planned_operations": 1, "reported_results": 1, **statuses},
+            "summary": {"expected_shards": 1, "shards": 1, "planned_operations": 1, "reported_results": 1, **statuses},
             "identity_equality": {
                 "identity_algorithm": "data_go_kr.batch-plan-identity-key.v1",
                 "result_identity_field": "identity_key",
@@ -47,7 +49,12 @@ class ProjectRuntimeFreshnessRecoveryTest(unittest.TestCase):
                 "reported": identity_set,
                 "equal": True,
             },
-            "combined_verification": {"bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()},
+            "combined_verification": {"path": report.name, "bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()},
+            "shards": [{
+                "shard_index": 0, "operation_count": 1, "exit_code": 0,
+                "batch_plan": {"path": "batch-plan.json", "bytes": 1024, "sha256": binding["plan_sha256"] if isinstance(binding, dict) else "a" * 64},
+                "verification": {"path": "verification.json", "bytes": 1024, "sha256": "b" * 64},
+            }],
             "redaction": {"secret_values_present": False, "secret_hashes_present": False, "request_urls_present": False, "response_bodies_present": False},
         })
         self.write(catalog, {
@@ -85,7 +92,14 @@ class ProjectRuntimeFreshnessRecoveryTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = pathlib.Path(directory)
             observations = {"schema_version": "datapan.failure-observations.v1", "generated_at": "2026-07-11T10:00:00Z", "observations": []}
-            binding = {"schema_version": "datapan.runtime-evidence-contract-binding.v1", "identity_key": "data_go_kr:d:o", "contract_sha256": "a" * 64}
+            binding = {
+                "schema_version": "datapan.runtime-evidence-contract-binding.v1", "identity_key": "data_go_kr:d:o",
+                "source_id": "data_go_kr", "dataset_id": "d", "upstream_api_id": "api-d", "operation_key": "o", "run_id": "bound",
+                **{key: "a" * 64 for key in (
+                    "source_identity_sha256", "method_action_sha256", "parameter_contract_sha256", "contract_sha256",
+                    "source_snapshot_sha256", "operation_manifest_sha256", "plan_sha256",
+                )},
+            }
             result = {"dataset_id": "d", "operation": "o", "dependency_class": "data_go_kr_gateway", "status": "verified", "verified_at": "2026-07-11T12:00:00Z", "checked_at": "2026-07-11T12:00:00Z", "duration_ms": 17, "contract_binding": binding}
             receipt, _ = self.run_fixture(root, result, observations, "bound")
             sanitized_result = json.loads((root / "bound-report.json").read_text(encoding="utf-8"))["results"][0]

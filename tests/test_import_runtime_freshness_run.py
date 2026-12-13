@@ -63,9 +63,12 @@ class ImportRuntimeFreshnessRunTest(unittest.TestCase):
         data = report.read_bytes()
         identity_set = {"count": 1, "sha256": MODULE.identity_set_digest({identity})}
         self.write_json(receipt, {
+            "schema_version": "datapan.runtime-freshness-run-receipt.v1",
             "run_id": "run-1",
             "generated_at": "2026-07-11T00:02:00Z",
             "summary": {
+                "expected_shards": 1,
+                "shards": 1,
                 "planned_operations": 1,
                 "reported_results": 1,
                 "verified": 0,
@@ -82,7 +85,12 @@ class ImportRuntimeFreshnessRunTest(unittest.TestCase):
                 "reported": identity_set,
                 "equal": True,
             },
-            "combined_verification": {"bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()},
+            "combined_verification": {"path": report.name, "bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()},
+            "shards": [{
+                "shard_index": 0, "operation_count": 1, "exit_code": 1,
+                "batch_plan": {"path": "shard-0/batch-plan.json", "bytes": 1024, "sha256": contract_binding["plan_sha256"]},
+                "verification": {"path": "shard-0/verification.json", "bytes": 1024, "sha256": "8" * 64},
+            }],
             "redaction": {"secret_values_present": False, "secret_hashes_present": False, "request_urls_present": False, "response_bodies_present": False},
         })
         self.write_json(current, {
@@ -171,7 +179,7 @@ class ImportRuntimeFreshnessRunTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             report, receipt, current, summary = self.fixture(pathlib.Path(directory))
             latest = json.loads(current.read_bytes())
-            latest["generated_at"] = "2026-07-12T00:00:00Z"
+            latest["generated_at"] = "2026-07-12T00:00:00+09:00"
             self.write_json(current, latest)
             with mock.patch.object(MODULE, "run", side_effect=self.fake_datapan):
                 MODULE.import_run(report_path=report, receipt_path=receipt, current_path=current,
@@ -292,6 +300,200 @@ class ImportRuntimeFreshnessRunTest(unittest.TestCase):
                 )
             runner.assert_not_called()
             self.assertEqual(current.read_bytes(), original)
+
+    def rewrite_report(self, report, receipt, payload):
+        self.write_json(report, payload)
+        receipt_value = json.loads(receipt.read_bytes())
+        data = report.read_bytes()
+        receipt_value["combined_verification"].update(bytes=len(data), sha256=hashlib.sha256(data).hexdigest())
+        self.write_json(receipt, receipt_value)
+
+    def assert_rejected_unchanged(self, report, receipt, current, summary, reason):
+        self.write_json(summary, {"sentinel": True})
+        original = current.read_bytes(), summary.read_bytes()
+        with mock.patch.object(MODULE, "run") as runner, self.assertRaisesRegex(ValueError, reason):
+            MODULE.import_run(report_path=report, receipt_path=receipt, current_path=current,
+                              summary_path=summary, datapan_command=["datapan"], apply=True)
+        runner.assert_not_called()
+        self.assertEqual((current.read_bytes(), summary.read_bytes()), original)
+
+    def test_present_bindings_fail_closed_with_recomputed_outer_digest_and_size(self) -> None:
+        cases = {
+            "null": (None, "schema"),
+            "list": ([], "schema"),
+            "bool": (True, "schema"),
+            "empty": ({}, "schema"),
+            "unknown_key": ({**self.fixture_binding(), "extra": 1}, "schema"),
+            "missing_plan": ({k: v for k, v in self.fixture_binding().items() if k != "plan_sha256"}, "schema"),
+            "malformed_digest": ({**self.fixture_binding(), "contract_sha256": "A" * 64}, "schema"),
+            "digest_trailing_newline": ({**self.fixture_binding(), "source_identity_sha256": "1" * 64 + "\n"}, "exact SHA-256"),
+            "unlisted_plan": ({**self.fixture_binding(), "plan_sha256": "9" * 64}, "receipt shard plans"),
+            "source_mismatch": ({**self.fixture_binding(), "source_id": "other"}, "identity"),
+            "operation_mismatch": ({**self.fixture_binding(), "operation_key": "other"}, "identity"),
+            "dataset_mismatch": ({**self.fixture_binding(), "dataset_id": "other"}, "identity"),
+            "identity_mismatch": ({**self.fixture_binding(), "identity_key": "data_go_kr:d:other"}, "identity"),
+            "run_mismatch": ({**self.fixture_binding(), "run_id": "other"}, "run_id"),
+        }
+        for case, (binding, reason) in cases.items():
+            with self.subTest(case=case), tempfile.TemporaryDirectory() as directory:
+                report, receipt, current, summary = self.fixture(pathlib.Path(directory))
+                payload = json.loads(report.read_bytes())
+                payload["results"][0]["contract_binding"] = binding
+                self.rewrite_report(report, receipt, payload)
+                self.assert_rejected_unchanged(report, receipt, current, summary, reason)
+
+    def test_bound_receipt_requires_valid_distinct_shard_plans_and_real_counts(self) -> None:
+        for case, reason in (
+            ("missing_shards", "receipt schema"), ("bool_shard_size", "receipt schema"),
+            ("bool_count", "receipt result counts"), ("shard_count", "shard counts"),
+            ("duplicate_plan", "receipt shard plans"),
+        ):
+            with self.subTest(case=case), tempfile.TemporaryDirectory() as directory:
+                report, receipt, current, summary = self.fixture(pathlib.Path(directory))
+                value = json.loads(receipt.read_bytes())
+                if case == "missing_shards":
+                    del value["shards"]
+                elif case == "bool_shard_size":
+                    value["shards"][0]["batch_plan"]["bytes"] = True
+                elif case == "bool_count":
+                    value["summary"]["reported_results"] = True
+                elif case == "shard_count":
+                    value["summary"]["expected_shards"] = 2
+                else:
+                    payload = json.loads(report.read_bytes())
+                    payload["results"].append({"identity_key": "data_go_kr:d:p", "dataset_id": "d", "operation": "p", "status": "failed"})
+                    self.rewrite_report(report, receipt, payload)
+                    value["combined_verification"] = json.loads(receipt.read_bytes())["combined_verification"]
+                    value["summary"].update(expected_shards=2, shards=2, failed=2, planned_operations=2, reported_results=2)
+                    identities = {"count": 2, "sha256": MODULE.identity_set_digest({"data_go_kr:d:o", "data_go_kr:d:p"})}
+                    value["identity_equality"].update(planned=identities, reported=identities)
+                    value["shards"].append({**value["shards"][0], "shard_index": 1})
+                self.write_json(receipt, value)
+                self.assert_rejected_unchanged(report, receipt, current, summary, reason)
+
+    def test_bound_rows_reconcile_one_source_manifest_pair_and_unique_result_mappings(self) -> None:
+        for case, reason in (
+            ("source_snapshot_sha256", "source snapshot or operation manifest"),
+            ("operation_manifest_sha256", "source snapshot or operation manifest"),
+            ("duplicate_operation", "duplicate dataset_id and operation"),
+        ):
+            with self.subTest(case=case), tempfile.TemporaryDirectory() as directory:
+                report, receipt, current, summary = self.fixture(pathlib.Path(directory))
+                payload = json.loads(report.read_bytes())
+                first = payload["results"][0]
+                second_binding = {**first["contract_binding"], "identity_key": "data_go_kr:d:p", "operation_key": "p"}
+                if case != "duplicate_operation":
+                    second_binding[case] = "9" * 64
+                    # Vary the plan independently of the source/manifest pair.
+                    second_binding["plan_sha256"] = "8" * 64 if case == "operation_manifest_sha256" else "7" * 64
+                payload["results"].append({**first, "identity_key": "data_go_kr:d:p",
+                                           "operation": "o" if case == "duplicate_operation" else "p",
+                                           "contract_binding": second_binding})
+                self.rewrite_report(report, receipt, payload)
+                value = json.loads(receipt.read_bytes())
+                identities = {"count": 2, "sha256": MODULE.identity_set_digest({"data_go_kr:d:o", "data_go_kr:d:p"})}
+                value["identity_equality"].update(planned=identities, reported=identities)
+                value["summary"].update(planned_operations=2, reported_results=2, failed=2)
+                if case == "operation_manifest_sha256":
+                    first_shard = value["shards"][0]
+                    value["shards"].append({**first_shard, "shard_index": 1, "batch_plan": {
+                        **first_shard["batch_plan"], "path": "shard-1/batch-plan.json", "sha256": second_binding["plan_sha256"],
+                    }})
+                    value["summary"].update(expected_shards=2, shards=2)
+                else:
+                    value["shards"][0]["operation_count"] = 2
+                self.write_json(receipt, value)
+                self.assert_rejected_unchanged(report, receipt, current, summary, reason)
+
+    def test_receipt_rejects_malformed_timestamp_even_for_a_noop(self) -> None:
+        for value in (
+            "invalidZ", "2026-02-30T00:00:00Z", "2026-02-29T00:00:00Z",
+            "2026-07-11T24:00:00Z", "2026-07-11T24:00:00.000Z",
+            "2026-07-11T23:60:00Z", "2026-07-11T23:59:60Z", "2026-07-11X00:00:00Z",
+        ):
+            with self.subTest(value=value), tempfile.TemporaryDirectory() as directory:
+                report, receipt, current, summary = self.fixture(pathlib.Path(directory))
+                current.write_bytes(report.read_bytes())
+                receipt_value = json.loads(receipt.read_bytes())
+                receipt_value["generated_at"] = value
+                self.write_json(receipt, receipt_value)
+                self.assert_rejected_unchanged(report, receipt, current, summary, "generated_at")
+
+    def test_evaluation_time_compares_exact_fraction_across_timezones(self) -> None:
+        for latest_fraction, incoming_fraction, keep_latest in (
+            ("123456900", "123456100", True),
+            ("123456100", "123456900", False),
+            ("123456100", "1234561", False),
+        ):
+            with self.subTest(latest_fraction=latest_fraction, incoming_fraction=incoming_fraction), tempfile.TemporaryDirectory() as directory:
+                report, receipt, current, summary = self.fixture(pathlib.Path(directory))
+                latest_time = f"2026-07-12T00:00:00.{latest_fraction}+09:00"
+                incoming_time = f"2026-07-11T15:00:00.{incoming_fraction}Z"
+                latest = json.loads(current.read_bytes())
+                latest["generated_at"] = latest_time
+                self.write_json(current, latest)
+                incoming = json.loads(receipt.read_bytes())
+                incoming["generated_at"] = incoming_time
+                self.write_json(receipt, incoming)
+                with mock.patch.object(MODULE, "run", side_effect=self.fake_datapan):
+                    MODULE.import_run(report_path=report, receipt_path=receipt, current_path=current,
+                                      summary_path=summary, datapan_command=["datapan"], apply=True)
+                self.assertEqual(json.loads(current.read_bytes())["generated_at"],
+                                 latest_time if keep_latest else incoming_time)
+
+    def test_current_verification_rejects_hour_and_offset_rollover_before_merge(self) -> None:
+        for value in ("2026-07-11T24:00:00Z", "2026-07-11T12:00:00+00:60"):
+            with self.subTest(value=value), tempfile.TemporaryDirectory() as directory:
+                report, receipt, current, summary = self.fixture(pathlib.Path(directory))
+                latest = json.loads(current.read_bytes())
+                latest["generated_at"] = value
+                self.write_json(current, latest)
+                self.assert_rejected_unchanged(report, receipt, current, summary, "current verification generated_at")
+
+    def test_valid_utc_timestamp_keeps_original_bytes(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            report, receipt, current, summary = self.fixture(pathlib.Path(directory))
+            value = "2028-02-29T23:59:59.000000123Z"
+            receipt_value = json.loads(receipt.read_bytes())
+            receipt_value["generated_at"] = value
+            self.write_json(receipt, receipt_value)
+            original = receipt.read_bytes()
+            with mock.patch.object(MODULE, "run", side_effect=self.fake_datapan):
+                proposal = MODULE.import_run(report_path=report, receipt_path=receipt, current_path=current,
+                                             summary_path=summary, datapan_command=["datapan"], apply=True)
+            self.assertEqual(json.loads(current.read_bytes())["generated_at"], value)
+            self.assertEqual(receipt.read_bytes(), original)
+            self.assertEqual(proposal["receipt_sha256"], hashlib.sha256(original).hexdigest())
+
+    def test_duration_ms_is_optional_but_malformed_values_are_never_ignored(self) -> None:
+        for duration in (None, True, False, -1, 1.0, "17", [], {}):
+            with self.subTest(duration=duration), tempfile.TemporaryDirectory() as directory:
+                report, receipt, current, summary = self.fixture(pathlib.Path(directory))
+                payload = json.loads(report.read_bytes())
+                payload["results"][0]["duration_ms"] = duration
+                self.rewrite_report(report, receipt, payload)
+                self.assert_rejected_unchanged(report, receipt, current, summary, "duration_ms")
+
+    def test_legacy_unbound_without_shard_metadata_still_imports(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            report, receipt, current, summary = self.fixture(pathlib.Path(directory))
+            payload = json.loads(report.read_bytes())
+            del payload["results"][0]["contract_binding"]
+            del payload["results"][0]["duration_ms"]
+            self.rewrite_report(report, receipt, payload)
+            receipt_value = json.loads(receipt.read_bytes())
+            del receipt_value["shards"]
+            self.write_json(receipt, receipt_value)
+            with mock.patch.object(MODULE, "run", side_effect=self.fake_datapan):
+                MODULE.import_run(report_path=report, receipt_path=receipt, current_path=current,
+                                  summary_path=summary, datapan_command=["datapan"], apply=True)
+            self.assertNotIn("contract_binding", json.loads(current.read_bytes())["results"][-1])
+
+    def test_timing_is_not_persisted_even_if_a_future_schema_allows_it(self) -> None:
+        payload = {"dataset_id": "d", "duration_ms": 0}
+        with mock.patch.object(MODULE, "verification_result_fields", return_value=frozenset(payload)):
+            self.assertEqual(MODULE.importable_result(payload), {"dataset_id": "d"})
+        self.assertEqual(payload["duration_ms"], 0)
 
     def test_unsafe_field_fails_before_datapan(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
