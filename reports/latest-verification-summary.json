@@ -6,39 +6,39 @@
   "limit": 0,
   "truncated": false,
   "summary": {
-    "total": 15981,
-    "verified": 4162,
-    "failed": 1402,
-    "skipped": 10417,
+    "total": 16781,
+    "verified": 4187,
+    "failed": 1535,
+    "skipped": 11059,
     "unknown": 0
   },
   "groups": {
     "by_status": [
       {
         "key": "skipped",
-        "count": 10417,
+        "count": 11059,
         "status": "skipped"
       },
       {
         "key": "verified",
-        "count": 4162,
+        "count": 4187,
         "status": "verified"
       },
       {
         "key": "failed",
-        "count": 1402,
+        "count": 1535,
         "status": "failed"
       }
     ],
     "by_reason": [
       {
         "key": "missing_required_params",
-        "count": 5993,
+        "count": 6375,
         "reason": "missing_required_params"
       },
       {
         "key": "approval_required",
-        "count": 3088,
+        "count": 3348,
         "reason": "approval_required"
       },
       {
@@ -47,24 +47,24 @@
         "reason": "missing_auth"
       },
       {
+        "key": "HTTP 에러",
+        "count": 280,
+        "reason": "HTTP 에러"
+      },
+      {
         "key": "data_gg_request_timeout",
         "count": 195,
         "reason": "data_gg_request_timeout"
       },
       {
-        "key": "HTTP 에러",
-        "count": 163,
-        "reason": "HTTP 에러"
+        "key": "NORMAL SERVICE",
+        "count": 124,
+        "reason": "NORMAL SERVICE"
       },
       {
         "key": "calspia_request_timeout",
         "count": 122,
         "reason": "calspia_request_timeout"
-      },
-      {
-        "key": "NORMAL SERVICE",
-        "count": 111,
-        "reason": "NORMAL SERVICE"
       },
       {
         "key": "jeonju_missing_required_params",
@@ -792,6 +792,16 @@
         "reason": "Get \"https://apis.data.go.kr/1384000/idis/IdolbomMonitoringPerformanceService/getMonitorResultStatisticsList?numOfRows=1&pageNo=1&type=json&[redacted credential assignment] context deadline exceeded"
       },
       {
+        "key": "Get \"https://apis.data.go.kr/3190000/CrossWalkService/getCrossWalkList?numOfRows=1&pageNo=1&[redacted credential assignment] context deadline exceeded",
+        "count": 1,
+        "reason": "Get \"https://apis.data.go.kr/3190000/CrossWalkService/getCrossWalkList?numOfRows=1&pageNo=1&[redacted credential assignment] context deadline exceeded"
+      },
+      {
+        "key": "Get \"https://apis.data.go.kr/3190000/TrafficLightService/getTrafficLightList?numOfRows=1&pageNo=1&[redacted credential assignment] context deadline exceeded",
+        "count": 1,
+        "reason": "Get \"https://apis.data.go.kr/3190000/TrafficLightService/getTrafficLightList?numOfRows=1&pageNo=1&[redacted credential assignment] context deadline exceeded"
+      },
+      {
         "key": "Get \"https://apis.data.go.kr/4840000/gyParkInfo/getPglAparkAsList?dataType=json&numOfRows=1&pageNo=1&[redacted credential assignment] context deadline exceeded",
         "count": 1,
         "reason": "Get \"https://apis.data.go.kr/4840000/gyParkInfo/getPglAparkAsList?dataType=json&numOfRows=1&pageNo=1&[redacted credential assignment] context deadline exceeded"
@@ -1277,6 +1287,11 @@
         "reason": "naa_http_404"
       },
       {
+        "key": "provider returned resultCode 200",
+        "count": 1,
+        "reason": "provider returned resultCode 200"
+      },
+      {
         "key": "psis_request_timeout",
         "count": 1,
         "reason": "psis_request_timeout"
@@ -1295,7 +1310,7 @@
     "by_provider": [
       {
         "key": "data.go.kr",
-        "count": 10180,
+        "count": 10980,
         "provider": "data.go.kr"
       },
       {
@@ -1962,7 +1977,7 @@
     "by_endpoint_host": [
       {
         "key": "apis.data.go.kr",
-        "count": 10026,
+        "count": 10826,
         "host": "apis.data.go.kr"
       },
       {
@@ -2834,7 +2849,7 @@
     "by_kind": [
       {
         "key": "data_go_kr_gateway",
-        "count": 10032,
+        "count": 10832,
         "kind": "data_go_kr_gateway"
       },
       {
