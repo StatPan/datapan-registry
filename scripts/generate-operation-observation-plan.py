@@ -16,7 +16,7 @@ from urllib.parse import parse_qsl, urlsplit
 import jsonschema
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from health_probe_endpoint import SSIS_RESOURCE_CANARY_ID, resolve_source_endpoint
+from health_probe_endpoint import SSIS_RESOURCE_CANARY_ID, resolve_source_endpoint, validate_operation_sequence_pins
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -2628,20 +2628,18 @@ def legacy_policy_record(
     correction = canary.get("endpoint_correction")
     provenance = operation["provenance"]
     upstream_seq = str(provenance.get("upstream_operation_key", ""))
-    if canary["operation_id"] == SSIS_RESOURCE_CANARY_ID:
-        try:
+    try:
+        if canary["operation_id"] == SSIS_RESOURCE_CANARY_ID:
             resolved = resolve_source_endpoint(
                 canary, str(provenance.get("dataset_id", "")), upstream_seq,
                 operation["transport"].get("endpoint") or "",
             )
-        except ValueError as exc:
-            raise PlanError(f"{canary['operation_id']}: {exc}") from exc
-        if "correction_source" not in resolved:
-            correction = None
-    else:
-        pinned_seq = str(canary.get("upstream_operation_seq", (correction or {}).get("upstream_operation_seq", "")))
-        fail(pinned_seq in {"", upstream_seq},
-             f"legacy canary selector does not match source operation key: {canary['operation_id']}")
+            if "correction_source" not in resolved:
+                correction = None
+        else:
+            validate_operation_sequence_pins(canary, upstream_seq)
+    except ValueError as exc:
+        raise PlanError(f"{canary['operation_id']}: {exc}") from exc
     if correction:
         result["endpoint_correction"] = {
             key: correction[key]

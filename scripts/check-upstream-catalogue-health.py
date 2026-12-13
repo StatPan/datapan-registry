@@ -4768,5 +4768,13 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
 
+def cli(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    if args.fixture_input is None:
+        print("FAIL upstream catalogue health: live CLI retired; use --fixture-input for offline evaluation", file=sys.stderr)
+        return 1
+    return main(argv)
+
+
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(cli())
