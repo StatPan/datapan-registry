@@ -186,7 +186,7 @@ class VerifyHealthCanarySpecsTest(unittest.TestCase):
             self.assertEqual(starts, [(0.0, 30.0), (1.0, 30.0)])
             self.assertEqual(report["status"], "fail")
             self.assertEqual(report["counts"]["fetch_error"], 3)
-            self.assertEqual(report["results"][2]["reason"], "sustained_throttling")
+            self.assertEqual(report["results"][2]["reason"], "not_attempted_throttling")
 
     def test_redirect_is_not_followed(self) -> None:
         handler = MODULE.NoRedirect()
@@ -205,6 +205,62 @@ class VerifyHealthCanarySpecsTest(unittest.TestCase):
             for timeout in (0, -1, float("nan"), float("inf")):
                 with self.subTest(timeout=timeout), self.assertRaises(ValueError):
                     MODULE.verify_catalog(path, timeout=timeout)
+
+    def test_variable_request_preparation_is_paced_after_completion(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = pathlib.Path(tmp) / "catalog.json"
+            path.write_text(json.dumps(sample_catalog()), encoding="utf-8")
+            clock = [0.0]
+            starts = []
+            preparations = iter((0.7, 0.0, 0.3))
+            response = mock.MagicMock()
+            response.status = 200
+            response.read.return_value = b'{"name":"ok"}'
+            response.__enter__.return_value = response
+            opener = mock.Mock()
+            def open_request(*args, **kwargs):
+                starts.append(clock[0])
+                clock[0] += 0.2
+                return response
+            opener.open.side_effect = open_request
+            def build(*args):
+                clock[0] += next(preparations)
+                return opener
+            def sleep(delay):
+                clock[0] += delay
+            with mock.patch.object(MODULE.time, "monotonic", side_effect=lambda: clock[0]), \
+                 mock.patch.object(MODULE.time, "sleep", side_effect=sleep), \
+                 mock.patch.object(MODULE.urllib.request, "build_opener", side_effect=build):
+                report = MODULE.verify_catalog(path, workers=99)
+            self.assertEqual(report["status"], "pass")
+            self.assertGreaterEqual(starts[1] - starts[0], 1.0)
+            self.assertGreaterEqual(starts[2] - starts[1], 1.0)
+
+    def test_retry_after_stops_remaining_requests(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = pathlib.Path(tmp) / "catalog.json"
+            path.write_text(json.dumps(sample_catalog()), encoding="utf-8")
+            error = urllib.error.HTTPError("https://www.data.go.kr/", 429, "throttled", {"Retry-After": "3600"}, None)
+            opener = mock.Mock()
+            opener.open.side_effect = error
+            with mock.patch.object(MODULE.urllib.request, "build_opener", return_value=opener), \
+                 mock.patch.object(MODULE.time, "sleep") as sleep:
+                report = MODULE.verify_catalog(path)
+            self.assertEqual(opener.open.call_count, 1)
+            sleep.assert_not_called()
+            self.assertEqual(report["counts"]["fetch_error"], 3)
+            self.assertEqual(report["results"][1]["reason"], "not_attempted_throttling")
+
+    def test_oversized_response_fails_closed(self) -> None:
+        response = mock.MagicMock()
+        response.status = 200
+        response.read.return_value = b"x" * (MODULE.MAX_RESPONSE_BYTES + 1)
+        response.__enter__.return_value = response
+        opener = mock.Mock()
+        opener.open.return_value = response
+        with mock.patch.object(MODULE.urllib.request, "build_opener", return_value=opener):
+            self.assertEqual(MODULE.fetch_catalog_json("123", 8), (200, None, "response_too_large"))
+        response.read.assert_called_once_with(MODULE.MAX_RESPONSE_BYTES + 1)
 
 if __name__ == "__main__":
     unittest.main()

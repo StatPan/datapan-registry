@@ -28,6 +28,7 @@ DELETED_MARKERS = (
     "존재하지 않는 데이터",
 )
 MAX_TIMEOUT = 30.0
+MAX_RESPONSE_BYTES = 2 * 1024 * 1024
 THROTTLE_STATUSES = {429, 503}
 
 
@@ -180,13 +181,18 @@ def fetch_catalog_json(
     try:
         with urllib.request.build_opener(NoRedirect()).open(req, timeout=timeout) as resp:
             status = getattr(resp, "status", 200)
-            raw = resp.read().decode("utf-8", errors="replace")
+            body = resp.read(MAX_RESPONSE_BYTES + 1)
+            if len(body) > MAX_RESPONSE_BYTES:
+                return status, None, "response_too_large"
+            raw = body.decode("utf-8", errors="replace")
             try:
                 data = json.loads(raw)
             except json.JSONDecodeError:
                 return status, None, "invalid_json_response"
             return status, data if isinstance(data, dict) else None, None
     except urllib.error.HTTPError as err:
+        if err.code in THROTTLE_STATUSES and err.headers and err.headers.get("Retry-After") is not None:
+            return int(err.code), None, f"http_error_{err.code}:retry_after"
         return int(err.code), None, None if err.code == 404 else f"http_error_{err.code}"
     except Exception as exc:  # noqa: BLE001
         return None, None, f"network_error:{type(exc).__name__}"
@@ -218,20 +224,25 @@ def verify_catalog(
             results = list(pool.map(_check, entries))
     else:
         results = []
-        last_start = None
+        last_completion = None
+        stopped = False
         throttles = 0
         for entry in entries:
-            if throttles >= 2:
-                results.append(evaluate_canary(entry, None, None, "sustained_throttling"))
+            if stopped:
+                results.append(evaluate_canary(entry, None, None, "not_attempted_throttling"))
                 continue
-            if last_start is not None:
-                delay = 1.0 - (time.monotonic() - last_start)
+            if last_completion is not None:
+                delay = 1.0 - (time.monotonic() - last_completion)
                 if delay > 0:
                     time.sleep(delay)
-            last_start = time.monotonic()
             result = _check(entry)
+            last_completion = time.monotonic()
             results.append(result)
             throttles = throttles + 1 if result["http_status"] in THROTTLE_STATUSES else 0
+            stopped = throttles >= 2 or (
+                result["http_status"] in THROTTLE_STATUSES
+                and result["reason"].endswith(":retry_after")
+            )
 
     counts = {
         "total": len(results),
