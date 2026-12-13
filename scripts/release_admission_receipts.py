@@ -23,6 +23,7 @@ CATALOG_KIND = "catalog_observation"
 DATA_RECEIPT_SCHEMA_VERSION = "datapan.catalog-observation-receipt.v1"
 DATA_SUCCESS_OUTCOMES = ("no_change", "material_change")
 DATA_MAX_AGE_SECONDS = 86_400
+DATA_PROVIDER = "data_go_kr"
 DATA_INPUT_FIELDS = {
     "previous_normalized_candidate_sha256", "current_normalized_candidate_sha256",
 }
@@ -38,6 +39,11 @@ RUNTIME_KIND = "runtime_freshness_shard"
 LIVE_KIND = "health_live_observation"
 LIVE_MAX_AGE_SECONDS = 600
 RUNTIME_SCOPE = {"provider": "data_go_kr", "subject": "runtime_freshness_rotating_shard"}
+HEALTH_REDACTION_FIELDS = {
+    "secret_values_removed", "secret_hashes_removed", "authorization_headers_removed",
+    "credential_bearing_urls_removed", "raw_provider_text_removed", "raw_provider_urls_removed",
+    "response_bodies_removed", "response_rows_removed", "user_identity_removed",
+}
 HEALTH_PLAN_VERSION_DECISION = "reports/release-version-decision.json"
 
 
@@ -328,7 +334,7 @@ def validate_health_aggregate(
         raise ValueError(f"{label}: live Health receipt must be the complete aggregate artifact")
     aggregate_redaction = as_dict(aggregate.get("redaction"), f"{label}.producer_aggregate.redaction")
     if (
-        not aggregate_redaction
+        aggregate_redaction.keys() != HEALTH_REDACTION_FIELDS
         or any(value is not True for value in aggregate_redaction.values())
         or any(item.get("redaction") != aggregate_redaction for item in shards)
     ):
@@ -397,7 +403,8 @@ def validate_receipt(receipt: dict[str, Any], *, schema: dict[str, Any], policy:
     scope = as_dict(receipt.get("scope"), f"{label}.scope")
     if scope.get("subject") != contract.get("subject"):
         raise ValueError(f"{label}: scope.subject is not authorized for {kind}")
-    if "provider" in contract and scope.get("provider") != contract.get("provider"):
+    expected_provider = DATA_PROVIDER if pre_publication and kind == CATALOG_KIND else contract.get("provider")
+    if expected_provider is not None and scope.get("provider") != expected_provider:
         raise ValueError(f"{label}: scope.provider is not authorized for {kind}")
     if receipt.get("outcome") not in as_list(contract.get("outcomes"), f"policy.producer_contracts.{kind}.outcomes"):
         raise ValueError(f"{label}: outcome is not valid for {kind}")
@@ -684,7 +691,7 @@ def data_candidate_records(candidate: dict[str, Any], count: int) -> dict[str, s
         }, "Data candidate record")
         payload = {field: record[field] for field in DATA_FINGERPRINT_FIELDS}
         if (
-            record["provider"] != "data_go_kr"
+            record["provider"] != DATA_PROVIDER
             or not isinstance(record["list_id"], str) or not record["list_id"]
             or any(v is not None and not isinstance(v, str) for v in (*payload.values(), record["operation_id"]))
         ):
@@ -728,7 +735,7 @@ def validate_data_diff(
             valid = False  # Data's full-diff writer emits material changes only.
         provider, _, identity = key.partition(":")
         list_id, separator, _ = identity.partition(":")
-        if provider != "data_go_kr" or not list_id or not separator or not valid or current != fingerprints.get(key):
+        if provider != DATA_PROVIDER or not list_id or not separator or not valid or current != fingerprints.get(key):
             raise ValueError("Data full_diff change does not match catalog record semantics")
         keys.append(key)
         kinds[kind] += 1
@@ -741,6 +748,10 @@ def validate_data_diff(
     same_inputs = inputs["previous_normalized_candidate_sha256"] == inputs["current_normalized_candidate_sha256"]
     if changes and same_inputs:
         raise ValueError("Data full_diff changes do not match normalized candidate digests")
+    # Two empty snapshots have identical canonical bytes. Nonempty snapshots
+    # can differ in metadata outside the fingerprint even without a diff.
+    if counts["previous_records"] == counts["current_records"] == 0 and not same_inputs:
+        raise ValueError("Data empty normalized candidates must have the same digest")
 
 
 def validate_data_artifacts(
