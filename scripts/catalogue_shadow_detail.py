@@ -359,7 +359,7 @@ def fetch_detail(identity, kind, absence, budget, *, link_hosts=frozenset(), lis
         raise Unverified(f"catalog_http_{code}")
     try:
         metadata = json.loads(text)
-    except ValueError:
+    except (ValueError, RecursionError):
         raise Unverified("catalog_invalid_json") from None
     if not isinstance(metadata, dict) or metadata.get("@type") != "Dataset":
         raise Unverified("catalog_invalid_dataset")

@@ -709,8 +709,10 @@ registry; they do not collect another LIST, produce a promotion candidate, or
 dispatch promotion. All shadow runs share an Actions concurrency queue.
 
 The cursor is resumed automatically from the most recently completed eligible
-same-repository, same-branch shadow run with an unexpired, attempt-specific
-`catalogue-detail-rotation-<run>-<attempt>` artifact. The collector checkpoint
+same-repository, same-branch shadow workflow that produced a valid, unexpired
+`catalogue-detail-rotation-<run>-<attempt>` cursor. Selection uses artifact
+creation time and includes earlier attempts of a rerun; reports without cursors
+do not supersede existing progress. The collector checkpoint
 and manual resume remain separate. The rotation has at most one diagnostic
 outcome per listed ID per cycle, using actual delta attempts where available.
 Promotion retains its own retry policy and can independently recheck a delta.
@@ -718,12 +720,14 @@ A new LIST joins the active cycle: added IDs become eligible, omitted IDs are
 excluded from the current totals without changing canonical data, and completed
 IDs do not restart. A finished cycle waits for a newer observation. Partial or
 older observations do not advance it. A mid-item deadline records `incomplete`
-if a request started; a deadline before accounting leaves `not_attempted`.
+if a request started; a deadline before transport dispatch leaves `not_attempted`.
 An interrupted in-flight rotation entry carries `incomplete` and an unknown
 request count if its outcome was never written.
 
 The DETAIL window is 3,600 seconds. Rotation stops 60 seconds before its end to
-reserve time for local output; this does not shorten the promotion delta window. Reported portal slots are an optimistic estimate derived
+reserve time for local output; this does not shorten the promotion delta window.
+It also leaves at least 30 minutes of remaining DETAIL freshness for promotion
+handoff when the oldest verified update still has that margin. Reported portal slots are an optimistic estimate derived
 from time and pacing, not a request-count cap. Reads reuse the existing bounded,
 credential-free, no-redirect transport and allowlists, are serial with at most
 one request start per second per host, and stop on upstream throttling or the

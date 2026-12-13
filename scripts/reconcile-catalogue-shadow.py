@@ -565,6 +565,7 @@ ROTATION_CURSOR = "detail-rotation-cursor.jsonl"
 ROTATION_REPORT = "detail-rotation.json"
 DETAIL_WINDOW_SECONDS = 3600
 OUTPUT_RESERVE_SECONDS = 60
+PROMOTION_FRESHNESS_RESERVE = dt.timedelta(minutes=30)
 
 
 def rotation_reason(reason):
@@ -582,45 +583,8 @@ class DetailRotation:
         self.observed_at = dt.datetime.fromisoformat(proof["observed_at"])
         self.entries, self.queued, self.completed = {}, {}, None
         self.header, last_seen = None, None
-        in_flight = None
         if self.path.exists():
-            if self.path.stat().st_size > 16 << 20:
-                raise ValueError("rotation_cursor_size_invalid")
-            with self.path.open("rb+") as source:
-                self.header = json.loads(source.readline())
-                if (self.header["schema"] != ROTATION_SCHEMA or type(self.header["cycle"]) is not int
-                        or self.header["cycle"] < 1):
-                    raise ValueError("rotation_cursor_schema_invalid")
-                dt.datetime.fromisoformat(self.header["started_at"])
-                while line := source.readline():
-                    # Ignore an interrupted final append, not a malformed full line.
-                    if not line.endswith(b"\n"):
-                        source.truncate(source.tell() - len(line))
-                        break
-                    event = json.loads(line)
-                    if self.completed:
-                        raise ValueError("rotation_cursor_after_completion")
-                    if "observed_at" in event:
-                        last_seen = dt.datetime.fromisoformat(event["observed_at"])
-                        continue
-                    if "completed_at" in event:
-                        dt.datetime.fromisoformat(event["completed_at"])
-                        self.completed = event
-                        continue
-                    if "queued" in event:
-                        self.queued.update(dict.fromkeys(event["queued"]))
-                        continue
-                    identity = event.pop("id")
-                    if (not re.fullmatch(r"[0-9]+", identity) or
-                            (identity in self.entries and in_flight != identity)
-                            or event["status"] not in {"verified_unchanged", "verified_update", "unverified", "incomplete"}
-                            or event["phase"] not in {"delta", "rotation"}
-                            or (event["requests"] is not None and
-                                (type(event["requests"]) is not int or event["requests"] < 0))
-                            or ("reason" in event and rotation_reason(event["reason"]) != event["reason"])):
-                        raise ValueError("rotation_cursor_entry_invalid")
-                    self.entries[identity] = event
-                    in_flight = identity if event["requests"] is None else None
+            last_seen = self.restore()
         self.skip_reason = ("incomplete_list" if not usable_list else
                             "older_observation" if last_seen is not None and self.observed_at < last_seen else None)
         if self.skip_reason:
@@ -633,6 +597,75 @@ class DetailRotation:
             last_seen = None
         if not self.completed and self.observed_at != last_seen:
             self.append({"observed_at": self.observed_at.isoformat()})
+
+    def restore(self):
+        last_seen = in_flight = None
+        if self.path.stat().st_size > 16 << 20:
+            raise ValueError("rotation_cursor_size_invalid")
+        with self.path.open("rb+") as source:
+            self.header = json.loads(source.readline())
+            if (self.header["schema"] != ROTATION_SCHEMA or type(self.header["cycle"]) is not int
+                    or self.header["cycle"] < 1):
+                raise ValueError("rotation_cursor_schema_invalid")
+            self.cursor_time(self.header["started_at"])
+            while line := source.readline():
+                # Ignore an interrupted final append, not a malformed full line.
+                if not line.endswith(b"\n"):
+                    source.truncate(source.tell() - len(line))
+                    break
+                event = json.loads(line)
+                if self.completed:
+                    raise ValueError("rotation_cursor_after_completion")
+                if "observed_at" in event:
+                    seen = self.cursor_time(event["observed_at"])
+                    if last_seen and seen < last_seen:
+                        raise ValueError("rotation_cursor_observation_regressed")
+                    last_seen = seen
+                    continue
+                if "completed_at" in event:
+                    self.cursor_time(event["completed_at"])
+                    if not isinstance(event["observation_id"], str):
+                        raise ValueError("rotation_cursor_observation_invalid")
+                    self.completed = event
+                    continue
+                if "queued" in event:
+                    queued = event["queued"]
+                    if not isinstance(queued, list) or not all(re.fullmatch(r"[0-9]+", key) for key in queued):
+                        raise ValueError("rotation_cursor_queue_invalid")
+                    self.queued.update(dict.fromkeys(queued))
+                    continue
+                if "cancelled_before_send" in event:
+                    if in_flight is None or event["cancelled_before_send"] != in_flight:
+                        raise ValueError("rotation_cursor_invalid_cancellation")
+                    del self.entries[in_flight]
+                    in_flight = None
+                    continue
+                identity = event.pop("id")
+                if (not re.fullmatch(r"[0-9]+", identity) or
+                        (identity in self.entries and in_flight != identity)
+                        or event["status"] not in {"verified_unchanged", "verified_update", "unverified", "incomplete"}
+                        or event["phase"] not in {"delta", "rotation"}
+                        or (event["requests"] is not None and
+                            (type(event["requests"]) is not int or event["requests"] < 0))
+                        or ("reason" in event and rotation_reason(event["reason"]) != event["reason"])):
+                    raise ValueError("rotation_cursor_entry_invalid")
+                self.cursor_time(event["attempted_at"])
+                has_reason = event["status"] in {"unverified", "incomplete"}
+                fields = {"phase", "observation_id", "attempted_at", "requests", "status"}
+                if has_reason:
+                    fields.add("reason")
+                if event.keys() != fields or not isinstance(event["observation_id"], str):
+                    raise ValueError("rotation_cursor_entry_invalid")
+                self.entries[identity] = event
+                in_flight = identity if event["requests"] is None else None
+        return last_seen
+
+    @staticmethod
+    def cursor_time(value):
+        timestamp = dt.datetime.fromisoformat(value)
+        if timestamp.tzinfo is None:
+            raise ValueError("rotation_cursor_time_unzoned")
+        return timestamp
 
     @staticmethod
     def now():
@@ -659,8 +692,11 @@ class DetailRotation:
                      "reason": "attempt_interrupted", "observation_id": self.observation_id,
                      "attempted_at": self.now(), "requests": None})
 
-    def record(self, identity, phase, result, requests, *, begun=False):
-        if self.skip_reason or self.completed or identity in self.entries or not (begun or requests or result.get("error")):
+    def cancel_before_send(self, identity):
+        self.append({"cancelled_before_send": identity})
+
+    def record(self, identity, phase, result, requests):
+        if self.skip_reason or self.completed or identity in self.entries or not (requests or result.get("error")):
             return
         event = {"phase": phase, "observation_id": self.observation_id,
                  "attempted_at": self.now(), "requests": requests}
@@ -726,13 +762,15 @@ def rotate_details(rotation, base, observed, budget, fetch, declared_ids, metric
                 result["disposition"] = "verified_unchanged"
             except OutOfBudget as exc:
                 stop_reason = budget.stop_reason or "request_budget"
+                if stop_reason == "wall_time" and metrics.get("promotion_freshness_limited"):
+                    stop_reason = "promotion_freshness_reserve"
                 result["reason"] = stop_reason
                 if isinstance(exc, Throttled) and budget.used > requests_before:
                     result["error"] = True
                 break
             except Unverified as exc:
                 result.update(error=True, reason=rotation_reason(str(exc)))
-            except (ValueError, KeyError, TypeError):
+            except (ValueError, KeyError, TypeError, RecursionError):
                 # Detail-only failures may not invalidate an already built candidate.
                 result.update(error=True, reason="detail_contract_invalid")
             finally:
@@ -740,11 +778,28 @@ def rotate_details(rotation, base, observed, budget, fetch, declared_ids, metric
                 budget.debit = prior_debit
                 requests = budget.used - requests_before
                 attempted += bool(requests)
-                rotation.record(identity, "rotation", result, requests, begun=begun)
+                if begun and not requests:
+                    rotation.cancel_before_send(identity)
+                else:
+                    rotation.record(identity, "rotation", result, requests)
     metrics.update(rotation_requests=budget.used - used, rotation_attempted=attempted,
                    rotation_wall_seconds=round(time.monotonic() - started, 2),
                    http_429=budget.throttles)
     return rotation.report(observed, metrics, stop_reason)
+
+
+def reserve_promotion_freshness(budget, results, *, now=None):
+    """Do not spend the handoff margin of the oldest candidate DETAIL receipt."""
+    times = [dt.datetime.fromisoformat(item["verified_at"]) for item in results.values()
+             if item["disposition"] == "verified_update"]
+    if times and budget.deadline is not None:
+        now = now or dt.datetime.now(dt.timezone.utc)
+        remaining = (min(times) + FRESH - PROMOTION_FRESHNESS_RESERVE - now).total_seconds()
+        cutoff = budget.clock() + max(0, remaining)
+        if cutoff < budget.deadline:
+            budget.deadline = cutoff
+            return True
+    return False
 
 
 def rotation_metrics(proof, requests=0, attempted=0, elapsed=0):
@@ -961,11 +1016,14 @@ def reconcile(root, base, observed, evidence, proof, base_digest, maximum, fetch
         metrics = rotation_metrics(proof, budget.used, delta_attempted, report["wall_seconds"])
         if rotation is not None:
             try:
+                metrics["promotion_freshness_limited"] = reserve_promotion_freshness(budget, results)
                 diagnostics = rotate_details(rotation, base, observed, budget, fetch,
                                              declared_ids, metrics)
                 write_rotation(root, diagnostics)
-            except (OSError, ValueError, KeyError, TypeError):
-                rotation_error = "rotation_diagnostic_failed"
+            except Exception as exc:
+                # This auxiliary check cannot invalidate a successful delta patch.
+                rotation_error = f"rotation_diagnostic_failed_{type(exc).__name__}"
+
         if rotation_error:
             print(f"catalogue-detail-rotation status=incomplete reason={rotation_error}")
     return report
@@ -1060,9 +1118,10 @@ def promotion_report(root, report, baseline, previous_report=None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--repository", required=True)
-    parser.add_argument("--default-branch", required=True)
-    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--repository")
+    parser.add_argument("--default-branch")
+    parser.add_argument("--output", type=Path)
+    parser.add_argument("--validate-rotation-cursor", type=Path)
     parser.add_argument("--budget", type=int, choices=range(0, 361), metavar="0..360", help="Optional local dry slice; unattended runs are time-bounded only")
     parser.add_argument("--dry-promotion", action="store_true")
     mode = parser.add_mutually_exclusive_group()
@@ -1070,6 +1129,18 @@ def main():
     mode.add_argument("--rotation-only", action="store_true", help="Observe keyless DETAIL without a release candidate")
     parser.add_argument("--previous-report", type=Path)
     args = parser.parse_args()
+    if args.validate_rotation_cursor:
+        path = args.validate_rotation_cursor
+        if path.name != ROTATION_CURSOR or not path.is_file() or path.is_symlink():
+            return 1
+        try:
+            DetailRotation(path.parent, {"observation_id": "", "observed_at": "1970-01-01T00:00:00Z"},
+                           usable_list=False)
+        except (OSError, ValueError, KeyError, TypeError, RecursionError):
+            return 1
+        return 0
+    if not (args.repository and args.default_branch and args.output):
+        parser.error("--repository, --default-branch and --output are required")
     if args.rotate_details and not args.dry_promotion:
         parser.error("--rotate-details requires --dry-promotion")
     if args.rotation_only and args.dry_promotion:
@@ -1121,7 +1192,7 @@ def main():
             promotion_report(args.output, report, baseline, previous)
         else:
             report = reconcile(args.output, baseline, rows_by_id(observed), evidence, proof, base_digest, 180 if args.budget is None else args.budget, progress=progress)
-    except (ValueError, OSError, KeyError, subprocess.SubprocessError, zipfile.BadZipFile) as exc:
+    except (ValueError, OSError, KeyError, RecursionError, subprocess.SubprocessError, zipfile.BadZipFile) as exc:
         # Exception texts may contain upstream response data or untrusted paths.
         reason = str(exc)
         if not re.fullmatch(r"[a-z][a-z0-9_]{2,100}", reason):

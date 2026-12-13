@@ -110,28 +110,52 @@ jobs:
           set -euo pipefail
           mkdir -p "$OUTPUT"
           endpoint="repos/$GITHUB_REPOSITORY/actions/workflows/catalogue-reconcile-shadow.yml"
-          runs=$(gh api -X GET "$endpoint/runs" -f branch="$GITHUB_REF_NAME" -f status=completed -F per_page=50 \
-            --jq '.workflow_runs[] | select(.head_repository.full_name == .repository.full_name and
-                   .path == ".github/workflows/catalogue-reconcile-shadow.yml" and
-                   (.event == "schedule" or (.event == "workflow_dispatch" and
-                   (.display_title | test("^Catalogue [1-9][0-9]* / resume (0|[1-9][0-9]*)$"))))) |
-                   [.id, .run_attempt, .updated_at] | @tsv')
-          # Download only the dedicated cursor artifact. A newer run that failed
-          # before upload must not erase progress; use the next eligible receipt.
-          while IFS=$'\t' read -r run attempt _; do
+          [[ "$GITHUB_RUN_ID" =~ ^[1-9][0-9]*$ && "$GITHUB_RUN_ATTEMPT" =~ ^[1-9][0-9]*$ ]]
+          trusted='select(.head_repository.full_name == .repository.full_name and
+                    .path == ".github/workflows/catalogue-reconcile-shadow.yml" and
+                    (.event == "schedule" or (.event == "workflow_dispatch" and
+                    (.display_title | test("^Catalogue [1-9][0-9]* / resume (0|[1-9][0-9]*)$")))))'
+          runs=$(gh api -X GET "$endpoint/runs" -f branch="$GITHUB_REF_NAME" -f status=completed -F per_page=20 \
+            --jq ".workflow_runs[] | $trusted | [.id, .run_attempt] | @tsv")
+          if (( GITHUB_RUN_ATTEMPT > 1 )); then
+            current=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
+              --jq "$trusted | [.id, .run_attempt, .head_branch] | @tsv")
+            [[ "$current" == "$GITHUB_RUN_ID"$'\t'"$GITHUB_RUN_ATTEMPT"$'\t'"$GITHUB_REF_NAME" ]]
+            runs+=$'\n'"$GITHUB_RUN_ID"$'\t'"$(( GITHUB_RUN_ATTEMPT - 1 ))"
+          fi
+          receipts="$RUNNER_TEMP/rotation-receipts.tsv"
+          : > "$receipts"
+          while IFS=$'\t' read -r run max_attempt; do
             [[ -n "$run" ]] || continue
-            [[ "$run" =~ ^[1-9][0-9]*$ && "$attempt" =~ ^[1-9][0-9]*$ ]]
-            name="catalogue-detail-rotation-$run-$attempt"
-            found=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/artifacts?name=$name" \
-              --jq '.artifacts[] | select(.expired == false) | .name')
-            [[ -n "$found" ]] || continue
-            [[ "$found" == "$name" ]]
-            gh run download "$run" -n "$name" -D "$RUNNER_TEMP/rotation-prior"
-            cursor="$RUNNER_TEMP/rotation-prior/detail-rotation-cursor.jsonl"
-            [[ -f "$cursor" && ! -L "$cursor" ]]
+            [[ "$run" =~ ^[1-9][0-9]*$ && "$max_attempt" =~ ^[1-9][0-9]*$ ]]
+            gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$run/artifacts?per_page=100" \
+              --jq '.artifacts[] | select(.expired == false) | [.name, .created_at, .id] | @tsv' |
+              while IFS=$'\t' read -r name created artifact; do
+                if [[ "$name" =~ ^catalogue-detail-rotation-$run-([1-9][0-9]*)$ ]] &&
+                    (( BASH_REMATCH[1] <= max_attempt )); then
+                  printf '%s\t%s\t%s\t%s\n' "$created" "$artifact" "$run" "$name"
+                fi
+              done >> "$receipts"
+          done <<< "$runs"
+          # A re-run can finish later but have no new cursor. Select by actual
+          # artifact creation, not the run's updated_at or run ID.
+          rejected=false
+          while IFS=$'\t' read -r _ artifact run name; do
+            [[ "$artifact" =~ ^[1-9][0-9]*$ ]]
+            directory="$RUNNER_TEMP/rotation-prior-$artifact"
+            gh run download "$run" -n "$name" -D "$directory"
+            cursor="$directory/detail-rotation-cursor.jsonl"
+            if [[ ! -e "$cursor" ]]; then
+              continue  # e.g. first run observed a partial LIST
+            fi
+            if ! python scripts/reconcile-catalogue-shadow.py --validate-rotation-cursor "$cursor"; then
+              rejected=true
+              continue
+            fi
             mv "$cursor" "$OUTPUT/"
-            break
-          done < <(printf '%s\n' "$runs" | sort -t $'\t' -k3,3r -k1,1nr)
+            exit 0
+          done < <(sort -t $'\t' -k1,1r -k2,2nr "$receipts")
+          [[ "$rejected" == false ]]  # Never bootstrap over an unreadable cursor.
       - name: Run scheduled keyless detail rotation without a promotion candidate
         if: github.event_name == 'schedule'
         env:
@@ -214,17 +238,26 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+      - name: Require scheduled diagnostic output
+        if: github.event_name == 'schedule'
+        run: |
+          set -euo pipefail
+          report="$OUTPUT/detail-rotation.json"
+          test -s "$report"
+          if [[ ! -s "$OUTPUT/detail-rotation-cursor.jsonl" ]]; then
+            jq -e '.list_usable == false and .stop_reason == "incomplete_list" and .attempted == 0' "$report"
+          fi
       - name: Upload diagnostic cursor independently of promotion
         if: always() && (github.event_name == 'schedule' || inputs.collector_run != '')
         # A diagnostic upload fault must not block promotion of the delta patch.
-        continue-on-error: true
+        continue-on-error: ${{ github.event_name == 'workflow_dispatch' }}
         uses: actions/upload-artifact@v7
         with:
           name: catalogue-detail-rotation-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
             ${{ env.OUTPUT }}/detail-rotation-cursor.jsonl
             ${{ env.OUTPUT }}/detail-rotation.json
-          if-no-files-found: warn
+          if-no-files-found: error
           retention-days: 30
 
       - name: Dispatch verified-only promotion for this checkpoint

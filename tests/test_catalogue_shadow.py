@@ -105,6 +105,54 @@ class ShadowTests(unittest.TestCase):
         self.assertEqual(set(self.calls), {"1", "2", "3"})
         self.assertEqual(self.read(shadow.ROTATION_REPORT)["per_id"]["4"]["status"], "not_attempted")
 
+    def test_rotation_deadline_during_accounting_leaves_row_queued(self):
+        rows = [row("1")]
+        proof = {"observation_id": "a", "observed_at": "2026-12-09T04:49:10Z"}
+        cursor = shadow.DetailRotation(self.root, proof, usable_list=True)
+        now = [0]
+        requests = []
+        budget = detail.Budget(None, lambda: None, lambda *_: requests.append(True),
+                               clock=lambda: now[0], deadline=1)
+        begin = cursor.begin
+
+        def slow_begin(identity):
+            begin(identity)
+            now[0] = 1
+
+        with patch.object(cursor, "begin", slow_begin):
+            report = shadow.rotate_details(cursor, {"1": rows[0]}, {"1": rows[0]}, budget,
+                                           self.fetch, set(), {})
+        self.assertEqual((report["attempted"], report["remaining"], report["cycle_completed_at"]), (0, 1, None))
+        self.assertEqual(requests, [])
+        self.run_shadow(rows, rows, fresh=True, rotate=True)
+        self.assertEqual(self.calls, ["1"])
+
+    def test_rotation_yields_to_aged_promotion_replay(self):
+        now = dt.datetime(2026, 12, 13, tzinfo=dt.timezone.utc)
+        budget = detail.Budget(None, lambda: None, clock=lambda: 100, deadline=3700)
+        results = {"1": {"disposition": "verified_update",
+                         "verified_at": (now - dt.timedelta(hours=23, minutes=30)).isoformat()},
+                   "2": {"disposition": "retry_pending"}}
+        self.assertTrue(shadow.reserve_promotion_freshness(budget, results, now=now))
+        self.assertEqual(budget.remaining_portal_slots(), 0)
+        self.assertEqual(results["1"]["disposition"], "verified_update")
+
+    def test_deeply_nested_portal_json_is_classified_without_losing_delta(self):
+        stable, prior = row("1"), row("2")
+        normal = self.fetch
+
+        def fetch(identity, kind, absent, budget, **kwargs):
+            if identity == "1":
+                return detail.fetch_detail(identity, kind, absent, budget, **kwargs)
+            return normal(identity, kind, absent, budget, **kwargs)
+
+        self.fetch = fetch
+        report = self.run_shadow([stable, prior], [stable, row("2", "changed")], fresh=True, rotate=True,
+                                 transport=lambda *_: (200, "[" * 15000 + "]" * 15000, None))
+        shadow.promotion_report(self.root, report, {"1": stable, "2": prior})
+        self.assertEqual(set(self.read("promotion-diff.json")), {"2"})
+        self.assertEqual(self.read(shadow.ROTATION_REPORT)["unverified_by_reason"], {"catalog_invalid_json": 1})
+
     def test_rotation_recovers_open_attempt_without_repeating_it(self):
         proof = {"observation_id": "a", "observed_at": "2026-12-09T04:49:10Z"}
         cursor = shadow.DetailRotation(self.root, proof, usable_list=True)
