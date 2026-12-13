@@ -568,7 +568,7 @@ class LinkResolverWorkerIntegrationTests(unittest.TestCase):
 
     def _inputs(
         self, identities: tuple[str, ...], *, empty_baseline_ids: tuple[str, ...] = (),
-        candidate_transform=None,
+        baseline_transform=None, candidate_transform=None,
     ) -> tuple[list[dict], list[dict], object]:
         baseline = [copy.deepcopy(self.historical_rows[identity]) for identity in identities]
         for row in baseline:
@@ -580,6 +580,8 @@ class LinkResolverWorkerIntegrationTests(unittest.TestCase):
             row["source"]["raw"]["guide_url"] = f"https://www.data.go.kr/guide/manual/{row['id']}.html"
         if candidate_transform is not None:
             candidate_transform(candidate)
+        if baseline_transform is not None:
+            baseline_transform(baseline)
         baseline_bytes = self._write_json(self.baseline_path, baseline)
         candidate_bytes = self._write_json(self.candidate_path, candidate)
         stable_ids = set(identities)
@@ -964,15 +966,23 @@ class LinkResolverWorkerIntegrationTests(unittest.TestCase):
         self.assertEqual(composed[0]["operations"], baseline[0]["operations"])
 
     def test_typed_declaration_validation_rejection_is_classified_without_exception_text(self) -> None:
-        baseline, _candidate, args = self._inputs(("15056854",))
+        def queue_exact_subject(baseline: list[dict]) -> None:
+            # Change the baseline so the worker performs detail observation,
+            # without breaking the exact declaration binding of the candidate.
+            baseline[0]["source"]["raw"]["guide_url"] = "https://www.data.go.kr/guide/previous.html"
+
+        def restore_pinned_subject(candidate: list[dict]) -> None:
+            candidate[0] = copy.deepcopy(self.historical_rows["15056854"])
+
+        baseline, candidate, args = self._inputs(
+            ("15056854",), baseline_transform=queue_exact_subject, candidate_transform=restore_pinned_subject,
+        )
         page_get, resolver_get, _page_calls, _resolver_calls = self._observations()
-        with mock.patch.object(MODULE.SEOUL_DECLARATION, "build_operation", return_value={"name": "test-only"}), \
-             mock.patch.object(MODULE.SEOUL_DECLARATION, "build_provenance", return_value={}), \
-             mock.patch.object(
-                 MODULE.SEOUL_DECLARATION,
-                 "validate_enriched_record",
-                 side_effect=MODULE.SEOUL_DECLARATION.DeclarationError("synthetic private detail"),
-             ):
+        with mock.patch.object(
+            MODULE.SEOUL_DECLARATION,
+            "validate_enriched_record",
+            side_effect=MODULE.SEOUL_DECLARATION.DeclarationError("synthetic private detail"),
+        ) as validate:
             code, _checkpoint = MODULE.process(
                 args,
                 fetcher=page_get,
@@ -980,6 +990,11 @@ class LinkResolverWorkerIntegrationTests(unittest.TestCase):
                 sleeper=lambda _delay: None,
                 clock=lambda: datetime(2026, 10, 5, 0, 0, 2, tzinfo=timezone.utc),
             )
+        validate.assert_called_once()
+        source, record = validate.call_args.args
+        self.assertEqual(source, candidate[0])
+        self.assertEqual(record["operations"][:1], source["operations"][:1])
+        self.assertEqual(record["declaration_provenance"]["declaration_id"], MODULE.SEOUL_DECLARATION.DECLARATION_ID)
         self.assertEqual(code, 2)
         evidence_path = self.output_dir / "upstream-catalogue-enrichment-evidence.json"
         evidence_bytes = evidence_path.read_bytes()

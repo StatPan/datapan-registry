@@ -386,5 +386,39 @@
     "subject_snapshot_row_sha256": "2146cee4cdeeeef451611c4e7edfba8962d02e4896145d021dc7ddde04ee8ca4",
     "subject_snapshot_row_index": 1131,
     "source_registry_rows": 12282
-  }
+  },
+  "supersedes": {
+    "file": "superseded/data-go-kr-15056854-oa-109-search-last-train-time.v1.json",
+    "sha256": "06e8bc790be4c2511bda454f2adae8bc1c45746e2dfee0eb19a5ed4fb999328b"
+  },
+  "dataset_binding_migration": {
+    "evidence": {
+      "shadow_run_id": "49046462731",
+      "shadow_run_attempt": 1,
+      "evidence_sha256": "c9f43208fd1879b364984e3dc2a306ec5897e083801982e45ee015fdf8974fe0",
+      "candidate_sha256": "6eb07efbbfa345b0a21ede2ac0a75f3795f8ea3c12781fffc25604d389e719f9",
+      "observation_id": "523463caabde8e31af8493207719319447a78b98f407f46f3026b1462a468f5c"
+    },
+    "bindings": [
+      {
+        "portal_dataset_id": "15056854",
+        "provider_dataset_id": "OA-109",
+        "classification": "reviewed_operation",
+        "detail_sha256": "ccf9f9267c984f1fdfd722abba06a53679c280ad1e93289fd0b8f589596c5e9f"
+      },
+      {
+        "portal_dataset_id": "15057982",
+        "provider_dataset_id": "OA-101",
+        "classification": "metadata_link_only",
+        "detail_sha256": "81c8c8badab8ba029e54af9804a7fcb96d886c4017e9aff9f5c242630e9d3284"
+      },
+      {
+        "portal_dataset_id": "15058970",
+        "provider_dataset_id": "OA-108",
+        "classification": "metadata_link_only",
+        "detail_sha256": "3d591bffa0bcbd1b09bdd6f7e947f2b22932587db733764a0b752e0ec217c363"
+      }
+    ]
+  },
+  "document_revision": 2
 }
