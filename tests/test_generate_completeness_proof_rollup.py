@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import atexit
 import contextlib
 import copy
 import errno
@@ -28,9 +27,13 @@ MODULE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(MODULE)
 _PRESERVE_REPLAY_PR_NUMBER = object()
 
+sys.path.insert(0, str(_REPO_ROOT / "scripts"))
+from replay_workspace import enter_fixture, replay_slot, replay_workspace, run_replay  # noqa: E402
 
-def _init_baseline_fixture_root() -> pathlib.Path:
-    """Return a standalone baseline repository checkout when running in candidate mode.
+
+@contextlib.contextmanager
+def _baseline_fixture_root():
+    """Yield a standalone baseline repository checkout when running in candidate mode.
 
     When the checked-out branch updates data/data-go-kr.registry.json (switching
     reports/completeness-proof-inputs.json into candidate mode), the retained
@@ -42,15 +45,18 @@ def _init_baseline_fixture_root() -> pathlib.Path:
     non-shallow Git repository while candidate-mode checks validate the live
     checked-out workspace directly.
     """
-    raw_index = json.loads((_REPO_ROOT / MODULE.INPUT_INDEX_PATH).read_bytes())
-    eval_ctx = raw_index.get("evaluation_context")
-    if not (isinstance(eval_ctx, dict) and eval_ctx.get("mode") == "candidate"):
-        return _REPO_ROOT
+    with replay_slot():
+        raw_index = json.loads((_REPO_ROOT / MODULE.INPUT_INDEX_PATH).read_bytes())
+        eval_ctx = raw_index.get("evaluation_context")
+        if not (isinstance(eval_ctx, dict) and eval_ctx.get("mode") == "candidate"):
+            yield _REPO_ROOT
+            return
+        with replay_workspace(prefix="completeness-baseline-fixture-") as scratch:
+            yield _prepare_baseline_fixture(scratch / "repo")
 
+
+def _prepare_baseline_fixture(repo: pathlib.Path) -> pathlib.Path:
     baseline_sha = "8d3a30b2487f45074b7058006c7b28a7319f24c9"
-    tmp_dir = tempfile.TemporaryDirectory(prefix="completeness-baseline-fixture-")
-    atexit.register(tmp_dir.cleanup)
-    repo = pathlib.Path(tmp_dir.name) / "repo"
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
     env.update({
         "GIT_LFS_SKIP_SMUDGE": "1",
@@ -58,12 +64,12 @@ def _init_baseline_fixture_root() -> pathlib.Path:
         "GIT_CONFIG_GLOBAL": os.devnull,
         "GIT_TERMINAL_PROMPT": "0",
     })
-    common_dir = pathlib.Path(subprocess.check_output(
+    common_dir = pathlib.Path(run_replay(
         ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
-        cwd=_REPO_ROOT, text=True, env=env,
-    ).strip()).resolve()
+        cwd=_REPO_ROOT, text=True, env=env, check=True, stdout=subprocess.PIPE,
+    ).stdout.strip()).resolve()
     repo.mkdir(parents=True)
-    subprocess.run(
+    run_replay(
         ["git", "init", "--quiet", "--initial-branch=main"],
         cwd=repo, env=env, check=True,
     )
@@ -73,9 +79,9 @@ def _init_baseline_fixture_root() -> pathlib.Path:
     shallow_file = common_dir / "shallow"
     if shallow_file.is_file():
         shutil.copy2(shallow_file, repo / ".git/shallow")
-    subprocess.run(["git", "update-ref", "refs/heads/main", baseline_sha], cwd=repo, env=env, check=True)
-    subprocess.run(["git", "update-ref", "refs/remotes/origin/main", baseline_sha], cwd=repo, env=env, check=True)
-    subprocess.run(["git", "checkout", "--quiet", "--detach", baseline_sha], cwd=repo, env=env, check=True)
+    run_replay(["git", "update-ref", "refs/heads/main", baseline_sha], cwd=repo, env=env, check=True)
+    run_replay(["git", "update-ref", "refs/remotes/origin/main", baseline_sha], cwd=repo, env=env, check=True)
+    run_replay(["git", "checkout", "--quiet", "--detach", baseline_sha], cwd=repo, env=env, check=True)
     archive_path = repo / "reports/completeness-proof-evidence/issue-659/processor/archive.zip"
     registry_dest = repo / "data/data-go-kr.registry.json"
     with zipfile.ZipFile(archive_path) as archive, registry_dest.open("wb") as out:
@@ -84,8 +90,27 @@ def _init_baseline_fixture_root() -> pathlib.Path:
     return repo
 
 
-ROOT = _init_baseline_fixture_root()
-CHECKED_OUT_ROOT = ROOT
+ROOT = CHECKED_OUT_ROOT = _REPO_ROOT
+
+
+@contextlib.contextmanager
+def completeness_fixture():
+    global ROOT, CHECKED_OUT_ROOT
+    with _baseline_fixture_root() as root:
+        ROOT = CHECKED_OUT_ROOT = root
+        try:
+            yield root
+        finally:
+            ROOT = CHECKED_OUT_ROOT = _REPO_ROOT
+
+
+_fixture_active = False
+
+
+def _reset_fixture_active() -> None:
+    global _fixture_active
+    _fixture_active = False
+
 
 # The completeness packet validators are dynamically imported into an old-main
 # fixture. Keep their source closure explicit so that the fixture executes the
@@ -302,9 +327,18 @@ class ProcessorExpiryFingerprintTest(unittest.TestCase):
 
 
 class CompletenessProofRollupTest(unittest.TestCase):
+    def setUp(self) -> None:
+        # Initialize once per executing shard, not during discovery. A class
+        # fixture would force all these independent methods into one shard.
+        global _fixture_active
+        if not _fixture_active:
+            enter_fixture(unittest.addModuleCleanup, completeness_fixture())
+            unittest.addModuleCleanup(_reset_fixture_active)
+            _fixture_active = True
+
     @staticmethod
     def _git_output(root: pathlib.Path, *args: str) -> str:
-        result = subprocess.run(
+        result = run_replay(
             ["git", *args], cwd=root, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             text=True, check=False,
         )
@@ -466,7 +500,7 @@ class CompletenessProofRollupTest(unittest.TestCase):
             subprocess.run(["git", "commit", "--quiet", "-am", "second donor commit"], cwd=seed, check=True)
             subprocess.run(["git", "remote", "add", "origin", str(remote)], cwd=seed, check=True)
             subprocess.run(["git", "push", "--quiet", "origin", "HEAD:refs/heads/main"], cwd=seed, check=True)
-            subprocess.run(
+            run_replay(
                 ["git", "clone", "--quiet", "--no-tags", "--depth=1", "--branch", "main",
                  f"file://{remote}", str(donor_root)],
                 check=True,
@@ -1683,7 +1717,7 @@ class CompletenessProofRollupTest(unittest.TestCase):
                 raise ValueError("shallow source boundary metadata is unavailable") from error
             if not source_shallow_bytes:
                 raise ValueError("shallow source boundary metadata is empty")
-        subprocess.run(
+        run_replay(
             ["git", "clone", "--quiet", "--shared", "--no-checkout", str(source_root), str(repository)],
             check=True,
             env=environment,
@@ -1771,7 +1805,7 @@ class CompletenessProofRollupTest(unittest.TestCase):
             fetch_args.append("--unshallow")
         fetch_args.extend([str(source_root), f"{trusted_main}:refs/remotes/origin/main"])
         try:
-            subprocess.run(
+            run_replay(
                 fetch_args,
                 cwd=repository,
                 check=True,
@@ -1784,10 +1818,13 @@ class CompletenessProofRollupTest(unittest.TestCase):
             # local topology context to diagnose shallow linked-worktree
             # transport failures in Verify. This runs only on fetch failure;
             # it never consults a remote URL or changes the fetch behavior.
-            def git_value(repo: pathlib.Path, *args: str) -> str:
+            def git_value(repo: pathlib.Path, arg: str, *args: str) -> str:
+                # Only bounded, read-only diagnostics may bypass replay supervision.
+                if arg not in {"rev-parse", "--version"}:
+                    raise ValueError(f"unsupported Git diagnostic: {arg}")
                 try:
                     result = subprocess.run(
-                        ["git", *args], cwd=repo, text=True,
+                        ["git", arg, *args], cwd=repo, text=True,
                         stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False, timeout=2,
                     )
                 except (OSError, ValueError, subprocess.TimeoutExpired):
@@ -1970,7 +2007,7 @@ class CompletenessProofRollupTest(unittest.TestCase):
         ).strip()
         self.assertEqual(copied_main, trusted_main)
         self.assertEqual(copied_tree, source_tree)
-        subprocess.run(
+        run_replay(
             ["git", "checkout", "--quiet", "--detach", trusted_main],
             cwd=repository,
             check=True,
@@ -2095,10 +2132,10 @@ class CompletenessProofRollupTest(unittest.TestCase):
         return destination_shallow_path, copied_bytes
 
     def _make_genuine_shallow_local_source(
-        self, directory: pathlib.Path, *, source_root: pathlib.Path = ROOT,
+        self, directory: pathlib.Path, *, source_root: pathlib.Path | None = None,
     ) -> tuple[pathlib.Path, str, str, str]:
         """Create a local depth-1 PR checkout and separately fetch its trusted main."""
-        source_root = source_root.resolve()
+        source_root = (ROOT if source_root is None else source_root).resolve()
         source_head = subprocess.check_output(
             ["git", "rev-parse", "--verify", "HEAD^{commit}"], cwd=source_root, text=True,
         ).strip()
@@ -2161,7 +2198,7 @@ class CompletenessProofRollupTest(unittest.TestCase):
 
         checkout = directory / "shallow-pr-checkout"
         environment = {**os.environ, "GIT_LFS_SKIP_SMUDGE": "1"}
-        subprocess.run(
+        run_replay(
             [
                 "git", "clone", "--quiet", "--no-tags", "--depth=1", "--branch", "fixture-pr",
                 remote.as_uri(), str(checkout),
@@ -2185,7 +2222,7 @@ class CompletenessProofRollupTest(unittest.TestCase):
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
             )
-        subprocess.run(
+        run_replay(
             [
                 "git", "fetch", "--no-tags", "--unshallow", "origin",
                 "+refs/heads/main:refs/remotes/origin/main",
@@ -2195,7 +2232,7 @@ class CompletenessProofRollupTest(unittest.TestCase):
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
         )
-        subprocess.run(
+        run_replay(
             ["git", "fetch", "--no-tags", "--depth=1", "origin", fixture_pr_head],
             cwd=checkout,
             check=True,
@@ -3056,7 +3093,7 @@ class CompletenessProofRollupTest(unittest.TestCase):
                     source_sha = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=seed, text=True).strip()
             main_sha = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=seed, text=True).strip()
             subprocess.run(["git", "push", "--quiet", "origin", "main"], cwd=seed, check=True)
-            subprocess.run(["git", "checkout", "--quiet", "-b", "fixture-pr"], cwd=seed, check=True)
+            run_replay(["git", "checkout", "--quiet", "-b", "fixture-pr"], cwd=seed, check=True)
             (seed / "pull-request.txt").write_text("PR source\n", encoding="utf-8")
             subprocess.run(["git", "add", "pull-request.txt"], cwd=seed, check=True)
             subprocess.run(["git", "commit", "--quiet", "-m", "PR source"], cwd=seed, check=True)
@@ -3064,17 +3101,17 @@ class CompletenessProofRollupTest(unittest.TestCase):
 
             subprocess.run(["git", "init", "--quiet", "--initial-branch=main", str(checkout)], check=True)
             subprocess.run(["git", "remote", "add", "origin", str(remote)], cwd=checkout, check=True)
-            subprocess.run([
+            run_replay([
                 "git", "fetch", "--no-tags", "--depth=1", "origin",
                 "+refs/heads/fixture-pr:refs/remotes/origin/fixture-pr",
             ], cwd=checkout, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-            subprocess.run(["git", "checkout", "--quiet", "--detach", "refs/remotes/origin/fixture-pr"], cwd=checkout, check=True)
+            run_replay(["git", "checkout", "--quiet", "--detach", "refs/remotes/origin/fixture-pr"], cwd=checkout, check=True)
             with self.assertRaises(subprocess.CalledProcessError):
                 subprocess.run(
                     ["git", "rev-parse", "refs/remotes/origin/main"], cwd=checkout,
                     check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                 )
-            subprocess.run(
+            run_replay(
                 ["git", "fetch", "--no-tags", "--unshallow", "origin",
                  "+refs/heads/main:refs/remotes/origin/main"],
                 cwd=checkout, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
@@ -3122,7 +3159,7 @@ class CompletenessProofRollupTest(unittest.TestCase):
         def git(
             args: list[str], *, cwd: pathlib.Path | None = None, check: bool = True,
         ) -> subprocess.CompletedProcess[str]:
-            result = subprocess.run(
+            result = run_replay(
                 ["git", *args], cwd=cwd, check=False, text=True,
                 stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             )
@@ -3270,7 +3307,7 @@ class CompletenessProofRollupTest(unittest.TestCase):
     def test_shared_clone_preserves_shallow_boundary_for_linked_worktree(self) -> None:
         """A shared clone retains the linked source's authentic shallow boundary."""
         def git(args: list[str], *, cwd: pathlib.Path | None = None, check: bool = True) -> subprocess.CompletedProcess[str]:
-            result = subprocess.run(
+            result = run_replay(
                 ["git", *args], cwd=cwd, check=False, text=True,
                 stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             )
@@ -3288,7 +3325,7 @@ class CompletenessProofRollupTest(unittest.TestCase):
             expected_main: str | None = None,
             after_clone: object | None = None,
         ) -> tuple[tuple[str, str] | None, list[dict[str, object]], Exception | None]:
-            original_run = subprocess.run
+            original_run = run_replay
             fetch_snapshots: list[dict[str, object]] = []
 
             def native_output(args: list[str], *, cwd: pathlib.Path) -> str:
@@ -3342,7 +3379,7 @@ class CompletenessProofRollupTest(unittest.TestCase):
                 return result
 
             try:
-                with mock.patch.object(subprocess, "run", side_effect=intercept):
+                with mock.patch.dict(self._clone_disposable_at_verified_main.__globals__, run_replay=intercept):
                     clone_result = self._clone_disposable_at_verified_main(
                         source_root, destination, expected_main=expected_main,
                     )
@@ -3350,7 +3387,7 @@ class CompletenessProofRollupTest(unittest.TestCase):
                 return None, fetch_snapshots, error
             return clone_result, fetch_snapshots, None
 
-        with tempfile.TemporaryDirectory(prefix="completeness-shallow-linked-boundary-") as name:
+        with replay_workspace(prefix="completeness-shallow-linked-boundary-") as name:
             root = pathlib.Path(name)
             remote = root / "origin.git"
             seed = root / "seed"
@@ -3709,15 +3746,13 @@ class CompletenessProofRollupTest(unittest.TestCase):
         ).strip()
         for label in ("genuine_pointer", "already_materialized"):
             with self.subTest(source_context=label):
-                # setUpClass allocates its TemporaryDirectory before building
-                # the repository. Keep partial setup inside the cleanup
-                # boundary and never let teardown mask the test failure.
-                fixture.temporary = None
-                prepared_temporary = None
-                setup_or_test_failed = False
-                try:
+                with contextlib.ExitStack() as workspaces:
+                    def scratch():
+                        return workspaces.enter_context(replay_workspace(prefix="runtime-import-736-integration-"))
+
                     if label == "genuine_pointer":
-                        fixture.setUpClass(
+                        fixture._configure_fixture(
+                            scratch(),
                             materialize_registry=False,
                             source_revision=pointer_source_revision,
                             source_root=integration.ROOT,
@@ -3727,11 +3762,11 @@ class CompletenessProofRollupTest(unittest.TestCase):
                         # First produce the same committed materialized fixture
                         # that the outer import test feeds to its nested suite,
                         # then use that commit as the next fixture's source.
-                        fixture.setUpClass(source_root=integration.ROOT)
-                        prepared_temporary = fixture.temporary
+                        fixture._configure_fixture(scratch(), source_root=integration.ROOT)
                         prepared_source_root = fixture.repo
                         prepared_source_revision = fixture.fixture_revision
-                        fixture.setUpClass(
+                        fixture._configure_fixture(
+                            scratch(),
                             materialize_registry=True,
                             source_revision=prepared_source_revision,
                             source_root=prepared_source_root,
@@ -3743,7 +3778,7 @@ class CompletenessProofRollupTest(unittest.TestCase):
                     base = fixture.temp_root
                     linked = base / f"nested-linked-source-{label}"
                     disposable = base / f"nested-disposable-main-{label}"
-                    worktree_add = subprocess.run(
+                    worktree_add = run_replay(
                         ["git", "-c", "core.hooksPath=/dev/null", "worktree", "add", "--detach", str(linked), "HEAD"],
                         cwd=source_root,
                         env={**os.environ, "GIT_LFS_SKIP_SMUDGE": "1"},
@@ -3795,7 +3830,7 @@ class CompletenessProofRollupTest(unittest.TestCase):
                     alternates = disposable / ".git/objects/info/alternates"
                     self.assertTrue(alternates.is_file())
                     self.assertEqual(pathlib.Path(alternates.read_text(encoding="utf-8").strip()), common_dir / "objects")
-                    graph = subprocess.run(
+                    graph = run_replay(
                         ["git", "rev-list", "--all", "--parents"],
                         cwd=disposable,
                         check=False,
@@ -3815,18 +3850,6 @@ class CompletenessProofRollupTest(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError, "expected trusted main does not match source origin/main"):
                         self._clone_disposable_at_verified_main(linked, wrong_main, expected_main="0" * 40)
                     self.assertFalse(wrong_main.exists())
-                except BaseException:
-                    setup_or_test_failed = True
-                    raise
-                finally:
-                    if getattr(fixture, "temporary", None) is not None:
-                        try:
-                            fixture.tearDownClass()
-                        except BaseException:
-                            if not setup_or_test_failed:
-                                raise
-                    if prepared_temporary is not None:
-                        prepared_temporary.cleanup()
 
     def test_failed_local_main_fetch_keeps_original_error_and_bounded_diagnostics(self) -> None:
         """A real local fetch failure surfaces its stderr without replacing the Git error."""
@@ -3848,7 +3871,7 @@ class CompletenessProofRollupTest(unittest.TestCase):
             )
             loose_commit = source / ".git/objects" / trusted_main[:2] / trusted_main[2:]
             self.assertTrue(loose_commit.is_file())
-            real_run = subprocess.run
+            real_run = run_replay
             removed_commit = False
 
             def remove_commit_after_shared_clone(*args: object, **kwargs: object) -> subprocess.CompletedProcess[bytes]:
@@ -3865,7 +3888,7 @@ class CompletenessProofRollupTest(unittest.TestCase):
                     removed_commit = True
                 return result
 
-            with mock.patch.object(subprocess, "run", side_effect=remove_commit_after_shared_clone):
+            with mock.patch.dict(self._clone_disposable_at_verified_main.__globals__, run_replay=remove_commit_after_shared_clone):
                 with self.assertRaises(subprocess.CalledProcessError) as captured:
                     self._clone_disposable_at_verified_main(source, destination)
 
@@ -3909,7 +3932,7 @@ class CompletenessProofRollupTest(unittest.TestCase):
             )
             loose_commit = source / ".git/objects" / trusted_main[:2] / trusted_main[2:]
             self.assertTrue(loose_commit.is_file())
-            real_run = subprocess.run
+            real_run = run_replay
             removed_commit = False
 
             def remove_commit_after_shared_clone(*args: object, **kwargs: object) -> subprocess.CompletedProcess[bytes]:
@@ -3927,7 +3950,7 @@ class CompletenessProofRollupTest(unittest.TestCase):
                 return result
 
             with mock.patch.object(shutil, "disk_usage", side_effect=FileNotFoundError("fixture path vanished")):
-                with mock.patch.object(subprocess, "run", side_effect=remove_commit_after_shared_clone):
+                with mock.patch.dict(self._clone_disposable_at_verified_main.__globals__, run_replay=remove_commit_after_shared_clone):
                     with self.assertRaises(subprocess.CalledProcessError) as captured:
                         self._clone_disposable_at_verified_main(source, destination)
 
@@ -3964,13 +3987,13 @@ class CompletenessProofRollupTest(unittest.TestCase):
         ).strip()).resolve()
         donor_snapshot: tuple[pathlib.Path, str, str, bytes | None, bytes] | None = None
 
-        with tempfile.TemporaryDirectory(prefix="completeness-proof-rollup-e2e-", dir=ROOT.parent) as name:
+        with replay_workspace(prefix="completeness-proof-rollup-e2e-", dir=ROOT.parent) as name:
             temp_root = pathlib.Path(name)
             self._hardlink_worktree(ROOT, temp_root)
             temp_manifest = temp_root / "manifest.json"
             temp_manifest.unlink()
             shutil.copy2(ROOT / "manifest.json", temp_manifest)
-            subprocess.run(
+            run_replay(
                 [sys.executable, "scripts/sync-release-manifest-artifacts.py", "--write"],
                 cwd=temp_root, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             )
@@ -6163,7 +6186,7 @@ class CompletenessProofRollupTest(unittest.TestCase):
         self.assertEqual(changed_manifest["artifacts"], base_manifest["artifacts"])
         self.assertEqual(changed_manifest["artifact_count"], base_manifest["artifact_count"])
 
-        with tempfile.TemporaryDirectory(prefix="completeness-native-publisher-metadata-manifest-") as name:
+        with replay_workspace(prefix="completeness-native-publisher-metadata-manifest-") as name:
             repository = pathlib.Path(name) / "repo"
             repository.mkdir()
             self._hardlink_worktree(ROOT, repository)
@@ -6797,11 +6820,11 @@ class CompletenessProofRollupTest(unittest.TestCase):
             subprocess.run(["git", "commit", "-qm", "main base"], cwd=repo, check=True)
             base = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repo, text=True).strip()
             subprocess.run(["git", "update-ref", "refs/remotes/origin/main", base], cwd=repo, check=True)
-            subprocess.run(["git", "checkout", "-qb", "candidate"], cwd=repo, check=True)
+            run_replay(["git", "checkout", "-qb", "candidate"], cwd=repo, check=True)
             (repo / "file").write_text("candidate\n")
             subprocess.run(["git", "commit", "-qam", "unmerged candidate"], cwd=repo, check=True)
             candidate = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repo, text=True).strip()
-            subprocess.run(["git", "checkout", "-q", "main"], cwd=repo, check=True)
+            run_replay(["git", "checkout", "-q", "main"], cwd=repo, check=True)
             (repo / "file").write_text("main advance\n")
             subprocess.run(["git", "commit", "-qam", "main advance"], cwd=repo, check=True)
             main = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repo, text=True).strip()
@@ -6881,14 +6904,14 @@ class CompletenessProofRollupTest(unittest.TestCase):
         ).strip()
 
         def git(repository: pathlib.Path, *args: str) -> str:
-            result = subprocess.run(
+            result = run_replay(
                 ["git", *args], cwd=repository, env=environment,
                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, check=False,
             )
             self.assertEqual(result.returncode, 0, f"git {' '.join(args)} failed: {result.stderr!r}")
             return result.stdout.strip()
 
-        with tempfile.TemporaryDirectory(prefix="completeness-main-roundtrip-") as name:
+        with replay_workspace(prefix="completeness-main-roundtrip-") as name:
             repository = pathlib.Path(name) / "repo"
             repository.mkdir()
             subprocess.run(
@@ -6917,7 +6940,7 @@ class CompletenessProofRollupTest(unittest.TestCase):
             generator = [sys.executable, "scripts/generate-completeness-proof-rollup.py"]
 
             def generate() -> tuple[bytes, bytes]:
-                result = subprocess.run(
+                result = run_replay(
                     [*generator, "--repo-root", str(repository), "--write"],
                     cwd=repository, env=environment, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False,
                 )
@@ -6962,7 +6985,7 @@ class CompletenessProofRollupTest(unittest.TestCase):
             self.assertEqual(second_json, first_json)
             self.assertEqual(second_markdown, first_markdown)
 
-            check = subprocess.run(
+            check = run_replay(
                 [*generator, "--repo-root", str(repository), "--check"],
                 cwd=repository, env=environment, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False,
             )

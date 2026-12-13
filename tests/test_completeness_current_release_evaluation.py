@@ -2,19 +2,20 @@ import hashlib
 import importlib.util
 import json
 import pathlib
-import shutil
 import subprocess
-import tempfile
+import sys
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts/generate-completeness-proof-rollup.py"
 SNAPSHOT_PATH = "reports/completeness-proof-rollup.json"
 AS_OF = "2026-10-20T00:00:00Z"
+sys.path.insert(0, str(ROOT / "scripts"))
+from replay_workspace import enter_fixture, replay_workspace, run_replay  # noqa: E402
 
 
 def _git(root: pathlib.Path, *args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(
+    return run_replay(
         ["git", *args], cwd=root, check=check, text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
     )
 
@@ -31,10 +32,11 @@ class CurrentReleaseEvaluationTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.module = cls._load_module()
-        cls.fixture = pathlib.Path(tempfile.mkdtemp(prefix="completeness-current-release-"))
-        cls.addClassCleanup(shutil.rmtree, cls.fixture, True)
+        cls.fixture = enter_fixture(
+            cls.addClassCleanup, replay_workspace(prefix="completeness-current-release-")
+        )
         checkout = cls.fixture / "checkout"
-        subprocess.run(
+        run_replay(
             ["git", "init", "--quiet", str(checkout)], check=True,
             stdout=subprocess.PIPE, stderr=subprocess.PIPE,
         )
@@ -42,9 +44,7 @@ class CurrentReleaseEvaluationTest(unittest.TestCase):
         # the admission commits its committed evidence names, without copying them.
         alternates = checkout / ".git/objects/info/alternates"
         alternates.parent.mkdir(parents=True, exist_ok=True)
-        object_store = subprocess.check_output(
-            ["git", "rev-parse", "--path-format=absolute", "--git-path", "objects"], cwd=ROOT, text=True,
-        ).strip()
+        object_store = _git(ROOT, "rev-parse", "--path-format=absolute", "--git-path", "objects").stdout.strip()
         alternates.write_text(object_store + "\n", encoding="utf-8")
         _git(checkout, "config", "user.email", "completeness-test@example.invalid")
         _git(checkout, "config", "user.name", "Completeness Test")
@@ -102,7 +102,7 @@ class CurrentReleaseEvaluationTest(unittest.TestCase):
         _git(checkout, "commit", "--quiet", "-m", "fixture generated v2 completeness snapshot")
 
     def _run(self, *args: str, repo: pathlib.Path = ROOT) -> subprocess.CompletedProcess[str]:
-        return subprocess.run(
+        return run_replay(
             ["uv", "run", "--no-project", "--python", "3.12", "--with", "jsonschema", "--with", "PyYAML==6.0.2",
              "python", str(SCRIPT), *args],
             cwd=repo, text=True, capture_output=True,

@@ -8,18 +8,19 @@ import os
 import shutil
 import subprocess
 import sys
-import tempfile
 from collections.abc import Iterable
-from concurrent.futures import ThreadPoolExecutor
+from contextlib import ExitStack
 from pathlib import Path
 
-from release_generator_inventory import FAST_WRITE_BATCHES, Command
+from release_generator_inventory import FAST_WRITE_BATCHES
+from replay_workspace import ReplayInterrupted, replay_child, replay_workspace
 
 
 ROOT = Path(__file__).resolve().parents[1]
 MAX_PASSES = 5
 BOUNDED_UNITS = (
     "tests/test_verify_fast.py",
+    "tests/test_replay_workspace.py",
     "tests/test_refresh_release_ledger_evidence.py",
     "tests/test_verify_release_gate_structure.py",
     "tests/test_classify_verify_release_scope.py",
@@ -72,28 +73,29 @@ def contents(root: Path) -> set[Path]:
 
 
 def generate_once(root: Path, env: dict[str, str]) -> bool:
-    def run(command: Command) -> bool:
-        print(f"+ {command.label}", flush=True)
-        result = subprocess.run((sys.executable, *command.argv[1:]), cwd=root, env=env)
-        if not command.transient:
-            result.check_returncode()
-        return result.returncode == 0
-
     complete = True
     for batch in FAST_WRITE_BATCHES:
-        if len(batch) == 1:
-            results = [run(batch[0])]
-        else:
-            with ThreadPoolExecutor(max_workers=len(batch)) as workers:
-                results = list(workers.map(run, batch))
-        complete = all(results) and complete
+        with ExitStack() as children:
+            running = []
+            for command in batch:
+                print(f"+ {command.label}", flush=True)
+                argv = (sys.executable, *command.argv[1:])
+                child = children.enter_context(replay_child(argv, cwd=root, env=env))
+                running.append((command, child))
+            # Keep the existing batch ordering and parallelism. Drain every
+            # child before propagating an ordinary generator failure.
+            results = [child.wait() for _, child in running]
+            for (command, child), status in zip(running, results, strict=True):
+                if status and not command.transient:
+                    raise subprocess.CalledProcessError(status, child.args)
+            complete = not any(results) and complete
     return complete
 
 
 def verify_derived(root: Path, *, write: bool) -> int:
-    paths = tracked_files(root)
-    with tempfile.TemporaryDirectory(prefix="registry-regen-") as tmp:
-        generated = Path(tmp) / "generated"
+    with replay_workspace(prefix="registry-regen-") as tmp:
+        paths = tracked_files(root)
+        generated = tmp / "generated"
         generated.mkdir()
         copy_files(root, generated, paths)
         # Reuse local, read-only history for proof inputs. Relative paths and
@@ -133,7 +135,7 @@ def verify_derived(root: Path, *, write: bool) -> int:
             if iteration < MAX_PASSES:
                 if baseline != root:
                     shutil.rmtree(baseline)
-                baseline = Path(tmp) / "previous"
+                baseline = tmp / "previous"
                 copy_files(generated, baseline, actual_paths)
                 baseline_paths = actual_paths
     raise ValueError(f"derived artifacts did not converge after {MAX_PASSES} passes")
@@ -161,6 +163,9 @@ def main() -> int:
             print("ok generated artifacts match byte-for-byte", flush=True)
             lint_and_test(ROOT)
         return result
+    except ReplayInterrupted as exc:
+        print(exc, file=sys.stderr)
+        return 128 + exc.signum
     except (OSError, ValueError, SyntaxError, subprocess.CalledProcessError) as exc:
         print(f"FAIL registry {'regen' if args.write else 'verify-fast'}: {exc}", file=sys.stderr)
         return 1
