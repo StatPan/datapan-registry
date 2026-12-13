@@ -56,6 +56,11 @@ jobs:
       - name: Run mandatory generated-artifact gate, lint and bounded units
         run: make verify-fast
 
+      - name: Test offline catalogue full-diff preflight and admission
+        run: >-
+          uv run --no-project --python 3.12 --with jsonschema --with 'PyYAML==6.0.2'
+          python -m unittest tests/test_precheck_catalogue_full_diff.py tests/test_release_admission_receipts.py
+
   diagnostic-candidate:
     needs: verify-fast
     name: Diagnostic candidate (pre-distribution)
