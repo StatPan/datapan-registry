@@ -22,7 +22,7 @@ refresh = importlib.util.module_from_spec(SPEC)
 sys.modules[SPEC.name] = refresh
 with mock.patch.object(sys, "path", [str(MODULE_PATH.parent), *sys.path]):
     SPEC.loader.exec_module(refresh)
-    from release_generator_inventory import FAST_WRITE_BATCHES
+    from release_generator_inventory import FAST_WRITE_BATCHES, expand_write_commands
 
 
 COMPLETENESS_MODULES = (
@@ -223,7 +223,8 @@ class VerifyReleaseGateStructureTests(unittest.TestCase):
         equivalent_writes = {
             "generate-operation-observation-plan.py": "regen-pinned-observation-plan.py",
         }
-        writes = {pathlib.PurePosixPath(command.argv[1]).name for batch in FAST_WRITE_BATCHES for command in batch}
+        commands = expand_write_commands(tuple(command for batch in FAST_WRITE_BATCHES for command in batch))
+        writes = {pathlib.PurePosixPath(command.argv[1]).name for command in commands}
         self.assertEqual(proof_only - checks, set(), "remove obsolete check exclusions")
         self.assertEqual(
             {name for name in checks - proof_only if equivalent_writes.get(name, name) not in writes},

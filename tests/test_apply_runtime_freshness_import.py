@@ -171,6 +171,19 @@ class ApplyRuntimeFreshnessImportTest(unittest.TestCase):
                 "no_change",
             )
 
+            # Rehashing the final manifest must not repair a drifted admitted
+            # receipt or let replay silently short-circuit.
+            (worktree / import_receipt).write_text('{"run_id":"run-X"}\n', encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "existing admission import receipt digest is stale"):
+                MODULE.validate_replay(
+                    worktree=worktree,
+                    report=report,
+                    run_receipt=receipt,
+                    import_receipt=import_receipt,
+                    admission=admission,
+                    producer=self.producer(),
+                )
+
     def test_run_id_reuse_with_different_artifact_fails(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = pathlib.Path(directory)
