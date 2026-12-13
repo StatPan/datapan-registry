@@ -1,4 +1,5 @@
 import copy
+import hashlib
 import importlib.util
 import json
 from pathlib import Path
@@ -30,6 +31,13 @@ class SnapshotTests(unittest.TestCase):
                         self.canonical if canonical is None else canonical,
                         self.listed if listed is None else listed,
                         self.evidence if evidence is None else evidence)
+
+    def test_historical_absence_set_digest(self):
+        ids = self.snapshot["absent_ids"]
+        self.assertEqual(ids, sorted(set(ids)))
+        payload = ("\n".join(ids) + "\n").encode("utf-8")
+        self.assertEqual(hashlib.sha256(payload).hexdigest(),
+                         "1c081e9c23e0568c248b4f29ab0c3941464457d94de3907998970eba18ab23ae")
 
     def test_synthetic_exact_difference(self):
         self.validate()
