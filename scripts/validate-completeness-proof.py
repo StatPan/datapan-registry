@@ -3,12 +3,16 @@
 
 from __future__ import annotations
 
-import argparse
+if __name__ == "__main__":
+    raise SystemExit(
+        "The completeness proof CLI is retired; "
+        "run python -m unittest tests/test_validate_completeness_proof.py instead."
+    )
+
 import copy
 import hashlib
 import json
 import pathlib
-import sys
 from datetime import datetime, timezone
 from typing import Any
 
@@ -315,27 +319,3 @@ def self_test() -> None:
             raise
     else:
         raise ValueError("partial evidence unexpectedly promoted complete/current/updated claims")
-
-
-def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
-    mode = parser.add_mutually_exclusive_group()
-    mode.add_argument("--check", action="store_true", help="validate checked-in policy and fixtures")
-    mode.add_argument("--self-test", action="store_true", help="exercise non-complete state and claim guards")
-    args = parser.parse_args()
-
-    try:
-        if args.self_test:
-            self_test()
-            print("ok completeness proof self-test (partial, unknown, blocked, percentage promotion)")
-        else:
-            invalid_count = check_fixtures()
-            print(f"ok completeness proof contract (invalid_fixtures={invalid_count})")
-    except Exception as exc:  # noqa: BLE001 - release validation must report the failed invariant
-        print(f"FAIL completeness proof contract: {exc}", file=sys.stderr)
-        return 1
-    return 0
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())

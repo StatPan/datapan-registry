@@ -14,6 +14,7 @@ import yaml
 
 ROOT = pathlib.Path(__file__).parents[1]
 WORKFLOW = ROOT / ".github/workflows/verify-release.yml"
+DRAFT_WORKFLOW = ROOT / ".github/workflows/release-draft.yml"
 MODULE_PATH = ROOT / "scripts/refresh-release-ledger-evidence.py"
 SPEC = importlib.util.spec_from_file_location("refresh_release_ledger_evidence_gate", MODULE_PATH)
 assert SPEC and SPEC.loader
@@ -153,6 +154,38 @@ class VerifyReleaseGateStructureTests(unittest.TestCase):
     def test_committed_output_checks_have_fast_generators(self) -> None:
         self.assert_committed_output_checks_have_fast_generators(self.workflow)
 
+    def test_completeness_fixture_suite_runs_on_exact_release_checkout(self) -> None:
+        draft = yaml.safe_load(DRAFT_WORKFLOW.read_text(encoding="utf-8"))
+        for workflow, job, condition in (
+            (self.workflow, "verify", "steps.scope.outputs.mode == 'full'"),
+            (draft, "draft", None),
+        ):
+            with self.subTest(job=job):
+                steps = workflow["jobs"][job]["steps"]
+                checkout, = [step for step in steps if step.get("name") == "Checkout registry"]
+                sha_guard, = [step for step in steps if step.get("name") == "Verify the checked-out release commit"]
+                policy, = [step for step in steps if step.get("name") == "Validate registry policy artifacts"]
+                self.assertLess(steps.index(checkout), steps.index(sha_guard))
+                self.assertLess(steps.index(sha_guard), steps.index(policy))
+                self.assertEqual(sha_guard["env"]["RELEASE_HEAD_SHA"], "${{ github.sha }}")
+                self.assertIn('"$(git rev-parse HEAD)" != "${RELEASE_HEAD_SHA}"', sha_guard["run"])
+                self.assertIn("exit 1", sha_guard["run"])
+                for step in (sha_guard, policy):
+                    self.assertEqual(step["working-directory"], checkout["with"]["path"])
+                    self.assertEqual(step.get("if"), condition)
+                    self.assertFalse(step.get("continue-on-error", False))
+                self.assertEqual(
+                    [line.strip() for line in policy["run"].splitlines()].count(
+                        "python -m unittest tests/test_validate_completeness_proof.py"
+                    ),
+                    1,
+                )
+                for step in steps:
+                    self.assertNotRegex(
+                        step.get("run", ""),
+                        r"(?m)^\s*python(?:3(?:\.\d+)?)?\s+(?:\./)?scripts/validate-completeness-proof\.py\b",
+                    )
+
     def test_unmapped_multiline_check_fails_coverage(self) -> None:
         workflow = deepcopy(self.workflow)
         workflow["jobs"]["verify"]["steps"].append({"run": r"""
@@ -169,7 +202,6 @@ class VerifyReleaseGateStructureTests(unittest.TestCase):
         # only runner-local paths. Keep all those existing proof steps intact.
         proof_only = {
             "validate-release-goal-pr-boundary.py",
-            "validate-completeness-proof.py",
             "run-credential-runtime-collection.py",
             "run-credential-runtime-operator-workflow.py",
             "check-credential-runtime-github-secrets.py",

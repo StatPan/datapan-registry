@@ -156,7 +156,7 @@
         "python scripts/generate-operation-denominator-rollup.py",
         "python scripts/generate-runtime-freshness-queue.py",
         "python scripts/generate-sustainable-coverage.py",
-    "manual policy updates validated by python scripts/validate-completeness-proof.py",
+    "manual policy updates validated by python -m unittest tests/test_validate_completeness_proof.py",
     "policy/completeness-proof-scopes.json and reports/completeness-proof-inputs.json plus python scripts/generate-completeness-proof-rollup.py",
     "python scripts/generate-completeness-proof-rollup.py --write (v2 evidence snapshot; not current-release completeness)",
     "manual policy updates validated by python scripts/validate-source-refresh-policy.py"
@@ -198,8 +198,6 @@
         "python scripts/generate-runtime-freshness-queue.py --check",
         "python scripts/generate-sustainable-coverage.py --self-test",
         "python scripts/generate-sustainable-coverage.py --check",
-    "python scripts/validate-completeness-proof.py --check",
-    "python scripts/validate-completeness-proof.py --self-test",
     "python -m unittest tests/test_validate_completeness_proof.py",
     "python scripts/generate-completeness-proof-rollup.py --check (v2 evidence snapshot; not current-release completeness)",
     "python -m unittest tests/test_generate_completeness_proof_rollup.py tests/test_completeness_publication_evidence.py tests/test_completeness_scope_registration.py tests/test_completeness_proof_rollup_cli.py",
