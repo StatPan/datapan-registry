@@ -518,6 +518,46 @@ class CatalogueAckReplayTests(unittest.TestCase):
                 self.execute()
         self.assertFalse(self.tip())
 
+    def test_main_moves_inside_push_and_durable_ack_is_stale_not_current_authority(self):
+        real_git = RECOVERY._catalogue_git
+        pushes = []
+
+        def move_after_preflight(root, *args, **kwargs):
+            if args[0] == "push":
+                pushes.append(args)
+                self.advance_main_to_next_catalogue()
+            return real_git(root, *args, **kwargs)
+
+        event = self.root / "event.json"
+        event.write_text(json.dumps({"workflow_run": self.run}), encoding="utf-8")
+        summary_path = self.root / "ack-summary.json"
+        api = RECOVERY.GitHubApi("offline-test-token", transport=self.github)
+        recovery = RECOVERY.PublicationAckRecovery(self.root, REPOSITORY, api, None, now=lambda: INCIDENT_NOW)
+        env = {
+            "GITHUB_REPOSITORY": REPOSITORY, "GITHUB_EVENT_NAME": "workflow_run", "GITHUB_EVENT_PATH": str(event),
+            "GITHUB_RUN_ID": "41200000000", "GITHUB_RUN_ATTEMPT": "1", "GH_TOKEN": "offline-test-token",
+        }
+        argv = ["recover-ack", "--repository-root", str(self.root), "--summary", str(summary_path)]
+        with mock.patch.object(RECOVERY, "_catalogue_git", side_effect=move_after_preflight), \
+             mock.patch.object(RECOVERY, "GitHubApi", return_value=api), \
+             mock.patch.object(RECOVERY, "load_runner", return_value=None), \
+             mock.patch.object(RECOVERY, "PublicationAckRecovery", return_value=recovery), \
+             mock.patch.dict(os.environ, env), mock.patch.object(sys, "argv", argv), \
+             mock.patch("builtins.print"):
+            self.assertEqual(RECOVERY.main(), 1)
+        summary = read_json(summary_path)
+        self.assertEqual(summary["outcome"], "stale_ack_minted")
+        self.assertEqual(summary["stale_ack_source_sha"], self.source)
+        self.assertEqual(len(pushes), 1)
+        historical = self.checked_ack()
+        self.assertIsNotNone(historical)
+        # The consumer first requires the ACK source to match its own pinned
+        # main's latest first-parent catalogue before authenticating that ACK.
+        latest = RECOVERY.current_catalogue_source_on_main(self.root, self.github.remote_main_sha)
+        self.assertEqual(latest, self.github.remote_main_sha)
+        self.assertNotEqual(historical["publication"]["source_sha"], latest)
+        self.assertIsNone(RECOVERY.read_catalogue_ack(self.root, latest, self.manifest_sha))
+
     def test_existing_historical_ack_is_read_only_and_does_not_confirm_current(self):
         self.execute()
         accepted = self.tip()
@@ -557,6 +597,21 @@ class CatalogueAckReplayTests(unittest.TestCase):
                 self.github.archives[artifact["id"]] = archive
                 artifact.update(size_in_bytes=len(archive), digest="sha256:" + hashlib.sha256(archive).hexdigest())
                 self.assert_blocked_without_write(reason)
+
+    def test_grafts_and_replacements_do_not_authenticate_a_wrong_ack_parent(self):
+        self.execute()
+        raw = RECOVERY.canonical_json(self.checked_ack())
+        wrong = self.make_ack_commit(raw, parent=self.base)
+        self.seed_tip(wrong)
+        correct = self.make_ack_commit(raw)
+        self.git("replace", wrong, correct)
+        self.assertEqual(self.git("show", "-s", "--format=%P", wrong), self.source)
+        self.assert_blocked_without_write("catalogue_ack_parent_mismatch")
+        self.git("replace", "-d", wrong)
+        grafts = self.root / ".git/info/grafts"
+        grafts.write_text(f"{wrong} {self.source}\n", encoding="ascii")
+        self.assertEqual(self.git("show", "-s", "--format=%P", wrong), self.source)
+        self.assert_blocked_without_write("catalogue_ack_parent_mismatch")
 
     def test_moved_advertised_ack_is_not_accepted(self):
         self.execute()
