@@ -807,6 +807,19 @@ def api_provenance_errors(row: dict[str, Any], *, allow_missing_link_guide: bool
     return sorted(set(errors))
 
 
+def reviewed_oa109_transition(before: dict[str, Any], after: dict[str, Any]) -> bool:
+    """Allow only the pinned source-to-active transform past the removal hold."""
+    subject = SEOUL_OPERATION_DECLARATION.DECLARATION["subject"]
+    if before.get("provider") != subject["provider"] or before.get("id") != subject["portal_dataset_id"]:
+        return False
+    try:
+        SEOUL_OPERATION_DECLARATION.active_link_operations(before)
+        SEOUL_OPERATION_DECLARATION.validate_stored_subject_row(after)
+    except (KeyError, TypeError, ValueError):
+        return False
+    return True
+
+
 def operation_counts(registry: list[dict[str, Any]]) -> dict[str, int]:
     result = {"total": 0, "data_go_kr_link": 0, "safetydata": 0, "gateway": 0, "operationless_apis": 0}
     for row in registry:
@@ -1210,6 +1223,10 @@ def compose_registries(
                 retained_ops = sorted(base_ops_by_id)
                 disposition = "retain_enrichment"
                 tags.add("retained_enrichment_not_refreshed")
+        elif evidence_valid and reviewed_oa109_transition(before, after):
+            # The exact source and active inventories have been independently
+            # pinned. Keep their reviewed order rather than merging old links.
+            disposition = "accept_changed"
         elif before_has_ops and after_has_ops and (base_ops_by_id.keys() - candidate_ops_by_id.keys()):
             # Producer completeness is not proof that a removed source operation
             # is authoritatively deleted. Keep the old row whole until there is

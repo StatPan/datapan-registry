@@ -1315,6 +1315,7 @@ class UpstreamCatalogueHandoffIntegrationTests(unittest.TestCase):
         original_detail = ROOT / "scripts/generate-batch-link-detail-registry-patches.py"
         original_declaration_helper = ROOT / "scripts/seoul_oa109_operation_declaration.py"
         original_declaration = ROOT / "contracts/provider-operation-declarations/data-go-kr-15056854-oa-109-search-last-train-time.v1.json"
+        superseded_declaration = original_declaration.parent / "superseded" / original_declaration.name
         original_snapshot = ROOT / "contracts/provider-operation-declarations/data-go-kr-15056854-historical-subject-0085.v1.json"
         with tempfile.TemporaryDirectory() as temporary:
             temporary_root = pathlib.Path(temporary)
@@ -1334,6 +1335,9 @@ class UpstreamCatalogueHandoffIntegrationTests(unittest.TestCase):
             shutil.copyfile(original_snapshot_generator, copied_snapshot_generator)
             shutil.copyfile(original_declaration_helper, copied_declaration_helper)
             shutil.copyfile(original_declaration, copied_declaration)
+            copied_superseded = copied_declaration.parent / "superseded" / copied_declaration.name
+            copied_superseded.parent.mkdir()
+            shutil.copyfile(superseded_declaration, copied_superseded)
             shutil.copyfile(original_snapshot, copied_snapshot)
             shutil.copyfile(original_detail, scripts / original_detail.name)
             module_name = "upstream_catalogue_handoff"
