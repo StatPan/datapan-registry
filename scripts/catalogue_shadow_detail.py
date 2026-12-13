@@ -106,7 +106,8 @@ def read_once(url, limit):
     except urllib.error.HTTPError as exc:
         response = exc
     with response:
-        if response.code == 200 and "/tcs/dss/selectApiLinkUrl.do?" in url:
+        resolver_response = response.code == 200 and "/tcs/dss/selectApiLinkUrl.do?" in url
+        if resolver_response:
             # The fixed portal route serves its JSON object as text/html.
             # The caller still requires bounded, strict JSON and matching IDs.
             if (response.headers.get_content_type() not in {"application/json", "text/html"}
@@ -115,7 +116,9 @@ def read_once(url, limit):
         body = response.read(limit + 1)
         if len(body) > limit and limit != 1024:
             raise Unverified("detail_response_too_large")
-        return response.code, body[:limit].decode("utf-8", errors="replace"), response.headers.get("Retry-After")
+        # The resolver validates strict UTF-8 and hashes the exact response bytes.
+        body = body[:limit] if resolver_response else body[:limit].decode("utf-8", errors="replace")
+        return response.code, body, response.headers.get("Retry-After")
 
 
 def retry_after_seconds(value):
@@ -310,7 +313,7 @@ def fetch_link(identity, page, budget, hosts):
             if status != 200:
                 raise Unverified(f"link_resolver_http_{status}")
             evidence = helper.validate_link_resolver_response(
-                body.encode(), identity, dt.datetime.now(dt.timezone.utc).isoformat(),
+                body, identity, dt.datetime.now(dt.timezone.utc).isoformat(),
                 expected_public_data_detail_pk=template.get("public_data_detail_pk"),
             )
         except helper.LinkDetailContractError as exc:

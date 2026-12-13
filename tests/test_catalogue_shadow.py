@@ -3,6 +3,8 @@ import importlib
 import json
 from pathlib import Path
 from copy import deepcopy
+from email.message import Message
+from io import BytesIO
 import sys
 from unittest.mock import patch
 import tempfile
@@ -453,7 +455,7 @@ class ShadowTests(unittest.TestCase):
         def fetch(echo, hosts):
             answers = iter(((200, '{"@type":"Dataset","identifier":"42"}', None),
                             (200, current, None),
-                            (200, json.dumps({"status": True, "publicDataPk": echo, "linkUrl": destination}), None)))
+                            (200, json.dumps({"status": True, "publicDataPk": echo, "linkUrl": destination}).encode(), None)))
             budget = detail.Budget(None, lambda: None, lambda *_: next(answers), sleep=lambda _: None)
             return detail.fetch_detail("42", "LINK", False, budget, link_hosts=hosts)
 
@@ -496,7 +498,7 @@ class ShadowTests(unittest.TestCase):
                 def read(*_):
                     if isinstance(response, Exception):
                         raise response
-                    return 200, response, None
+                    return 200, response.encode(), None
 
                 budget = detail.Budget(1, lambda: None, read)
                 with self.assertRaises(detail.LinkHold) as failure:
@@ -504,6 +506,31 @@ class ShadowTests(unittest.TestCase):
                 self.assertEqual(str(failure.exception), "link_identity_or_url_invalid")
                 self.assertEqual(failure.exception.diagnostic, {"subreason": subreason})
                 self.assertEqual(budget.used, int(response is not None))
+
+    def test_link_resolver_validates_and_hashes_original_response_bytes(self):
+        page = '<button onclick="fn_goUrlLink(\'42\')">Open</button><input type="hidden" id="publicDataPk" value="42">'
+        body = b' {"status":true,"publicDataPk":"42","linkUrl":"https://unknown.example/caf\xc3\xa9"}\r\n'
+        cases = (
+            (body, "link_host_not_registered", {
+                "subreason": "unregistered_host", "hostname_sha256": shadow.digest(b"unknown.example"),
+                "resolver_sha256": shadow.digest(body),
+            }),
+            (body.replace(b"\xc3\xa9", b"\xff"), "link_identity_or_url_invalid", {"subreason": "invalid_resolver"}),
+        )
+        for raw, reason, diagnostic in cases:
+            with self.subTest(reason=reason):
+                response = BytesIO(raw)
+                response.code = 200
+                response.headers = Message()
+                response.headers["Content-Type"] = "text/html"
+                with patch.object(detail.OPENER, "open", return_value=response) as opener:
+                    budget = detail.Budget(1, lambda: None)
+                    with self.assertRaises(detail.LinkHold) as failure:
+                        detail.fetch_link("42", page, budget, set())
+                self.assertEqual(str(failure.exception), reason)
+                self.assertEqual(failure.exception.diagnostic, diagnostic)
+                self.assertEqual(budget.used, 1)
+                opener.assert_called_once()
 
     def test_unregistered_link_evidence_keeps_only_sanitized_fingerprints(self):
         for host, fingerprint in (("UNKNOWN.Example.", shadow.digest(b"unknown.example")),
@@ -522,7 +549,7 @@ class ShadowTests(unittest.TestCase):
     def test_link_hold_diagnostics_replay_without_affecting_promotion(self):
         page = '<button onclick="fn_goUrlLink(\'42\')">Open</button><input type="hidden" id="publicDataPk" value="42">'
         body = json.dumps({"status": True, "publicDataPk": "42",
-                           "linkUrl": "https://private-host.example/private-path?v=private-query"})
+                           "linkUrl": "https://private-host.example/private-path?v=private-query"}).encode()
         responses = {f"{detail.PORTAL}/catalog/{identity}/openapi.json": json.dumps({"@type": "Dataset", "identifier": identity})
                      for identity in ("42", "43")}
         responses.update({f"{detail.PORTAL}/data/{identity}/openapi.do": page for identity in ("42", "43")})
@@ -548,18 +575,23 @@ class ShadowTests(unittest.TestCase):
             first = run("base")
             self.assertEqual(first["requests_used"], 5)
             unknown = {"subreason": "unregistered_host", "hostname_sha256": shadow.digest(b"private-host.example"),
-                       "resolver_sha256": shadow.digest(body.encode())}
+                       "resolver_sha256": shadow.digest(body)}
             self.assertEqual(first["per_id"]["42"]["link_hold_diagnostic"], unknown)
             self.assertEqual(first["per_id"]["43"]["link_hold_diagnostic"], {"subreason": "invalid_template"})
             saved = self.read("checkpoint.json")
             self.assertEqual(saved["review"], {"42": "link_host_not_registered", "43": "link_identity_or_url_invalid"})
-            # Resume also drops unexpected diagnostic keys from stored evidence.
+            # Rotate directly from a contaminated checkpoint, without first
+            # giving same-key replay a chance to sanitize it.
             saved["link_hold_diagnostics"]["42"]["url"] = "private-query"
+            saved["link_hold_diagnostics"]["43"]["resolver_sha256"] = "private-path"
+            saved["link_hold_diagnostics"]["99"] = {"subreason": "private-host"}
             shadow.write(self.root / "checkpoint.json", saved)
-            for resumed in (run("base"), run("new-base")):
+            for resumed in (run("new-base"), run("new-base")):
                 self.assertEqual(resumed["requests_used"], 0)
                 self.assertEqual(first["per_id"], resumed["per_id"])
             saved = self.read("checkpoint.json")
+            self.assertEqual(self.read("previous-checkpoint.json")["link_hold_diagnostics"],
+                             saved["link_hold_diagnostics"])
             saved.pop("link_hold_diagnostics")  # Legacy string-only checkpoint.
             shadow.write(self.root / "checkpoint.json", saved)
             legacy = run("new-base")

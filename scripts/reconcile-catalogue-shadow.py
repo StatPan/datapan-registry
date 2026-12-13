@@ -140,6 +140,20 @@ def list_diff(base, observed, *, operation_deltas=True):
             | {key: "possibly_removed" for key in base.keys() - observed.keys()})
 
 
+def checkpoint_link_diagnostics(state):
+    # The string-valued review map remains authoritative. Ignore orphaned or
+    # unrecognized diagnostics; only the allowlisted fields can be republished.
+    stored = state.get("link_hold_diagnostics")
+    if not isinstance(stored, dict):
+        return {}
+    diagnostics = {}
+    for identity, reason in state["review"].items():
+        diagnostic = link_hold_diagnostic(reason, stored.get(identity))
+        if diagnostic is not None:
+            diagnostics[identity] = diagnostic
+    return diagnostics
+
+
 def checkpoint(root, key, *, carry_attempts=False):
     attempts, review, diagnostics = {}, {}, {}
     path = root / "checkpoint.json"
@@ -147,6 +161,15 @@ def checkpoint(root, key, *, carry_attempts=False):
         old = json.loads(path.read_bytes())
         if old["key"] == key:
             return old
+        if "link_hold_diagnostics" in old:
+            # The rotated checkpoint is published too: redact the active file
+            # before renaming it into the output artifact.
+            safe = checkpoint_link_diagnostics(old)
+            if safe:
+                old["link_hold_diagnostics"] = safe
+            else:
+                del old["link_hold_diagnostics"]
+            write(path, old)
         if carry_attempts and old["key"].get("policy") == key["policy"]:
             # Prefer previously unattempted delta rows on a new daily observation;
             # do not reuse old dispositions or freshness evidence.
@@ -460,15 +483,8 @@ def reconcile(root, base, observed, evidence, proof, base_digest, maximum, fetch
                            if reason not in {"link_invalid_response_headers", "link_operation_identity_unmatched",
                                              "license_or_rights_change", "operation_identity_unmatched_or_ambiguous"}}
 
-    # The string-valued review map remains authoritative. Sanitize optional
-    # diagnostics on replay and discard entries without a matching review hold.
-    stored_diagnostics = state.pop("link_hold_diagnostics", None)
-    diagnostics = {}
-    if isinstance(stored_diagnostics, dict):
-        for identity, reason in state["review"].items():
-            diagnostic = link_hold_diagnostic(reason, stored_diagnostics.get(identity))
-            if diagnostic is not None:
-                diagnostics[identity] = diagnostic
+    diagnostics = checkpoint_link_diagnostics(state)
+    state.pop("link_hold_diagnostics", None)
 
     def save():
         if diagnostics:
