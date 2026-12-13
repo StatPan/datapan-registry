@@ -267,12 +267,26 @@ class DerivedValuesTest(unittest.TestCase):
         facts = {"cutoffDay": {"required": True, "pointer": "#/swagger/0/required",
                                "corroborating_pointers": ["#/mirror/0/paramtrDivision"]}}
         source = {"swagger": [{"description": "exact day"}], "mirror": [{"paramtrDc": "기준일 미만"}]}
-        self.assertTrue(contract._has_date_operator_conflict(facts, source, {"cutoffDay"}))
-        self.assertFalse(contract._has_date_operator_conflict(facts, source, {"otherDay"}))
-        eq_facts = {"cond[BASE_DATE::EQ]": facts["cutoffDay"]}
-        self.assertTrue(contract._has_date_operator_conflict(eq_facts, source, set()))
+        self.assertTrue(contract._operator_blocker(facts, source, {"cutoffDay": "date"}))
+        self.assertFalse(contract._operator_blocker(facts, source, {"otherDay": "date"}))
+        self.assertEqual(contract._operator_blocker(facts, source, {"cutoffDay": "code"}),
+                         "unproven_official_eq_semantics")
+        eq_facts = {DATE: facts["cutoffDay"]}
+        self.assertTrue(contract._operator_blocker(eq_facts, source, {DATE: "code"}))
         source["mirror"][0]["paramtrDc"] = "exact day"
-        self.assertFalse(contract._has_date_operator_conflict(facts, source, {"cutoffDay"}))
+        self.assertFalse(contract._operator_blocker(facts, source, {"cutoffDay": "date"}))
+
+    def test_every_raw_eq_declaration_requires_whole_statement_agreement(self):
+        for name, good in [(DATE, "기준일과 일치"), (CODE, "개방자치단체코드")]:
+            facts = {name: {"required": True, "pointer": "#/swagger/required",
+                            "corroborating_pointers": ["#/mirror/0/required", "#/mirror/1/required"]}}
+            source = {"swagger": {"description": good}, "mirror": [{"paramtrDc": good}, {"paramtrDc": good}]}
+            self.assertIsNone(contract._operator_blocker(facts, source, {}))
+            for text in ("", "≠", "기준일 != 20261213", "기준일과 같지 않음", "기준일(YYYYMMDD) 이전",
+                         good + "하지 않음", good + " OR other", "검색값과 품목코드가 일치하는 데이터를 검색"):
+                with self.subTest(name=name, text=text):
+                    source["mirror"][1]["paramtrDc"] = text
+                    self.assertEqual(contract._operator_blocker(facts, source, {}), "unproven_official_eq_semantics")
 
     def test_raw_value_constraints_are_typed_and_fail_closed(self):
         for declaration, kind, value, reason in [
@@ -523,7 +537,7 @@ def assert_original_pair_blocks(capture_root):
     operation = frozen_operations()["data_go_kr:15154966:64641"]
     raw = read_original_capture(capture_root, operation.dataset_id)
 
-    def change(document, fields, *, description="기준일과 일치", mirror="기준일과 일치", updates=None):
+    def change(document, fields, *, description="기준일과 일치", mirror="기준일과 일치", updates=None, code_mirror=None):
         for name, fact in fields.items():
             pointer = fact["pointer"].removeprefix("#").removesuffix("/required")
             parameter = contract._pointer(document, pointer)
@@ -531,12 +545,19 @@ def assert_original_pair_blocks(capture_root):
                 parameter["description"] = description
                 for check in fact.get("corroborating_pointers", []):
                     contract._pointer(document, check.removeprefix("#").rsplit("/", 1)[0])["paramtrDc"] = mirror
+            if name == CODE and code_mirror is not None:
+                for check in fact.get("corroborating_pointers", []):
+                    contract._pointer(document, check.removeprefix("#").rsplit("/", 1)[0])["paramtrDc"] = code_mirror
             parameter.update((updates or {}).get(name, {}))
 
     cases = [
         (None, "conflicting_date_operator"),
-        (lambda d, f: change(d, f, description="기준일 < 20261201"), "conflicting_date_operator"),
-        (lambda d, f: change(d, f, mirror="기준일 이전"), "conflicting_date_operator"),
+        (lambda d, f: change(d, f), None),
+        (lambda d, f: change(d, f, mirror="기준일 이전"), "unproven_official_eq_semantics"),
+        (lambda d, f: change(d, f, mirror="≠"), "unproven_official_eq_semantics"),
+        (lambda d, f: change(d, f, code_mirror="≠"), "unproven_official_eq_semantics"),
+        (lambda d, f: change(d, f, updates={CODE: {"description": "개방자치단체코드 ≠ 001"}}),
+         "unproven_official_eq_semantics"),
         (lambda d, f: change(d, f, description=["기준일 미만"]), "malformed_official_parameter_description"),
         (lambda d, f: change(d, f, updates={CODE: {"enum": ["999"]}}), "official_value_constraint_conflict"),
         (lambda d, f: change(d, f, updates={DATE: {"enum": ["999"]}}), "official_value_constraint_conflict"),
@@ -545,6 +566,9 @@ def assert_original_pair_blocks(capture_root):
         (lambda d, f: change(d, f, updates={CODE: {"pattern": "[0-9]+"}}), "unsupported_official_value_constraint"),
         (lambda d, f: change(d, f, updates={CODE: {"description": "이상 여부 코드(001: 정상, 002: 이상)"}}), None),
     ]
+    for text in ("기준일 < 20261201", "기준일 != 20261213", "기준일 ≠ 20261213", "기준일과 같지 않음",
+                 "기준일(YYYYMMDD) 이전", "기준일과 일치 또는 이후", ""):
+        cases.append((lambda d, f, text=text: change(d, f, description=text), "unproven_official_eq_semantics"))
     for date_kind in ("date", "code"):
         for mutate, reason in cases:
             f = portal_pair_fixture(operation, raw, date_kind, mutate)
@@ -579,7 +603,7 @@ def replay_cohort(capture_root, prior_tsv, output):
             flags, blockers, _ = contract._verified_query(operation.dataset_id, row["official_operation_id"],
                                                                   operation.endpoint, row, raw, capture["sha256"],
                                                                   capture["url"], f"bytes:{start}:{end}",
-                                                              date_fields={DATE} if identity in pairs else set())
+                                                              kinds={DATE: "date", CODE: "code"} if identity in pairs else {})
             mandatory, _ = contract._canonical_parameters(operation.preimage, operation.digest, flags, None)
             scope_status = "verified"
             if identity in pairs and not {DATE, CODE} <= mandatory:

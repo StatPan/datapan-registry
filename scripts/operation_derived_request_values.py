@@ -27,10 +27,21 @@ _URL = re.compile(r"https://[A-Za-z0-9.-]+(/[A-Za-z0-9_.~/-]*)?")
 _CODE = re.compile(r"[0-9]{1,7}")
 _SELECTOR = re.compile(r"[ -~]{0,1024}")
 _MAX_CAPTURE_AGE = timedelta(days=30)
-_SOURCE_DATE_CONFLICT = re.compile(
-    r"[<>≤≥≦≧]|미만|이하|초과|(?:\d|일자|기준일|날짜|일시|시점|년|월|일)\s*(?:이상|이전|이후)|"
-    r"\bless than\b|\bgreater than\b|\bbefore\b|\bafter\b", re.I
-)
+# Closed vocabulary for the pinned portal dialect. Match the entire statement,
+# never a positive substring inside a negation or a qualified comparison.
+# An unqualified code label is neutral only on a wire EQ slot; it does not
+# replace the independent code table or the exact-day operator evidence.
+_PORTAL_EQ_TEXT = {
+    "cond[BASE_DATE::EQ]": {"기준일과 일치", "exact day"},
+    "cond[OPN_ATMY_GRP_CD::EQ]": {"개방자치단체코드", "이상 여부 코드(001: 정상, 002: 이상)"},
+    "cond[exmn_ymd::EQ]": {"검색값과 조사일자가 일치하는 데이터를 검색"},
+    "cond[clcln_ymd::EQ]": {"검색값과 정산일자가 일치하는 데이터를 검색"},
+    "cond[spmt_ymd::EQ]": {"검색값과 출하일자가 일치하는 데이터를 검색"},
+    "cond[trhl_cd::EQ]": {"검색값과 공판장코드가 일치하는 데이터를 검색"},
+    "cond[ctgry_cd::EQ]": {"검색값과 부류코드가 일치하는 데이터를 검색"},
+    "cond[item_cd::EQ]": {"검색값과 품목코드가 일치하는 데이터를 검색"},
+    "cond[sgg_cd::EQ]": {"검색값과 시군구코드가 일치하는 데이터를 검색"},
+}
 _RAW_PARAMETER_KEYS = frozenset({"name", "description", "type", "required", "in", "default", "example", "x-example",
                                  "format", "enum", "minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum",
                                  "minLength", "maxLength", "multipleOf"})
@@ -460,10 +471,9 @@ def _official_query(evidence, operation):
     ref = evidence.refs["query", None]
     kinds = operation.get("parameters")
     _require(isinstance(kinds, dict), "invalid_parameter_contract")
-    date_fields = {name for name, kind in kinds.items() if kind == "date"}
     flags, blockers, declarations = _verified_query(evidence.scope[0].split(":")[1], evidence.scope[1], operation["endpoint"], record,
                                      evidence._bytes(ref.source_sha256), ref.source_sha256, ref.source_url,
-                                     ref.source_pointer, date_fields=date_fields)
+                                     ref.source_pointer, kinds=kinds)
     if blockers:
         raise _Blocked("rejected", blockers[0])
     _require(record["capture"].get("retrieved_at") == record["captured_at"], "official_query_capture_mismatch")
@@ -473,7 +483,7 @@ def _official_query(evidence, operation):
 
 
 def _verified_query(dataset_id, official_id, endpoint, record, raw, source_sha, source_url, source_pointer,
-                    *, date_fields):
+                    *, kinds):
     """Replay a pinned #998-compatible raw portal capture against its normalized row."""
     extractor = _requiredness_extractor()
     capture = record["capture"]
@@ -508,30 +518,41 @@ def _verified_query(dataset_id, official_id, endpoint, record, raw, source_sha, 
     blockers = []
     if hints:
         blockers.append("conditional_query_requirement")
-    if _has_date_operator_conflict(observed, document, date_fields):
-        blockers.append("conflicting_date_operator")
+    operator_blocker = _operator_blocker(observed, document, kinds)
+    if operator_blocker:
+        blockers.append(operator_blocker)
     declarations = {name: _pointer(document, fact["pointer"].removeprefix("#").removesuffix("/required"))
                     for name, fact in observed.items()}
     return {name: fact["required"] for name, fact in observed.items()}, tuple(blockers), declarations
 
 
-def _has_date_operator_conflict(facts, document, date_fields):
-    """Do not let reviewed EQ semantics override verified provider text or its mirror."""
+def _operator_blocker(facts, document, kinds):
+    """Require agreement from every declaration, independent of the reviewed kind."""
     for name, fact in facts.items():
-        # The wire comparator is independently observed. A review cannot avoid
-        # its distinct semantics by describing an EQ parameter as a code.
-        is_eq = _NAME.fullmatch(name) and name.startswith("cond[")
         if not fact["required"]:
             continue
         root = fact["pointer"].removeprefix("#").removesuffix("/required")
-        parameter = _pointer(document, root)
-        texts = [_description(parameter, "description")]
+        texts = [_description(_pointer(document, root), "description")]
         for mirror in fact.get("corroborating_pointers", []):
             row = _pointer(document, mirror.removeprefix("#").rsplit("/", 1)[0])
             texts.append(_description(row, "paramtrDc"))
-        if (name in date_fields or is_eq) and any(_SOURCE_DATE_CONFLICT.search(text) for text in texts):
-            return True
-    return False
+        if name.startswith("cond[") and _NAME.fullmatch(name):
+            allowed = _PORTAL_EQ_TEXT.get(name, ())
+        elif kinds.get(name) == "date":
+            allowed = ("exact day", "기준일과 일치")
+        elif kinds.get(name) == "code":
+            allowed = ("exact code", "코드와 일치")
+        else:
+            continue
+        for text in texts:
+            if text.strip() not in allowed:
+                # Preserve the frozen cohort's specific diagnosis. Unrecognized
+                # prose is not necessarily a contradiction, but never proves EQ.
+                if (name == "cond[BASE_DATE::EQ]" and text.strip() ==
+                        "데이터기준일자(YYYYMMDD) 미만의 값(해당 일자기준의 상태값을 확인할 수 있습니다.)"):
+                    return "conflicting_date_operator"
+                return "unproven_official_eq_semantics"
+    return None
 
 
 def _description(record, field):
