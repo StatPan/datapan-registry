@@ -4,8 +4,10 @@ import importlib.util
 import hashlib
 import json
 import pathlib
+import subprocess
 import tempfile
 import unittest
+import zipfile
 from unittest import mock
 
 
@@ -44,6 +46,175 @@ class ApplyRuntimeFreshnessImportTest(unittest.TestCase):
         target.parent.mkdir(parents=True, exist_ok=True)
         source = pathlib.Path(__file__).parents[1] / "schemas/datapan.runtime-freshness-import-admission.v1.schema.json"
         target.write_bytes(source.read_bytes())
+
+    def test_reviewed_reproof_allowlist_matches_exact_tracked_bytes(self) -> None:
+        from runtime_freshness_historical_import import PROOF_DIR, PROOF_SHA256
+
+        self.assertEqual(len(PROOF_SHA256), 21)
+        for run_id, expected in PROOF_SHA256.items():
+            with self.subTest(run_id=run_id):
+                record = PROOF_DIR / f"{run_id}.json"
+                self.assertEqual(hashlib.sha256(record.read_bytes()).hexdigest(), expected)
+                self.assertEqual(json.loads(record.read_bytes())["producer"]["run_id"], run_id)
+
+    def test_archive_identity_and_original_bytes_checked_before_worktree(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            report, receipt = self.fixture(root)
+            run_id = "44854364305"
+            receipt.write_text(json.dumps({"run_id": run_id}) + "\n", encoding="utf-8")
+            producer = {**self.producer(), "run_id": run_id,
+                        "run_url": f"https://github.com/StatPan/datapan-registry/actions/runs/{run_id}"}
+            bundle = root / "inputs"
+            bundle.mkdir()
+            (bundle / "producer.json").write_text(json.dumps({
+                "id": int(run_id), "head_sha": producer["revision"], "run_attempt": 1, "event": "schedule",
+            }), encoding="utf-8")
+            with zipfile.ZipFile(bundle / "receipt.zip", "w") as archive:
+                archive.write(report, "verification.json")
+                archive.write(receipt, "run-receipt.json")
+            digest = hashlib.sha256((bundle / "receipt.zip").read_bytes()).hexdigest()
+            (bundle / "meta").write_text(f"42\tsha256:{digest}\n", encoding="ascii")
+            proof_identity = {"artifact_sha256": digest, "run_attempt": 1}
+            args = (root, report, receipt, "datapan", pathlib.Path(f"reports/runtime-freshness-imports/{run_id}.json"),
+                    pathlib.Path(f"reports/runtime-freshness-import-admissions/{run_id}.json"))
+            with mock.patch.object(MODULE, "require_clean"), mock.patch.object(MODULE, "execute") as execute:
+                for actual, identity, evidence, message in (
+                    (producer, proof_identity, None, "historical_producer_evidence_missing"),
+                    ({**producer, "revision": "b" * 40}, proof_identity, bundle, "producer_archive_identity_mismatch"),
+                    (producer, {**proof_identity, "run_attempt": 2}, bundle, "producer_archive_identity_mismatch"),
+                    (producer, {**proof_identity, "artifact_sha256": "0" * 64}, bundle, "producer_archive_digest_mismatch"),
+                    (producer, proof_identity, bundle, "historical_reproof_rejected"),
+                ):
+                    with self.subTest(message=message), self.assertRaisesRegex(ValueError, f"^{message}$"):
+                        MODULE.apply_transaction(*args, actual, identity, evidence)
+                receipt.write_bytes(receipt.read_bytes() + b" ")
+                with self.assertRaisesRegex(ValueError, "^producer_archive_members_invalid$"):
+                    MODULE.apply_transaction(*args, producer, proof_identity, bundle)
+            execute.assert_not_called()
+
+    def test_historical_replay_binds_actual_first_introducing_parent(self) -> None:
+        from runtime_freshness_import_proof import path_for, proof_for
+
+        with tempfile.TemporaryDirectory() as name:
+            root = pathlib.Path(name)
+
+            def git(*args):
+                return subprocess.check_output(["git", "-c", "core.hooksPath=/dev/null", *args],
+                                               cwd=root, text=True, stderr=subprocess.DEVNULL).strip()
+
+            git("init", "-q")
+            git("config", "user.email", "offline@example.invalid")
+            git("config", "user.name", "Offline test")
+            git("commit", "--allow-empty", "-m", "base")
+            base = git("rev-parse", "HEAD")
+            run_id = "44854364305"
+            proof = path_for(run_id)
+            admission = pathlib.Path(f"reports/runtime-freshness-import-admissions/{run_id}.json")
+            import_receipt = pathlib.Path(f"reports/runtime-freshness-imports/{run_id}.json")
+            raw_admission = json.dumps({"run_id": run_id, "producer": {"revision": "f" * 40},
+                "inputs": {"run_receipt_sha256": "a" * 64, "sanitized_report_sha256": "b" * 64}}).encode()
+            raw_receipt = b"{}\n"
+            identity = {"artifact_sha256": "c" * 64, "run_attempt": 1}
+            for path, raw in ((admission, raw_admission), (import_receipt, raw_receipt)):
+                (root / path).parent.mkdir(parents=True, exist_ok=True)
+                (root / path).write_bytes(raw)
+            proof_file = root / proof
+            proof_file.parent.mkdir(parents=True)
+
+            def write_proof(asserted_base):
+                proof_file.write_text(json.dumps(proof_for(raw_admission, raw_receipt,
+                                                          base_sha=asserted_base, **identity)), encoding="utf-8")
+
+            def check():
+                MODULE.validate_historical_replay_proof(root, run_id, admission, import_receipt, identity)
+
+            write_proof(base)
+            git("add", ".")
+            git("commit", "-m", "legitimate fast-forward introduction")
+            git("commit", "--allow-empty", "-m", "later main head")
+            check()
+            write_proof("0" * 40)
+            git("add", proof.as_posix())
+            git("commit", "-m", "later forged proof base")
+            with self.assertRaisesRegex(ValueError, "^historical_replay_proof_rejected$"):
+                check()
+            with tempfile.TemporaryDirectory() as shallow:
+                git("clone", "--depth", "1", root.as_uri(), shallow)
+                with self.assertRaisesRegex(ValueError, "^historical_replay_proof_rejected$"):
+                    MODULE.validate_historical_replay_proof(pathlib.Path(shallow), run_id, admission,
+                                                           import_receipt, identity)
+
+            git("checkout", "--detach", base)
+            for path, raw in ((admission, raw_admission), (import_receipt, raw_receipt)):
+                (root / path).parent.mkdir(parents=True, exist_ok=True)
+                (root / path).write_bytes(raw)
+            proof_file.parent.mkdir(parents=True, exist_ok=True)
+            write_proof("0" * 40)
+            git("add", ".")
+            git("commit", "-m", "forged at first introduction")
+            with self.assertRaisesRegex(ValueError, "^historical_replay_proof_rejected$"):
+                check()
+
+    def test_new_historical_admission_requires_absent_paths_and_complete_history(self) -> None:
+        with tempfile.TemporaryDirectory() as name:
+            directory = pathlib.Path(name)
+            root = directory / "repo"
+            root.mkdir()
+            run_id = "44854364305"
+            receipt = pathlib.Path(f"reports/runtime-freshness-imports/{run_id}.json")
+            admission = pathlib.Path(f"reports/runtime-freshness-import-admissions/{run_id}.json")
+            paths = MODULE.historical_paths(run_id, admission, receipt)
+            producer = {**self.producer(), "run_id": run_id}
+            raw_report, raw_receipt = self.fixture(directory)
+
+            def git(*args, cwd=root):
+                return subprocess.check_output(["git", "-c", "core.hooksPath=/dev/null", *args],
+                                               cwd=cwd, text=True, stderr=subprocess.DEVNULL).strip()
+
+            git("init", "-q")
+            git("config", "user.email", "offline@example.invalid")
+            git("config", "user.name", "Offline test")
+            git("commit", "--allow-empty", "-m", "base")
+            git("commit", "--allow-empty", "-m", "later main")
+
+            def check(target, expected_pipeline_calls):
+                base = git("rev-parse", "HEAD", cwd=target)
+                class PipelineReached(Exception):
+                    pass
+                with (mock.patch.object(MODULE, "snapshot_bundle"),
+                      mock.patch.object(MODULE, "validate_archive", return_value=(raw_report, raw_receipt)),
+                      mock.patch.object(MODULE.runpy, "run_path", return_value={"validate_input": lambda *args: None}),
+                      mock.patch.object(MODULE, "run_pipeline", side_effect=PipelineReached) as pipeline):
+                    error = PipelineReached if expected_pipeline_calls else ValueError
+                    with self.assertRaises(error) as caught:
+                        MODULE.apply_transaction(target, raw_report, raw_receipt, "datapan", receipt,
+                                                 admission, producer, {"base_sha": base}, directory)
+                    if not expected_pipeline_calls:
+                        self.assertEqual(str(caught.exception), "historical_admission_history_rejected")
+                    self.assertEqual(pipeline.call_count, expected_pipeline_calls)
+
+            check(root, 1)  # Genuine first admission can proceed to the normal pipeline.
+            shallow = directory / "shallow"
+            git("clone", "--depth", "1", root.as_uri(), str(shallow))
+            check(shallow, 0)
+            for path in paths:
+                (root / path).parent.mkdir(parents=True, exist_ok=True)
+                (root / path).write_text("{}\n", encoding="utf-8")
+            git("add", paths[0].as_posix())
+            (root / receipt).unlink()
+            (root / admission).unlink()
+            git("commit", "-m", "partial evidence only")
+            check(root, 0)
+            for path in (receipt, admission):
+                (root / path).write_text("{}\n", encoding="utf-8")
+            git("add", ".")
+            git("commit", "-m", "previous admission")
+            git("rm", *(path.as_posix() for path in paths))
+            git("commit", "-m", "removed prior evidence")
+            check(root, 0)
+            with self.assertRaisesRegex(ValueError, "^historical_admission_paths_invalid$"):
+                MODULE.historical_paths(run_id, pathlib.Path("reports/alternate.json"), receipt)
 
     def test_pipeline_only_runs_the_checked_fixed_point_once(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

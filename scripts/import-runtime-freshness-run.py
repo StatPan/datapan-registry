@@ -19,6 +19,11 @@ from typing import Any
 
 import jsonschema
 
+# Also support isolated execution and importlib loading by the recovery projector.
+SCRIPTS = str(pathlib.Path(__file__).resolve().parent)
+if SCRIPTS not in sys.path:
+    sys.path.insert(0, SCRIPTS)
+
 
 FORBIDDEN_KEYS = {
     "url", "request_url", "request_urls", "response_body", "response_bodies",
@@ -281,6 +286,21 @@ def validate_receipt(report_path: pathlib.Path, report: dict[str, Any], receipt:
     return observed
 
 
+def validate_input(
+    report_path: pathlib.Path, receipt_path: pathlib.Path, report: dict[str, Any],
+    receipt: dict[str, Any], producer_bundle: pathlib.Path | None = None,
+) -> dict[str, int]:
+    from runtime_freshness_historical_import import for_validation
+
+    verification_view = for_validation(report_path, receipt_path, receipt, producer_bundle)
+    try:
+        return validate_receipt(report_path, report, verification_view)
+    except ValueError:
+        if verification_view is not receipt:
+            raise ValueError("historical_strict_receipt_rejected") from None
+        raise
+
+
 def run(command: list[str]) -> None:
     subprocess.run(command, check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
 
@@ -288,9 +308,10 @@ def run(command: list[str]) -> None:
 def import_run(
     *, report_path: pathlib.Path, receipt_path: pathlib.Path, current_path: pathlib.Path,
     summary_path: pathlib.Path, datapan_command: list[str], apply: bool,
+    producer_bundle: pathlib.Path | None = None,
 ) -> dict[str, Any]:
     report, receipt, current = load(report_path), load(receipt_path), load(current_path)
-    imported = validate_receipt(report_path, report, receipt)
+    imported = validate_input(report_path, receipt_path, report, receipt, producer_bundle)
     generated_at = receipt["generated_at"]
     before = counts(current)
     current_results = current.get("results")
@@ -379,6 +400,7 @@ def main() -> int:
     parser.add_argument("--summary", type=pathlib.Path, default=pathlib.Path("reports/latest-verification-summary.json"))
     parser.add_argument("--datapan-command", default="datapan")
     parser.add_argument("--proposal-output", type=pathlib.Path)
+    parser.add_argument("--producer-bundle", type=pathlib.Path)
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--dry-run", action="store_true")
     mode.add_argument("--apply", action="store_true")
@@ -387,6 +409,7 @@ def main() -> int:
         proposal = import_run(
             report_path=args.report, receipt_path=args.receipt, current_path=args.current,
             summary_path=args.summary, datapan_command=shlex.split(args.datapan_command), apply=args.apply,
+            producer_bundle=args.producer_bundle,
         )
         rendered = json.dumps(proposal, ensure_ascii=False, sort_keys=True)
         if args.proposal_output:

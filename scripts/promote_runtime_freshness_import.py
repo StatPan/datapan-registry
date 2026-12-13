@@ -10,11 +10,15 @@ import sys
 import tempfile
 import zipfile
 
-from catalogue_verified_promotion import (
+SCRIPTS = str(Path(__file__).resolve().parent)
+if SCRIPTS not in sys.path:
+    sys.path.insert(0, SCRIPTS)
+
+from catalogue_verified_promotion import (  # noqa: E402
     GateError, REPOSITORY, SHA, api, command, digest, exact_release_check,
     exact_run, git, land, member, remote_tip, require,
 )
-from runtime_freshness_import_proof import path_for, validate
+from runtime_freshness_import_proof import path_for, validate  # noqa: E402
 
 
 PRODUCER = "runtime-freshness-verify.yml"
@@ -60,6 +64,13 @@ def download(run_id, expected_attempt, directory):
             (directory / name).write_bytes(member(archive, name, limit))
     require(json.loads((directory / "run-receipt.json").read_bytes()).get("run_id") == str(run_id),
             "freshness_receipt_run_id_mismatch")
+    # Only the checked GitHub API supplies producer/attempt/artifact metadata.
+    # Keep the ZIP intact; the transaction independently binds both members.
+    pin = {key: producer[key] for key in ("id", "run_number", "head_sha", "run_attempt", "event")}
+    require(pin["id"] == run_id, "freshness_producer_id_mismatch")
+    (directory / "producer.json").write_text(json.dumps(pin), encoding="utf-8")
+    (directory / "meta").write_bytes(f"{record['id']}\t{record['digest']}\n".encode("ascii"))
+    (directory / "receipt.zip").write_bytes(blob)
     return revision, attempt, artifact_sha256
 
 
@@ -69,7 +80,7 @@ def prepare(base, run_id, revision, attempt, artifact_sha256, directory, cli):
     # Run artifact checks at every fixed-point iteration, but run the slow
     # completeness unittests only once, in the exact candidate verify workflow.
     subprocess.run([
-        sys.executable, "scripts/apply-runtime-freshness-import.py",
+        sys.executable, "-I", "-B", "scripts/apply-runtime-freshness-import.py",
         "--report", str(directory / "verification.json"),
         "--run-receipt", str(directory / "run-receipt.json"),
         "--datapan-command", str(cli), "--producer-repository", REPOSITORY,
@@ -77,6 +88,7 @@ def prepare(base, run_id, revision, attempt, artifact_sha256, directory, cli):
         "--producer-run-url", f"https://github.com/{REPOSITORY}/actions/runs/{run_id}",
         "--fast-forward-artifact-sha256", artifact_sha256,
         "--fast-forward-run-attempt", str(attempt),
+        "--producer-bundle", str(directory),
     ], check=True, timeout=APPLY_TIMEOUT_SECONDS, env={**os.environ, "REGISTRY_TEST_SKIP_COMPLETENESS_REGRESSION": "1"})
     if not git("status", "--porcelain").strip():
         return None  # Existing byte-identical admission, as checked by the transaction.

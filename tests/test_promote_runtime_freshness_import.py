@@ -1,10 +1,12 @@
-from io import StringIO
+from io import BytesIO, StringIO
+import json
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
 from unittest.mock import call, patch
+from zipfile import ZipFile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import promote_runtime_freshness_import as promotion
@@ -14,6 +16,35 @@ import catalogue_verified_promotion as verified
 class PromotionTest(unittest.TestCase):
     def run_promotion(self):
         promotion.promote(99, "f" * 40, 1, "c" * 64, Path("/artifact"), Path("/datapan"))
+
+    def test_download_retains_exact_zip_and_external_producer_metadata(self):
+        receipt = b'{"run_id":"99"}\n'
+        report = b'{"results":[]}\n'
+        archive_bytes = BytesIO()
+        with ZipFile(archive_bytes, "w") as archive:
+            archive.writestr("verification.json", report)
+            archive.writestr("run-receipt.json", receipt)
+        blob = archive_bytes.getvalue()
+        digest = verified.digest(blob)
+        pin = {"id": 99, "run_number": 125, "head_sha": "f" * 40, "run_attempt": 2, "event": "schedule"}
+        started = "2026-10-01T12:00:00Z"
+        producer = {**pin, "status": "completed", "conclusion": "success", "run_started_at": started}
+        record = {"id": 17, "name": "runtime-freshness-99-consolidated", "expired": False,
+                  "created_at": started, "size_in_bytes": len(blob), "digest": f"sha256:{digest}"}
+        with tempfile.TemporaryDirectory() as name:
+            directory = Path(name)
+            with (
+                patch.object(promotion, "exact_run", return_value=producer) as exact,
+                patch.object(promotion, "api", side_effect=[producer, {"total_count": 1, "artifacts": [record]}]),
+                patch.object(promotion, "command", return_value=blob),
+            ):
+                self.assertEqual(promotion.download(99, 2, directory), (pin["head_sha"], 2, digest))
+            self.assertEqual(exact.call_args.kwargs["sha"], pin["head_sha"])
+            self.assertEqual((directory / "receipt.zip").read_bytes(), blob)
+            self.assertEqual((directory / "verification.json").read_bytes(), report)
+            self.assertEqual((directory / "run-receipt.json").read_bytes(), receipt)
+            self.assertEqual((directory / "meta").read_bytes(), f"17\tsha256:{digest}\n".encode())
+            self.assertEqual(json.loads((directory / "producer.json").read_bytes()), pin)
 
     def test_advanced_main_requires_new_candidate_and_new_exact_check(self):
         bases = ["a" * 40, "b" * 40]
@@ -47,7 +78,7 @@ class PromotionTest(unittest.TestCase):
             self.assertEqual(promotion.main(), 1)
         self.assertIn("timed out after 1200 seconds", stderr.getvalue())
         run.assert_called_once()
-        self.assertEqual(run.call_args.args[0][1], "scripts/apply-runtime-freshness-import.py")
+        self.assertEqual(run.call_args.args[0][1:4], ["-I", "-B", "scripts/apply-runtime-freshness-import.py"])
         self.assertEqual(run.call_args.kwargs["timeout"], 1200)
         self.assertEqual(git.call_args_list, [
             call("fetch", "--no-tags", "origin", "+refs/heads/main:refs/remotes/origin/main"),
@@ -101,7 +132,8 @@ class PromotionTest(unittest.TestCase):
         ):
             self.assertIsNone(promotion.prepare("a" * 40, 99, "f" * 40, 1, "c" * 64, Path("/artifact"), Path("/datapan")))
             self.assertEqual(promotion.os.environ[skip], "0")
-        self.assertEqual(run.call_args.args[0][1], "scripts/apply-runtime-freshness-import.py")
+        self.assertEqual(run.call_args.args[0][1:4], ["-I", "-B", "scripts/apply-runtime-freshness-import.py"])
+        self.assertIn("--producer-bundle", run.call_args.args[0])
         self.assertEqual(run.call_args.kwargs["env"][skip], "1")
         self.assertTrue(run.call_args.kwargs["check"])
 
