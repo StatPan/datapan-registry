@@ -8,6 +8,7 @@ import json
 import pathlib
 import re
 from collections import defaultdict
+from dataclasses import dataclass
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -116,25 +117,46 @@ def _already_callable(dataset: dict[str, Any], operation: dict[str, Any], entry:
     return all(_normalize_param(name) in (_AUTH_PARAMS | _TRANSPORT_PARAMS) or name in defaults for name in names)
 
 
+@dataclass(frozen=True)
+class OfflineSnapshot:
+    queue: dict[str, Any]
+    registry: list[dict[str, Any]]
+    operation_manifest: dict[str, Any]
+    registry_path: pathlib.Path
+    queue_sha256: str
+    registry_sha256: str
+    manifest_sha256: str
+
+
+def _read_snapshot_file(path: pathlib.Path) -> tuple[Any, str]:
+    data = path.read_bytes()
+    return json.loads(data), hashlib.sha256(data).hexdigest()
+
+
+def load_offline_snapshot(
+    queue_path: pathlib.Path, registry_path: pathlib.Path, operation_manifest_path: pathlib.Path,
+) -> OfflineSnapshot:
+    queue, queue_sha256 = _read_snapshot_file(queue_path)
+    registry, registry_sha256 = _read_snapshot_file(registry_path)
+    manifest, manifest_sha256 = _read_snapshot_file(operation_manifest_path)
+    if not isinstance(queue, dict) or not isinstance(registry, list) or not isinstance(manifest, dict):
+        raise ValueError("queue, registry or operation manifest input has the wrong shape")
+    return OfflineSnapshot(queue, registry, manifest, registry_path, queue_sha256, registry_sha256, manifest_sha256)
+
+
 def dataset_first_ring_offline(
     queue_path: pathlib.Path, registry_path: pathlib.Path, operation_manifest_path: pathlib.Path,
 ) -> list[dict[str, Any]]:
-    """Preview bound identities only; not wired to the executable batch CLI.
+    return build_dataset_first_ring(load_offline_snapshot(queue_path, registry_path, operation_manifest_path))
 
-    Walk one candidate per dataset at each depth, preferring non-skips and
-    then normal queue priority within the depth. Previously skipped but now
-    plausible candidates remain in the ring. This does not override manifest
-    eligibility or grant any permission to execute the selected operations.
+
+def build_dataset_first_ring(inputs: OfflineSnapshot) -> list[dict[str, Any]]:
+    """Rank one operation per dataset per depth, retaining callable prior skips.
+
+    Selection does not override manifest eligibility or grant execution permission.
     """
-    queue = json.loads(queue_path.read_bytes())
-    registry_bytes = registry_path.read_bytes()
-    registry_sha256 = hashlib.sha256(registry_bytes).hexdigest()
-    registry = json.loads(registry_bytes)
-    del registry_bytes
-    manifest_bytes = operation_manifest_path.read_bytes()
-    operation_manifest_sha256 = hashlib.sha256(manifest_bytes).hexdigest()
-    operation_manifest = json.loads(manifest_bytes)
-    del manifest_bytes
+    queue, registry, operation_manifest = inputs.queue, inputs.registry, inputs.operation_manifest
+    registry_sha256, operation_manifest_sha256 = inputs.registry_sha256, inputs.manifest_sha256
     snapshot = operation_manifest.get("source_snapshot")
     if not isinstance(snapshot, dict) or snapshot.get("sha256") != registry_sha256:
         raise ValueError("operation manifest is not bound to the exact registry snapshot")
@@ -176,7 +198,7 @@ def dataset_first_ring_offline(
     # Re-derive the candidate entries using the canonical producer, then compare
     # complete entries, including method evidence, requirements and derived IDs.
     generator = _manifest_generator()
-    generator.REGISTRY = registry_path
+    generator.REGISTRY = inputs.registry_path
     canonical = generator.build([
         {**group[0][0], "operations": [operation for _, operation, _, _, _ in group]}
         for group in candidates.values()

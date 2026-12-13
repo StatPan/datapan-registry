@@ -4,6 +4,8 @@ import hashlib
 import importlib.util
 import json
 import pathlib
+import subprocess
+import sys
 import tempfile
 import unittest
 from copy import deepcopy
@@ -52,7 +54,7 @@ class RuntimeFreshnessBatchTest(unittest.TestCase):
 
 class DatasetFirstOfflineTest(unittest.TestCase):
     def setUp(self) -> None:
-        self.queue = {"queue": []}
+        self.queue = {"generated_at": "2026-12-13T00:00:00Z", "queue": []}
         self.registry = []
         self.manifest = {"operations": []}
         self.folder = tempfile.TemporaryDirectory()
@@ -89,11 +91,14 @@ class DatasetFirstOfflineTest(unittest.TestCase):
         self.manifest["operations"].append(entry)
         return row, operation, entry
 
-    def ring(self, *, wrong_hash=False):
+    def write_inputs(self, *, wrong_hash=False):
         self.paths[0].write_text(json.dumps(self.queue), encoding="utf-8")
         self.paths[1].write_text(json.dumps(self.registry), encoding="utf-8")
         self.manifest["source_snapshot"] = {"sha256": "wrong" if wrong_hash else MODULE.file_sha256(self.paths[1])}
         self.paths[2].write_text(json.dumps(self.manifest), encoding="utf-8")
+
+    def ring(self, *, wrong_hash=False):
+        self.write_inputs(wrong_hash=wrong_hash)
         return OFFLINE.dataset_first_ring_offline(*self.paths)
 
     @staticmethod
@@ -170,6 +175,81 @@ class DatasetFirstOfflineTest(unittest.TestCase):
         alias["requirements"]["auth_parameter_names"] = ["pageNo"]
         self.add("a", "8", endpoint="https://apis.data.go.kr/test/%41")
         self.assertEqual([r["operation_seq"] for r in self.ring()], ["1", "8"])
+
+    def test_offline_cli_eight_shards_reconcile_against_existing_consolidator(self):
+        for dataset in range(801):
+            self.add(str(dataset), "1")
+        self.write_inputs()
+        root = pathlib.Path(self.folder.name)
+        cli = SCRIPT.with_name("generate-runtime-freshness-offline-batch.py")
+        results = []
+        identities = set()
+        queue_sha256, registry_sha256, manifest_sha256 = (hashlib.sha256(path.read_bytes()).hexdigest() for path in self.paths)
+        ring = OFFLINE.dataset_first_ring_offline(*self.paths)
+        cohort_sha256 = hashlib.sha256(
+            json.dumps([row["identity_key"] for row in ring], ensure_ascii=False, separators=(",", ":")).encode()
+        ).hexdigest()
+        for index in range(8):
+            output = root / f"shard-{index}"
+            args = [
+                "--queue", self.paths[0], "--registry", self.paths[1], "--operation-manifest", self.paths[2],
+                "--rotation-seed", "1", "--shard-index", str(index), "--shard-count", "8", "--batch-size", "100",
+                "--output-dir", output,
+            ]
+            subprocess.run([sys.executable, cli, "generate", *args], check=True, capture_output=True)
+            subprocess.run([sys.executable, cli, "check", *args], check=True, capture_output=True)
+            plan_path = output / "batch-plan.json"
+            registry_path = output / "registry.json"
+            receipt_path = output / "selector-receipt.json"
+            plan, selected_registry, receipt = [MODULE.load(path) for path in (plan_path, registry_path, receipt_path)]
+            expected_ids = [row["identity_key"] for row in self.slice(ring, 1, index, count=8, size=100)]
+            self.assertEqual([row["identity_key"] for row in plan["operations"]], expected_ids)
+            self.assertEqual(plan["registry_snapshot"], {"source_sha256": registry_sha256, "operation_manifest_sha256": manifest_sha256})
+            self.assertTrue(identities.isdisjoint(expected_ids))
+            self.assertEqual(set(expected_ids), {
+                MODULE.operation_identity(dataset["id"], operation)
+                for dataset in selected_registry for operation in dataset["operations"]
+            })
+            self.assertEqual(sum(len(dataset["operations"]) for dataset in selected_registry), 100)
+            self.assertFalse(any("default_params" in op for dataset in selected_registry for op in dataset["operations"]))
+            self.assertEqual(receipt["selector"], "dataset-first-callable.v1")
+            self.assertFalse(receipt["execution_authorized"])
+            self.assertEqual(receipt["selection"], plan["selection"])
+            self.assertEqual(receipt["cohort_sha256"], cohort_sha256)
+            self.assertEqual(receipt["inputs"], {"queue_sha256": queue_sha256, "registry_sha256": registry_sha256, "operation_manifest_sha256": manifest_sha256})
+            self.assertEqual(receipt["outputs"], {"batch_plan_sha256": MODULE.file_sha256(plan_path), "batch_registry_sha256": MODULE.file_sha256(registry_path)})
+            identities.update(expected_ids)
+            shard_results = [{"dataset_id": row["dataset_id"], "operation": row["operation"], "status": "skipped"} for row in plan["operations"]]
+            results.extend(shard_results)
+            (output / "verification.json").write_text(json.dumps({"results": shard_results}), encoding="utf-8")
+            (output / "exit-code.txt").write_text("0\n", encoding="utf-8")
+            if index == 0:
+                for artifact in (receipt_path, registry_path, plan_path):
+                    original = artifact.read_bytes()
+                    artifact.write_bytes(original + b" ")
+                    failure = subprocess.run([sys.executable, cli, "check", *args], capture_output=True, text=True)
+                    self.assertNotEqual(failure.returncode, 0)
+                    self.assertIn(artifact.name, failure.stderr)
+                    artifact.write_bytes(original)
+                original = receipt_path.read_bytes()
+                receipt_path.unlink()
+                failure = subprocess.run([sys.executable, cli, "check", *args], capture_output=True, text=True)
+                self.assertNotEqual(failure.returncode, 0)
+                self.assertIn("selector-receipt.json", failure.stderr)
+                receipt_path.write_bytes(original)
+        self.assertEqual(len(identities), 800)
+        combined, sanitized, receipt = (root / name for name in ("combined.json", "sanitized.json", "fixture-run-receipt.json"))
+        combined.write_text(json.dumps({"results": results}), encoding="utf-8")
+        subprocess.run([
+            sys.executable, SCRIPT.with_name("consolidate-runtime-freshness-run.py"),
+            "--root", root, "--combined", combined, "--sanitized-output", sanitized,
+            "--run-id", "synthetic-offline", "--output", receipt,
+        ], check=True, capture_output=True)
+        run = MODULE.load(receipt)
+        self.assertTrue(run["identity_equality"]["equal"])
+        self.assertEqual(run["summary"]["reported_results"], 800)
+        self.assertEqual(run["summary"]["verified"], 0)
+        self.assertEqual({row["identity_key"] for row in MODULE.load(sanitized)["results"]}, identities)
 
     def test_exact_binding_preserved_and_changed_snapshot_rejected(self):
         self.add("a", "1")
