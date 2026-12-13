@@ -52,7 +52,15 @@ class HealthLiveBuilderTest(unittest.TestCase):
         self.aggregate_path = self.health / f"runs/{RUN_ID}.json"
         source = write(self.candidate, builder.SOURCE, b'{"synthetic":true}\n')
         policy = write(self.candidate, builder.POLICY, (ROOT / builder.POLICY).read_bytes())
-        self.selection = {"selection_id": "data-go-kr-gateway-eight-shard-v1"}
+        self.selection = {
+            "selection_id": "data-go-kr-gateway-eight-shard-v1",
+            "members": [{"operation_id": f"hrop-{index:08d}", "dataset_id": f"synthetic-{index}",
+                         "operation_name": f"합성 {index}"} for index in range(8)],
+            "execution": {"request_budget": 1, "timeout_ceiling_ms": 10000, "safe_parameters": [
+                {"name": "pageNo", "strategy": "bounded_integer", "minimum": 1, "maximum": 1},
+                {"name": "numOfRows", "strategy": "bounded_integer", "minimum": 1, "maximum": 1},
+            ]},
+        }
         selection = write(self.candidate, builder.SELECTION, encode(self.selection))
         self.manifest = {
             "schema_version": "datapan.release-manifest.v1", "source_registry": builder.SOURCE,
@@ -68,19 +76,17 @@ class HealthLiveBuilderTest(unittest.TestCase):
             "authority": "datapan-registry", "registry_revision": "d" * 40,
             "source_registry": {"path": builder.SOURCE, "sha256": sha(source)},
             "manifest_binding": {"path": builder.MANIFEST, "sha256": binding, "excluded_fields": ["bytes", "sha256"]},
-            "selection_policy": {"path": builder.SELECTION, "sha256": sha(selection), **self.selection},
+            "selection_policy": {"path": builder.SELECTION, "sha256": sha(selection),
+                                 "selection_id": self.selection["selection_id"]},
             "summary": {"shards": 8, "members": 8}, "shards": [],
         }
         for index in range(8):
             members = [{
-                "operation_id": f"hrop-{index:08d}", "dataset_id": "synthetic", "operation_name": "합성",
+                **self.selection["members"][index],
                 "upstream_operation_seq": str(index), "cli_operation_key": f"{index:064x}",
                 "endpoint": {"host": "apis.data.go.kr", "path": "/synthetic"},
                 "credential_requirement": {"required": True, "type": "service_key", "scope": "operation"},
-                "execution": {"request_budget": 1, "timeout_ceiling_ms": 10000, "safe_parameters": [
-                    {"name": "pageNo", "strategy": "bounded_integer", "minimum": 1, "maximum": 1},
-                    {"name": "numOfRows", "strategy": "bounded_integer", "minimum": 1, "maximum": 1},
-                ]},
+                "execution": copy.deepcopy(self.selection["execution"]),
             }]
             self.plan["shards"].append({"index": index, "operation_count": 1, "members": members,
                                         "membership_digest": sha(encode(members, canonical=True))})
@@ -116,6 +122,18 @@ class HealthLiveBuilderTest(unittest.TestCase):
         raw = write(self.candidate, builder.PLAN, encode(self.plan))
         self.manifest["artifacts"][1].update(bytes=len(raw), sha256=sha(raw))
         return sha(write(self.candidate, builder.MANIFEST, encode(self.manifest)))
+
+    def rebind_candidate_and_reject(self, regex):
+        # Recompute every affected digest so byte checks alone cannot reject the case.
+        selection = write(self.candidate, builder.SELECTION, encode(self.selection))
+        self.plan["selection_policy"]["sha256"] = sha(selection)
+        for shard, mapped in zip(self.plan["shards"], self.aggregate["shards"], strict=True):
+            shard["membership_digest"] = mapped["shard_digest"] = sha(encode(shard["members"], canonical=True))
+        manifest_sha = self.write_manifest_plan()
+        self.aggregate["registry"]["manifest_sha256"] = manifest_sha
+        for mapped in self.aggregate["shards"]:
+            mapped["manifest_sha256"] = manifest_sha
+        self.reject_rehashed(regex)
 
     def write_aggregate(self, raw=None):
         raw = raw if raw is not None else encode(self.aggregate) + b"\n"
@@ -270,6 +288,51 @@ class HealthLiveBuilderTest(unittest.TestCase):
         path.parent.symlink_to(moved, target_is_directory=True)
         with self.assertRaisesRegex(ValueError, "cannot read"):
             self.build()
+
+    def test_rebound_policy_requires_all_members_in_plan_order(self):
+        original = self.selection["members"]
+        for members, error in (
+            (None, "selection policy members"),
+            (original[:-1], "must contain eight members"),
+            (original[:-2] + original[-2:][::-1], "ordered selection policy"),
+            (original[:-1] + [original[-1] | {"dataset_id": 7}], "ordered selection policy"),
+            (original[:-1] + [{"dataset_id": "synthetic-7", "operation_id": "hrop-00000007"}],
+             "ordered selection policy"),
+        ):
+            with self.subTest(error=error, members=members):
+                self.selection["members"] = members
+                self.rebind_candidate_and_reject(error)
+
+    def test_rebound_plan_member_must_match_each_selected_identity_field(self):
+        member = self.plan["shards"][-1]["members"][0]
+        for key, wrong in (("dataset_id", "not-selected"), ("operation_name", "다른 작업"),
+                           ("operation_id", "hrop-00000099")):
+            with self.subTest(key=key), patch.dict(member, {key: wrong}):
+                self.rebind_candidate_and_reject("ordered selection policy")
+
+    def test_rebound_execution_must_match_in_last_shard(self):
+        execution = self.plan["shards"][-1]["members"][0]["execution"]
+        parameters = execution["safe_parameters"]
+        with patch.dict(execution, {"safe_parameters": parameters[::-1]}):
+            self.rebind_candidate_and_reject("member execution does not match")
+        with patch.dict(parameters[-1], {"maximum": 2}):
+            self.rebind_candidate_and_reject("member execution does not match")
+
+    def test_rebound_execution_and_counts_require_exact_integer_types(self):
+        selected = self.selection["execution"]
+        shard = self.plan["shards"][-1]
+        execution = shard["members"][0]["execution"]
+        for target, key, wrong, error in (
+            (selected, "request_budget", True, "selection policy execution: invalid execution bounds"),
+            (selected, "timeout_ceiling_ms", 10000.0, "selection policy execution: invalid execution bounds"),
+            (execution, "timeout_ceiling_ms", 10000.0, "plan member execution: invalid execution bounds"),
+            (selected["safe_parameters"][0], "minimum", True, "selection policy execution: invalid safe parameter"),
+            (execution["safe_parameters"][0], "maximum", 1.0, "plan member execution: invalid safe parameter"),
+            (shard, "operation_count", 1.0, "invalid static shard membership"),
+            (self.plan["summary"], "shards", 8.0, "invalid static shard summary"),
+        ):
+            with self.subTest(key=key), patch.dict(target, {key: wrong}):
+                self.rebind_candidate_and_reject(error)
 
     def test_candidate_file_tampering(self):
         for path, raw, error in (

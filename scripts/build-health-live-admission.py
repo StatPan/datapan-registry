@@ -31,6 +31,7 @@ REDACTION = dict.fromkeys((
     "response_bodies_removed", "response_rows_removed", "user_identity_removed",
 ), True)
 SHARD_COUNT = 8
+MEMBER_IDENTITY = ("dataset_id", "operation_name", "operation_id")
 TIMEOUT_MS = 10_000
 FRESHNESS = 600
 HEALTH_LIMIT = 64 * 1024
@@ -107,6 +108,23 @@ def exact_time(value: object, label: str) -> Decimal:
     return Decimal(int(parsed.timestamp())) + Decimal("0." + (fraction or "0"))
 
 
+def validate_execution(value: object, label: str) -> dict:
+    execution = admission.as_dict(value, label)
+    require(execution.keys() == {"request_budget", "timeout_ceiling_ms", "safe_parameters"}
+            and type(execution["request_budget"]) is int and execution["request_budget"] == 1
+            and type(execution["timeout_ceiling_ms"]) is int and execution["timeout_ceiling_ms"] == TIMEOUT_MS,
+            f"{label}: invalid execution bounds")
+    parameters = admission.as_list(execution["safe_parameters"], f"{label} safe parameters")
+    require(len(parameters) == 2, f"{label}: expected two safe parameters")
+    for value in parameters:
+        parameter = admission.as_dict(value, f"{label} safe parameter")
+        require(parameter.keys() == {"name", "strategy", "minimum", "maximum"}
+                and all(type(parameter[key]) is str for key in ("name", "strategy"))
+                and all(type(parameter[key]) is int for key in ("minimum", "maximum")),
+                f"{label}: invalid safe parameter")
+    return execution
+
+
 def candidate_bindings(root: Path) -> tuple[dict, dict, dict, list[str]]:
     manifest_bytes = read_bytes(root, MANIFEST)
     manifest = json_object(manifest_bytes, "candidate manifest")
@@ -153,14 +171,26 @@ def candidate_bindings(root: Path) -> tuple[dict, dict, dict, list[str]]:
             and plan["selection_policy"]["selection_id"] == selection.get("selection_id")
             == "data-go-kr-gateway-eight-shard-v1", "candidate plan does not bind selection policy")
 
+    selected_members = admission.as_list(selection.get("members"), "candidate selection policy members")
+    require(len(selected_members) == SHARD_COUNT, "candidate selection policy must contain eight members")
+    selected_execution = validate_execution(selection.get("execution"), "candidate selection policy execution")
+    require(all(type(plan["summary"][key]) is int for key in ("shards", "members")),
+            "candidate plan has invalid static shard summary")
+
     memberships = []
     operations = set()
-    for index, shard in enumerate(plan["shards"]):
+    for index, (shard, selected) in enumerate(zip(plan["shards"], selected_members, strict=True)):
         member = shard["members"][0]
         membership = digest(json.dumps(shard["members"], sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode())
-        require(type(shard["index"]) is int and shard["index"] == index and shard["membership_digest"] == membership
-                and member["operation_id"] not in operations and member["execution"]["timeout_ceiling_ms"] == TIMEOUT_MS,
-                "candidate plan has invalid static shard membership")
+        require(type(shard["index"]) is int and shard["index"] == index
+                and type(shard["operation_count"]) is int and shard["membership_digest"] == membership
+                and member["operation_id"] not in operations, "candidate plan has invalid static shard membership")
+        selected = admission.as_dict(selected, "candidate selection policy member")
+        require(selected.keys() == set(MEMBER_IDENTITY)
+                and all(type(selected[key]) is str and selected[key] == member[key] for key in MEMBER_IDENTITY),
+                "candidate plan member does not match the ordered selection policy")
+        require(validate_execution(member["execution"], "candidate plan member execution") == selected_execution,
+                "candidate plan member execution does not match the selection policy")
         memberships.append(membership)
         operations.add(member["operation_id"])
     registry = {
