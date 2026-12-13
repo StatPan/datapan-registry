@@ -10,6 +10,7 @@ import os
 import pathlib
 import re
 import shutil
+import subprocess
 import sys
 import tempfile
 import urllib.error
@@ -21,6 +22,8 @@ SCHEMA_VERSION = "datapan.huggingface-distribution.v1"
 DEFAULT_DATASET = "StatPan/datapan-registry"
 INDEX_NAME = ".datapan-hf-artifacts.json"
 POINTER_PATH = "release/distribution-manifest.json"
+SOURCE_POLICY_PATH = "policy/release-receipt-admission.json"
+SIDECAR_ERROR = 3
 
 
 class DistributionError(RuntimeError):
@@ -243,10 +246,21 @@ def verify_remote(
     required: list[str] | None = None,
     *, expected_pointer_revision: str | None = None,
 ) -> dict[str, Any]:
+    result, _, _ = read_remote(pointer_url, expected_revision, required, expected_pointer_revision)
+    return result
+
+
+def read_remote(
+    pointer_url: str,
+    expected_revision: str | None,
+    required: list[str] | None,
+    expected_pointer_revision: str | None,
+) -> tuple[dict[str, Any], dict[str, Any], str]:
     with tempfile.TemporaryDirectory() as raw:
         pointer_path = pathlib.Path(raw) / "pointer.json"
         download(pointer_url, pointer_path)
         pointer = load_object(pointer_path)
+        pointer_sha256 = sha256(pointer_path)
         if expected_pointer_revision is not None:
             if not re.fullmatch(r"[a-f0-9]{40}", expected_pointer_revision):
                 raise DistributionError("invalid immutable pointer commit")
@@ -257,13 +271,80 @@ def verify_remote(
                     or dataset.get("id") != DEFAULT_DATASET):
                 raise DistributionError("stable pointer differs from the immutable pointer commit")
     dataset_id, revision, count = verify_payload(pointer, expected_revision, required or [])
-    return {
+    result = {
         "status": "verified",
         "dataset": dataset_id,
         "revision": revision,
         "artifacts": count,
         "release_manifest": "verified",
     }
+    return result, pointer, pointer_sha256
+
+
+def source_blob(revision: str, path: str) -> bytes:
+    try:
+        return subprocess.check_output(["git", "show", f"{revision}:{path}"], stderr=subprocess.DEVNULL)
+    except (OSError, subprocess.CalledProcessError) as exc:
+        raise DistributionError("bound source blob is unavailable") from exc
+
+
+def write_anonymous_sidecar(
+    output: pathlib.Path,
+    source_binding: pathlib.Path,
+    schema_path: pathlib.Path,
+    pointer: dict[str, Any],
+    pointer_sha256: str,
+    verified_at: datetime,
+) -> None:
+    """Project a completed full readback into the redacted admission schema."""
+    import jsonschema
+
+    source = load_object(source_binding)
+    revision = source.get("source_sha")
+    if (source.get("status") != "bound" or source.get("repository") != DEFAULT_DATASET
+            or not isinstance(revision, str) or not re.fullmatch(r"[a-f0-9]{40}", revision)
+            or revision == "0" * 40):
+        raise DistributionError("invalid publication source binding")
+    manifest_bytes = source_blob(revision, "manifest.json")
+    manifest_digest = hashlib.sha256(manifest_bytes).hexdigest()
+    remote_manifest = pointer["release_manifest"]  # Downloaded and checked in verify_payload.
+    if (manifest_digest != source.get("manifest_sha256") or remote_manifest["path"] != "manifest.json"
+            or manifest_digest != remote_manifest["sha256"] or len(manifest_bytes) != remote_manifest["bytes"]):
+        raise DistributionError("remote payload manifest does not match the exact source manifest")
+
+    manifest = json.loads(manifest_bytes)
+    remote_artifacts = {record["path"]: record for record in pointer["artifacts"]}
+    registry_records = [record for record in manifest["artifacts"] if record["path"] == manifest["source_registry"]]
+    if len(registry_records) != 1:
+        raise DistributionError("source manifest does not bind exactly one Registry artifact")
+    for record in manifest["artifacts"]:
+        remote = remote_artifacts.get(record["path"])
+        if remote is None or any(remote[key] != record[key] for key in ("bytes", "sha256")):
+            raise DistributionError("verified payload does not match the source manifest inventory")
+
+    sidecar = {
+        "verified_at": verified_at.isoformat().replace("+00:00", "Z"),
+        "binding": {
+            "dataset": pointer["dataset"]["id"],
+            "pointer_path": POINTER_PATH,
+            "pointer_sha256": pointer_sha256,
+            "payload_revision": pointer["dataset"]["revision"],
+            "payload_manifest_sha256": remote_manifest["sha256"],
+            "registry_revision": revision,
+            "registry_manifest_sha256": manifest_digest,
+            "registry_source_sha256": registry_records[0]["sha256"],
+            "registry_policy_sha256": hashlib.sha256(source_blob(revision, SOURCE_POLICY_PATH)).hexdigest(),
+        },
+    }
+    # Canonical UTF-8 JSON with sorted keys, no whitespace, and no receipt_sha256 member.
+    encoded = json.dumps(sidecar, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    sidecar["receipt_sha256"] = hashlib.sha256(encoded).hexdigest()
+    schema = {"$defs": load_object(schema_path)["$defs"], "$ref": "#/$defs/anonymousVerification"}
+    if not jsonschema.Draft202012Validator(schema).is_valid(sidecar):
+        raise DistributionError("anonymous sidecar does not match the redacted schema")
+    target = output.with_suffix(".tmp")
+    target.write_text(json.dumps(sidecar, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    target.replace(output)
 
 
 def publish(stage_dir: pathlib.Path, dataset: str, token: str, *, preserve_pointer: pathlib.Path | None = None) -> dict[str, Any]:
@@ -348,6 +429,9 @@ def main() -> int:
     verify_parser.add_argument("--expected-revision")
     verify_parser.add_argument("--expected-pointer-revision")
     verify_parser.add_argument("--require-artifact", action="append", default=[])
+    verify_parser.add_argument("--anonymous-sidecar", type=pathlib.Path)
+    verify_parser.add_argument("--source-binding", type=pathlib.Path)
+    verify_parser.add_argument("--admission-schema", type=pathlib.Path)
     publish_parser = sub.add_parser("publish")
     publish_parser.add_argument("--stage", type=pathlib.Path, required=True)
     publish_parser.add_argument("--dataset", default=DEFAULT_DATASET)
@@ -362,8 +446,27 @@ def main() -> int:
         elif args.command == "finalize":
             result = finalize(args.stage, args.dataset, args.revision)
         elif args.command == "verify-remote":
-            result = verify_remote(args.pointer_url, args.expected_revision, args.require_artifact,
-                                   expected_pointer_revision=args.expected_pointer_revision)
+            sidecar_args = (args.anonymous_sidecar, args.source_binding, args.admission_schema)
+            if any(sidecar_args) and not (
+                all(sidecar_args) and args.expected_revision and args.expected_pointer_revision
+                and args.expected_pointer_revision != "0" * 40
+                and args.pointer_url == resolve_url(DEFAULT_DATASET, "main", POINTER_PATH)
+            ):
+                parser.error("anonymous sidecar requires a bound source, trusted schema, and exact public revisions")
+            if args.anonymous_sidecar:
+                args.anonymous_sidecar.unlink(missing_ok=True)
+            result, pointer, pointer_sha256 = read_remote(
+                args.pointer_url, args.expected_revision, args.require_artifact, args.expected_pointer_revision,
+            )
+            if args.anonymous_sidecar:
+                verified_at = datetime.now(timezone.utc)
+                try:
+                    write_anonymous_sidecar(*sidecar_args, pointer, pointer_sha256, verified_at)
+                except (DistributionError, OSError, ValueError, KeyError, TypeError, ImportError, RecursionError):
+                    # Missing sidecar blocks admission; do not alter existing publication/ACK or rollback semantics.
+                    print(json.dumps(result, sort_keys=True))
+                    print("anonymous readback succeeded but no admission sidecar could be produced", file=sys.stderr)
+                    return SIDECAR_ERROR
         elif args.command == "restore-pointer":
             result = restore_pointer(args.previous, load_object(args.publication), os.environ.get("HF_TOKEN", ""))
         else:

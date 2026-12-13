@@ -1,7 +1,11 @@
+import contextlib
+import hashlib
 import importlib.util
+import io
 import json
 import pathlib
 import tempfile
+from datetime import datetime, timezone
 import unittest
 from unittest import mock
 
@@ -48,6 +52,22 @@ class HuggingFaceRegistryDistributionTest(unittest.TestCase):
         self.assertIn(".datapan/hf-publication.json", workflow)
         self.assertNotIn("if: github.event_name == 'push' ||", workflow)
         self.assertNotIn("github.event_name == 'pull_request' && inputs.publish", workflow)
+
+    def test_readback_uses_workflow_revision_and_preserves_ack_artifact(self):
+        workflow = (MODULE_PATH.parents[1] / ".github/workflows/huggingface-distribution.yml").read_text()
+        checkout = workflow.index('git checkout --detach "$SOURCE_SHA"')
+        for path in ("scripts/huggingface_registry_distribution.py", "schemas/datapan.post-publication-admission.v1.schema.json"):
+            self.assertLess(workflow.index(f'git show "$WORKFLOW_SHA:{path}"'), checkout)
+        readback = workflow.split("id: anonymous-readback", 1)[1].split("      - name:", 1)[0]
+        self.assertIn('python -I "$trusted/verify.py" verify-remote', readback)
+        self.assertNotIn("scripts/huggingface_registry_distribution.py", readback)
+        self.assertIn('HF_TOKEN: ""', readback)
+        self.assertNotIn("secrets.", readback)
+        receipt_upload = workflow.split("name: huggingface-registry-publication-receipts", 1)[1]
+        self.assertEqual(receipt_upload.split("path: |", 1)[1].split("if-no-files-found:", 1)[0].split(), [
+            ".datapan/hf-source-binding.json", ".datapan/hf-publication-receipt.json",
+        ])
+        self.assertIn("name: huggingface-registry-anonymous-verification", workflow)
 
     def fixture(self, root: pathlib.Path) -> pathlib.Path:
         data = root / "data" / "registry.json"
@@ -310,6 +330,94 @@ class HuggingFaceRegistryDistributionTest(unittest.TestCase):
         with mock.patch.object(MODULE, "download", side_effect=fake_download):
             with self.assertRaisesRegex(MODULE.DistributionError, "byte mismatch|SHA-256 mismatch"):
                 MODULE.verify_remote(pointer_url, revision, [])
+
+
+    def test_anonymous_sidecar_binds_full_readback_and_fails_closed(self):
+        def digest(value):
+            return hashlib.sha256(value).hexdigest()
+
+        dataset = MODULE.DEFAULT_DATASET
+        payload_revision, pointer_revision, source_revision = "a" * 40, "b" * 40, "c" * 40
+        registry_content = b'{"registry": true}\n'
+        policy_content = b'{"policy": true}\n'
+        registry = {"path": "data/data-go-kr.registry.json", "bytes": len(registry_content), "sha256": digest(registry_content)}
+        source_manifest = json.dumps({"source_registry": registry["path"], "artifacts": [registry]}).encode() + b"\n"
+        extra_content = b"artifact\n"
+        extra = {"path": "release/extra.json", "bytes": len(extra_content), "sha256": digest(extra_content)}
+        schema_path = MODULE_PATH.parents[1] / "schemas/datapan.post-publication-admission.v1.schema.json"
+
+        for problem, exit_code in (
+            (None, 0), ("stable bytes differ", 1), ("payload is corrupt", 1),
+            ("different source manifest bytes", MODULE.SIDECAR_ERROR),
+            ("registry missing", MODULE.SIDECAR_ERROR), ("policy missing", MODULE.SIDECAR_ERROR),
+        ):
+            with self.subTest(problem=problem), tempfile.TemporaryDirectory() as raw:
+                root = pathlib.Path(raw)
+                sidecar_path = root / "sidecar.json"
+                sidecar_path.write_text("stale evidence")
+                source_binding = root / "source-binding.json"
+                source_binding.write_text(json.dumps({"repository": dataset, "status": "bound", "source_sha": source_revision,
+                                                     "manifest_sha256": digest(source_manifest), "redacted_field": "not emitted"}))
+                payload_manifest = source_manifest + (b"\n" if problem == "different source manifest bytes" else b"")
+                items = [extra] if problem == "registry missing" else [registry, extra]
+                pointer = {
+                    "schema_version": MODULE.SCHEMA_VERSION, "dataset": {"id": dataset, "revision": payload_revision},
+                    "release_manifest": {"path": "manifest.json", "bytes": len(payload_manifest), "sha256": digest(payload_manifest)},
+                    "artifact_count": len(items), "artifacts": items,
+                }
+                pointer_bytes = (json.dumps(pointer, indent=4) + "\n").encode()
+                resolve = MODULE.resolve_url
+                remote = {
+                    resolve(dataset, "main", MODULE.POINTER_PATH): pointer_bytes,
+                    resolve(dataset, pointer_revision, MODULE.POINTER_PATH): pointer_bytes + (b"\n" if problem == "stable bytes differ" else b""),
+                    resolve(dataset, payload_revision, "manifest.json"): payload_manifest,
+                    resolve(dataset, payload_revision, registry["path"]): registry_content,
+                    resolve(dataset, payload_revision, extra["path"]): b"wrong\n" if problem == "payload is corrupt" else extra_content,
+                }
+
+                def read(url, destination):
+                    self.assertFalse(sidecar_path.exists(), "sidecar emitted before full readback")
+                    destination.write_bytes(remote[url])
+
+                def source_blob(revision, path):
+                    self.assertEqual(revision, source_revision)
+                    if path == "manifest.json":
+                        return source_manifest
+                    self.assertEqual(path, "policy/release-receipt-admission.json")
+                    if problem == "policy missing":
+                        raise MODULE.DistributionError("policy blob missing")
+                    return policy_content
+
+                argv = ["verify.py", "verify-remote", "--expected-revision", payload_revision,
+                        "--expected-pointer-revision", pointer_revision, "--source-binding", str(source_binding),
+                        "--admission-schema", str(schema_path), "--anonymous-sidecar", str(sidecar_path)]
+                before = datetime.now(timezone.utc)
+                with (mock.patch("sys.argv", argv), mock.patch.object(MODULE, "download", side_effect=read) as download,
+                      mock.patch.object(MODULE, "source_blob", side_effect=source_blob),
+                      contextlib.redirect_stdout(io.StringIO()) as stdout, contextlib.redirect_stderr(io.StringIO())):
+                    self.assertEqual(MODULE.main(), exit_code)
+                if exit_code != 1:
+                    self.assertEqual(json.loads(stdout.getvalue()), {"status": "verified", "dataset": dataset,
+                                     "revision": payload_revision, "artifacts": len(items), "release_manifest": "verified"})
+                if problem:
+                    self.assertFalse(sidecar_path.exists())
+                    continue
+                self.assertEqual([call.args[0] for call in download.call_args_list], list(remote))
+                evidence = json.loads(sidecar_path.read_bytes())
+                schema = json.loads(schema_path.read_bytes())
+                jsonschema.Draft202012Validator({"$defs": schema["$defs"], "$ref": "#/$defs/anonymousVerification"}).validate(evidence)
+                timestamp = evidence["verified_at"]
+                self.assertTrue(timestamp.endswith("Z"))
+                self.assertLessEqual(before, datetime.fromisoformat(timestamp))
+                self.assertLessEqual(datetime.fromisoformat(timestamp), datetime.now(timezone.utc))
+                self.assertEqual(evidence["binding"], {
+                    "dataset": dataset, "pointer_path": MODULE.POINTER_PATH, "pointer_sha256": digest(pointer_bytes),
+                    "payload_revision": payload_revision, "payload_manifest_sha256": digest(payload_manifest),
+                    "registry_revision": source_revision, "registry_manifest_sha256": digest(source_manifest),
+                    "registry_source_sha256": digest(registry_content), "registry_policy_sha256": digest(policy_content),
+                })
+                receipt_sha256 = evidence.pop("receipt_sha256")
+                self.assertEqual(receipt_sha256, digest(json.dumps(evidence, sort_keys=True, separators=(",", ":")).encode()))
 
 
 if __name__ == "__main__":

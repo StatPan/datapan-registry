@@ -14,6 +14,7 @@ on:
       - "scripts/huggingface_registry_distribution.py"
       - "scripts/bind_registry_publication_source.py"
       - "schemas/datapan.huggingface-distribution.v1.schema.json"
+      - "schemas/datapan.post-publication-admission.v1.schema.json"
       - "tests/test_huggingface_registry_distribution.py"
       - "tests/test_registry_publication_source_binding.py"
   pull_request:
@@ -26,6 +27,7 @@ on:
       - "scripts/huggingface_registry_distribution.py"
       - "scripts/bind_registry_publication_source.py"
       - "schemas/datapan.huggingface-distribution.v1.schema.json"
+      - "schemas/datapan.post-publication-admission.v1.schema.json"
       - "tests/test_huggingface_registry_distribution.py"
       - "tests/test_registry_publication_source_binding.py"
   workflow_dispatch:
@@ -84,6 +86,11 @@ jobs:
             --repository "$WORKFLOW_REPOSITORY" \
             --output .datapan/hf-source-binding.json
           test "$WORKFLOW_SHA" = "${GITHUB_SHA}"
+          # Readback code and schema come from the workflow commit, not the publication source.
+          mkdir "$RUNNER_TEMP/hf-readback"
+          git show "$WORKFLOW_SHA:scripts/huggingface_registry_distribution.py" > "$RUNNER_TEMP/hf-readback/verify.py"
+          git show "$WORKFLOW_SHA:schemas/datapan.post-publication-admission.v1.schema.json" > "$RUNNER_TEMP/hf-readback/admission.schema.json"
+          cp .datapan/hf-source-binding.json "$RUNNER_TEMP/hf-readback/source-binding.json"
           git checkout --detach "$SOURCE_SHA"
           test "$(git rev-parse HEAD)" = "$(jq -r '.source_sha' .datapan/hf-source-binding.json)"
           test "$(sha256sum manifest.json | cut -d ' ' -f1)" = "$(jq -r '.manifest_sha256' .datapan/hf-source-binding.json)"
@@ -190,11 +197,26 @@ jobs:
         env:
           HF_TOKEN: ""
         run: |
-          python scripts/huggingface_registry_distribution.py verify-remote \
+          trusted="$RUNNER_TEMP/hf-readback"
+          status=0
+          python -I "$trusted/verify.py" verify-remote \
             --pointer-url https://huggingface.co/datasets/StatPan/datapan-registry/resolve/main/release/distribution-manifest.json \
             --expected-revision "$(jq -r '.payload_revision' .datapan/hf-publication.json)" \
             --expected-pointer-revision "$(jq -r '.pointer_revision' .datapan/hf-publication.json)" \
-            | tee .datapan/hf-public-verification.json
+            --source-binding "$trusted/source-binding.json" \
+            --admission-schema "$trusted/admission.schema.json" \
+            --anonymous-sidecar "$trusted/hf-anonymous-verification.json" \
+            > .datapan/hf-public-verification.json || status=$?
+          if [[ "$status" != 0 && "$status" != 3 ]]; then
+            rm -f .datapan/hf-public-verification.json
+            exit "$status"
+          fi
+          cat .datapan/hf-public-verification.json
+          if [[ "$status" == 3 ]]; then
+            echo '::warning::Anonymous admission evidence is unavailable; do not admit this publication for CLI evidence.'
+          else
+            echo 'sidecar_ready=true' >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Restore the last-good pointer after failed catalogue read-back
         if: failure() && inputs.catalogue_promotion && steps.publish.outcome == 'success' && steps.anonymous-readback.outcome == 'failure'
@@ -232,6 +254,17 @@ jobs:
             .datapan/hf-source-binding.json
             .datapan/hf-publication-receipt.json
           if-no-files-found: warn
+          retention-days: 30
+
+      - name: Upload redacted anonymous verification sidecar
+        if: steps.anonymous-readback.outputs.sidecar_ready == 'true'
+        # The sidecar is a separate admission input, not an ACK or rollback signal.
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: huggingface-registry-anonymous-verification
+          path: ${{ runner.temp }}/hf-readback/hf-anonymous-verification.json
+          if-no-files-found: error
           retention-days: 30
 
   acknowledge:
