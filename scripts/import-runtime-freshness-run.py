@@ -14,7 +14,10 @@ import subprocess
 import sys
 import tempfile
 from datetime import datetime
+from functools import cache
 from typing import Any
+
+import jsonschema
 
 
 FORBIDDEN_KEYS = {
@@ -78,24 +81,127 @@ def reported_identities(report: dict[str, Any]) -> set[str]:
     return identities
 
 
-RESULT_SCHEMA = pathlib.Path(__file__).resolve().parents[1] / "schemas/datapan.verification.v1.schema.json"
-_RESULT_FIELDS: set[str] | None = None
+SCHEMA_DIR = pathlib.Path(__file__).resolve().parents[1] / "schemas"
+RESULT_SCHEMA = SCHEMA_DIR / "datapan.verification.v1.schema.json"
+RECEIPT_SCHEMA = SCHEMA_DIR / "datapan.runtime-freshness-run-receipt.v1.schema.json"
+SHA256 = re.compile(r"[a-f0-9]{64}")
+# Check ranges explicitly before parsing: fromisoformat can normalize invalid
+# inputs, including 24:00 on Python 3.14 and offsets such as +00:60.
+RFC3339_TIMESTAMP = re.compile(
+    r"(?P<whole>[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])"
+    r"T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9])(?:\.(?P<fraction>[0-9]+))?"
+    r"(?P<offset>Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])"
+)
 
 
-def verification_result_fields() -> set[str]:
-    global _RESULT_FIELDS
-    if _RESULT_FIELDS is None:
-        schema = json.loads(RESULT_SCHEMA.read_text(encoding="utf-8"))
-        properties = schema.get("$defs", {}).get("result", {}).get("properties")
-        if not isinstance(properties, dict) or not properties:
-            raise ValueError("verification result schema properties are missing")
-        _RESULT_FIELDS = set(properties)
-    return _RESULT_FIELDS
+@cache
+def verification_schema() -> dict[str, Any]:
+    return load(RESULT_SCHEMA)
+
+
+@cache
+def verification_result_fields() -> frozenset[str]:
+    properties = verification_schema()["$defs"]["result"]["properties"]
+    if not isinstance(properties, dict) or not properties:
+        raise ValueError("verification result schema properties are missing")
+    return frozenset(properties)
 
 
 def importable_result(result: dict[str, Any]) -> dict[str, Any]:
     allowed = verification_result_fields()
-    return {key: value for key, value in result.items() if key in allowed}
+    # Raw CLI timing is diagnostic only, even if a future result schema names it.
+    # This projection also defines the historical import receipt's result hash.
+    return {key: value for key, value in result.items() if key in allowed and key != "duration_ms"}
+
+
+@cache
+def binding_validator() -> jsonschema.Draft202012Validator:
+    return jsonschema.Draft202012Validator(verification_schema()["$defs"]["contract_binding"])
+
+
+@cache
+def bound_receipt_validator() -> jsonschema.Draft202012Validator:
+    return jsonschema.Draft202012Validator(load(RECEIPT_SCHEMA))
+
+
+def parse_generated_at(value: object, *, label: str, utc_only: bool = False) -> tuple[datetime, str]:
+    match = RFC3339_TIMESTAMP.fullmatch(value) if isinstance(value, str) else None
+    if match and (not utc_only or match["offset"] == "Z"):
+        try:
+            whole = datetime.fromisoformat(match["whole"] + match["offset"])
+            # Aware datetimes order whole seconds across offsets; compare the
+            # exact fractional digits separately, ignoring trailing zeroes.
+            return whole, (match["fraction"] or "").rstrip("0")
+        except ValueError:
+            pass  # A syntactically valid timestamp may not be a real calendar date.
+    kind = "RFC 3339 UTC" if utc_only else "RFC 3339"
+    raise ValueError(f"{label} generated_at must be a valid {kind} timestamp")
+
+
+def validate_result_mappings(results: list[dict[str, Any]]) -> None:
+    result_keys: set[tuple[str, str]] = set()
+    for index, row in enumerate(results):
+        dataset_id, operation = row.get("dataset_id"), row.get("operation")
+        if not isinstance(dataset_id, str) or not dataset_id or not isinstance(operation, str) or not operation:
+            raise ValueError(f"verification result[{index}]: missing dataset_id or operation")
+        pair = (dataset_id, operation)
+        if pair in result_keys:
+            raise ValueError(f"verification result[{index}]: duplicate dataset_id and operation mapping")
+        result_keys.add(pair)
+
+
+def validate_result_diagnostics_and_bindings(results: list[dict[str, Any]], receipt: dict[str, Any]) -> None:
+    bound_plans: collections.Counter[str] = collections.Counter()
+    run_snapshot: tuple[str, str] | None = None
+    for index, row in enumerate(results):
+        label = f"verification result[{index}]"
+        if "duration_ms" in row and (type(row["duration_ms"]) is not int or row["duration_ms"] < 0):
+            raise ValueError(f"{label}: duration_ms must be a nonnegative integer")
+        if "contract_binding" not in row:
+            continue  # A genuinely unbound legacy row is not an invalid present binding.
+        binding = row["contract_binding"]
+        if not binding_validator().is_valid(binding):
+            # JSON Schema error messages can include the untrusted input value.
+            raise ValueError(f"{label}: contract_binding does not match the verification schema")
+        for field, value in binding.items():
+            if field.endswith("_sha256") and not SHA256.fullmatch(value):
+                raise ValueError(f"{label}: contract_binding digest is not an exact SHA-256")
+        identity = f"data_go_kr:{binding['dataset_id']}:{binding['operation_key']}"
+        if (
+            binding["source_id"] != "data_go_kr"
+            or binding["dataset_id"] != row.get("dataset_id")
+            or binding["identity_key"] != identity
+            or binding["identity_key"] != row["identity_key"]
+        ):
+            raise ValueError(f"{label}: contract_binding identity does not match the result")
+        if binding["run_id"] != receipt.get("run_id"):
+            raise ValueError(f"{label}: contract_binding run_id does not match the receipt")
+        # The producer builds every shard of a run from the same source/manifest pair.
+        snapshot = (binding["source_snapshot_sha256"], binding["operation_manifest_sha256"])
+        if run_snapshot is not None and snapshot != run_snapshot:
+            raise ValueError(f"{label}: contract_binding source snapshot or operation manifest digest differs within the run")
+        run_snapshot = snapshot
+        bound_plans[binding["plan_sha256"]] += 1
+
+    if not bound_plans:
+        return
+    validate_result_mappings(results)
+    if not bound_receipt_validator().is_valid(receipt):
+        raise ValueError("bound run receipt does not match the run receipt schema")
+    shards = receipt["shards"]
+    summary = receipt["summary"]
+    if (
+        len(shards) != summary["shards"]
+        or len(shards) != summary["expected_shards"]
+        or {shard["shard_index"] for shard in shards} != set(range(len(shards)))
+        or sum(shard["operation_count"] for shard in shards) != summary["planned_operations"]
+    ):
+        raise ValueError("bound run receipt shard counts do not reconcile")
+    # Receipt-only imports have plan digests and sizes, not the plan payloads.
+    # Check digest membership and capacity; per-operation proof needs the plans.
+    plans = {shard["batch_plan"]["sha256"]: shard["operation_count"] for shard in shards}
+    if len(plans) != len(shards) or any(count > plans.get(digest, 0) for digest, count in bound_plans.items()):
+        raise ValueError("contract_binding plan_sha256 does not reconcile with receipt shard plans")
 
 
 def counts(report: dict[str, Any]) -> dict[str, int]:
@@ -123,7 +229,7 @@ def validate_receipt(report_path: pathlib.Path, report: dict[str, Any], receipt:
         raise ValueError("receipt is missing combined_verification")
     content = report_path.read_bytes()
     digest = hashlib.sha256(content).hexdigest()
-    if combined.get("sha256") != digest or combined.get("bytes") != len(content):
+    if combined.get("sha256") != digest or type(combined.get("bytes")) is not int or combined["bytes"] != len(content):
         raise ValueError("sanitized verification digest or byte count does not match receipt")
     observed = counts(report)
     summary = receipt.get("summary")
@@ -136,8 +242,8 @@ def validate_receipt(report_path: pathlib.Path, report: dict[str, Any], receipt:
         "skipped": summary.get("skipped"),
         "unknown": summary.get("unknown"),
     }
-    if observed != expected:
-        raise ValueError(f"receipt result counts do not reconcile: expected {expected}, got {observed}")
+    if any(type(value) is not int for value in expected.values()) or observed != expected:
+        raise ValueError("receipt result counts do not reconcile")
 
     equality = receipt.get("identity_equality")
     if not isinstance(equality, dict):
@@ -156,9 +262,9 @@ def validate_receipt(report_path: pathlib.Path, report: dict[str, Any], receipt:
     identities = reported_identities(report)
     reported_digest = identity_set_digest(identities)
     reported_count = len(identities)
-    if reported.get("count") != reported_count or reported.get("sha256") != reported_digest:
+    if type(reported.get("count")) is not int or reported["count"] != reported_count or reported.get("sha256") != reported_digest:
         raise ValueError("reported identity count or digest disagrees with sanitized verification")
-    if planned.get("count") != summary.get("planned_operations"):
+    if type(planned.get("count")) is not int or planned["count"] != summary.get("planned_operations"):
         raise ValueError("planned identity count disagrees with receipt summary")
     if reported.get("count") != summary.get("reported_results"):
         raise ValueError("reported identity count disagrees with receipt summary")
@@ -168,8 +274,10 @@ def validate_receipt(report_path: pathlib.Path, report: dict[str, Any], receipt:
         or planned.get("sha256") != reported.get("sha256")
     ):
         raise ValueError("planned and reported identity sets are not exactly equal")
-    if summary.get("planned_operations") != observed["total"]:
+    if type(summary.get("planned_operations")) is not int or summary["planned_operations"] != observed["total"]:
         raise ValueError("planned_operations and reported status counts do not reconcile")
+    parse_generated_at(receipt.get("generated_at"), label="receipt", utc_only=True)
+    validate_result_diagnostics_and_bindings(report["results"], receipt)
     return observed
 
 
@@ -183,9 +291,7 @@ def import_run(
 ) -> dict[str, Any]:
     report, receipt, current = load(report_path), load(receipt_path), load(current_path)
     imported = validate_receipt(report_path, report, receipt)
-    generated_at = receipt.get("generated_at")
-    if not isinstance(generated_at, str) or not generated_at.endswith("Z"):
-        raise ValueError("receipt generated_at is missing or invalid")
+    generated_at = receipt["generated_at"]
     before = counts(current)
     current_results = current.get("results")
     incoming_results = report.get("results")
@@ -205,6 +311,13 @@ def import_run(
             selected_results.append(importable)
             selected_identities.add(result["identity_key"])
     selected_counts = counts({"results": selected_results})
+    # A replay may land after a newer slice; retain its exact evaluation time.
+    current_time = current.get("generated_at")
+    if selected_results and isinstance(current_time, str):
+        if parse_generated_at(current_time, label="current verification") > parse_generated_at(
+            generated_at, label="receipt", utc_only=True,
+        ):
+            generated_at = current_time
     with tempfile.TemporaryDirectory(prefix="datapan-freshness-import-") as directory:
         root = pathlib.Path(directory)
         selected_path = root / "selected.json"
@@ -223,13 +336,7 @@ def import_run(
             # The pinned CLI's typed merge omits Registry-only row bindings.
             # Keep its report metadata, but persist each exact sanitized row.
             merged_value["results"] = expected_rows
-            # Explicit replay may land after a newer scheduled slice. Add its
-            # observations without moving the projection's as-of time backwards.
-            current_time = current.get("generated_at")
-            if isinstance(current_time, str) and datetime.fromisoformat(current_time) > datetime.fromisoformat(generated_at):
-                merged_value["generated_at"] = current_time
-            else:
-                merged_value["generated_at"] = generated_at
+            merged_value["generated_at"] = generated_at
             merged.write_text(json.dumps(merged_value, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
             run(datapan_command + ["catalog", "verify", "summary", "--input", str(merged), "--output", str(summary), "--limit", "0", "--json"])
             summary_value = load(summary)

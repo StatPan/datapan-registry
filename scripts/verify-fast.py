@@ -24,6 +24,7 @@ BOUNDED_UNITS = (
     "tests/test_refresh_release_ledger_evidence.py",
     "tests/test_verify_release_gate_structure.py",
     "tests/test_classify_verify_release_scope.py",
+    "tests/test_official_request_requiredness.py",
     "tests/test_validate_oss_governance.py",
     "tests/test_apply_runtime_freshness_import.py",
     "tests/test_catalogue_shadow.py",

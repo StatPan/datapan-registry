@@ -16,6 +16,7 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 shadow = importlib.import_module("reconcile-catalogue-shadow")
 detail = importlib.import_module("catalogue_shadow_detail")
+requiredness_contract = importlib.import_module("official_request_requiredness")
 URL = "https://apis.data.go.kr/service/getStuff1"
 
 
@@ -39,7 +40,7 @@ class ShadowTests(unittest.TestCase):
 
     def run_shadow(self, base, incoming, *, observation="a", digest="base", complete=True, budget=20, count=None, previous_count=0,
                    fresh=False, rotate=False, transport=lambda *_: (200, "", None), deadline=None,
-                   observed_at="2026-12-09T04:49:10Z"):
+                   observed_at="2026-12-09T04:49:10Z", requiredness=None):
         clock = [0]
 
         def sleep(delay):
@@ -53,10 +54,66 @@ class ShadowTests(unittest.TestCase):
                                     {"snapshot": {"records": len(incoming) if count is None else count},
                                      "collection": {"complete": complete}, "baseline": {"records": previous_count}},
                                     {"observation_id": observation, "observed_at": observed_at},
-                                    digest, budget, self.fetch, fresh=fresh, rotate=rotate, deadline=deadline)
+                                    digest, budget, self.fetch, fresh=fresh, rotate=rotate, deadline=deadline,
+                                    requiredness=requiredness)
 
     def read(self, name):
         return json.loads((self.root / name).read_bytes())
+
+    def requiredness_fixture(self, identity):
+        baseline = row(identity)
+        op, = baseline["operations"]
+        op.update(request_params=[{"name": "Want", "required": True}, {"name": "Skip", "required": False},
+                                  {"name": "Unknown"}],
+                  source={"system": "data.go.kr", "url": "official", "raw": {
+                      **requiredness_contract.ADMITTED_ACCESS, "id": f"uddi:{identity}", "api_type": "REST",
+                      "list_id": identity, "operation_seq": "5", "operation_url": URL, "operation_nm": op["name"]}})
+        operation_id, scope = requiredness_contract.scope(baseline, op)
+        proof = {"5": {"operation_id": operation_id, "scope_sha256": scope,
+                       "parameters": {"Want": {"required": True}, "Skip": {"required": False}}}}
+        incoming = deepcopy(baseline)
+        for param in incoming["operations"][0]["request_params"]:
+            param.pop("required", None)
+        return baseline, incoming, proof
+
+    def test_attached_rotation_uses_exact_proof_without_manufacturing_delta(self):
+        baseline, incoming, proof = self.requiredness_fixture("1")
+        changed = row("2")
+        report = self.run_shadow([baseline, changed], [incoming, row("2", "changed")], fresh=True,
+                                 rotate=True, requiredness={"1": proof})
+        self.assertEqual(self.calls, ["2", "1"])
+        self.assertEqual(set(report["per_id"]), {"2"})
+        self.assertEqual(self.read(shadow.ROTATION_REPORT)["per_id"]["1"]["status"], "verified_unchanged")
+        self.assertEqual(self.read("candidate.registry.json")[0], baseline)
+        self.assertNotIn("required", incoming["operations"][0]["request_params"][2])
+
+    def test_standalone_rotation_classifies_mixed_proof_and_resumes_cursor(self):
+        base, observed, proofs = {}, {}, {}
+        for identity in ("1", "2", "3"):
+            base[identity], observed[identity], proofs[identity] = self.requiredness_fixture(identity)
+        observed["2"]["operations"][0]["request_params"][0]["required"] = False
+        observed["3"]["operations"][0]["source"]["url"] = "different_proof_scope"
+        observed["4"] = base["4"] = row("4")
+        before = deepcopy((base, observed))
+        for observation, maximum in (("a", 2), ("b", None)):
+            proof = {"observation_id": observation, "observed_at": "2026-12-09T04:49:10Z"}
+            rotation = shadow.DetailRotation(self.root, proof, usable_list=True)
+            budget = detail.Budget(maximum, lambda: None, lambda *_: (200, "", None), sleep=lambda _: None)
+            report = shadow.rotate_details(rotation, base, observed, budget, self.fetch, set(), {},
+                                           requiredness=proofs)
+            if observation == "a":
+                self.assertEqual((report["attempted"], report["remaining"]), (2, 2))
+        outcomes = report["per_id"]
+        self.assertEqual((report["cycle"], report["attempted"], report["remaining"]), (1, 4, 0))
+        self.assertEqual(outcomes["1"]["status"], "verified_unchanged")
+        self.assertEqual(outcomes["4"]["status"], "verified_unchanged")
+        for identity in ("2", "3"):
+            self.assertEqual((outcomes[identity]["status"], outcomes[identity]["reason"]),
+                             ("unverified", "official_requiredness_scope_requires_review"))
+        self.assertCountEqual(self.calls, base)
+        self.assertEqual((base, observed), before)
+        self.assertFalse((self.root / "candidate.registry.json").exists())
+        self.assertFalse((self.root / "promotion-diff.json").exists())
 
     def test_workflow_restores_cursor_past_a_full_page_of_dry_runs(self):
         workflow = (Path(__file__).resolve().parents[1] / ".github/workflows/catalogue-reconcile-shadow.yml").read_text()

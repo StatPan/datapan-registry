@@ -24,6 +24,7 @@ from catalogue_shadow_detail import (
     fetch_detail, gateway_https, link_hold_diagnostic, probe_url_allowed, validate_link_url,
 )
 from catalogue_shadow_input import latest_observation
+from official_request_requiredness import load_proof, retain_list_omissions, validate_dataset
 
 import seoul_oa109_operation_declaration as seoul
 
@@ -133,12 +134,13 @@ def rights_view(row, field):
     return "free" if field == "is_charged" and value in ("N", "무료") else value
 
 
-def list_diff(base, observed, *, operation_deltas=True):
+def list_diff(base, observed, *, operation_deltas=True, requiredness=None):
     return ({key: "added" for key in observed.keys() - base.keys()}
             | {key: "changed" for key in observed.keys() & base.keys()
                if (list_view(base[key]) != list_view(observed[key]) or
                    (operation_deltas and list_field(observed[key], "api_type") == "REST"
-                    and operation_view(base[key]) != operation_view(observed[key]))) }
+                    and operation_view(base[key]) != operation_view(
+                        retain_list_omissions(base[key], observed[key], requiredness or {})))) }
             | {key: "possibly_removed" for key in base.keys() - observed.keys()})
 
 
@@ -733,7 +735,15 @@ class DetailRotation:
                 "stop_reason": stop_reason, **phase_metrics, "per_id": per_id}
 
 
-def rotate_details(rotation, base, observed, budget, fetch, declared_ids, metrics):
+def check_requiredness(row, requiredness):
+    try:
+        validate_dataset(row, requiredness)
+    except (KeyError, TypeError, ValueError):
+        raise Unverified("official_requiredness_scope_requires_review") from None
+
+
+def rotate_details(rotation, base, observed, budget, fetch, declared_ids, metrics, *, requiredness=None):
+    requiredness = requiredness or {}
     started = time.monotonic()
     metrics["rotation_portal_slots_at_start"] = budget.remaining_portal_slots()
     used = budget.used
@@ -755,9 +765,15 @@ def rotate_details(rotation, base, observed, budget, fetch, declared_ids, metric
             try:
                 detail = fetch(identity, kind, False, budget,
                                list_operations=operation_urls(incoming) if kind == "REST" else ())
-                checked = apply_detail(base.get(identity), incoming, detail, declared_ids=declared_ids,
-                                       owner_rows=base)
-                if checked != base.get(identity):
+                previous = base.get(identity)
+                aligned = retain_list_omissions(previous, incoming, requiredness) if previous else incoming
+                # A keyless probe cannot re-admit changed official proof scope.
+                # Validate the observed contract too: apply_detail can preserve
+                # canonical operation metadata that the LIST has changed.
+                check_requiredness(aligned, requiredness)
+                checked = apply_detail(previous, aligned, detail, declared_ids=declared_ids, owner_rows=base)
+                check_requiredness(checked, requiredness)
+                if checked != previous:
                     raise Unverified("detail_differs_from_canonical")
                 result["disposition"] = "verified_unchanged"
             except OutOfBudget as exc:
@@ -820,8 +836,10 @@ def list_is_usable(observed, evidence):
 
 
 def reconcile(root, base, observed, evidence, proof, base_digest, maximum, fetch=fetch_detail, *,
-              fresh=False, link_hosts=frozenset(), deadline=None, progress=None, rotate=False, rotation_reserve=0):
+              fresh=False, link_hosts=frozenset(), deadline=None, progress=None,
+              rotate=False, rotation_reserve=0, requiredness=None):
     started = time.monotonic()
+    requiredness = requiredness or {}
     declared_ids = declared_portal_dataset_ids()
     root.mkdir(parents=True, exist_ok=True)
     (root / "details").mkdir(exist_ok=True)
@@ -853,7 +871,7 @@ def reconcile(root, base, observed, evidence, proof, base_digest, maximum, fetch
     count_matched = bool(observed) and evidence["snapshot"]["records"] == len(observed)
     usable_list = list_is_usable(observed, evidence)
     # This collector artifact has no independent upstream end-of-list proof.
-    changes = list_diff(base, observed, operation_deltas=fresh)
+    changes = list_diff(base, observed, operation_deltas=fresh, requiredness=requiredness)
     if fresh:
         # This exact approved cleanup is detail-driven, even if no list field
         # changed. Never infer absence or an operation removal from the list.
@@ -930,8 +948,10 @@ def reconcile(root, base, observed, evidence, proof, base_digest, maximum, fetch
                               reason=detail["kind"])
                 continue
             previous = base.get(identity)
-            updated = apply_detail(previous, incoming, detail, result=result, declared_ids=declared_ids,
+            aligned = retain_list_omissions(previous, incoming, requiredness) if previous else incoming
+            updated = apply_detail(previous, aligned, detail, result=result, declared_ids=declared_ids,
                                    owner_rows=candidate)
+            check_requiredness(updated, requiredness)
             if fresh and previous and detail["kind"] == "rest" and "route_migration" not in result:
                 # An unverified Swagger alias alone cannot rewrite canonical routes.
                 if any(old.get("endpoint") != new.get("endpoint") or old.get("name") != new.get("name")
@@ -1018,7 +1038,7 @@ def reconcile(root, base, observed, evidence, proof, base_digest, maximum, fetch
             try:
                 metrics["promotion_freshness_limited"] = reserve_promotion_freshness(budget, results)
                 diagnostics = rotate_details(rotation, base, observed, budget, fetch,
-                                             declared_ids, metrics)
+                                             declared_ids, metrics, requiredness=requiredness)
                 write_rotation(root, diagnostics)
             except Exception as exc:
                 # This auxiliary check cannot invalidate a successful delta patch.
@@ -1163,6 +1183,11 @@ def main():
             raise ValueError("canonical_digest_mismatch")
         baseline = rows_by_id(json.loads(base))
         del base
+        requiredness = load_proof()
+        for row in baseline.values():
+            validate_dataset(row, requiredness)
+        if requiredness.keys() - baseline.keys():
+            raise ValueError("requiredness_catalogue_dataset_missing")
         stage = "admit_observation"
         collector_run = None if args.rotation_only else os.environ.get("COLLECTOR_RUN_ID")
         observed, evidence, proof = latest_observation(args.repository, args.default_branch, collector_run)
@@ -1181,17 +1206,20 @@ def main():
                 rotation = DetailRotation(args.output, proof, usable_list=usable_list)
                 budget = Budget(args.budget, lambda: None, deadline=deadline)
                 write_rotation(args.output, rotate_details(rotation, baseline, observed, budget,
-                                                           fetch, declared_portal_dataset_ids(), rotation_metrics(proof)))
+                                                           fetch, declared_portal_dataset_ids(), rotation_metrics(proof),
+                                                           requiredness=requiredness))
                 return 0
             report = reconcile(args.output, baseline, observed, evidence, proof, base_digest,
                                args.budget, fetch, fresh=True, link_hosts=hosts,
                                deadline=deadline, progress=progress, rotate=args.rotate_details,
-                               rotation_reserve=OUTPUT_RESERVE_SECONDS)
+                               rotation_reserve=OUTPUT_RESERVE_SECONDS, requiredness=requiredness)
             stage = "assemble_promotion_diff"
             previous = json.loads(args.previous_report.read_bytes()) if args.previous_report else None
             promotion_report(args.output, report, baseline, previous)
         else:
-            report = reconcile(args.output, baseline, rows_by_id(observed), evidence, proof, base_digest, 180 if args.budget is None else args.budget, progress=progress)
+            report = reconcile(args.output, baseline, rows_by_id(observed), evidence, proof, base_digest,
+                               180 if args.budget is None else args.budget, progress=progress,
+                               requiredness=requiredness)
     except (ValueError, OSError, KeyError, RecursionError, subprocess.SubprocessError, zipfile.BadZipFile) as exc:
         # Exception texts may contain upstream response data or untrusted paths.
         reason = str(exc)

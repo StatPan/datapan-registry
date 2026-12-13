@@ -749,4 +749,7 @@ Use `unverified_by_reason` for V3 diagnosis without treating unattempted rows as
 failures. `verified_unchanged` denotes a keyless DETAIL match, not a successful
 authenticated API call, release receipt, or standalone V1 coverage proof. A
 stable row's diagnostic never changes rights, candidate rows, promotion findings
-or release eligibility.
+or release eligibility. Both rotation modes reuse pinned official Swagger
+requiredness only for an exact-scope LIST omission. An explicit conflicting
+flag or a changed proof scope remains unverified; a keyless check never supplies
+new proof for a requiredness flag.

@@ -955,9 +955,11 @@ else:
         identities = {str(row["identity_key"]) for row in results}
         identity_set = {"count": len(identities), "sha256": identity_digest(identities)}
         write_json(cls.receipt, {
+            "schema_version": "datapan.runtime-freshness-run-receipt.v1",
             "run_id": cls.run_id,
             "generated_at": generated_at,
             "summary": {
+                "expected_shards": len(results), "shards": len(results),
                 "planned_operations": len(results), "reported_results": len(results),
                 "verified": len(results), "failed": 0, "skipped": 0, "unknown": 0,
             },
@@ -968,7 +970,12 @@ else:
                 "digest_algorithm": "sha256-canonical-json-array.v1",
                 "planned": identity_set, "reported": identity_set, "equal": True,
             },
-            "combined_verification": {"bytes": len(report_bytes), "sha256": sha256_bytes(report_bytes)},
+            "combined_verification": {"path": cls.report.name, "bytes": len(report_bytes), "sha256": sha256_bytes(report_bytes)},
+            "shards": [{
+                "shard_index": index, "operation_count": 1, "exit_code": 0,
+                "batch_plan": {"path": f"shard-{index}/batch-plan.json", "bytes": 1024, "sha256": row["contract_binding"]["plan_sha256"]},
+                "verification": {"path": f"shard-{index}/verification.json", "bytes": 1024, "sha256": "a" * 64},
+            } for index, row in enumerate(results)],
             "redaction": {
                 "secret_values_present": False, "secret_hashes_present": False,
                 "request_urls_present": False, "response_bodies_present": False,

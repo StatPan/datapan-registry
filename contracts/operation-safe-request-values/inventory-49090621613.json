@@ -1,0 +1,45 @@
+{
+  "cli_revision": "d4226321c1a4c6c7aa091753dc6f03f4ab04cddd",
+  "confirmed_class_skip_transitions": 0,
+  "dataset_count": 258,
+  "explicit_projected_parameter_types": 0,
+  "historical_import_sha256": "b786b9cae8d6d59082686860caeab6fe6822ca88b4e1b1d059fd1630bad7e3c3",
+  "historical_revision": "a22ff041959deeee4a72353d0118e3394a7552f7",
+  "historical_run_id": "49090621613",
+  "observed_v3_missing_params": false,
+  "operation_count": 553,
+  "ops_exclusively_in_projected_class_theoretical_upper_bound": {
+    "agency_station": 3,
+    "date_period": 50,
+    "free_text_keyword": 2,
+    "other": 153,
+    "region_admin": 7
+  },
+  "ops_with_date_format_hints": {
+    "YYYY": 2,
+    "YYYY-MM-DD": 1,
+    "YYYYMM": 39,
+    "YYYYMMDD": 279,
+    "YYYYMMDDHHMMSS": 257
+  },
+  "ops_with_projected_class": {
+    "agency_station": 266,
+    "date_period": 365,
+    "free_text_keyword": 20,
+    "other": 484,
+    "region_admin": 25
+  },
+  "ops_with_region_code_system_label": {
+    "region_admin": 7
+  },
+  "ops_without_projected_names": 0,
+  "projected_names_by_class": {
+    "agency_station": 266,
+    "date_period": 1312,
+    "free_text_keyword": 21,
+    "other": 1295,
+    "region_admin": 29
+  },
+  "registry_sha256": "6eb07efbbfa345b0a21ede2ac0a75f3795f8ea3c12781fffc25604d389e719f9",
+  "schema_version": "datapan.operation-safe-request-inventory.v1"
+}

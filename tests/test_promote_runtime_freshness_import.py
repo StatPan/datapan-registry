@@ -1,3 +1,4 @@
+from io import StringIO
 from pathlib import Path
 import subprocess
 import sys
@@ -28,6 +29,34 @@ class PromotionTest(unittest.TestCase):
         self.assertEqual([c.args[0] for c in prepare.call_args_list], ["a" * 40, "b" * 40])
         self.assertEqual(verify.call_args_list, [call(promotion.BRANCH_PREFIX + head, head) for head in heads])
         land.assert_called_once_with("b" * 40, "e" * 40)
+
+    def test_apply_timeout_exits_without_retry_commit_verification_or_landing(self):
+        base, revision, artifact_sha = "a" * 40, "f" * 40, "c" * 64
+        argv = ["promote", "--run-id", "99", "--datapan", "/datapan"]
+        with (
+            patch.object(promotion.sys, "argv", argv),
+            patch.object(promotion.sys, "stderr", new_callable=StringIO) as stderr,
+            patch.object(promotion, "download", return_value=(revision, 1, artifact_sha)),
+            patch.object(promotion, "git", return_value=base) as git,
+            patch.object(promotion.subprocess, "run", side_effect=subprocess.TimeoutExpired(
+                "scripts/apply-runtime-freshness-import.py", 1200,
+            )) as run,
+            patch.object(promotion, "exact_release_check") as verify,
+            patch.object(promotion, "land") as land,
+        ):
+            self.assertEqual(promotion.main(), 1)
+        self.assertIn("timed out after 1200 seconds", stderr.getvalue())
+        run.assert_called_once()
+        self.assertEqual(run.call_args.args[0][1], "scripts/apply-runtime-freshness-import.py")
+        self.assertEqual(run.call_args.kwargs["timeout"], 1200)
+        self.assertEqual(git.call_args_list, [
+            call("fetch", "--no-tags", "origin", "+refs/heads/main:refs/remotes/origin/main"),
+            call("rev-parse", "origin/main"),
+            call("merge-base", "--is-ancestor", revision, base),
+            call("checkout", "--detach", base),
+        ])
+        verify.assert_not_called()
+        land.assert_not_called()
 
     def test_exact_check_failure_leaves_main_untouched_and_cleans_branch(self):
         head = "d" * 40
