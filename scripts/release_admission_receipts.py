@@ -215,7 +215,8 @@ def validate_manifest(manifest_path: pathlib.Path, *, check_artifacts: bool) -> 
     if not isinstance(source, str) or not source:
         raise ValueError("manifest.source_registry must be a non-empty path")
     artifacts = as_list(manifest.get("artifacts"), "manifest.artifacts")
-    if manifest.get("artifact_count") != len(artifacts):
+    artifact_count = manifest.get("artifact_count")
+    if type(artifact_count) is not int or artifact_count != len(artifacts):
         raise ValueError("manifest.artifact_count must equal manifest.artifacts length")
     paths: set[str] = set()
     root = manifest_path.parent
@@ -281,9 +282,15 @@ def validate_health_aggregate(
         if aggregate_registry.get(field) != registry.get(field):
             raise ValueError(f"{label}: producer aggregate Registry policy binding does not match")
     run = as_dict(aggregate.get("run"), f"{label}.producer_aggregate.run")
-    if run.get("run_id") != execution.get("run_id") or run.get("shard_count") != 8:
+    shard_count = run.get("shard_count")
+    if run.get("run_id") != execution.get("run_id") or type(shard_count) is not int or shard_count != 8:
         raise ValueError(f"{label}: producer aggregate run binding does not match")
-    if run.get("batch_size") != execution.get("batch_size") or run.get("max_parallel") != execution.get("max_parallelism") or run.get("timeout_ms") != execution.get("per_operation_timeout_seconds") * 1000:
+    expected_bounds = {
+        "batch_size": execution["batch_size"],
+        "max_parallel": execution["max_parallelism"],
+        "timeout_ms": execution["per_operation_timeout_seconds"] * 1000,
+    }
+    if any(type(run.get(field)) is not int or run[field] != expected for field, expected in expected_bounds.items()):
         raise ValueError(f"{label}: producer aggregate bounded execution values do not match")
     aggregate_summary = as_dict(aggregate.get("aggregate"), f"{label}.producer_aggregate.aggregate")
     if (
@@ -293,15 +300,11 @@ def validate_health_aggregate(
     ):
         raise ValueError(f"{label}: producer aggregate does not assert complete eight-shard coverage")
     shards = as_list(aggregate.get("shards"), f"{label}.producer_aggregate.shards")
-    aggregate_indexes = [
-        as_dict(item, f"{label}.producer_aggregate.shards[]").get("index")
-        for item in shards
-        if isinstance(item, dict)
-    ]
-    if sorted(aggregate_indexes) != list(range(8)):
-        raise ValueError(f"{label}: producer aggregate does not enumerate shard indexes 0 through 7")
-    for aggregate_shard in shards:
-        item = as_dict(aggregate_shard, f"{label}.producer_aggregate.shards[]")
+    shard_objects = [as_dict(item, f"{label}.producer_aggregate.shards[]") for item in shards]
+    aggregate_indexes = [item.get("index") for item in shard_objects]
+    if any(type(index) is not int for index in aggregate_indexes) or sorted(aggregate_indexes) != list(range(8)):
+        raise ValueError(f"{label}: producer aggregate does not enumerate integer shard indexes 0 through 7")
+    for item in shard_objects:
         if item.get("receipt_available") is not True or item.get("completed") is not True:
             raise ValueError(f"{label}: producer aggregate includes an unavailable or incomplete shard")
         if (
@@ -310,11 +313,7 @@ def validate_health_aggregate(
             or item.get("scope") != scope
         ):
             raise ValueError(f"{label}: producer aggregate shard Registry policy binding does not match")
-    matches = [
-        as_dict(item, f"{label}.producer_aggregate.shards[]")
-        for item in shards
-        if isinstance(item, dict) and item.get("index") == execution.get("shard_index")
-    ]
+    matches = [item for item in shard_objects if item["index"] == execution.get("shard_index")]
     if execution.get("shard_index") is not None:
         if len(matches) != 1:
             raise ValueError(f"{label}: producer aggregate must contain exactly one matching shard")
@@ -333,11 +332,12 @@ def validate_health_aggregate(
             raise ValueError(f"{label}: producer aggregate shard is not an available completed receipt")
     elif producer.get("receipt_path") != producer.get("aggregate_path") or producer.get("receipt_sha256") != producer.get("aggregate_sha256"):
         raise ValueError(f"{label}: live Health receipt must be the complete aggregate artifact")
-    aggregate_redaction = as_dict(aggregate.get("redaction"), f"{label}.producer_aggregate.redaction")
-    if (
-        aggregate_redaction.keys() != HEALTH_REDACTION_FIELDS
-        or any(value is not True for value in aggregate_redaction.values())
-        or any(item.get("redaction") != aggregate_redaction for item in shards)
+    def fully_redacted(value: object) -> bool:
+        return (isinstance(value, dict) and value.keys() == HEALTH_REDACTION_FIELDS
+                and all(flag is True for flag in value.values()))
+
+    if not fully_redacted(aggregate.get("redaction")) or any(
+        not fully_redacted(item.get("redaction")) for item in shard_objects
     ):
         raise ValueError(f"{label}: producer aggregate redaction assertions do not prove a fully redacted shard")
     if redaction.get("secret_values_present") is not False or redaction.get("secret_hashes_present") is not False or redaction.get("request_urls_present") is not False or redaction.get("response_bodies_present") is not False:
@@ -413,7 +413,7 @@ def validate_receipt(receipt: dict[str, Any], *, schema: dict[str, Any], policy:
     if generated_at > admitted_at:
         raise ValueError(f"{label}: generated_at is in the future of admission time")
     max_age_seconds = contract.get("max_age_seconds")
-    if not isinstance(max_age_seconds, int) or max_age_seconds <= 0:
+    if type(max_age_seconds) is not int or max_age_seconds <= 0:
         raise ValueError(f"policy.producer_contracts.{kind}.max_age_seconds must be a positive integer")
     if (admitted_at - generated_at).total_seconds() > max_age_seconds:
         raise ValueError(f"{label}: receipt is stale at admission time")
@@ -435,11 +435,13 @@ def validate_receipt(receipt: dict[str, Any], *, schema: dict[str, Any], policy:
         field = "execution" if kind == RUNTIME_KIND else "live_execution"
         execution = as_dict(receipt.get(field), f"{label}.{field}")
         validate_execution_plan(as_dict(receipt.get("execution_plan"), f"{label}.execution_plan"), manifest_path, label)
+        if kind == RUNTIME_KIND and type(execution.get("shard_index")) is not int:
+            raise ValueError(f"{label}: execution.shard_index must be an integer")
         for field, policy_field in (("shard_count", "shard_count"), ("batch_size", "batch_size_max"), ("max_parallelism", "max_parallelism_max"), ("per_operation_timeout_seconds", "per_operation_timeout_seconds_max")):
             if field == "shard_count":
-                if execution.get(field) != contract.get(policy_field):
+                if type(execution.get(field)) is not int or execution[field] != contract.get(policy_field):
                     raise ValueError(f"{label}: execution.{field} must match policy")
-            elif not isinstance(execution.get(field), int) or execution[field] > contract.get(policy_field):
+            elif type(execution.get(field)) is not int or execution[field] > contract.get(policy_field):
                 raise ValueError(f"{label}: execution.{field} exceeds policy")
         if execution.get("terminal_state") != receipt.get("outcome"):
             raise ValueError(f"{label}: execution.terminal_state must equal outcome")
@@ -557,6 +559,9 @@ def data_diff_change(value: object, label: str) -> dict[str, Any]:
 def data_artifact_bindings(evidence: dict[str, Any]) -> tuple[dict[str, int], dict[str, str], dict[str, Any], dict[str, Any]]:
     counts = data_counts(evidence["counts"], {"previous_records", "current_records", "changes"},
                          "Data observation counts")
+    # The observed producer treats an empty collection as failure on either pass.
+    if counts["previous_records"] == 0 or counts["current_records"] == 0:
+        raise ValueError("Data successful observation requires nonempty previous and current catalogs")
     inputs = exact_data_object(evidence["catalog_inputs"], DATA_INPUT_FIELDS, "Data catalog inputs")
     candidate = exact_data_object(evidence["candidate"], {"sha256", "record_count"}, "Data candidate binding")
     diff = exact_data_object(evidence["full_diff"], {"sha256", "change_count", "summary"}, "Data full_diff binding")
@@ -839,7 +844,7 @@ def validate_runtime_completeness(receipts: list[dict[str, Any]]) -> str:
     if len(scopes) != 1:
         raise ValueError("runtime completeness requires one runtime scope")
     indices = [as_dict(receipt["execution"], "runtime.execution").get("shard_index") for receipt in runtime]
-    if sorted(indices) != list(range(8)):
+    if any(type(index) is not int for index in indices) or sorted(indices) != list(range(8)):
         raise ValueError("runtime completeness requires shard indexes 0 through 7 exactly once")
     digests = [as_dict(receipt["execution"], "runtime.execution").get("shard_digest") for receipt in runtime]
     if len(set(digests)) != 8:

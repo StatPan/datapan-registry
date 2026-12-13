@@ -138,8 +138,9 @@ python3 scripts/validate-release-admission-receipts.py \
 
 Strict mode verifies the manifest's native artifacts and requires Data's
 `datapan.data-go-kr-redacted-catalog-candidate.v1` candidate and full diff, not
-a fixture candidate. The candidate contains only sorted, unique SHA-256 keys
-and catalog fingerprints. The full diff uses the same redacted keys; admission
+a fixture candidate. Both catalog snapshots must be nonempty, but the diff may
+contain zero changes. Candidate records contain only sorted, unique SHA-256
+keys and catalog fingerprints. The full diff uses the same redacted keys; admission
 checks the full list against the counts and bounded summary, and reverses each
 material change to verify the canonical previous candidate digest. A
 `no_change` receipt requires identical previous and current candidate digests.

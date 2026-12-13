@@ -318,9 +318,7 @@ class ReleaseAdmissionReceiptTest(unittest.TestCase):
         self.data_root = self.artifact_roots[envelope["producer"]["repository"]]
         candidate = self.data_root / "candidate.json"
         full_diff = self.data_root / "full-diff.json"
-        candidate_digest = self.write_data_artifact(candidate, {
-            "schema_version": "datapan.data-go-kr-redacted-catalog-candidate.v1", "records": [],
-        })
+        candidate_digest = self.write_data_artifact(candidate, self.redacted_candidate({"0" * 64: "a" * 64}))
         inputs = {f"{when}_normalized_candidate_sha256": candidate_digest for when in ("previous", "current")}
         diff_digest = self.write_data_artifact(full_diff, {
             "schema_version": "datapan.catalog-full-diff.v1", **inputs, "changes": [],
@@ -333,10 +331,10 @@ class ReleaseAdmissionReceiptTest(unittest.TestCase):
             "registry_baseline": {"reference": "manifest.json", "binding_kind": "registry_candidate_manifest", "sha256": self.manifest_digest},
             "outcome": "no_change",
             "collection": {"state": "complete"},
-            "counts": {"previous_records": 0, "current_records": 0, "changes": 0},
+            "counts": {"previous_records": 1, "current_records": 1, "changes": 0},
             "redaction": {"credential_values_present": False, "credential_bearing_urls_present": False, "raw_response_bodies_present": False},
             "catalog_inputs": inputs,
-            "candidate": {"sha256": candidate_digest, "record_count": 0},
+            "candidate": {"sha256": candidate_digest, "record_count": 1},
             "full_diff": {"sha256": diff_digest, "change_count": 0, "summary": {"counts": {"new": 0, "changed": 0, "deleted": 0, "unchanged": 0}, "changes": []}},
         }
         self.bind_catalog_bytes(envelope, producer)
@@ -518,22 +516,24 @@ class ReleaseAdmissionReceiptTest(unittest.TestCase):
         envelope, receipt = self.observed_catalog()
         prior = receipt["catalog_inputs"]["previous_normalized_candidate_sha256"]
         fingerprint = hashlib.sha256(b"synthetic catalog metadata").hexdigest()
+        baseline = "0" * 64
         candidate = self.redacted_candidate({
-            hashlib.sha256(f"synthetic record {i}".encode()).hexdigest(): fingerprint for i in range(count)
+            baseline: "a" * 64,
+            **{hashlib.sha256(f"synthetic record {i}".encode()).hexdigest(): fingerprint for i in range(count)},
         })
         current = self.write_data_artifact(self.data_root / "candidate.json", candidate)
         changes = [
             {"key": record["key"], "change_type": "new", "previous_fingerprint": None,
              "current_fingerprint": fingerprint, "changed_fields": []}
-            for record in candidate["records"]
+            for record in candidate["records"] if record["key"] != baseline
         ]
         inputs = {"previous_normalized_candidate_sha256": prior, "current_normalized_candidate_sha256": current}
         diff = {"schema_version": "datapan.catalog-full-diff.v1", **inputs, "changes": changes}
         envelope["outcome"] = receipt["outcome"] = "material_change"
         receipt.update(
-            counts={"previous_records": 0, "current_records": count, "changes": count},
+            counts={"previous_records": 1, "current_records": count + 1, "changes": count},
             catalog_inputs=inputs,
-            candidate={"sha256": current, "record_count": count},
+            candidate={"sha256": current, "record_count": count + 1},
             full_diff={
                 "sha256": self.write_data_artifact(self.data_root / "full-diff.json", diff),
                 "change_count": count,
@@ -567,7 +567,7 @@ class ReleaseAdmissionReceiptTest(unittest.TestCase):
         mutations = (
             ((), "extra", {}, "receipt has invalid fields"),
             (("counts",), "previous_records", True, "integer counts"),
-            (("counts",), "previous_records", 1, "reconcile previous"),
+            (("counts",), "previous_records", 2, "reconcile previous"),
             (("counts",), "unmeasured", 0, "counts has invalid fields"),
             (("catalog_inputs",), "previous_normalized_candidate_sha256", "x", "require SHA-256"),
             (("catalog_inputs",), "current_normalized_candidate_sha256", "b" * 64, "does not match candidate"),
@@ -618,7 +618,7 @@ class ReleaseAdmissionReceiptTest(unittest.TestCase):
         ):
             with self.subTest(field=field, message=message):
                 catalog, evidence, candidate, diff = self.material_catalog()
-                candidate["records"][0][field] = value
+                candidate["records"][-1][field] = value
                 self.bind_data_artifacts(catalog, evidence, candidate, diff)
                 with self.assertRaisesRegex(ValueError, message) as error:
                     self.validate_pre_publication([catalog, self.receipt(admission.LIVE_KIND)])
@@ -695,12 +695,71 @@ class ReleaseAdmissionReceiptTest(unittest.TestCase):
                 aggregate["redaction"] = redaction
                 for shard in aggregate["shards"]:
                     shard["redaction"] = redaction
-                self.aggregate_path.write_text(json.dumps(aggregate), encoding="utf-8")
-                digest = admission.file_digest(self.aggregate_path)
-                live["producer"].update(aggregate_sha256=digest, receipt_sha256=digest)
-                live["receipt_digest"] = admission.canonical_digest(live)
+                self.rebind_health_aggregate(live, aggregate)
                 with self.assertRaisesRegex(ValueError, "redaction assertions"):
                     self.validate_pre_publication([catalog, live])
+
+    def test_pre_publication_rejects_numeric_health_shard_redaction_flags(self) -> None:
+        catalog, _ = self.observed_catalog()
+        live = self.receipt(admission.LIVE_KIND)
+        complete = admission.load_json(self.aggregate_path)
+        for flag in sorted(complete["redaction"]):
+            for value in (1, 1.0):
+                with self.subTest(flag=flag, numeric_type=type(value)):
+                    aggregate = copy.deepcopy(complete)
+                    aggregate["shards"][7]["redaction"][flag] = value
+                    self.rebind_health_aggregate(live, aggregate)
+                    with self.assertRaisesRegex(ValueError, "redaction assertions"):
+                        self.validate_pre_publication([catalog, live])
+
+    def rebind_health_aggregate(self, live: dict, aggregate: dict) -> None:
+        self.aggregate_path.write_text(json.dumps(aggregate), encoding="utf-8")
+        digest = admission.file_digest(self.aggregate_path)
+        live["producer"].update(aggregate_sha256=digest, receipt_sha256=digest)
+        live["receipt_digest"] = admission.canonical_digest(live)
+
+    def test_pre_publication_rejects_noninteger_health_indexes_and_run_bounds(self) -> None:
+        catalog, _ = self.observed_catalog()
+        live = self.receipt(admission.LIVE_KIND)
+        complete = admission.load_json(self.aggregate_path)
+        for path, field, value, error in (
+            (("shards", 0), "index", False, "integer shard indexes"),
+            (("shards", 1), "index", True, "integer shard indexes"),
+            (("shards", 7), "index", 7.0, "integer shard indexes"),
+            (("shards", 7), "index", None, "integer shard indexes"),
+            (("run",), "shard_count", 8.0, "run binding"),
+            (("run",), "batch_size", 100.0, "bounded execution"),
+            (("run",), "max_parallel", 2.0, "bounded execution"),
+            (("run",), "timeout_ms", 20000.0, "bounded execution"),
+        ):
+            with self.subTest(path=path, field=field, value=value):
+                aggregate = copy.deepcopy(complete)
+                target = aggregate
+                for part in path:
+                    target = target[part]
+                target[field] = value
+                self.rebind_health_aggregate(live, aggregate)
+                with self.assertRaisesRegex(ValueError, error):
+                    self.validate_pre_publication([catalog, live])
+
+    def test_pre_publication_rejects_noninteger_manifest_artifact_count(self) -> None:
+        catalog, _ = self.observed_catalog()
+        live = self.receipt(admission.LIVE_KIND)
+        manifest = admission.load_json(self.manifest_path)
+        manifest["artifact_count"] = float(manifest["artifact_count"])
+        self.manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "manifest.artifact_count"):
+            self.validate_pre_publication([catalog, live])
+
+    def test_pre_publication_rejects_boolean_health_bound_matching_integer(self) -> None:
+        catalog, _ = self.observed_catalog()
+        live = self.receipt(admission.LIVE_KIND)
+        aggregate = admission.load_json(self.aggregate_path)
+        live["live_execution"]["max_parallelism"] = 1
+        aggregate["run"]["max_parallel"] = True
+        self.rebind_health_aggregate(live, aggregate)
+        with self.assertRaisesRegex(ValueError, "bounded execution"):
+            self.validate_pre_publication([catalog, live])
 
     def test_pre_publication_rejects_historical_data_scope_only_in_strict_mode(self) -> None:
         catalog, evidence = self.observed_catalog()
@@ -711,22 +770,41 @@ class ReleaseAdmissionReceiptTest(unittest.TestCase):
             self.validate_pre_publication([catalog, self.receipt(admission.LIVE_KIND)])
 
     def test_pre_publication_no_change_requires_identical_candidate_digests(self) -> None:
-        for fingerprints in ({}, {"a" * 64: "c" * 64}):
-            with self.subTest(record_count=len(fingerprints)):
+        catalog, evidence = self.observed_catalog()
+        live = self.receipt(admission.LIVE_KIND)
+        self.validate_pre_publication([catalog, live])
+        candidate = admission.load_json(self.data_root / "candidate.json")
+        diff = admission.load_json(self.data_root / "full-diff.json")
+        diff["previous_normalized_candidate_sha256"] = "f" * 64
+        self.bind_data_artifacts(catalog, evidence, candidate, diff)
+        with self.assertRaisesRegex(ValueError, "reconstructed previous candidate digest"):
+            self.validate_pre_publication([catalog, live])
+
+    def test_pre_publication_rejects_empty_previous_or_current_catalog(self) -> None:
+        key, fingerprint = "0" * 64, "a" * 64
+        for previous_count, current_count in ((0, 0), (0, 1), (1, 0)):
+            with self.subTest(previous_count=previous_count, current_count=current_count):
                 catalog, evidence = self.observed_catalog()
-                candidate = self.redacted_candidate(fingerprints)
-                current = self.write_data_artifact(self.data_root / "candidate.json", candidate)
-                evidence["counts"].update(previous_records=len(fingerprints), current_records=len(fingerprints))
-                evidence["candidate"]["record_count"] = len(fingerprints)
-                diff = {"schema_version": "datapan.catalog-full-diff.v1", "changes": [],
-                        "previous_normalized_candidate_sha256": current}
+                unchanged = admission.load_json(self.data_root / "candidate.json")
+                empty = self.redacted_candidate({})
+                prior_digest = self.write_data_artifact(self.data_root / "previous.json", unchanged if previous_count else empty)
+                candidate = unchanged if current_count else empty
+                changes = []
+                if previous_count != current_count:
+                    kind = "new" if current_count else "deleted"
+                    changes = [{"key": key, "change_type": kind, "changed_fields": [],
+                                "previous_fingerprint": fingerprint if previous_count else None,
+                                "current_fingerprint": fingerprint if current_count else None}]
+                    evidence["full_diff"]["summary"]["counts"][kind] = 1
+                    catalog["outcome"] = evidence["outcome"] = "material_change"
+                diff = {"schema_version": "datapan.catalog-full-diff.v1", "changes": changes,
+                        "previous_normalized_candidate_sha256": prior_digest}
+                evidence["counts"].update(previous_records=previous_count, current_records=current_count, changes=len(changes))
+                evidence["candidate"]["record_count"] = current_count
+                evidence["full_diff"]["change_count"] = len(changes)
                 self.bind_data_artifacts(catalog, evidence, candidate, diff)
-                live = self.receipt(admission.LIVE_KIND)
-                self.validate_pre_publication([catalog, live])
-                diff["previous_normalized_candidate_sha256"] = "f" * 64
-                self.bind_data_artifacts(catalog, evidence, candidate, diff)
-                with self.assertRaisesRegex(ValueError, "reconstructed previous candidate digest"):
-                    self.validate_pre_publication([catalog, live])
+                with self.assertRaisesRegex(ValueError, "requires nonempty previous and current catalogs"):
+                    self.validate_pre_publication([catalog, self.receipt(admission.LIVE_KIND)])
 
     def test_pre_publication_reconstructs_prior_set_from_every_material_change(self) -> None:
         catalog, evidence = self.observed_catalog()
