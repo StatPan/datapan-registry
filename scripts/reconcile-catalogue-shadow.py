@@ -25,8 +25,10 @@ from catalogue_shadow_detail import (
 )
 from catalogue_shadow_input import latest_observation
 
-POLICY = "catalogue-reconcile-v7"
-DECLARATIONS = Path(__file__).resolve().parents[1] / "contracts/provider-operation-declarations"
+import seoul_oa109_operation_declaration as seoul
+
+POLICY = "catalogue-reconcile-v9"
+DECLARATIONS = seoul.DECLARATION_PATH.parent
 RIGHTS_FIELDS = ("ownership_grounds", "share_scope_nm", "license", "lic", "third_party_rights",
                  "license_type", "rights", "is_charged")
 FRESH = dt.timedelta(hours=24)
@@ -243,9 +245,11 @@ def url_declared(value):
 
 
 def declared_portal_dataset_ids(directory=DECLARATIONS):
+    """Conservatively hold every declared dataset outside the exact Seoul exception."""
     if not directory.is_dir():
         raise ValueError("declaration_directory_missing")
     identities = set()
+    # Non-recursive: exact superseded bytes are archival, not declarations.
     for path in sorted(directory.glob("*.json")):
         document = json.loads(path.read_bytes())
         if not isinstance(document, dict):
@@ -258,6 +262,90 @@ def declared_portal_dataset_ids(directory=DECLARATIONS):
             raise ValueError("declaration_subject_invalid")
         identities.add(identity)
     return frozenset(identities)
+
+
+reviewed_seoul_target = seoul.reviewed_seoul_target
+
+
+def validate_reviewed_seoul_owners(rows, *, legacy):
+    try:
+        seoul.validate_reviewed_seoul_owners(rows.values(), legacy=legacy)
+    except seoul.DeclarationError as exc:
+        raise Unverified(str(exc)) from exc
+
+
+def apply_reviewed_seoul_transition(previous):
+    try:
+        return {**deepcopy(previous), "operations": seoul.active_link_operations(previous)}
+    except (KeyError, TypeError, ValueError):
+        try:
+            return seoul.migrate_superseded_subject_row(previous)
+        except (KeyError, TypeError, ValueError):
+            try:
+                seoul.validate_stored_subject_row(previous)
+            except (KeyError, TypeError, ValueError) as exc:
+                raise Unverified("declared_operation_contract") from exc
+            return deepcopy(previous)
+
+
+def reviewed_seoul_link(previous, observed, detail, row, result, owner_rows):
+    """Check ownership and apply only the pinned OA-109 legacy-to-active projection."""
+    identity = row.get("id")
+    urls = detail["urls"]
+    mentioned = set().union(*(seoul.reviewed_seoul_ids(url) for url in urls))
+    if not mentioned and identity not in seoul.REVIEWED_OA_OWNERS.values():
+        return None
+    if len(mentioned) != 1:
+        raise Unverified("reviewed_seoul_link_identity_mismatch")
+    oa, = mentioned
+    target = reviewed_seoul_target(oa)
+    if (seoul.REVIEWED_OA_OWNERS[oa] != identity or urls != [target] or not previous
+            or observed.get("provider") != "data.go.kr" or previous.get("provider") != "data.go.kr"
+            or observed.get("id") != identity or raw(observed).get("list_id") != identity
+            or not raw(previous).get("id") or raw(observed).get("id") != raw(previous).get("id")
+            or observed.get("source", {}).get("system") != "data.go.kr"
+            or raw(observed).get("api_type") != "LINK"
+            or any(not isinstance(detail.get(field), str) or not re.fullmatch(r"[0-9a-f]{64}", detail[field])
+                   for field in ("catalog_sha256", "page_sha256", "resolver_sha256"))):
+        raise Unverified("reviewed_seoul_link_identity_mismatch")
+    address_fields = ("operation_url", "end_point_url")
+    declarations = [raw(observed).get(key) for key in address_fields]
+    incoming = observed.get("operations", [])
+    if len(incoming) > 1:
+        raise Unverified("reviewed_seoul_link_identity_mismatch")
+    if incoming:
+        op, = incoming
+        if op.get("endpoint") != target:
+            raise Unverified("reviewed_seoul_link_identity_mismatch")
+        declarations.extend(raw(op).get(key) for key in address_fields)
+    if any(url_declared(value) and value != target for value in declarations):
+        raise Unverified("reviewed_seoul_link_identity_mismatch")
+    if identity != seoul.DECLARATION["subject"]["portal_dataset_id"]:
+        # The other owners already have one canonical link. Do not synthesize
+        # a link or use this migration to prune any other historical endpoints.
+        try:
+            kept = seoul.reviewed_metadata_owner(previous, target)
+        except seoul.DeclarationError as exc:
+            raise Unverified(str(exc)) from exc
+        if incoming:
+            check_link_contract(kept, incoming[0])
+        return row
+    updated = apply_reviewed_seoul_transition(previous)
+    if incoming:
+        check_link_contract(updated["operations"][0], incoming[0])
+    if updated == previous and list_view(previous) != list_view(observed):
+        raise Unverified("reviewed_seoul_list_metadata_requires_review")
+    if updated != previous:
+        if owner_rows is None:
+            raise Unverified("reviewed_seoul_owner_set_mismatch")
+        validate_reviewed_seoul_owners(owner_rows, legacy=True)
+        validate_reviewed_seoul_owners({**owner_rows, identity: updated}, legacy=False)
+    # Publish only the reviewed inventory correction. A changed list remains
+    # visible as a separate review hold on the next reconciliation.
+    if result is not None and updated != previous:
+        result["link_convergence"] = {"before": operation_urls(previous), "after": operation_urls(updated),
+                                      "collector_url_absent": not incoming and not any(map(url_declared, declarations))}
+    return updated
 
 
 def converge_link(previous, observed, detail, row, result, declared_ids=None):
@@ -305,7 +393,7 @@ def converge_link(previous, observed, detail, row, result, declared_ids=None):
     return row
 
 
-def apply_detail(previous, observed, detail, *, result=None, declared_ids=None):
+def apply_detail(previous, observed, detail, *, result=None, declared_ids=None, owner_rows=None):
     if any(raw(observed).get(k) == "Y" for k in ("is_deleted", "is_list_deleted")):
         raise Unverified("upstream_tombstone_requires_review")
     if previous and any((rights_view(previous, k) != rights_view(observed, k)
@@ -352,6 +440,9 @@ def apply_detail(previous, observed, detail, *, result=None, declared_ids=None):
         if (not detail_urls or not all(isinstance(url, str) for url in detail_urls)
                 or (detail.get("resolver_sha256") and len(detail_urls) != 1)):
             raise Unverified("link_operation_identity_unmatched")
+        reviewed = reviewed_seoul_link(previous, observed, detail, row, result, owner_rows)
+        if reviewed is not None:
+            return reviewed
         expected = set(detail_urls)
         # The collector omits LINK operations. Only a dataset-bound match
         # against an existing canonical contract can fill that evidence gap.
@@ -505,6 +596,14 @@ def reconcile(root, base, observed, evidence, proof, base_digest, maximum, fetch
     usable_list = count_matched and collection.get("complete") is not False
     # This collector artifact has no independent upstream end-of-list proof.
     changes = list_diff(base, observed, operation_deltas=fresh)
+    if fresh:
+        # This exact approved cleanup is detail-driven, even if no list field
+        # changed. Never infer absence or an operation removal from the list.
+        identity = seoul.DECLARATION["subject"]["portal_dataset_id"]
+        if identity in (base.keys() & observed.keys()) and any(
+            op.get("endpoint") in seoul.HISTORY_ENDPOINTS[1:] for op in base[identity].get("operations", [])
+        ):
+            changes.setdefault(identity, "changed")
     # A rotating small sample covers some detail-only changes without trusting list timestamps.
     stable = sorted(key for key in (observed.keys() & base.keys()) - changes.keys()
                     if raw(observed[key]).get("api_type") == "REST")
@@ -564,7 +663,8 @@ def reconcile(root, base, observed, evidence, proof, base_digest, maximum, fetch
                               reason=detail["kind"])
                 continue
             previous = base.get(identity)
-            updated = apply_detail(previous, incoming, detail, result=result, declared_ids=declared_ids)
+            updated = apply_detail(previous, incoming, detail, result=result, declared_ids=declared_ids,
+                                   owner_rows=candidate)
             if fresh and previous and detail["kind"] == "rest" and "route_migration" not in result:
                 # An unverified Swagger alias alone cannot rewrite canonical routes.
                 if any(old.get("endpoint") != new.get("endpoint") or old.get("name") != new.get("name")
@@ -638,7 +738,8 @@ def hold_class(reason, list_action):
         return "Incomplete verification"
     if reason == "operation_parameter_contract_requires_review":
         return "Parameter contract"
-    if reason == "link_operation_identity_unmatched":
+    if reason in {"link_operation_identity_unmatched", "reviewed_seoul_link_identity_mismatch",
+                  "reviewed_seoul_owner_set_mismatch", "reviewed_seoul_list_metadata_requires_review"}:
         return "Unmatched LINK contract"
     if reason == LINK_UNKNOWN_HOST:
         return "Unregistered LINK host"

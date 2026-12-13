@@ -9,7 +9,6 @@ import io
 import json
 import pathlib
 import shutil
-import tempfile
 import unittest
 import zipfile
 
@@ -254,8 +253,24 @@ def _new_source_no_change_artifact() -> tuple[bytes, dict[str, object], int]:
     return _zip_streamed_registry(registry_path, members), evidence, record_count
 
 
+_fixture_active = False
+
+
+def _restore_fixture() -> None:
+    global ROOT, _fixture_active
+    ROOT = PRIMARY._REPO_ROOT
+    _fixture_active = False
+
+
 class FutureObservationChainTest(unittest.TestCase):
     """Exercise a synthetic A continuation without adding any live A credit."""
+
+    def setUp(self) -> None:
+        global ROOT, _fixture_active
+        if not _fixture_active:
+            ROOT = PRIMARY.enter_fixture(unittest.addModuleCleanup, PRIMARY.completeness_fixture())
+            unittest.addModuleCleanup(_restore_fixture)
+            _fixture_active = True
 
     def _put(self, input_root: pathlib.Path, item: dict[str, object], name: str, raw: bytes) -> None:
         HELPERS._write_rebound_evidence(input_root, item, name, raw)
@@ -732,7 +747,7 @@ class FutureObservationChainTest(unittest.TestCase):
 
     def test_future_no_change_observation_flows_through_b_c_noop_and_health(self) -> None:
         self.assertNotIn(NEW_A_RUN_ID, {"36646768289", "37204681028", "37205271032", "37205341388"})
-        with tempfile.TemporaryDirectory(prefix="completeness-future-observation-") as name:
+        with PRIMARY.replay_workspace(prefix="completeness-future-observation-") as name:
             input_root = pathlib.Path(name) / "evidence"
             input_root.mkdir()
             index_path, index, expected_generation = self._build_chain(input_root)
@@ -833,7 +848,7 @@ class FutureObservationChainTest(unittest.TestCase):
             self.assertFalse(any(operation.get("claims", {}).get(key) is True for key in ("complete", "current", "updated")))
 
     def test_conflicting_same_run_evidence_cannot_replace_selected_observation(self) -> None:
-        with tempfile.TemporaryDirectory(prefix="completeness-conflicting-observation-") as name:
+        with PRIMARY.replay_workspace(prefix="completeness-conflicting-observation-") as name:
             input_root = pathlib.Path(name) / "evidence"
             input_root.mkdir()
             index_path, index, _generation = self._build_chain(input_root)
@@ -882,7 +897,7 @@ class FutureObservationChainTest(unittest.TestCase):
                 ROLLUP.build_report(root=ROOT, input_root=input_root, input_index_path=input_root / "conflicting-index.json")
 
     def test_source_manifest_mismatch_cannot_flow_into_b(self) -> None:
-        with tempfile.TemporaryDirectory(prefix="completeness-source-manifest-mismatch-") as name:
+        with PRIMARY.replay_workspace(prefix="completeness-source-manifest-mismatch-") as name:
             input_root = pathlib.Path(name) / "evidence"
             input_root.mkdir()
             index_path, index, _generation = self._build_chain(input_root)

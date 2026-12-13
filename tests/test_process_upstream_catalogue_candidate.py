@@ -106,6 +106,7 @@ class UpstreamCatalogueProcessorTest(unittest.TestCase):
             "schemas/datapan.specs.v1.schema.json",
             "data/provider-index.json",
             "contracts/provider-operation-declarations/data-go-kr-15056854-oa-109-search-last-train-time.v1.json",
+            "contracts/provider-operation-declarations/superseded/data-go-kr-15056854-oa-109-search-last-train-time.v1.json",
             "contracts/provider-operation-declarations/data-go-kr-15056854-historical-subject-0085.v1.json",
         )
         for relative in files:
@@ -138,7 +139,9 @@ class UpstreamCatalogueProcessorTest(unittest.TestCase):
             snapshot_generator_path = scripts / "generate-seoul-oa109-subject-snapshot.py"
             declaration_path = root / "contracts/provider-operation-declarations/data-go-kr-15056854-oa-109-search-last-train-time.v1.json"
             historical_snapshot_path = root / "contracts/provider-operation-declarations/data-go-kr-15056854-historical-subject-0085.v1.json"
-            declaration_path.parent.mkdir(parents=True)
+            archived = declaration_path.parent / MODULE.SEOUL_DECLARATION.SUPERSEDED_DECLARATION_PATH
+            archived.parent.mkdir(parents=True)
+            shutil.copy2(MODULE.SEOUL_DECLARATION.DECLARATION_PATH.parent / MODULE.SEOUL_DECLARATION.SUPERSEDED_DECLARATION_PATH, archived)
             shutil.copy2(SCRIPT, processor_path)
             shutil.copy2(ROOT / "scripts/upstream_catalogue_handoff.py", helper_path)
             shutil.copy2(ROOT / "scripts/upstream_catalogue_expiry.py", expiry_path)
@@ -614,8 +617,8 @@ receipt={"status":status,"inputs":{"baseline_sha256":digest(pathlib.Path(a.basel
             record["declaration_provenance"]["source_review_record"]["review_decision_recorded_at"],
             "2026-10-05T03:14:39Z",
         )
-        self.assertEqual(len(record["operations"]), 4)
-        self.assertEqual(record["operations"][:3], subject["operations"])
+        self.assertEqual(len(record["operations"]), 2)
+        self.assertEqual(record["operations"][:1], subject["operations"][:1])
         declared = record["operations"][-1]
         self.assertEqual(declared["http_method"], "GET")
         self.assertEqual(declared["method_evidence"], "target-service-hyperlink-navigation-v1")
@@ -699,10 +702,107 @@ receipt={"status":status,"inputs":{"baseline_sha256":digest(pathlib.Path(a.basel
             enrichment_evidence=evidence,
         )
         composed_row = composed["composed_registry"][0]
-        self.assertEqual(composed_row["operations"][:3], subject["operations"])
-        self.assertEqual(len(composed_row["operations"]), 4, composed["semantic_diff"]["api_decisions"])
-        self.assertEqual(composed_row["operations"][3], declared)
+        self.assertEqual(composed_row["operations"][:1], subject["operations"][:1])
+        self.assertEqual(len(composed_row["operations"]), 2, composed["semantic_diff"]["api_decisions"])
+        self.assertEqual(composed_row["operations"][1], declared)
         self.assertEqual(composer.operation_counts([composed_row])["gateway"], 1)
+
+        def metadata_owner(identity: str, op: dict[str, Any]) -> dict[str, Any]:
+            owner = copy.deepcopy(subject)
+            owner["id"] = identity
+            owner["operations"] = [copy.deepcopy(op)]
+            source_url = f"https://www.data.go.kr/catalog/{identity}/openapi.json"
+            for row in (owner, *owner["operations"]):
+                row["source"]["url"] = source_url
+                row["source"]["raw"].update({
+                    "list_id": identity,
+                    "meta_url": source_url,
+                    "id": f"uddi:test-{identity}",
+                    "guide_url": "https://data.seoul.go.kr/guide.pdf",
+                })
+            return owner
+
+        oa101 = metadata_owner("15057982", subject["operations"][1])
+        oa108 = metadata_owner("15058970", subject["operations"][2])
+        foreign = metadata_owner("99999999", subject["operations"][1])
+        unreviewed = copy.deepcopy(subject["operations"][1])
+        unreviewed["endpoint"] = unreviewed["source"]["raw"]["operation_url"] = (
+            helper.reviewed_seoul_target("OA-999")
+        )
+        foreign_prior = metadata_owner(foreign["id"], unreviewed)
+        unrelated = metadata_owner("99999998", unreviewed)
+        wrong_owner = metadata_owner(oa101["id"], subject["operations"][2])
+        duplicate = copy.deepcopy(oa101)
+        duplicate["operations"].append(copy.deepcopy(duplicate["operations"][0]))
+
+        def compose_migration(
+            prior: list[dict[str, Any]], observation: list[dict[str, Any]],
+        ) -> dict[str, Any]:
+            candidate_sha256 = MODULE.sha256_bytes(MODULE.canonical_json(observation))
+            return composer.compose_registries(
+                prior, observation, provider_index,
+                baseline_sha256=MODULE.sha256_bytes(MODULE.canonical_json(prior)),
+                candidate_sha256=candidate_sha256,
+                provider_index_sha256=MODULE.file_sha256(self.provider_index_path),
+                enrichment_evidence={**evidence, "original_candidate_sha256": candidate_sha256},
+            )
+
+        migrated = compose_migration([subject, oa101, oa108], [candidate])
+        self.assertEqual(migrated["composed_registry"], [composed_row, oa101, oa108])
+        self.assertEqual(migrated["ready_scope_registry"], [composed_row])
+        self.assertEqual(migrated["semantic_diff"]["api_decisions"][0]["disposition"], "accept_changed")
+        for name, prior, observation, quarantined, ready in (
+            ("one-row", [subject], [candidate], {}, []),
+            ("missing-in-input", [subject, oa101], [candidate, oa108], {}, [oa108]),
+            ("duplicate-in-input", [subject, duplicate, oa108], [candidate], {}, []),
+            ("foreign-in-input", [subject, oa101, oa108, foreign], [candidate], {}, []),
+            ("foreign-new", [subject, oa101, oa108], [candidate, foreign, unrelated],
+             {foreign["id"]: "candidate_excluded"}, [unrelated]),
+            ("foreign-changed", [subject, oa101, oa108, foreign_prior], [candidate, foreign],
+             {foreign["id"]: "baseline_retained"}, []),
+            ("wrong-owner", [subject, oa101, oa108], [candidate, wrong_owner],
+             {oa101["id"]: "baseline_retained"}, []),
+            ("duplicate-owner", [subject, oa101, oa108], [candidate, duplicate],
+             {oa101["id"]: "baseline_retained"}, []),
+            ("wrong-new-owner", [subject, oa108], [candidate, wrong_owner],
+             {oa101["id"]: "candidate_excluded"}, []),
+        ):
+            with self.subTest(owner_inventory=name):
+                held = compose_migration(prior, observation)
+                self.assertEqual(held["composed_registry"], [*prior, *ready])
+                self.assertEqual(held["ready_scope_registry"], ready)
+                self.assertEqual({item["api_key"]["id"]: item["record_state"]
+                                  for item in held["quarantine"]["items"]},
+                                 {subject["id"]: "baseline_retained", **quarantined})
+                decision = held["semantic_diff"]["api_decisions"][0]
+                self.assertEqual(decision["disposition"], "quarantine")
+                self.assertEqual(decision["findings"], ["reviewed_seoul_owner_set_mismatch"])
+                self.assertEqual(held["quarantine"]["items"][0]["record_state"], "baseline_retained")
+                self.assertEqual(held["regeneration_queue"]["items"][0]["required_evidence"],
+                                 ["reviewed_seoul_owner_inventory"])
+        self.assertTrue(composer.reviewed_oa109_transition(subject, composed_row))
+        superseded = copy.deepcopy(composed_row)
+        superseded["operations"][1:1] = copy.deepcopy(subject["operations"][1:])
+        superseded["operations"][-1]["source"]["raw"]["operation_declaration_sha256"] = (
+            helper.SUPERSEDED_DECLARATION_SHA256
+        )
+        self.assertEqual(helper.migrate_superseded_subject_row(superseded), composed_row)
+        self.assertTrue(composer.reviewed_oa109_transition(superseded, composed_row))
+        migrated = compose_migration([superseded, oa101, oa108], [candidate])
+        self.assertEqual(migrated["composed_registry"], [composed_row, oa101, oa108])
+        self.assertEqual(migrated["ready_scope_registry"], [composed_row])
+        held = compose_migration([superseded], [candidate])
+        self.assertEqual(held["composed_registry"], [superseded])
+        self.assertEqual(held["ready_scope_registry"], [])
+        forged = copy.deepcopy(composed_row)
+        forged["operations"].insert(1, copy.deepcopy(subject["operations"][1]))
+        self.assertFalse(composer.reviewed_oa109_transition(subject, forged))
+        stale_operation = copy.deepcopy(composed_row)
+        stale_operation["operations"][-1]["source"]["raw"]["operation_declaration_sha256"] = (
+            helper.SUPERSEDED_DECLARATION_SHA256
+        )
+        with self.assertRaises(helper.DeclarationError):
+            helper.validate_stored_subject_row(stale_operation)
         self.assert_c_processor_bundle_accepts(
             checkpoint, baseline, [candidate], provider_index, evidence, composer,
         )
@@ -940,7 +1040,7 @@ receipt={"status":status,"inputs":{"baseline_sha256":digest(pathlib.Path(a.basel
         self.assertTrue(runtime_contract["contract_complete"], runtime_contract["incomplete_reasons"])
         self.assertEqual(runtime_contract["upstream_operation_key"], helper.OPERATION_KEY)
 
-    def test_seoul_operationless_baseline_preserves_pinned_prefix_in_real_composer_and_c(self) -> None:
+    def test_seoul_operationless_baseline_preserves_active_link_in_real_composer_and_c(self) -> None:
         import importlib.util
 
         subject = json.loads(HISTORICAL_REGISTRY.read_text(encoding="utf-8"))
@@ -1023,13 +1123,13 @@ receipt={"status":status,"inputs":{"baseline_sha256":digest(pathlib.Path(a.basel
         self.assertEqual(len(resolver_calls), 1)
         evidence = json.loads((self.output_dir / "upstream-catalogue-enrichment-evidence.json").read_text())
         self.assertEqual(len(evidence["records"]), 1)
-        self.assertEqual(len(evidence["records"][0]["operations"]), 4)
-        self.assertEqual(evidence["records"][0]["operations"][:3], candidate["operations"])
+        self.assertEqual(len(evidence["records"][0]["operations"]), 2)
+        self.assertEqual(evidence["records"][0]["operations"][:1], candidate["operations"][:1])
         receipt = json.loads((self.output_dir / "composition-receipt.json").read_text())
         self.assertEqual(receipt["status"], "ready_scoped")
         composed = json.loads((self.output_dir / "composed-candidate.registry.json").read_text())
         self.assertEqual(len(composed), 1)
-        self.assertEqual(len(composed[0]["operations"]), 4)
+        self.assertEqual(len(composed[0]["operations"]), 2)
 
         composer_spec = importlib.util.spec_from_file_location(
             "seoul_operationless_actual_composer", ACTUAL_COMPOSER,
@@ -1084,7 +1184,7 @@ receipt={"status":status,"inputs":{"baseline_sha256":digest(pathlib.Path(a.basel
         )
 
         # A later observation can compare the same cached declaration against
-        # the now-persisted four-operation baseline. The local cached proof is
+        # the now-persisted two-operation baseline. The local cached proof is
         # reused without a page/resolver call or retry-budget charge; the
         # complete current composition is no-change and therefore has no ready
         # target row to publish.
@@ -1372,8 +1472,8 @@ receipt={"status":status,"inputs":{"baseline_sha256":digest(pathlib.Path(a.basel
 
         cached_result = json.loads(first_evidence_path.read_text(encoding="utf-8"))
         self.assertEqual(len(cached_result["records"]), 1)
-        self.assertEqual(len(cached_result["records"][0]["operations"]), 4)
-        self.assertEqual(cached_result["records"][0]["operations"][:3], baseline["operations"])
+        self.assertEqual(len(cached_result["records"][0]["operations"]), 2)
+        self.assertEqual(cached_result["records"][0]["operations"][:1], baseline["operations"][:1])
         self.assertTrue(cached_result["records"][0]["declaration_provenance"])
 
         composer_spec = importlib.util.spec_from_file_location(

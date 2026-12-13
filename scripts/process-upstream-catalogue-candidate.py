@@ -1903,7 +1903,7 @@ def materialize_cached_seoul_declaration(
     if not isinstance(metadata, dict):
         return None
     try:
-        SEOUL_DECLARATION.validate_subject_row(row)
+        operations = SEOUL_DECLARATION.active_link_operations(row)
         DETAIL_HELPERS.validate_link_metadata(metadata, identity, registered_hosts)
         page = metadata["page"]
         observed_at = parse_timestamp(str(page["observed_at"]))
@@ -1919,7 +1919,6 @@ def materialize_cached_seoul_declaration(
             link_metadata=metadata,
             operation=operation,
         )
-        operations = [copy.deepcopy(item) for item in row.get("operations", [])]
         operations.append(operation)
         source_provenance = {
             "system": "data.go.kr",
@@ -2209,14 +2208,11 @@ def validated_resume_records(
                 DETAIL_HELPERS.validate_link_metadata(link_metadata, identity, registered_hosts)
             except (AttributeError, KeyError, TypeError, ValueError) as exc:
                 raise ResumeCacheValidationError("resume_seoul_declaration_binding_invalid") from exc
-        historical_operations = row.get("operations", [])
         operations_to_validate = operations
         if declaration_provenance is not None:
-            # A pinned declaration is additive: its three historical metadata
-            # links retain their original catalogue provenance.  The exact
-            # prefix was already verified by validate_enriched_record, so only
-            # the new operation is bound to this observed page/resolver pair.
-            operations_to_validate = operations[len(historical_operations):]
+            # The pinned OA-109 link keeps its original catalogue provenance.
+            # The full active inventory was already checked above.
+            operations_to_validate = operations[-1:]
         for operation in operations_to_validate:
             source = operation.get("source") if isinstance(operation, dict) else None
             raw = source.get("raw") if isinstance(source, dict) else None
@@ -4258,8 +4254,7 @@ def process(
                         link_metadata=link_metadata,
                         operation=declared_operation,
                     )
-                    row_operations = [copy.deepcopy(item) for item in row.get("operations", [])]
-                    row_operations.append(declared_operation)
+                    row_operations = [*SEOUL_DECLARATION.active_link_operations(row), declared_operation]
                     source_provenance = {
                         "system": "data.go.kr",
                         "page_url": observation.page_url,

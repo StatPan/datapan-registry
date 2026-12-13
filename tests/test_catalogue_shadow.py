@@ -634,13 +634,116 @@ class ShadowTests(unittest.TestCase):
         evidence = {"kind": "link", "urls": [URL], "resolver_sha256": "a" * 64}
         return canonical, observed, evidence
 
-    def test_declaration_discovery_reads_real_contracts_and_rejects_invalid_subjects(self):
-        self.assertIn("15056854", shadow.declared_portal_dataset_ids())
+    def test_only_pinned_declaration_is_active_and_tampering_is_rejected(self):
+        self.assertEqual(shadow.declared_portal_dataset_ids(), frozenset({"15056854"}))
+        active = self.root / shadow.seoul.DECLARATION_PATH.name
+        superseded = self.root / shadow.seoul.SUPERSEDED_DECLARATION_PATH
+        active_bytes = shadow.seoul.DECLARATION_PATH.read_bytes()
+        original_bytes = (shadow.seoul.DECLARATION_PATH.parent / shadow.seoul.SUPERSEDED_DECLARATION_PATH).read_bytes()
+        superseded.parent.mkdir()
+        active.write_bytes(active_bytes)
+        superseded.write_bytes(original_bytes)
+        with patch.object(shadow.seoul, "DECLARATION_PATH", active):
+            self.assertEqual(shadow.seoul._read_declaration(), shadow.seoul.DECLARATION)
+            active.write_bytes(original_bytes)
+            with self.assertRaisesRegex(ValueError, "pinned declaration digest mismatch"):
+                shadow.seoul._read_declaration()
+            active.write_bytes(active_bytes)
+            superseded.write_bytes(original_bytes + b"\n")
+            with self.assertRaisesRegex(ValueError, "superseded declaration digest mismatch"):
+                shadow.seoul._read_declaration()
+
+    def test_reviewed_seoul_links_have_one_owner_and_do_not_expand_pruning(self):
+        historical = shadow.seoul.load_historical_subject_snapshot()["subject_row"]
+        oa109, oa101, oa108 = historical["operations"]
+        bindings = {"15056854": oa109, "15057982": oa101, "15058970": oa108}
+        prior = {"15056854": historical}
+        for identity in ("15057982", "15058970"):
+            entry = deepcopy(historical)
+            entry["id"] = identity
+            shadow.raw(entry)["list_id"] = identity
+            entry["operations"] = [deepcopy(bindings[identity])]
+            source_url = f"https://www.data.go.kr/catalog/{identity}/openapi.json"
+            entry["source"]["url"] = source_url
+            entry["operations"][0]["source"]["url"] = source_url
+            shadow.raw(entry["operations"][0])["list_id"] = identity
+            prior[identity] = entry
+        observed = {identity: deepcopy(entry) for identity, entry in prior.items()}
+        for entry in observed.values():
+            entry["operations"] = []
+        resolver = {"kind": "link", **{key: "a" * 64 for key in (
+            "catalog_sha256", "page_sha256", "resolver_sha256",
+        )}}
+        self.fetch = lambda identity, *_args, **_kwargs: {**resolver, "urls": [bindings[identity]["endpoint"]]}
+        report = self.run_shadow(list(prior.values()), list(observed.values()), fresh=True)
+        self.assertEqual(report["per_id"]["15056854"]["disposition"], "verified_update")
+        candidate = shadow.rows_by_id(self.read("candidate.registry.json"))
+        self.assertEqual({key: [op["endpoint"] for op in item["operations"]] for key, item in candidate.items()},
+                         {key: [op["endpoint"]] for key, op in bindings.items()})
+        self.assertEqual(historical["operations"], [oa109, oa101, oa108])
+        for identity, original in prior.items():
+            with self.subTest(identity=identity):
+                for wrong_url in {op["endpoint"] for other, op in bindings.items() if other != identity}:
+                    with self.assertRaisesRegex(detail.Unverified, "reviewed_seoul_link_identity_mismatch"):
+                        shadow.apply_detail(original, observed[identity], {**resolver, "urls": [wrong_url]})
+                extra = deepcopy(original)
+                extra["operations"].append({"endpoint": "https://agency.example/unreviewed"})
+                with self.assertRaisesRegex(detail.Unverified, "declared_operation_contract|reviewed_seoul_owner_set_mismatch"):
+                    shadow.apply_detail(extra, observed[identity], self.fetch(identity))
+        forged = deepcopy(historical)
+        forged["operations"][1]["name"] += " unproven"
+        with self.assertRaisesRegex(detail.Unverified, "declared_operation_contract"):
+            shadow.apply_detail(forged, observed["15056854"], self.fetch("15056854"))
+        for variant in ("missing", "duplicate", "foreign"):
+            invalid = deepcopy(prior)
+            if variant == "missing":
+                del invalid["15057982"]
+            elif variant == "duplicate":
+                invalid["15057982"]["operations"].append(deepcopy(oa101))
+            else:
+                invalid["42"] = {"operations": [deepcopy(oa101)]}
+            with self.subTest(variant=variant), self.assertRaisesRegex(detail.Unverified, "reviewed_seoul_owner_set_mismatch"):
+                shadow.apply_detail(historical, observed["15056854"], self.fetch("15056854"), owner_rows=invalid)
+        changed_uddi = deepcopy(observed["15056854"])
+        shadow.raw(changed_uddi)["id"] = "uddi:wrong"
+        with self.assertRaisesRegex(detail.Unverified, "reviewed_seoul_link_identity_mismatch"):
+            shadow.apply_detail(historical, changed_uddi, self.fetch("15056854"), owner_rows=prior)
+        list_drift = deepcopy(observed["15056854"])
+        shadow.raw(list_drift)["list_title"] += " changed"
+        active = candidate["15056854"]
+        with self.assertRaisesRegex(detail.Unverified, "reviewed_seoul_list_metadata_requires_review"):
+            shadow.apply_detail(active, list_drift, self.fetch("15056854"), owner_rows=candidate)
+        legacy = deepcopy(historical)
+        shadow.raw(legacy).pop("guide_url")
+        operation = shadow.seoul.build_operation(historical, None)
+        shadow.raw(operation)["operation_declaration_sha256"] = shadow.seoul.SUPERSEDED_DECLARATION_SHA256
+        legacy["operations"].append(operation)
+        legacy_owners = {**prior, "15056854": legacy}
+        migrated = shadow.apply_detail(legacy, observed["15056854"], self.fetch("15056854"), owner_rows=legacy_owners)
+        self.assertEqual(migrated["operations"], [oa109, shadow.seoul.build_operation(historical, None)])
+        shadow.raw(operation)["operation_declaration_sha256"] = "0" * 64
+        with self.assertRaisesRegex(detail.Unverified, "declared_operation_contract"):
+            shadow.apply_detail(legacy, observed["15056854"], self.fetch("15056854"), owner_rows=legacy_owners)
+        wrong_owner = deepcopy(observed["15057982"])
+        wrong_owner["id"] = shadow.raw(wrong_owner)["list_id"] = "42"
+        with self.assertRaisesRegex(detail.Unverified, "reviewed_seoul_link_identity_mismatch"):
+            shadow.apply_detail(wrong_owner, wrong_owner, self.fetch("15057982"))
+
+    def test_unrelated_declaration_discovery_keeps_fail_closed_hold(self):
         directory = self.root / "declarations"
         directory.mkdir()
-        (directory / "one.json").write_text(json.dumps({"subject": {"portal_dataset_id": "42"}}))
-        self.assertEqual(shadow.declared_portal_dataset_ids(directory), frozenset({"42"}))
-        (directory / "bad.json").write_text(json.dumps({"subject": {}}))
+        (directory / "unrelated.json").write_text(json.dumps({"subject": {"portal_dataset_id": "42"}}))
+        (directory / "superseded").mkdir()
+        (directory / "superseded" / "previous.json").write_text(json.dumps({"subject": {"portal_dataset_id": "99"}}))
+        (directory / "snapshot.json").write_text(json.dumps({
+            "schema_version": "datapan.provider-operation-historical-subject-snapshot.v1",
+        }))
+        declared_ids = shadow.declared_portal_dataset_ids(directory)
+        self.assertEqual(declared_ids, frozenset({"42"}))
+        canonical, observed, detail_record = self.link_convergence_rows()
+        with self.assertRaisesRegex(detail.Unverified, "declared_operation_contract"):
+            shadow.apply_detail(canonical, observed, detail_record, declared_ids=declared_ids)
+        (directory / "malformed.json").write_text(json.dumps({"subject": {}}))
         with self.assertRaisesRegex(ValueError, "declaration_subject_invalid"):
             shadow.declared_portal_dataset_ids(directory)
 

@@ -1,4 +1,5 @@
 import contextlib
+from copy import deepcopy
 import datetime as dt
 import importlib
 import io
@@ -97,6 +98,51 @@ class CataloguePromotionTests(unittest.TestCase):
             compose(archive, shadow.encode(base), now)
         with self.assertRaisesRegex(GateError, "expired"):
             compose(archive, shadow.encode(base), now + dt.timedelta(hours=25))
+
+    def test_rebased_seoul_migration_requires_complete_unique_ownership(self):
+        now = dt.datetime.now(dt.timezone.utc)
+        original = shadow.seoul.load_historical_subject_snapshot()["subject_row"]
+        oa109, oa101, oa108 = original["operations"]
+        base = {original["id"]: original}
+        for identity, operation in (("15057982", oa101), ("15058970", oa108)):
+            entry = deepcopy(original)
+            entry["id"] = identity
+            entry["operations"] = [deepcopy(operation)]
+            for item in (entry, entry["operations"][0]):
+                item["source"]["url"] = f"https://www.data.go.kr/catalog/{identity}/openapi.json"
+                shadow.raw(item)["list_id"] = identity
+            base[identity] = entry
+        updated = {**original, "operations": [oa109]}
+        identity = original["id"]
+        resolver = {"kind": "link", "urls": [oa109["endpoint"]], **{field: "b" * 64 for field in (
+            "catalog_sha256", "page_sha256", "resolver_sha256",
+        )}}
+        detail = shadow.encode({"identity": identity, "verified_at": now.isoformat(), "detail": resolver})
+        address = digest(detail)
+        delta = {identity: {"before": digest(shadow.encode(original)), "after": digest(shadow.encode(updated)),
+                            "detail": address, "verified_at": now.isoformat()}}
+        candidate = shadow.encode(list({**base, identity: updated}.values()))
+        baseline = shadow.encode(list(base.values()))
+        report = {"key": {"observation_id": "a" * 64, "policy": shadow.POLICY, "canonical_sha256": digest(baseline)},
+                  "list_integrity": "count_matched", "list_completeness": "unknown", "promotion_rows": 1,
+                  "candidate_sha256": digest(candidate), "per_id": {identity: {"disposition": "verified_update",
+                      "detail_kind": "link", "detail_sha256": address, "verified_at": now.isoformat(), "list_diff": "changed"}}}
+        payload = io.BytesIO()
+        with zipfile.ZipFile(payload, "w") as output:
+            for name, data in (("evidence.json", shadow.encode(report)), ("promotion-diff.json", shadow.encode(delta)),
+                               ("candidate.registry.json", candidate), (f"details/{address}.json", detail)):
+                output.writestr(name, data)
+        with zipfile.ZipFile(payload) as archive:
+            self.assertEqual(json.loads(compose(archive, baseline, now)[1]), json.loads(candidate))
+            unrelated = {"id": "42", "operations": []}
+            rebased = [*base.values(), unrelated]
+            self.assertIsNotNone(compose(archive, shadow.encode(rebased), now)[1])
+            invalid = ([original, base["15057982"]],
+                       [*base.values(), {**unrelated, "operations": [oa101]}],
+                       [original, base["15058970"], {**base["15057982"], "operations": [oa101, oa101]}])
+            for rows in invalid:
+                with self.assertRaisesRegex(GateError, "reviewed_seoul_owner_set_mismatch"):
+                    compose(archive, shadow.encode(rows), now)
 
     def test_publication_does_not_dispatch_twice_or_ignore_failed_readback(self):
         sha = "a" * 40

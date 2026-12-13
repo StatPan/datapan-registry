@@ -138,6 +138,8 @@ def compose(archive, baseline, now):
         require(not (canonical.keys() - candidate.keys()) and set(patch) == {
             key for key, row in candidate.items() if row != canonical.get(key)}, "held_or_unverified_row_changed")
     new_rows = {}
+    seoul_owner = shadow.seoul.DECLARATION["subject"]["portal_dataset_id"]
+    seoul_transition = False
     for key, row in patch.items():
         selected = report["per_id"][key]
         require(selected["list_diff"] in {"added", "changed"} and selected["detail_kind"] in {"rest", "link"}
@@ -154,10 +156,30 @@ def compose(archive, baseline, now):
         previous_digest = digest(shadow.encode(prior)) if prior is not None else None
         replacement = candidate[key]
         require(digest(shadow.encode(replacement)) == row["after"], "proposed_row_digest_mismatch")
+        if key == seoul_owner:
+            seoul_transition = True
+            native = record["detail"]
+            require(native["kind"] == "link" and native.get("urls") == [shadow.reviewed_seoul_target("OA-109")]
+                    and all(isinstance(native.get(field), str) and HEX.fullmatch(native[field])
+                            for field in ("catalog_sha256", "page_sha256", "resolver_sha256")),
+                    "reviewed_seoul_resolver_binding_mismatch")
+            try:
+                shadow.validate_reviewed_seoul_owners(canonical, legacy=True)
+                require(prior is not None and shadow.apply_reviewed_seoul_transition(prior) == replacement,
+                        "reviewed_seoul_transition_mismatch")
+            except shadow.Unverified as exc:
+                raise GateError(str(exc)) from exc
         if replacement == prior:
             continue
         require(previous_digest == row["before"], "stale_base_conflicting_row")
         new_rows[key] = replacement
+    if seoul_transition:
+        try:
+            # Check the actual post-promotion owners, even when the Seoul row
+            # already matches the candidate because the base advanced.
+            shadow.validate_reviewed_seoul_owners({**canonical, **new_rows}, legacy=False)
+        except shadow.Unverified as exc:
+            raise GateError(str(exc)) from exc
     if not new_rows:
         return identity, None, {}
     canonical.update(new_rows)

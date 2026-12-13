@@ -15,14 +15,18 @@ import pathlib
 import re
 import subprocess
 import zipfile
+from collections.abc import Iterable
 from datetime import datetime, timezone
 from typing import Any, Mapping
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
+# The public path and identity name the v1 format; document revisions have distinct byte digests.
 DECLARATION_PATH = ROOT / "contracts/provider-operation-declarations/data-go-kr-15056854-oa-109-search-last-train-time.v1.json"
-DECLARATION_SHA256 = "06e8bc790be4c2511bda454f2adae8bc1c45746e2dfee0eb19a5ed4fb999328b"
+DECLARATION_SHA256 = "1d79663498262aa11df6f3ff3d295f9d54f908ca19fa0d6d196dc2d2a907fa8a"
+SUPERSEDED_DECLARATION_PATH = "superseded/data-go-kr-15056854-oa-109-search-last-train-time.v1.json"
+SUPERSEDED_DECLARATION_SHA256 = "06e8bc790be4c2511bda454f2adae8bc1c45746e2dfee0eb19a5ed4fb999328b"
 DECLARATION_ID = "data-go-kr:OA-109:SearchLastTrainTimeByIDService:v1"
 PROVENANCE_METHOD = "data_go_kr_seoul_target_navigation_declaration_v1"
 OPERATION_KEY = "OA-109:SearchLastTrainTimeByIDService"
@@ -94,8 +98,19 @@ def _read_declaration() -> dict[str, Any]:
         not isinstance(value, dict)
         or value.get("schema_version") != "datapan.provider-operation-declaration.v1"
         or value.get("declaration_id") != DECLARATION_ID
+        or value.get("document_revision") != 2
     ):
         raise DeclarationError("pinned declaration identity mismatch")
+    if value.get("supersedes") != {
+        "file": SUPERSEDED_DECLARATION_PATH, "sha256": SUPERSEDED_DECLARATION_SHA256,
+    }:
+        raise DeclarationError("pinned declaration supersession mismatch")
+    try:
+        superseded = (DECLARATION_PATH.parent / SUPERSEDED_DECLARATION_PATH).read_bytes()
+    except OSError as exc:
+        raise DeclarationError("superseded declaration is unavailable") from exc
+    if sha256_bytes(superseded) != SUPERSEDED_DECLARATION_SHA256:
+        raise DeclarationError("superseded declaration digest mismatch")
     prefix = value.get("historical_operation_prefix")
     if (
         not isinstance(prefix, Mapping)
@@ -111,6 +126,10 @@ def _read_declaration() -> dict[str, Any]:
 
 
 DECLARATION = _read_declaration()
+REVIEWED_OA_OWNERS = {
+    binding["provider_dataset_id"]: binding["portal_dataset_id"]
+    for binding in DECLARATION["dataset_binding_migration"]["bindings"]
+}
 
 
 def declaration_sha256() -> str:
@@ -166,6 +185,85 @@ def _source(row: Mapping[str, Any]) -> tuple[Mapping[str, Any], Mapping[str, Any
     source = row.get("source")
     raw = source.get("raw") if isinstance(source, Mapping) else None
     return (source if isinstance(source, Mapping) else {}, raw if isinstance(raw, Mapping) else {})
+
+
+def reviewed_seoul_target(oa: str) -> str:
+    return f"http://data.seoul.go.kr/dataList/datasetView.do?infId={oa}&srvType=A&serviceKind=1"
+
+
+def reviewed_seoul_ids(url: Any) -> set[str]:
+    if isinstance(url, str):
+        try:
+            parsed = urlsplit(url)
+            if parsed.hostname == "data.seoul.go.kr" and parsed.path == "/dataList/datasetView.do":
+                return set(parse_qs(parsed.query).get("infId", [])) & REVIEWED_OA_OWNERS.keys()
+        except ValueError:
+            pass
+    return set()
+
+
+def reviewed_metadata_owner(row: Mapping[str, Any], target: str) -> Mapping[str, Any]:
+    identity = row.get("id")
+    ops = row.get("operations")
+    source, raw = _source(row)
+    source_url = f"https://www.data.go.kr/catalog/{identity}/openapi.json"
+    if not isinstance(ops, list) or len(ops) != 1 or not isinstance(ops[0], Mapping):
+        raise DeclarationError("reviewed_seoul_owner_set_mismatch")
+    op = ops[0]
+    op_source, op_raw = _source(op)
+    if (op.get("endpoint") != target or source.get("system") != "data.go.kr"
+            or source.get("url") != source_url or raw.get("api_type") != "LINK" or raw.get("list_id") != identity
+            or op_source.get("system") != "data.go.kr" or op_source.get("url") != source_url
+            or op_raw.get("list_id") != identity or not raw.get("id") or op_raw.get("id") != raw.get("id")
+            or op_raw.get("api_type") != "LINK" or op_raw.get("operation_url") != target
+            or op_raw.get("operation_declaration_id") is not None
+            or any(op.get(field) for field in ("request_params", "response_params", "default_params"))):
+        raise DeclarationError("reviewed_seoul_owner_set_mismatch")
+    return op
+
+
+def validate_reviewed_seoul_row(
+    row: Mapping[str, Any], *, legacy: bool = False, allow_missing: bool = False,
+) -> set[str]:
+    """Reject an incorrect or repeated reviewed target, and return the row's owned targets."""
+    identity = row.get("id")
+    subject = DECLARATION["subject"]["portal_dataset_id"]
+    owned = next((oa for oa, owner in REVIEWED_OA_OWNERS.items() if owner == identity), None)
+    if owned is not None and row.get("provider") != "data.go.kr":
+        raise DeclarationError("reviewed_seoul_owner_set_mismatch")
+    ops = row.get("operations") or []
+    seen: set[str] = set()
+    if isinstance(ops, list):
+        for op in ops:
+            if not isinstance(op, Mapping):
+                continue  # Generic operation validation handles malformed entries.
+            endpoint = op.get("endpoint")
+            for oa in reviewed_seoul_ids(endpoint):
+                allowed = oa == owned or (legacy and identity == subject)
+                if oa in seen or not allowed or endpoint != reviewed_seoul_target(oa):
+                    raise DeclarationError("reviewed_seoul_owner_set_mismatch")
+                seen.add(oa)
+    if owned is not None and (ops or not allow_missing):
+        if owned not in seen:
+            raise DeclarationError("reviewed_seoul_owner_set_mismatch")
+        if identity != subject:
+            reviewed_metadata_owner(row, reviewed_seoul_target(owned))
+    return {owned} if owned in seen else set()
+
+
+def validate_reviewed_seoul_owners(rows: Iterable[Mapping[str, Any]], *, legacy: bool) -> None:
+    """Require the reviewed targets on their exact, unique owners in an inventory."""
+    seen: set[str] = set()
+    for row in rows:
+        ops = row.get("operations") or []
+        if not isinstance(ops, list) or any(not isinstance(op, Mapping) for op in ops):
+            raise DeclarationError("reviewed_seoul_owner_set_mismatch")
+        owned = validate_reviewed_seoul_row(row, legacy=legacy)
+        if seen & owned:
+            raise DeclarationError("reviewed_seoul_owner_set_mismatch")
+        seen.update(owned)
+    if seen != REVIEWED_OA_OWNERS.keys():
+        raise DeclarationError("reviewed_seoul_owner_set_mismatch")
 
 
 def _validate_subject_row_structure(row: Mapping[str, Any]) -> None:
@@ -362,22 +460,61 @@ def validate_subject_row(row: Mapping[str, Any], *, root: pathlib.Path = ROOT) -
     """Require an exact original source row, allowing only volatile request count changes."""
     _validate_subject_row_structure(row)
     snapshot = load_historical_subject_snapshot(root)
-    actual = copy.deepcopy(dict(row))
-    expected = copy.deepcopy(snapshot["subject_row"])
-    for candidate in (actual, expected):
-        source, raw = _source(candidate)
-        if isinstance(source, dict) and isinstance(raw, dict):
-            raw.pop("request_cnt", None)
-    if actual != expected:
+    if _without_request_count(row) != _without_request_count(snapshot["subject_row"]):
         raise DeclarationError("portal_source_row_differs_from_pinned_historical_snapshot")
+
+
+def _without_request_count(row: Mapping[str, Any]) -> dict[str, Any]:
+    candidate = copy.deepcopy(dict(row))
+    _, raw = _source(candidate)
+    if isinstance(raw, dict):
+        raw.pop("request_cnt", None)
+    return candidate
+
+
+def _active_source_links(original: Mapping[str, Any]) -> list[dict[str, Any]]:
+    target = DECLARATION["subject"]["source_metadata_target"]
+    links = [operation for operation in original["operations"] if operation["endpoint"] == target]
+    if len(links) != 1:
+        raise DeclarationError("portal_active_metadata_target_mismatch")
+    return links
+
+
+def active_link_operations(row: Mapping[str, Any], *, root: pathlib.Path = ROOT) -> list[dict[str, Any]]:
+    """Project the exact pinned input (legacy or migrated) to its reviewed OA-109 link."""
+    original = load_historical_subject_snapshot(root)["subject_row"]
+    links = _active_source_links(original)
+    active = {**original, "operations": links}
+    actual = _without_request_count(row)
+    if actual not in (_without_request_count(original), _without_request_count(active)):
+        raise DeclarationError("portal_source_row_differs_from_pinned_active_or_historical_subject")
+    return links
 
 
 def validate_stored_subject_row(
     row: Mapping[str, Any], *, root: pathlib.Path = ROOT,
 ) -> dict[str, Any]:
-    """Require the pinned source row plus exactly its reviewed declaration operation."""
+    """Require the pinned OA-109 link plus exactly its active declaration operation."""
+    return _validate_stored_subject_row(row, superseded=False, root=root)
+
+
+def migrate_superseded_subject_row(row: Mapping[str, Any], *, root: pathlib.Path = ROOT) -> dict[str, Any]:
+    """Migrate an exact old stored row without adding an API contract or changing its facts."""
+    _validate_stored_subject_row(row, superseded=True, root=root)
+    migrated = copy.deepcopy(dict(row))
+    migrated["operations"] = [migrated["operations"][0], migrated["operations"][-1]]
+    migrated["operations"][-1]["source"]["raw"]["operation_declaration_sha256"] = DECLARATION_SHA256
+    validate_stored_subject_row(migrated, root=root)
+    return migrated
+
+
+def _validate_stored_subject_row(
+    row: Mapping[str, Any], *, superseded: bool, root: pathlib.Path,
+) -> dict[str, Any]:
     snapshot = load_historical_subject_snapshot(root)
-    original = copy.deepcopy(snapshot["subject_row"])
+    original = snapshot["subject_row"]
+    if not superseded:
+        original["operations"] = _active_source_links(original)
     operations = row.get("operations")
     if not isinstance(operations, list) or len(operations) != len(original["operations"]) + 1:
         raise DeclarationError("portal_stored_operation_set_mismatch")
@@ -413,13 +550,9 @@ def validate_stored_subject_row(
     expected["operations"] = [
         *copy.deepcopy(original["operations"]), build_operation(original, observed_guide, root=root),
     ]
-    actual = copy.deepcopy(dict(row))
-    for candidate in (actual, expected):
-        candidate_source = candidate.get("source")
-        candidate_raw = candidate_source.get("raw") if isinstance(candidate_source, dict) else None
-        if isinstance(candidate_raw, dict):
-            candidate_raw.pop("request_cnt", None)
-    if actual != expected:
+    if superseded:
+        expected["operations"][-1]["source"]["raw"]["operation_declaration_sha256"] = SUPERSEDED_DECLARATION_SHA256
+    if _without_request_count(row) != _without_request_count(expected):
         raise DeclarationError("portal_stored_subject_differs_from_pinned_historical_transform")
     return expected
 
@@ -542,8 +675,7 @@ def validate_historical_operation(
     row: Mapping[str, Any], operation: Mapping[str, Any], *, observed_guide_url: str | None,
     root: pathlib.Path = ROOT,
 ) -> None:
-    """Accept only one exact historical operation from the pinned prefix."""
-    subject = DECLARATION["subject"]
+    """Accept only the surviving OA-109 metadata link from the pinned source."""
     _current_source, current_raw = _source(row)
     current_guide = current_raw.get("guide_url")
     if observed_guide_url is None:
@@ -551,31 +683,8 @@ def validate_historical_operation(
             raise DeclarationError("portal_source_guide_observation_mismatch")
     elif current_guide != observed_guide_url:
         raise DeclarationError("portal_source_guide_observation_mismatch")
-    validate_stored_subject_row(row, root=root)
-    original = copy.deepcopy(dict(row))
-    original_source = original.get("source")
-    original_source = copy.deepcopy(dict(original_source)) if isinstance(original_source, Mapping) else {}
-    original_raw = original_source.get("raw")
-    original_raw = copy.deepcopy(dict(original_raw)) if isinstance(original_raw, Mapping) else {}
-    original_raw["guide_url"] = subject["source_guide_url"]
-    original_source["raw"] = original_raw
-    original["source"] = original_source
-    all_operations = original.get("operations")
-    if not isinstance(all_operations, list):
-        raise DeclarationError("portal_historical_operation_set_mismatch")
-    declared = [
-        item for item in all_operations
-        if isinstance(item, Mapping)
-        and _source(item)[1].get("operation_declaration_id") == DECLARATION_ID
-    ]
-    if declared:
-        if len(declared) != 1:
-            raise DeclarationError("portal_historical_operation_set_mismatch")
-        all_operations = list(all_operations)
-        all_operations.remove(declared[0])
-    original["operations"] = all_operations
-    validate_subject_row(original, root=root)
-    if not any(isinstance(item, Mapping) and dict(item) == dict(operation) for item in all_operations):
+    expected = validate_stored_subject_row(row, root=root)
+    if operation != expected["operations"][0]:
         raise DeclarationError("portal_historical_operation_not_in_pinned_prefix")
 
 
@@ -594,7 +703,7 @@ def _timestamp(value: Any) -> datetime:
 def _safe_exact_resolver_context(
     row: Mapping[str, Any], link_metadata: Mapping[str, Any], *, root: pathlib.Path = ROOT,
 ) -> None:
-    validate_subject_row(row, root=root)
+    active_link_operations(row, root=root)
     subject = DECLARATION["subject"]
     page = link_metadata.get("page")
     resolver = link_metadata.get("resolver")
@@ -661,7 +770,7 @@ def response_parameters() -> list[dict[str, str]]:
 def build_operation(
     row: Mapping[str, Any], observed_guide_url: str | None, *, root: pathlib.Path = ROOT,
 ) -> dict[str, Any]:
-    validate_subject_row(row, root=root)
+    active_link_operations(row, root=root)
     subject = DECLARATION["subject"]
     raw: dict[str, Any] = {
         "api_type": "REST",
@@ -740,17 +849,16 @@ def build_provenance(
 def validate_enriched_record(
     row: Mapping[str, Any], record: Mapping[str, Any], *, root: pathlib.Path = ROOT,
 ) -> None:
-    """Validate exact declaration, live metadata chain, and additive operation."""
+    """Validate the exact reviewed OA-109 link and API with their live metadata chain."""
     provenance = record.get("declaration_provenance")
     operations = record.get("operations")
     if not isinstance(provenance, Mapping) or not isinstance(operations, list):
         raise DeclarationError("declaration_enrichment_provenance_missing")
-    validate_subject_row(row, root=root)
+    links = active_link_operations(row, root=root)
     if record.get("source_sha256") != source_fingerprint(row) or record.get("guide_sha256") != guide_fingerprint(row):
         raise DeclarationError("declaration_source_binding_invalid")
-    expected_count = len(row["operations"]) + 1
-    if len(operations) != expected_count or operations[:len(row["operations"])] != row["operations"]:
-        raise DeclarationError("declaration_historical_operations_not_preserved")
+    if len(operations) != len(links) + 1 or operations[:-1] != links:
+        raise DeclarationError("declaration_active_metadata_link_mismatch")
     expected_operation = build_operation(row, record.get("observed_guide_url"), root=root)
     if operations[-1] != expected_operation:
         raise DeclarationError("declaration_generated_operation_mismatch")
@@ -812,10 +920,8 @@ def validate_declared_operation(
     subject_row["source"] = source
     operations = row.get("operations")
     if isinstance(operations, list):
-        # A composed Registry row includes the declared operation alongside
-        # the three historical metadata links.  Validate the original subject
-        # set separately, without allowing that declared operation to replace
-        # or rewrite any historical entry.
+        # Validate the exact stored transform before checking the operation
+        # against the underlying pinned source.
         remaining = list(operations)
         if any(
             isinstance(item, Mapping)
