@@ -8,6 +8,8 @@ import json
 import pathlib
 import tempfile
 import unittest
+from unittest import mock
+import urllib.error
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SCRIPT_PATH = ROOT / "scripts/verify-health-canary-specs.py"
@@ -162,6 +164,47 @@ class VerifyHealthCanarySpecsTest(unittest.TestCase):
             self.assertEqual(report["status"], "fail")
             self.assertEqual(report["counts"]["fetch_error"], 1)
 
+
+    def test_live_requests_are_serial_paced_and_stop_on_throttling(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = pathlib.Path(tmp) / "catalog.json"
+            path.write_text(json.dumps(sample_catalog()), encoding="utf-8")
+            clock = [0.0]
+            starts = []
+
+            def sleep(delay):
+                clock[0] += delay
+
+            def fetch(dataset_id, timeout, fixture_dir):
+                starts.append((clock[0], timeout))
+                return 429, None, "http_error_429"
+
+            with mock.patch.object(MODULE.time, "monotonic", side_effect=lambda: clock[0]), \
+                 mock.patch.object(MODULE.time, "sleep", side_effect=sleep), \
+                 mock.patch.object(MODULE, "fetch_catalog_json", side_effect=fetch):
+                report = MODULE.verify_catalog(path, timeout=1000, workers=100)
+            self.assertEqual(starts, [(0.0, 30.0), (1.0, 30.0)])
+            self.assertEqual(report["status"], "fail")
+            self.assertEqual(report["counts"]["fetch_error"], 3)
+            self.assertEqual(report["results"][2]["reason"], "sustained_throttling")
+
+    def test_redirect_is_not_followed(self) -> None:
+        handler = MODULE.NoRedirect()
+        self.assertIsNone(handler.redirect_request(None, None, 302, "Found", {}, "https://example.com"))
+        error = urllib.error.HTTPError("https://www.data.go.kr/", 302, "Found", {}, None)
+        opener = mock.Mock()
+        opener.open.side_effect = error
+        with mock.patch.object(MODULE.urllib.request, "build_opener", return_value=opener):
+            self.assertEqual(MODULE.fetch_catalog_json("123", 8), (302, None, "http_error_302"))
+        self.assertEqual(opener.open.call_count, 1)
+
+    def test_invalid_timeouts_rejected(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = pathlib.Path(tmp) / "catalog.json"
+            path.write_text(json.dumps(sample_catalog()), encoding="utf-8")
+            for timeout in (0, -1, float("nan"), float("inf")):
+                with self.subTest(timeout=timeout), self.assertRaises(ValueError):
+                    MODULE.verify_catalog(path, timeout=timeout)
 
 if __name__ == "__main__":
     unittest.main()

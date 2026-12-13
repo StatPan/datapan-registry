@@ -12,6 +12,8 @@ import argparse
 import concurrent.futures
 import datetime as dt
 import json
+import math
+import time
 import pathlib
 import sys
 import urllib.error
@@ -25,6 +27,15 @@ DELETED_MARKERS = (
     "해당 데이터는 존재하지 않습니다",
     "존재하지 않는 데이터",
 )
+MAX_TIMEOUT = 30.0
+THROTTLE_STATUSES = {429, 503}
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
 USER_AGENT = "datapan-registry-canary-spec-gate/1.0 (+https://github.com/StatPan/datapan-registry)"
 
 
@@ -167,7 +178,7 @@ def fetch_catalog_json(
     url = CATALOG_URL_TEMPLATE.format(dataset_id=dataset_id)
     req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": "application/json"})
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        with urllib.request.build_opener(NoRedirect()).open(req, timeout=timeout) as resp:
             status = getattr(resp, "status", 200)
             raw = resp.read().decode("utf-8", errors="replace")
             try:
@@ -198,10 +209,29 @@ def verify_catalog(
         status, metadata, err = fetch_catalog_json(dataset_id, timeout=timeout, fixture_dir=fixture_dir)
         return evaluate_canary(entry, status, metadata, err)
 
-    results: list[dict[str, Any]] = []
-    max_workers = max(1, min(workers, len(entries)))
-    with concurrent.futures.ThreadPoolExecutor(max_workers=max_workers) as pool:
-        results = list(pool.map(_check, entries))
+    if not math.isfinite(timeout) or timeout <= 0:
+        raise ValueError("timeout must be finite and positive")
+    timeout = min(timeout, MAX_TIMEOUT)
+    if fixture_dir is not None:
+        max_workers = max(1, min(workers, len(entries)))
+        with concurrent.futures.ThreadPoolExecutor(max_workers=max_workers) as pool:
+            results = list(pool.map(_check, entries))
+    else:
+        results = []
+        last_start = None
+        throttles = 0
+        for entry in entries:
+            if throttles >= 2:
+                results.append(evaluate_canary(entry, None, None, "sustained_throttling"))
+                continue
+            if last_start is not None:
+                delay = 1.0 - (time.monotonic() - last_start)
+                if delay > 0:
+                    time.sleep(delay)
+            last_start = time.monotonic()
+            result = _check(entry)
+            results.append(result)
+            throttles = throttles + 1 if result["http_status"] in THROTTLE_STATUSES else 0
 
     counts = {
         "total": len(results),
