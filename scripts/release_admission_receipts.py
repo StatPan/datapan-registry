@@ -21,6 +21,7 @@ import jsonschema
 SCHEMA_VERSION = "datapan.release-receipt-admission.v1"
 CATALOG_KIND = "catalog_observation"
 DATA_RECEIPT_SCHEMA_VERSION = "datapan.catalog-observation-receipt.v1"
+DATA_CANDIDATE_SCHEMA_VERSION = "datapan.data-go-kr-redacted-catalog-candidate.v1"
 DATA_SUCCESS_OUTCOMES = ("no_change", "material_change")
 DATA_MAX_AGE_SECONDS = 86_400
 DATA_PROVIDER = "data_go_kr"
@@ -473,15 +474,14 @@ def validate_required_live_release(receipts: list[dict[str, Any]]) -> dict[str, 
     return live[0]
 
 
-def scan_data_safety(value: object, policy: dict[str, Any], *, private_artifact: bool) -> None:
-    """Private normalized metadata may retain URLs, but never credentials or raw evidence."""
+def scan_data_safety(value: object, policy: dict[str, Any]) -> None:
+    """Observed Data artifacts must be redacted, including encoded values."""
     rules = policy["redaction"]
     forbidden_names = {
         re.sub(r"[\s_-]", "", name.lower()) for name in rules["forbidden_field_names"]
     } | {"authorization", "credential", "token", "accesstoken", "refreshtoken", "clientsecret",
          "rawmetadata", "rawprovidertext", "rawproviderurls", "password"}
-    patterns = [re.compile(pattern, re.IGNORECASE) for pattern in rules["forbidden_value_patterns"]
-                if not (private_artifact and pattern == r"https?://")]
+    patterns = [re.compile(pattern, re.IGNORECASE) for pattern in rules["forbidden_value_patterns"]]
     assignment = re.compile(
         r"\b(?:api[\s_-]*key|service[\s_-]*key|authorization|credential|secret|token|"
         r"client[\s_-]*secret|(?:access|refresh)[\s_-]*token|password)\s*=|\bbearer\s+",
@@ -543,7 +543,7 @@ def data_diff_change(value: object, label: str) -> dict[str, Any]:
     }, label)
     fields = change["changed_fields"]
     if (
-        not isinstance(change["key"], str) or not change["key"]
+        not is_sha256(change["key"])
         or change["change_type"] not in DATA_DIFF_KINDS
         or not isinstance(fields, list)
         or any(not isinstance(field, str) or not field for field in fields)
@@ -598,7 +598,7 @@ def validate_data_observation(
         raise ValueError("Data observation receipt digest does not match artifact bytes")
     try:
         evidence = parse_json(receipt_bytes, "Data observation receipt")
-        scan_data_safety(evidence, policy, private_artifact=False)
+        scan_data_safety(evidence, policy)
     except (ValueError, RecursionError):
         raise ValueError("Data observation receipt must be unambiguous, redacted UTF-8 JSON") from None
     if not isinstance(evidence, dict) or evidence.get("schema_version") != DATA_RECEIPT_SCHEMA_VERSION:
@@ -660,50 +660,37 @@ def load_data_artifact(
     path: pathlib.Path, digest: str, policy: dict[str, Any], label: str,
 ) -> dict[str, Any]:
     raw = read_single_link_file(path, label)
-    # Data hashes the compact JSON; its disk writer appends one LF. No other
-    # representation of the same values is admissible.
-    body = raw.removesuffix(b"\n")
-    if hashlib.sha256(body).hexdigest() != digest:
+    # The observed producer writes the compact canonical JSON bytes it hashes.
+    if hashlib.sha256(raw).hexdigest() != digest:
         raise ValueError(f"{label} digest does not match artifact bytes")
     try:
-        artifact = parse_json(body, label)
-        if canonical_json(artifact) != body:
+        artifact = parse_json(raw, label)
+        if canonical_json(artifact) != raw:
             raise ValueError("noncanonical JSON")
-        scan_data_safety(artifact, policy, private_artifact=True)
+        scan_data_safety(artifact, policy)
     except (ValueError, RecursionError):
         raise ValueError(f"{label} must be safe, canonical UTF-8 JSON") from None
     return artifact
 
 
 def data_candidate_records(candidate: dict[str, Any], count: int) -> dict[str, str]:
-    exact_data_object(candidate, {"schema_version", "provenance", "records"}, "Data candidate")
-    # The private normalized artifact v1 has this marker. It is not the
-    # provenance assertion of the observed release receipt.
-    if candidate["schema_version"] != "datapan.catalog-candidate.v1" or candidate["provenance"] != "fixture":
-        raise ValueError("Data candidate has invalid schema or provenance")
+    exact_data_object(candidate, {"schema_version", "records"}, "Data candidate")
+    if candidate["schema_version"] != DATA_CANDIDATE_SCHEMA_VERSION:
+        raise ValueError("Data candidate requires the observed redacted catalog schema")
     records = as_list(candidate["records"], "Data candidate records")
     if len(records) != count:
         raise ValueError("Data candidate record count does not match receipt")
     fingerprints: dict[str, str] = {}
+    last_key = ""
     for value in records:
-        record = exact_data_object(value, {
-            "key", "provider", "list_id", "operation_id", "catalog_fingerprint", *DATA_FINGERPRINT_FIELDS,
-        }, "Data candidate record")
-        payload = {field: record[field] for field in DATA_FINGERPRINT_FIELDS}
-        if (
-            record["provider"] != DATA_PROVIDER
-            or not isinstance(record["list_id"], str) or not record["list_id"]
-            or any(v is not None and not isinstance(v, str) for v in (*payload.values(), record["operation_id"]))
-        ):
-            raise ValueError("Data candidate record has invalid identity or metadata")
-        operation = record["operation_id"] or record["operation_url"] or record["endpoint_url"] or ""
-        key = f"{record['provider']}:{record['list_id']}:{operation}"
-        fingerprint = hashlib.sha256(canonical_json(payload)).hexdigest()
-        if record["key"] != key or key in fingerprints or record["catalog_fingerprint"] != fingerprint:
-            raise ValueError("Data candidate record identity or fingerprint does not match")
+        record = exact_data_object(value, {"key", "catalog_fingerprint"}, "Data candidate record")
+        key, fingerprint = record["key"], record["catalog_fingerprint"]
+        if not is_sha256(key) or not is_sha256(fingerprint):
+            raise ValueError("Data candidate record key and fingerprint must be SHA-256")
+        if key <= last_key:
+            raise ValueError("Data candidate record keys must be unique and sorted")
         fingerprints[key] = fingerprint
-    if list(fingerprints) != sorted(fingerprints):
-        raise ValueError("Data candidate records are out of order")
+        last_key = key
     return fingerprints
 
 
@@ -717,8 +704,11 @@ def validate_data_diff(
     changes = as_list(diff["changes"], "Data full_diff changes")
     if len(changes) != counts["changes"] or changes[:DATA_SUMMARY_LIMIT] != summary["changes"]:
         raise ValueError("Data full_diff changes do not match receipt count or summary")
-    keys: list[str] = []
+    last_key = ""
     kinds: Counter[str] = Counter()
+    # Invert each material change against the current fingerprint set. Keys
+    # absent from the diff must have identical fingerprints in both snapshots.
+    prior_fingerprints = fingerprints.copy()
     for value in changes:
         change = data_diff_change(value, "Data full_diff change")
         key, kind = change["key"], change["change_type"]
@@ -733,25 +723,32 @@ def validate_data_diff(
             valid = previous is not None and key not in fingerprints and not fields
         else:
             valid = False  # Data's full-diff writer emits material changes only.
-        provider, _, identity = key.partition(":")
-        list_id, separator, _ = identity.partition(":")
-        if provider != DATA_PROVIDER or not list_id or not separator or not valid or current != fingerprints.get(key):
+        if not valid or current != fingerprints.get(key):
             raise ValueError("Data full_diff change does not match catalog record semantics")
-        keys.append(key)
+        if key <= last_key:
+            raise ValueError("Data full_diff change keys must be unique and sorted")
+        last_key = key
         kinds[kind] += 1
-    if keys != sorted(set(keys)):
-        raise ValueError("Data full_diff change keys must be unique and sorted")
+        if previous is None:
+            del prior_fingerprints[key]
+        else:
+            prior_fingerprints[key] = previous
     if any(kinds[kind] != summary["counts"][kind] for kind in DATA_DIFF_KINDS):
         raise ValueError("Data full_diff change types do not match summary counts")
-    if counts["previous_records"] + kinds["new"] - kinds["deleted"] != counts["current_records"]:
+    if len(prior_fingerprints) != counts["previous_records"]:
         raise ValueError("Data full_diff changes do not reconcile previous and current record counts")
-    same_inputs = inputs["previous_normalized_candidate_sha256"] == inputs["current_normalized_candidate_sha256"]
-    if changes and same_inputs:
+    if changes and inputs["previous_normalized_candidate_sha256"] == inputs["current_normalized_candidate_sha256"]:
         raise ValueError("Data full_diff changes do not match normalized candidate digests")
-    # Two empty snapshots have identical canonical bytes. Nonempty snapshots
-    # can differ in metadata outside the fingerprint even without a diff.
-    if counts["previous_records"] == counts["current_records"] == 0 and not same_inputs:
-        raise ValueError("Data empty normalized candidates must have the same digest")
+    prior_candidate = {
+        "schema_version": DATA_CANDIDATE_SCHEMA_VERSION,
+        "records": [
+            {"key": key, "catalog_fingerprint": fingerprint}
+            for key, fingerprint in sorted(prior_fingerprints.items())
+        ],
+    }
+    prior_digest = hashlib.sha256(canonical_json(prior_candidate)).hexdigest()
+    if prior_digest != inputs["previous_normalized_candidate_sha256"]:
+        raise ValueError("Data reconstructed previous candidate digest does not match catalog inputs")
 
 
 def validate_data_artifacts(

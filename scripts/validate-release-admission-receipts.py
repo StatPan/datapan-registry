@@ -35,8 +35,8 @@ def main() -> int:
         action="store_true",
         help="require manifest artifact verification, a successful observed Data catalog receipt with both artifacts, and a verified 600-second Health live receipt",
     )
-    parser.add_argument("--data-candidate-path", help="candidate file path relative to the Data producer artifact root")
-    parser.add_argument("--data-full-diff-path", help="full-diff file path relative to the Data producer artifact root")
+    parser.add_argument("--data-candidate-path", help="observed redacted candidate JSON path relative to the Data producer artifact root")
+    parser.add_argument("--data-full-diff-path", help="observed redacted full-diff JSON path relative to the Data producer artifact root")
     parser.add_argument("--producer-artifact-root", action="append", default=[], metavar="REPOSITORY=PATH")
     parser.add_argument("--admission-time", default=datetime.now(timezone.utc).isoformat(), help="RFC3339 admission time; defaults to current UTC time")
     args = parser.parse_args()

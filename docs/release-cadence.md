@@ -82,14 +82,14 @@ byte-checked against declared SHA-256 values, and cannot escape via path
 traversal or symlinks. The explicit admission time applies producer-kind
 freshness limits and rejects future receipts.
 
-Validate local contract fixtures without a provider call, Registry publication,
-or Datapan CLI checkout:
+Validate the historical contract fixtures in standalone diagnostic mode,
+without a provider call, publication, or Datapan CLI checkout. These fixtures
+are not strict release evidence:
 
 ```bash
 python3 scripts/validate-release-admission-receipts.py \
   --manifest tests/fixtures/release-admission/manifest.json \
   --check-manifest-artifacts \
-  --require-pre-publication \
   --admission-time 2026-07-22T00:05:00Z \
   --producer-artifact-root StatPan/datapan-data=tests/fixtures/release-admission/producer-artifacts/datapan-data \
   --producer-artifact-root StatPan/datapan-health=tests/fixtures/release-admission/producer-artifacts/datapan-health \
@@ -119,7 +119,32 @@ bounded execution limits but is not interchangeable with a
 `runtime_freshness_shard`. A pre-publication caller must use
 `--require-pre-publication`, which admits exactly one Data catalog observation
 and one Health live observation, and rejects generic rotating-shard and CLI
-consumer receipts. No receipt packet authorizes publication by itself.
+consumer receipts. Use the already downloaded observed producer bundles and
+exact Registry candidate checkout. Run from its root so the manifest and policy
+paths match the envelopes. Set `ADMISSION_TIME` to the caller-owned RFC3339 time:
+
+```bash
+python3 scripts/validate-release-admission-receipts.py \
+  --manifest manifest.json \
+  --require-pre-publication \
+  --admission-time "$ADMISSION_TIME" \
+  --producer-artifact-root StatPan/datapan-data=/path/to/data-bundle \
+  --producer-artifact-root StatPan/datapan-health=/path/to/health-bundle \
+  --data-candidate-path candidate.json \
+  --data-full-diff-path full-diff.json \
+  /path/to/data-bundle/catalog-admission.json \
+  /path/to/health-live-observation-envelope.json
+```
+
+Strict mode verifies the manifest's native artifacts and requires Data's
+`datapan.data-go-kr-redacted-catalog-candidate.v1` candidate and full diff, not
+a fixture candidate. The candidate contains only sorted, unique SHA-256 keys
+and catalog fingerprints. The full diff uses the same redacted keys; admission
+checks the full list against the counts and bounded summary, and reverses each
+material change to verify the canonical previous candidate digest. A
+`no_change` receipt requires identical previous and current candidate digests.
+The artifact paths are relative to the Data bundle root. No receipt packet
+authorizes publication by itself.
 
 ## Post-publication CLI Receipt Admission
 
