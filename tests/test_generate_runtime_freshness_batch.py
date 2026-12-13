@@ -15,6 +15,8 @@ assert SPEC and SPEC.loader
 MODULE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(MODULE)
 
+import runtime_freshness_offline_selector as OFFLINE
+
 
 def queue(count: int) -> dict:
     return {"queue": [{"source_id": "data_go_kr", "identity_key": f"data_go_kr:d:{i}", "dataset_id": "d", "operation": f"o{i}", "operation_seq": str(i), "classification": "never_evidenced", "priority": 2} for i in range(count)]}
@@ -76,7 +78,7 @@ class DatasetFirstOfflineTest(unittest.TestCase):
             "classification": "never_evidenced", "priority": 2, "last_status": status,
         }
         self.queue["queue"].append(row)
-        generator = MODULE._manifest_generator()
+        generator = OFFLINE._manifest_generator()
         generator.REGISTRY = self.paths[1]
         generator.REGISTRY.write_bytes(b"[]")
         # Use the producer for the happy-path fixture; leave explicit corruptions
@@ -92,11 +94,19 @@ class DatasetFirstOfflineTest(unittest.TestCase):
         self.paths[1].write_text(json.dumps(self.registry), encoding="utf-8")
         self.manifest["source_snapshot"] = {"sha256": "wrong" if wrong_hash else MODULE.file_sha256(self.paths[1])}
         self.paths[2].write_text(json.dumps(self.manifest), encoding="utf-8")
-        return MODULE.dataset_first_ring_offline(*self.paths)
+        return OFFLINE.dataset_first_ring_offline(*self.paths)
 
     @staticmethod
     def slice(ring, seed, shard, count=2, size=2):
-        return MODULE.select_dataset_first_offline(ring, rotation_seed=seed, shard_index=shard, shard_count=count, batch_size=size)
+        return OFFLINE.select_dataset_first_offline(ring, rotation_seed=seed, shard_index=shard, shard_count=count, batch_size=size)
+
+    def test_executable_generator_stays_byte_identical_to_pinned_producer(self):
+        # Producer revision is re-proved from trusted checkout bytes by #994.
+        self.assertEqual(
+            hashlib.sha256(SCRIPT.read_bytes()).hexdigest(),
+            "a63350c6ae81edd0d92f954ec048e0b4f5dbee87caae63fd9e0b54129ac0e723",
+        )
+        self.assertNotIn("select_dataset_first_offline", vars(MODULE))
 
     def test_dataset_first_and_skip_fallback_rotate_deterministically(self):
         self.add("a", "1", status="skipped")
