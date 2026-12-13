@@ -568,6 +568,24 @@ class ShadowTests(unittest.TestCase):
         with self.assertRaisesRegex(detail.Unverified, "reviewed_seoul_link_identity_mismatch"):
             shadow.apply_detail(wrong_owner, wrong_owner, self.fetch("15057982"))
 
+    def test_unrelated_declaration_discovery_keeps_fail_closed_hold(self):
+        directory = self.root / "declarations"
+        directory.mkdir()
+        (directory / "unrelated.json").write_text(json.dumps({"subject": {"portal_dataset_id": "42"}}))
+        (directory / "superseded").mkdir()
+        (directory / "superseded" / "previous.json").write_text(json.dumps({"subject": {"portal_dataset_id": "99"}}))
+        (directory / "snapshot.json").write_text(json.dumps({
+            "schema_version": "datapan.provider-operation-historical-subject-snapshot.v1",
+        }))
+        declared_ids = shadow.declared_portal_dataset_ids(directory)
+        self.assertEqual(declared_ids, frozenset({"42"}))
+        canonical, observed, detail_record = self.link_convergence_rows()
+        with self.assertRaisesRegex(detail.Unverified, "declared_operation_contract"):
+            shadow.apply_detail(canonical, observed, detail_record, declared_ids=declared_ids)
+        (directory / "malformed.json").write_text(json.dumps({"subject": {}}))
+        with self.assertRaisesRegex(ValueError, "declaration_subject_invalid"):
+            shadow.declared_portal_dataset_ids(directory)
+
     def test_declared_link_convergence_is_held_without_pruning(self):
         canonical, observed, evidence = self.link_convergence_rows()
         self.fetch = lambda *args, **kwargs: evidence

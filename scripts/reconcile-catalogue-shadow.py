@@ -28,6 +28,7 @@ from catalogue_shadow_input import latest_observation
 import seoul_oa109_operation_declaration as seoul
 
 POLICY = "catalogue-reconcile-v8"
+DECLARATIONS = seoul.DECLARATION_PATH.parent
 RIGHTS_FIELDS = ("ownership_grounds", "share_scope_nm", "license", "lic", "third_party_rights",
                  "license_type", "rights", "is_charged")
 FRESH = dt.timedelta(hours=24)
@@ -216,10 +217,24 @@ def url_declared(value):
     return value is not None and (not isinstance(value, str) or bool(value.strip()))
 
 
-def declared_portal_dataset_ids():
-    # Only the digest-pinned active API declaration can authorize a transition.
-    # The metadata-only bindings are not API operation declarations.
-    return frozenset({seoul.DECLARATION["subject"]["portal_dataset_id"]})
+def declared_portal_dataset_ids(directory=DECLARATIONS):
+    """Conservatively hold every declared dataset outside the exact Seoul exception."""
+    if not directory.is_dir():
+        raise ValueError("declaration_directory_missing")
+    identities = set()
+    # Non-recursive: exact superseded bytes are archival, not declarations.
+    for path in sorted(directory.glob("*.json")):
+        document = json.loads(path.read_bytes())
+        if not isinstance(document, dict):
+            raise ValueError("declaration_document_invalid")
+        if document.get("schema_version") == "datapan.provider-operation-historical-subject-snapshot.v1":
+            continue
+        subject = document.get("subject")
+        identity = subject.get("portal_dataset_id") if isinstance(subject, dict) else None
+        if not isinstance(identity, str) or not re.fullmatch(r"[0-9]+", identity):
+            raise ValueError("declaration_subject_invalid")
+        identities.add(identity)
+    return frozenset(identities)
 
 
 def reviewed_seoul_link(previous, observed, detail, row, result):
