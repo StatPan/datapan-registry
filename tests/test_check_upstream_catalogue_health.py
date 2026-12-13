@@ -3377,5 +3377,36 @@ class UpstreamCatalogueHealthTest(unittest.TestCase):
                 PERSIST.persist(receipt_path, state_root, ROOT / "policy/upstream-catalogue-health.json", "StatPan/datapan-registry")
 
 
+class CheckerCliBoundaryTest(unittest.TestCase):
+    def test_live_cli_fails_before_io_and_preserves_existing_output(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            output = pathlib.Path(directory) / "receipt.json"
+            output.write_text("unchanged", encoding="utf-8")
+            stderr = io.StringIO()
+            with mock.patch.object(HEALTH, "main", side_effect=AssertionError("live execution")), contextlib.redirect_stderr(stderr):
+                result = HEALTH.cli(["--as-of", "invalid", "--output", str(output)])
+            self.assertEqual(result, 1)
+            self.assertIn("live CLI retired", stderr.getvalue())
+            self.assertEqual(output.read_text(encoding="utf-8"), "unchanged")
+
+    def test_help_is_available(self) -> None:
+        with contextlib.redirect_stdout(io.StringIO()) as stdout:
+            with self.assertRaises(SystemExit) as exited:
+                HEALTH.cli(["--help"])
+        self.assertEqual(exited.exception.code, 0)
+        self.assertIn("--fixture-input", stdout.getvalue())
+
+    def test_fixture_cli_uses_offline_evaluation(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            fixture = root / "fixture.json"
+            fixture.write_text("{}", encoding="utf-8")
+            output = root / "receipt.json"
+            with contextlib.redirect_stdout(io.StringIO()):
+                result = HEALTH.cli(["--as-of", "2026-10-01T00:00:00Z", "--main-revision", "a" * 40, "--fixture-input", str(fixture), "--output", str(output)])
+            self.assertEqual(result, 0)
+            self.assertEqual(json.loads(output.read_text(encoding="utf-8"))["execution_mode"], "fixture")
+
+
 if __name__ == "__main__":
     unittest.main()
