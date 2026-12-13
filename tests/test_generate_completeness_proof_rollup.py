@@ -142,8 +142,16 @@ COMPLETENESS_VALIDATOR_SCHEMA_DEPENDENCIES = frozenset({
     "schemas/datapan.specs.v1.schema.json",
     "schemas/index.json",
 })
+# The current helper reads these files even when the fixture's authenticated
+# old-main tree predates the supersession. Pin the copied inputs independently.
+COMPLETENESS_VALIDATOR_DECLARATION_DEPENDENCIES = frozenset({
+    "contracts/provider-operation-declarations/data-go-kr-15056854-oa-109-search-last-train-time.v1.json",
+    "contracts/provider-operation-declarations/superseded/data-go-kr-15056854-oa-109-search-last-train-time.v1.json",
+    "contracts/provider-operation-declarations/data-go-kr-15056854-historical-subject-0085.v1.json",
+})
 COMPLETENESS_VALIDATOR_SOURCE_DEPENDENCIES = (
     COMPLETENESS_VALIDATOR_CODE_DEPENDENCIES | COMPLETENESS_VALIDATOR_SCHEMA_DEPENDENCIES
+    | COMPLETENESS_VALIDATOR_DECLARATION_DEPENDENCIES
 )
 
 
@@ -2632,8 +2640,7 @@ class CompletenessProofRollupTest(unittest.TestCase):
             "schemas/datapan.completeness-proof-identities.v1.schema.json",
             "schemas/datapan.completeness-proof-inputs.v1.schema.json",
             "schemas/datapan.completeness-proof-policy.v1.schema.json",
-            *COMPLETENESS_VALIDATOR_CODE_DEPENDENCIES,
-            *COMPLETENESS_VALIDATOR_SCHEMA_DEPENDENCIES,
+            *COMPLETENESS_VALIDATOR_SOURCE_DEPENDENCIES,
             *(item["path"] for item in index["inputs"] if item.get("root") == "repository"),
         }
         current_manifest = json.loads((CHECKED_OUT_ROOT / "manifest.json").read_bytes())
