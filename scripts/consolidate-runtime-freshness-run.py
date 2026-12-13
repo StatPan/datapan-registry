@@ -117,7 +117,7 @@ def build(root: pathlib.Path, combined_path: pathlib.Path, *, expected_shards: i
     planned_identities: set[str] = set()
     planned_by_result_key: dict[tuple[str, str], str] = {}
     planned_operations: dict[str, tuple[dict[str, Any], pathlib.Path, str]] = {}
-    shard_inputs: list[tuple[pathlib.Path, pathlib.Path, int, set[str], list[Any]]] = []
+    shard_inputs: list[tuple[pathlib.Path, pathlib.Path, int, set[str], list[Any], dict[str, Any]]] = []
     shard_indices: list[int] = []
     for plan_path in plans:
         directory = plan_path.parent
@@ -137,6 +137,7 @@ def build(root: pathlib.Path, combined_path: pathlib.Path, *, expected_shards: i
         if shard_count is not None and shard_count != expected_shards:
             raise ValueError(f"{plan_path}: shard_count expected {expected_shards}, got {shard_count}")
         shard_indices.append(shard_index)
+        plan_record = file_record(plan_path, root)
         shard_planned: set[str] = set()
         for index, operation in enumerate(operations):
             label = f"{plan_path}: operation[{index}]"
@@ -160,10 +161,9 @@ def build(root: pathlib.Path, combined_path: pathlib.Path, *, expected_shards: i
             if plan_binding is not None:
                 if not isinstance(plan_binding, dict) or plan_binding.get("identity_key") != identity:
                     raise ValueError(f"{label}: contract binding identity does not match batch plan")
-                plan_digest = file_record(plan_path, root)["sha256"]
-                planned_operations[identity] = (plan_binding, plan_path, plan_digest)
+                planned_operations[identity] = (plan_binding, plan_path, plan_record["sha256"])
             shard_planned.add(identity)
-        shard_inputs.append((verification_path, exit_path, shard_index, shard_planned, results))
+        shard_inputs.append((verification_path, exit_path, shard_index, shard_planned, results, plan_record))
 
     expected_indices = list(range(expected_shards))
     if sorted(shard_indices) != expected_indices:
@@ -172,7 +172,7 @@ def build(root: pathlib.Path, combined_path: pathlib.Path, *, expected_shards: i
     shards: list[dict[str, Any]] = []
     shard_reported_identities: set[str] = set()
     total_results = 0
-    for verification_path, exit_path, shard_index, shard_planned, results in shard_inputs:
+    for verification_path, exit_path, shard_index, shard_planned, results, plan_record in shard_inputs:
         shard_reported: set[str] = set()
         for index, result in enumerate(results):
             label = f"{verification_path}: result[{index}]"
@@ -194,7 +194,7 @@ def build(root: pathlib.Path, combined_path: pathlib.Path, *, expected_shards: i
             "shard_index": shard_index,
             "operation_count": len(shard_planned),
             "exit_code": int(raw_exit),
-            "batch_plan": file_record(plan_path, root),
+            "batch_plan": plan_record,
             "verification": file_record(verification_path, root),
         })
 

@@ -6,39 +6,39 @@
   "limit": 0,
   "truncated": false,
   "summary": {
-    "total": 14381,
-    "verified": 4100,
-    "failed": 1237,
-    "skipped": 9044,
+    "total": 15181,
+    "verified": 4118,
+    "failed": 1240,
+    "skipped": 9823,
     "unknown": 0
   },
   "groups": {
     "by_status": [
       {
         "key": "skipped",
-        "count": 9044,
+        "count": 9823,
         "status": "skipped"
       },
       {
         "key": "verified",
-        "count": 4100,
+        "count": 4118,
         "status": "verified"
       },
       {
         "key": "failed",
-        "count": 1237,
+        "count": 1240,
         "status": "failed"
       }
     ],
     "by_reason": [
       {
         "key": "missing_required_params",
-        "count": 5450,
+        "count": 5739,
         "reason": "missing_required_params"
       },
       {
         "key": "approval_required",
-        "count": 2258,
+        "count": 2748,
         "reason": "approval_required"
       },
       {
@@ -390,6 +390,11 @@
         "key": "oneclick_request_failed",
         "count": 3,
         "reason": "oneclick_request_failed"
+      },
+      {
+        "key": "provider returned resultCode OK",
+        "count": 3,
+        "reason": "provider returned resultCode OK"
       },
       {
         "key": "seoul_bus_missing_required_params",
@@ -1202,6 +1207,11 @@
         "reason": "Get \"https://apis.data.go.kr/B553774/UnderShopLocation/getUnderShopLocationQry?numOfRows=1&pageNo=1&[redacted credential assignment] context deadline exceeded"
       },
       {
+        "key": "NO MANDATORY REQUEST PARAMETERS ERROR",
+        "count": 1,
+        "reason": "NO MANDATORY REQUEST PARAMETERS ERROR"
+      },
+      {
         "key": "NO_DATA",
         "count": 1,
         "reason": "NO_DATA"
@@ -1267,11 +1277,6 @@
         "reason": "naa_http_404"
       },
       {
-        "key": "provider returned resultCode OK",
-        "count": 1,
-        "reason": "provider returned resultCode OK"
-      },
-      {
         "key": "psis_request_timeout",
         "count": 1,
         "reason": "psis_request_timeout"
@@ -1290,7 +1295,7 @@
     "by_provider": [
       {
         "key": "data.go.kr",
-        "count": 8580,
+        "count": 9380,
         "provider": "data.go.kr"
       },
       {
@@ -1957,7 +1962,7 @@
     "by_endpoint_host": [
       {
         "key": "apis.data.go.kr",
-        "count": 8426,
+        "count": 9226,
         "host": "apis.data.go.kr"
       },
       {
@@ -2829,7 +2834,7 @@
     "by_kind": [
       {
         "key": "data_go_kr_gateway",
-        "count": 8432,
+        "count": 9232,
         "kind": "data_go_kr_gateway"
       },
       {
