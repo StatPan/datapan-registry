@@ -814,6 +814,8 @@ else:
         projection = json.loads((cls.repo / "reports/current-runtime-evidence-projection.json").read_text(encoding="utf-8"))
         cls.admitted_runs_before = projection["provenance"]["admitted_runs"]
         cls.pending_attestation_runs_before = projection["provenance"]["pending_attestation_runs"]
+        cls.freshness_before = projection["freshness"]
+        cls.current_evidence_before = projection["current_evidence"]
         manifest_path = cls.repo / "reports/data-go-kr/operation-manifest.json"
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
         generated = datetime.fromisoformat(latest["generated_at"].replace("Z", "+00:00")) + timedelta(days=1)
@@ -1043,7 +1045,9 @@ else:
         self.assertEqual(projection["inputs"]["operation_manifest_sha256"], sha256_bytes(manifest_path.read_bytes()))
         self.assertEqual(projection["inputs"]["latest_verification_sha256"], sha256_bytes(latest_path.read_bytes()))
 
-        records = {row["identity_key"]: row for row in projection["records"] if row.get("identity_key") in self.expected_ids}
+        imported_records = [row for row in projection["records"] if row["run_id"] == self.run_id]
+        records = {row["identity_key"]: row for row in imported_records}
+        self.assertEqual(len(imported_records), len(self.expected_ids))
         self.assertEqual(set(records), self.expected_ids)
         changed_id = self.expected_results[1]["identity_key"]
         expired_id = self.expected_results[2]["identity_key"]
@@ -1052,7 +1056,28 @@ else:
         self.assertEqual(records[changed_id]["disposition"], "contract_changed")
         self.assertEqual(records[expired_id]["disposition"], "unbound")
         self.assertEqual(records[expired_id]["reason"], "immutable_import_receipt_binding_missing_or_mismatched")
-        self.assertFalse(self.expected_ids.intersection(row["identity_key"] for row in projection["current_evidence"]))
+        self.assertNotIn(self.run_id, {row["run_id"] for row in projection["current_evidence"]})
+
+        # An unbound import cannot replace previously proven evidence for the
+        # same operation. Only its age/disposition can change in this transaction.
+        as_of = datetime.fromisoformat(self.generated_at)
+        fresh_days = self.freshness_before["fresh_days"]
+        expire_days = self.freshness_before["expire_days"]
+        self.assertEqual(projection["freshness"], {**self.freshness_before, "as_of": self.generated_at})
+        expected_current = []
+        for prior in self.current_evidence_before:
+            if prior["identity_key"] not in self.expected_ids:
+                continue
+            observed = datetime.fromisoformat(prior["verified_at"]) if prior["verified_at"] is not None else None
+            disposition = prior["disposition"]
+            if observed is not None:
+                if observed < as_of - timedelta(days=expire_days):
+                    disposition = "expired"
+                elif observed < as_of - timedelta(days=fresh_days):
+                    disposition = "stale"
+            expected_current.append({**prior, "disposition": disposition})
+        current = [row for row in projection["current_evidence"] if row["identity_key"] in self.expected_ids]
+        self.assertCountEqual(current, expected_current)
         self.assertEqual(
             projection["provenance"]["admitted_runs"], self.admitted_runs_before + 1
         )
