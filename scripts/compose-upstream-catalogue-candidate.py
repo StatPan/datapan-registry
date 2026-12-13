@@ -825,6 +825,14 @@ def reviewed_oa109_transition(before: dict[str, Any], after: dict[str, Any]) -> 
     return True
 
 
+def reviewed_seoul_owner_errors(row: dict[str, Any], *, allow_missing: bool = False) -> list[str]:
+    try:
+        SEOUL_OPERATION_DECLARATION.validate_reviewed_seoul_row(row, allow_missing=allow_missing)
+    except SEOUL_OPERATION_DECLARATION.DeclarationError as exc:
+        return [str(exc)]
+    return []
+
+
 def operation_counts(registry: list[dict[str, Any]]) -> dict[str, int]:
     result = {"total": 0, "data_go_kr_link": 0, "safetydata": 0, "gateway": 0, "operationless_apis": 0}
     for row in registry:
@@ -1039,6 +1047,9 @@ def compose_registries(
 
     subject = SEOUL_OPERATION_DECLARATION.DECLARATION["subject"]
     seoul_key = (subject["provider"], subject["portal_dataset_id"])
+    seoul_owner_conflict = False
+    owner_mismatch = "reviewed_seoul_owner_set_mismatch"
+    owner_evidence = ["reviewed_seoul_owner_inventory"]
     # Check the reviewed removal after all other rows have been composed.
     keys = baseline_by_key.keys() | candidate_by_key.keys()
     for key in sorted(keys, key=lambda key: (key == seoul_key, key)):
@@ -1050,8 +1061,16 @@ def compose_registries(
         disposition = "unchanged"
         retained_ops: list[str] = []
 
+        # Check explicit non-subject claims before enrichment can replace them.
+        # Collector rows with absent LINK operations are checked after composition.
+        if after is not None and key != seoul_key:
+            reason_codes = reviewed_seoul_owner_errors(after, allow_missing=True)
+            seoul_owner_conflict |= bool(reason_codes)
+
         worker_outcome = worker_outcomes_by_key.get(key)
         if worker_outcome is not None:
+            # Neither worker disposition admits a row. Preserve the authenticated
+            # outcome projection while recording any conflicting raw ownership above.
             if before is None:
                 tags.add("pending_addition")
             else:
@@ -1127,7 +1146,7 @@ def compose_registries(
         if before is None and after is not None:
             evidence_record = enrichment_by_key.get(key)
             evidence_valid = bool(evidence_record and not evidence_record.get("_binding_error"))
-            if evidence_record and raw_source(after).get("api_type") == "LINK":
+            if not reason_codes and evidence_record and raw_source(after).get("api_type") == "LINK":
                 if evidence_record.get("_binding_error"):
                     reason_codes = [str(evidence_record["_binding_error"])]
                 else:
@@ -1135,6 +1154,9 @@ def compose_registries(
             validation_kwargs = enrichment_operation_validation_kwargs(after, evidence_record) if evidence_valid else {}
             errors = api_provenance_errors(after, allow_missing_link_guide=evidence_valid)
             op_errors, _ = _validate_operation_set(after, hosts, **validation_kwargs)
+            if not reason_codes:
+                reason_codes = reviewed_seoul_owner_errors(after)
+                seoul_owner_conflict |= bool(reason_codes)
             if reason_codes:
                 pass
             elif errors:
@@ -1146,7 +1168,8 @@ def compose_registries(
             if reason_codes:
                 disposition = "quarantine"
                 tags.add("pending_addition")
-                queue.append(_queue_item(key, reason_codes, None, after, baseline_sha256, candidate_sha256, ["source_backed_operation_identity_and_provenance"]))
+                required = owner_evidence if owner_mismatch in reason_codes else ["source_backed_operation_identity_and_provenance"]
+                queue.append(_queue_item(key, reason_codes, None, after, baseline_sha256, candidate_sha256, required))
                 quarantine.append({"api_key": display_key(key), "reason_codes": reason_codes, "record_state": "candidate_excluded"})
             else:
                 disposition = "accept_new"
@@ -1167,7 +1190,7 @@ def compose_registries(
         assert before is not None and after is not None
         evidence_record = enrichment_by_key.get(key)
         evidence_valid = bool(evidence_record and not evidence_record.get("_binding_error"))
-        if evidence_record and raw_source(after).get("api_type") == "LINK":
+        if not reason_codes and evidence_record and raw_source(after).get("api_type") == "LINK":
             if evidence_record.get("_binding_error"):
                 reason_codes = [str(evidence_record["_binding_error"])]
             else:
@@ -1209,6 +1232,9 @@ def compose_registries(
         candidate_link = raw_source(after).get("api_type") == "LINK"
         if {"source_contract_change", "operation_contract_change"} & tags:
             tags.add("prior_runtime_evidence_stale")
+        if not reason_codes and key != seoul_key and after is not candidate_original:
+            reason_codes = reviewed_seoul_owner_errors(after, allow_missing=True)
+            seoul_owner_conflict |= bool(reason_codes)
         before_has_ops = bool(before.get("operations") or [])
         after_has_ops = bool(after.get("operations") or [])
         record = after
@@ -1224,12 +1250,15 @@ def compose_registries(
             # both the canonical input and the proposed composed inventory,
             # not the raw collector snapshot (which may omit LINK details).
             if len(before["operations"]) > len(after["operations"]):
-                try:
-                    SEOUL_OPERATION_DECLARATION.validate_reviewed_seoul_owners(baseline_rows, legacy=True)
-                    proposed = {**composed_by_key, key: after}
-                    SEOUL_OPERATION_DECLARATION.validate_reviewed_seoul_owners(proposed.values(), legacy=False)
-                except SEOUL_OPERATION_DECLARATION.DeclarationError as exc:
-                    reason_codes = [str(exc)]
+                if seoul_owner_conflict:
+                    reason_codes = [owner_mismatch]
+                else:
+                    try:
+                        SEOUL_OPERATION_DECLARATION.validate_reviewed_seoul_owners(baseline_rows, legacy=True)
+                        proposed = {**composed_by_key, key: after}
+                        SEOUL_OPERATION_DECLARATION.validate_reviewed_seoul_owners(proposed.values(), legacy=False)
+                    except SEOUL_OPERATION_DECLARATION.DeclarationError as exc:
+                        reason_codes = [str(exc)]
             if not reason_codes:
                 disposition = "accept_changed"
         elif base_op_errors and canonical_json_bytes(before) != canonical_json_bytes(after):
@@ -1302,6 +1331,9 @@ def compose_registries(
             else:
                 disposition = "unchanged"
 
+        if not reason_codes and record != before:
+            reason_codes = reviewed_seoul_owner_errors(record)
+            seoul_owner_conflict |= bool(reason_codes)
         if reason_codes:
             disposition = "quarantine"
             tags.add("pending_regeneration_or_review")
@@ -1310,8 +1342,8 @@ def compose_registries(
                 required = ["current_link_detail_page", "operation_source_provenance", "registered_adapter_host"]
             if "operation_removed_without_authoritative_evidence" in reason_codes:
                 required = ["authoritative_operation_deletion_evidence", "current_source_operation_inventory"]
-            if "reviewed_seoul_owner_set_mismatch" in reason_codes:
-                required = ["reviewed_seoul_owner_inventory"]
+            if owner_mismatch in reason_codes:
+                required = owner_evidence
             queue.append(_queue_item(key, reason_codes, before, after, baseline_sha256, candidate_sha256, required))
             quarantine.append({"api_key": display_key(key), "reason_codes": sorted(set(reason_codes)), "record_state": "baseline_retained"})
             record = before

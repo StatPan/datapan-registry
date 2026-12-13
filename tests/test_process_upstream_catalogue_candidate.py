@@ -724,9 +724,14 @@ receipt={"status":status,"inputs":{"baseline_sha256":digest(pathlib.Path(a.basel
 
         oa101 = metadata_owner("15057982", subject["operations"][1])
         oa108 = metadata_owner("15058970", subject["operations"][2])
-        # Sorts after the Seoul subject, and is independently accepted by the
-        # generic composer when proposed as a new API. It must still block pruning.
         foreign = metadata_owner("99999999", subject["operations"][1])
+        unreviewed = copy.deepcopy(subject["operations"][1])
+        unreviewed["endpoint"] = unreviewed["source"]["raw"]["operation_url"] = (
+            helper.reviewed_seoul_target("OA-999")
+        )
+        foreign_prior = metadata_owner(foreign["id"], unreviewed)
+        unrelated = metadata_owner("99999998", unreviewed)
+        wrong_owner = metadata_owner(oa101["id"], subject["operations"][2])
         duplicate = copy.deepcopy(oa101)
         duplicate["operations"].append(copy.deepcopy(duplicate["operations"][0]))
 
@@ -746,19 +751,29 @@ receipt={"status":status,"inputs":{"baseline_sha256":digest(pathlib.Path(a.basel
         self.assertEqual(migrated["composed_registry"], [composed_row, oa101, oa108])
         self.assertEqual(migrated["ready_scope_registry"], [composed_row])
         self.assertEqual(migrated["semantic_diff"]["api_decisions"][0]["disposition"], "accept_changed")
-        for name, prior, observation in (
-            ("one-row", [subject], [candidate]),
-            ("missing-in-input", [subject, oa101], [candidate, oa108]),
-            ("duplicate-in-input", [subject, duplicate, oa108], [candidate]),
-            ("foreign-in-input", [subject, oa101, oa108, foreign], [candidate]),
-            ("foreign-in-output", [subject, oa101, oa108], [candidate, foreign]),
+        for name, prior, observation, quarantined, ready in (
+            ("one-row", [subject], [candidate], {}, []),
+            ("missing-in-input", [subject, oa101], [candidate, oa108], {}, [oa108]),
+            ("duplicate-in-input", [subject, duplicate, oa108], [candidate], {}, []),
+            ("foreign-in-input", [subject, oa101, oa108, foreign], [candidate], {}, []),
+            ("foreign-new", [subject, oa101, oa108], [candidate, foreign, unrelated],
+             {foreign["id"]: "candidate_excluded"}, [unrelated]),
+            ("foreign-changed", [subject, oa101, oa108, foreign_prior], [candidate, foreign],
+             {foreign["id"]: "baseline_retained"}, []),
+            ("wrong-owner", [subject, oa101, oa108], [candidate, wrong_owner],
+             {oa101["id"]: "baseline_retained"}, []),
+            ("duplicate-owner", [subject, oa101, oa108], [candidate, duplicate],
+             {oa101["id"]: "baseline_retained"}, []),
+            ("wrong-new-owner", [subject, oa108], [candidate, wrong_owner],
+             {oa101["id"]: "candidate_excluded"}, []),
         ):
             with self.subTest(owner_inventory=name):
                 held = compose_migration(prior, observation)
-                self.assertEqual(held["composed_registry"][0], subject)
-                self.assertEqual(held["ready_scope_registry"], {
-                    "missing-in-input": [oa108], "foreign-in-output": [foreign],
-                }.get(name, []))
+                self.assertEqual(held["composed_registry"], [*prior, *ready])
+                self.assertEqual(held["ready_scope_registry"], ready)
+                self.assertEqual({item["api_key"]["id"]: item["record_state"]
+                                  for item in held["quarantine"]["items"]},
+                                 {subject["id"]: "baseline_retained", **quarantined})
                 decision = held["semantic_diff"]["api_decisions"][0]
                 self.assertEqual(decision["disposition"], "quarantine")
                 self.assertEqual(decision["findings"], ["reviewed_seoul_owner_set_mismatch"])

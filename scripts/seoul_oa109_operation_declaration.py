@@ -15,7 +15,6 @@ import pathlib
 import re
 import subprocess
 import zipfile
-from collections import Counter
 from collections.abc import Iterable
 from datetime import datetime, timezone
 from typing import Any, Mapping
@@ -223,39 +222,47 @@ def reviewed_metadata_owner(row: Mapping[str, Any], target: str) -> Mapping[str,
     return op
 
 
-def validate_reviewed_seoul_owners(rows: Iterable[Mapping[str, Any]], *, legacy: bool) -> None:
-    """Require the reviewed targets on their exact, unique owners in an inventory."""
+def validate_reviewed_seoul_row(
+    row: Mapping[str, Any], *, legacy: bool = False, allow_missing: bool = False,
+) -> set[str]:
+    """Reject an incorrect or repeated reviewed target, and return the row's owned targets."""
+    identity = row.get("id")
     subject = DECLARATION["subject"]["portal_dataset_id"]
-    targets = {oa: reviewed_seoul_target(oa) for oa in REVIEWED_OA_OWNERS}
-    owner_targets = {identity: targets[oa] for oa, identity in REVIEWED_OA_OWNERS.items()}
-    owners = set()
-    seen: Counter[str] = Counter()
-    legacy_seen = set()
-    for row in rows:
-        identity = row.get("id")
-        if identity in owner_targets:
-            if identity in owners or row.get("provider") != "data.go.kr":
-                raise DeclarationError("reviewed_seoul_owner_set_mismatch")
-            owners.add(identity)
-            if identity != subject:
-                reviewed_metadata_owner(row, owner_targets[identity])
-        ops = row.get("operations") or []
-        if not isinstance(ops, list):
-            raise DeclarationError("reviewed_seoul_owner_set_mismatch")
+    owned = next((oa for oa, owner in REVIEWED_OA_OWNERS.items() if owner == identity), None)
+    if owned is not None and row.get("provider") != "data.go.kr":
+        raise DeclarationError("reviewed_seoul_owner_set_mismatch")
+    ops = row.get("operations") or []
+    seen: set[str] = set()
+    if isinstance(ops, list):
         for op in ops:
             if not isinstance(op, Mapping):
-                raise DeclarationError("reviewed_seoul_owner_set_mismatch")
+                continue  # Generic operation validation handles malformed entries.
             endpoint = op.get("endpoint")
             for oa in reviewed_seoul_ids(endpoint):
-                if endpoint != targets[oa]:
+                allowed = oa == owned or (legacy and identity == subject)
+                if oa in seen or not allowed or endpoint != reviewed_seoul_target(oa):
                     raise DeclarationError("reviewed_seoul_owner_set_mismatch")
-                if identity == REVIEWED_OA_OWNERS[oa]:
-                    seen[oa] += 1
-                elif legacy and identity == subject and oa != "OA-109" and oa not in legacy_seen:
-                    legacy_seen.add(oa)
-                else:
-                    raise DeclarationError("reviewed_seoul_owner_set_mismatch")
-    if owners != owner_targets.keys() or seen != Counter(dict.fromkeys(REVIEWED_OA_OWNERS, 1)):
+                seen.add(oa)
+    if owned is not None and (ops or not allow_missing):
+        if owned not in seen:
+            raise DeclarationError("reviewed_seoul_owner_set_mismatch")
+        if identity != subject:
+            reviewed_metadata_owner(row, reviewed_seoul_target(owned))
+    return {owned} if owned in seen else set()
+
+
+def validate_reviewed_seoul_owners(rows: Iterable[Mapping[str, Any]], *, legacy: bool) -> None:
+    """Require the reviewed targets on their exact, unique owners in an inventory."""
+    seen: set[str] = set()
+    for row in rows:
+        ops = row.get("operations") or []
+        if not isinstance(ops, list) or any(not isinstance(op, Mapping) for op in ops):
+            raise DeclarationError("reviewed_seoul_owner_set_mismatch")
+        owned = validate_reviewed_seoul_row(row, legacy=legacy)
+        if seen & owned:
+            raise DeclarationError("reviewed_seoul_owner_set_mismatch")
+        seen.update(owned)
+    if seen != REVIEWED_OA_OWNERS.keys():
         raise DeclarationError("reviewed_seoul_owner_set_mismatch")
 
 
