@@ -6,6 +6,7 @@ See contracts/operation-derived-request-values/README.md for the trust boundary.
 
 import hashlib
 import json
+import math
 import re
 from dataclasses import asdict, dataclass
 from datetime import UTC, date, datetime, time, timedelta
@@ -23,7 +24,11 @@ _CODE = re.compile(r"[0-9]{1,7}")
 _SELECTOR = re.compile(r"[ -~]{0,1024}")
 _MAX_CAPTURE_AGE = timedelta(days=30)
 _OP = re.compile(r"data_go_kr:[0-9]{1,16}:[0-9]{1,16}")
-_TIMESTAMP = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z")
+# #993 receipt rule, restricted to the UTC whole-second precision of this contract.
+_TIMESTAMP = re.compile(
+    r"(?P<whole>[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])"
+    r"T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9])(?P<offset>Z)"
+)
 _DAY = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 _ZONE = re.compile(r"(?:UTC|[A-Za-z_+-]+(?:/[A-Za-z0-9_+-]+)+)")
 _SECRET_NAME = re.compile(r"auth|key|token|secret|passw|credential|cookie|session|signature|apikey|ssn|rrn|email|phone")
@@ -62,7 +67,9 @@ def _matches(pattern, value):
 def _timestamp(value):
     _require(_matches(_TIMESTAMP, value), "invalid_timestamp")
     try:
-        return datetime.fromisoformat(value)
+        result = datetime.fromisoformat(value)
+        _require(result.isoformat(timespec="seconds").replace("+00:00", "Z") == value, "invalid_timestamp")
+        return result
     except ValueError:
         raise _Blocked("rejected", "invalid_timestamp") from None
 
@@ -97,6 +104,17 @@ def _unique_keys(pairs):
 
 def _invalid_constant(_value):
     raise _Blocked("rejected", "invalid_evidence_json")
+
+
+def _finite_float(value):
+    number = float(value)
+    _require(math.isfinite(number), "invalid_evidence_json")
+    return number
+
+
+def _json_document(raw):
+    return json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_keys, parse_float=_finite_float,
+                      parse_constant=_invalid_constant)
 
 
 def _pointer(document, pointer):
@@ -154,8 +172,7 @@ class _Evidence:
         if sha256 not in self.documents:
             raw = self._bytes(sha256)
             try:
-                self.documents[sha256] = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_keys,
-                                                   parse_constant=_invalid_constant)
+                self.documents[sha256] = _json_document(raw)
             except (ValueError, RecursionError):
                 raise _Blocked("rejected", "invalid_evidence_json") from None
         return _pointer(self.documents[sha256], pointer)
@@ -169,7 +186,10 @@ class _Evidence:
         start, end = map(int, match.groups())
         raw = self._bytes(ref.source_sha256)
         _require(start < end <= len(raw), "invalid_source_byte_range")
-        return raw[start:end]
+        try:
+            return _json_document(raw[start:end])
+        except (ValueError, RecursionError):
+            raise _Blocked("rejected", "invalid_source_assertion_json") from None
 
     def get(self, role, parameter=None):
         key = (role, parameter)
@@ -184,7 +204,9 @@ class _Evidence:
         _require(start <= self.now < end and captured <= self.now and captured < end, "evidence_not_current")
         _require(self.now - captured <= _MAX_CAPTURE_AGE, "stale_evidence_capture")
         source = self._source(ref)
-        _require(source not in (None, "", {}, [], b""), "empty_evidence_source")
+        if role not in {"table", "row"}:
+            _require(isinstance(source, dict) and canonical_json(source) == canonical_json(record),
+                     "source_assertion_mismatch")
         self.sources[key] = source
         self.used.add(key)
         return record
@@ -248,8 +270,8 @@ def _latest_completed(evidence, parameter, rule):
     operator = evidence.get("operator", parameter)
     _keys(operator, "operators", "meaning", "timezone")
     rule_ref, operator_ref = (evidence.refs[role, parameter] for role in ("rule", "operator"))
-    _require((rule_ref.source_sha256, rule_ref.source_pointer) !=
-             (operator_ref.source_sha256, operator_ref.source_pointer), "operator_not_independent")
+    _require(rule_ref.source_sha256 != operator_ref.source_sha256 and rule_ref.source_url != operator_ref.source_url,
+             "operator_not_independent")
     _require(operator["operators"] == ["EQ"] and operator["meaning"] == "exact_completed_local_calendar_day"
              and operator["timezone"] == rule["timezone"], "operator_unproven")
     _require(rule["format"] in ("YYYYMMDD", "YYYY-MM-DD"), "unsupported_date_format")
@@ -297,6 +319,55 @@ def _joint(evidence, values, dates, codes):
     _require(all(first <= start < end <= last for start, end in dates for first, last in codes),
              "incompatible_code_date_validity")
 
+def _canonical_operation(operation, scope):
+    """Cross-check the full canonical digest preimage, not a labelled digest."""
+    _keys(operation, "parameters", "access", "effect", "gate", "method", "endpoint", "canonical_parameters",
+          "default_params", "conditional_parameters", "aliases", "smoke")
+    _require(operation["access"] == "public_free_unrestricted" and operation["effect"] == "reviewed_bounded_read_only"
+             and operation["gate"] == "unconditional_exact_query" and operation["method"] == "GET"
+             and _matches(_URL, operation["endpoint"]) and len(operation["endpoint"]) <= 512,
+             "operation_not_admitted")
+    _require(operation["default_params"] in ({}, None) and operation["conditional_parameters"] == []
+             and operation["aliases"] == {} and operation["smoke"] is None, "operation_override_not_admitted")
+    parameters = operation["parameters"]
+    _require(isinstance(parameters, dict) and 0 < len(parameters) <= 24, "invalid_parameter_contract")
+    preimage = operation["canonical_parameters"]
+    _require(isinstance(preimage, dict) and preimage.keys() == {"operation_manifest_requirements", "registry_parameters"}
+             and hashlib.sha256(canonical_json(preimage)).hexdigest() == scope[4], "canonical_parameter_digest_mismatch")
+    requirements, registry = preimage["operation_manifest_requirements"], preimage["registry_parameters"]
+    _require(isinstance(registry, dict) and registry.keys() == {
+                 "request", "request_names_en", "request_names", "response", "response_names_en", "response_names",
+                 "default_params"}
+             and registry["default_params"] == operation["default_params"] and isinstance(requirements, dict)
+             and requirements.keys() == {"all_request_parameters", "auth_parameter_names", "approval_parameter_names"},
+             "canonical_parameter_shape_mismatch")
+    auth = requirements["auth_parameter_names"]
+    _require(isinstance(auth, list) and all(name in ("serviceKey", "service_key") for name in auth)
+             and len(auth) <= 1, "unsupported_auth_contract")
+    wire, manifest = (registry["request"], requirements["all_request_parameters"])
+    projected = []
+    for rows in (wire, manifest):
+        _require(isinstance(rows, list) and len(rows) <= 128, "canonical_request_unproven")
+        flags = {}
+        for row in rows:
+            _require(isinstance(row, dict) and isinstance(row.get("name"), str)
+                     and row["name"] not in flags and row.get("location") == "query"
+                     and type(row.get("required")) is bool and row.get("auth", False) is (row["name"] in auth)
+                     and not any(field in row for field in ("conditional_requirement_hint", "alias", "aliases", "default")),
+                     "canonical_request_unproven")
+            flags[row["name"]] = row["required"]
+        _require(set(auth) <= flags.keys(), "canonical_auth_scope_mismatch")
+        projected.append(flags)
+    _require(projected[0] == projected[1] and parameters.keys() == {
+                 name for name, required in projected[0].items() if required and name not in auth},
+             "canonical_required_scope_mismatch")
+    # The manifest historically labels all non-auth slots as requiring value review;
+    # this is not a provider access/approval grant. Never accept undeclared slots.
+    _require(requirements["approval_parameter_names"] == sorted(set(projected[0]) - set(auth)),
+             "canonical_parameter_shape_mismatch")
+    return parameters
+
+
 def evaluate(*, scope, evaluation_time, authorities, refs, blobs):
     """Evaluate one trusted scope; return a complete non-activating envelope or a redacted blocker.
 
@@ -311,13 +382,7 @@ def evaluate(*, scope, evaluation_time, authorities, refs, blobs):
         _require(isinstance(authorities, frozenset) and hasattr(blobs, "get"), "invalid_trust_inputs")
         evidence = _Evidence(scope, _timestamp(evaluation_time), authorities, refs, blobs)
         operation = evidence.get("operation")
-        _keys(operation, "parameters", "access", "effect", "gate", "method", "endpoint")
-        _require(operation["access"] == "public_free_unrestricted" and operation["effect"] == "reviewed_bounded_read_only"
-                 and operation["gate"] == "unconditional_exact_query" and operation["method"] == "GET"
-                 and _matches(_URL, operation["endpoint"]) and len(operation["endpoint"]) <= 512,
-                 "operation_not_admitted")
-        parameters = operation["parameters"]
-        _require(isinstance(parameters, dict) and 0 < len(parameters) <= 24, "invalid_parameter_contract")
+        parameters = _canonical_operation(operation, scope)
         for parameter, kind in parameters.items():
             _require(_parameter(parameter) and (not parameter.startswith("cond[") or kind in ("date", "code")),
                      "unsafe_parameter")
@@ -343,6 +408,8 @@ def evaluate(*, scope, evaluation_time, authorities, refs, blobs):
                 "evidence_refs": evidence.output_refs()}
     except _Blocked as blocked:
         return {"status": blocked.status, "reason": blocked.reason}
+    except (UnicodeError, RecursionError):
+        return {"status": "rejected", "reason": "invalid_evidence_json"}
 
 
 def canonical_json(document):

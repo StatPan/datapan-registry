@@ -16,7 +16,7 @@ Call `evaluate` (or `evaluate_for_rotation`) with five keyword arguments:
   SHA-256 values. The caller independently matches the exact Registry operation,
   endpoint, upstream API/version, and current canonical parameter contract. The
   tuple is neither discovered from the candidate nor upgraded by a new capture.
-- `authority`: pass the independently reviewed `authorities` frozenset of
+- `authorities`: pass the independently reviewed frozenset of
   approved IDs. Membership alone grants nothing; the separate `refs` pins each
   permitted authority to a role, exact parameter, source and review record.
 - `refs`: a trusted tuple of `EvidenceRef(role, parameter, authority, sha256,
@@ -32,8 +32,14 @@ Call `evaluate` (or `evaluate_for_rotation`) with five keyword arguments:
   are SHA-256 checked and exact selectors replayed on both. JSON pointers are
   plain RFC 6901, not URL fragments; source-only selectors can also use
   `bytes:<start>:<end>` (zero-based, end-exclusive). The source selector must
-  resolve to a nonempty span. No file paths, symlink traversal, network fetching,
-  automatic text interpretation, or reference expansion is supported.
+  resolve to a JSON assertion that exactly matches the scoped review (except
+  code tables, which verify the independently resolved official table and row
+  facts as described below). A byte range may select embedded UTF-8 JSON, not
+  prose, placeholders or an unrelated nonempty span. The official issuer or
+  previously authenticated evidence pipeline must supply admissible
+  machine-readable scoped facts. Arbitrary HTML, Swagger fragments without
+  the required facts, PDFs and manual paraphrases cannot qualify by pinning
+  alone. No fetching, discovery, interpretation, or reference expansion.
 - `evaluation_time`: explicit UTC second `YYYY-MM-DDTHH:MM:SSZ`, never host time.
   A record must have been captured by that instant, remain within its reviewed
   half-open validity window, and be at most 30 days old (inclusive). Date
@@ -56,11 +62,11 @@ coerce or silently drop evidence to fit it.
 
 | Role | Additional record fields and proof obligation |
 | --- | --- |
-| `operation` | `parameters` maps exact required non-auth query names to allowed kinds; `method` must be `GET`, `endpoint` plain HTTPS with no query/credentials, `gate` must be `unconditional_exact_query`, `access` must be `public_free_unrestricted`, `effect` must be `reviewed_bounded_read_only`. The review rules out conditional requirements, aliases, application/approval, restricted rights, unsafe identifiers and other side effects; GET alone does not prove safety. |
+| `operation` | `parameters` maps exact required non-auth query names to allowed kinds; `method` must be `GET`, `endpoint` plain HTTPS with no query/credentials, `gate` must be `unconditional_exact_query`, `access` must be `public_free_unrestricted`, `effect` must be `reviewed_bounded_read_only`. The full `canonical_parameters` preimage of `parameter_contract_sha256` (the existing `operation_manifest_requirements` and `registry_parameters` objects) is independently pinned and rehashed. Registry and manifest must agree on every exact query name, requiredness and auth designation; `parameters` must exactly cover mandatory non-auth slots. `default_params` must match the canonical preimage and be absent (`null`) or empty (`{}`); `conditional_parameters` and `aliases` must be empty, and `smoke` must be null. The separately authenticated source assertion and reviewed operation record must agree on all facts, including transport, rights, applicability, absence of overrides and side effects. GET alone does not prove safety. |
 | `rule` (`page`, `page_size`) | `kind`, `minima` (exactly one documented integer), `maximum` (reviewed integer ceiling consistent with the minimum). Use only that minimum, page `1` or page size `1..10`; never substitute a smaller value or use an example. |
 | `rule` (`format`) | `kind`, `enum` (single documented applicable literal `json` or `xml`). Multiple members do not authorize a preference or fallback. |
 | `rule` (`code`), `table`, `row` | `rule` has `kind`, `table`, and exactly one officially named applicable `member`, not “any” member. `table` has `table` and `rows`; its `row` pin must resolve directly to a row inside the same pinned table, same authority, operation and slot. The source table JSON pin likewise selects an array and the source row selects a direct child whose `table`, `member`, `value`, `valid_from`, and `valid_until` agree with the review. Duplicate matching members reject even if values agree. Only bounded public decimal classification codes of 1–7 digits are represented; preserve leading zeroes. No personal, station, agency, account, arbitrary record or secret identifier earns admission on syntax alone. |
-| `rule` (`date`), `operator` | `rule` has `kind`, `format` (`YYYYMMDD` or `YYYY-MM-DD`), `timezone`, and nonempty `windows` listing every applicable inclusive `[YYYY-MM-DD, YYYY-MM-DD]` bound. Separately pinned `operator` source span has reviewed `operators: ["EQ"]`, `meaning: "exact_completed_local_calendar_day"`, and identical `timezone`. Choose the latest day of the intersection at or before the previous local calendar day. Invalid calendars, unproven or contradictory cutoffs, invalid timezone, incomplete bounds, non-completed days and empty intersections reject or remain missing. Never infer dates from format or infer as-of semantics from a name. |
+| `rule` (`date`), `operator` | `rule` has `kind`, `format` (`YYYYMMDD` or `YYYY-MM-DD`), `timezone`, and nonempty `windows` listing every applicable inclusive `[YYYY-MM-DD, YYYY-MM-DD]` bound. A separately pinned `operator` document (a different SHA and URL, not a second selector into the date rule’s document) must explicitly agree with the reviewed `operators: ["EQ"]`, `meaning: "exact_completed_local_calendar_day"`, and identical `timezone`. Choose the latest day of the intersection at or before the previous local calendar day. Invalid calendars, unproven or contradictory cutoffs, invalid timezone, incomplete bounds, non-completed days and empty intersections reject or remain missing. Never infer dates from format or infer as-of semantics from a name. |
 | `joint` | `parameters` lists exactly the same required names. `mode: "independent"` explicitly attests there are no additional cross-field constraints; `mode: "fixed"` requires `values` equal to the entire individually derived wire map. Date+code additionally requires each selected local day to be fully covered by the code's official applicability interval, not just a currently valid code. A mismatch does not trigger backtracking or a different member/day. |
 
 Only literal `cond[NAME::EQ]` query syntax is supported (for dates and codes),
@@ -96,8 +102,8 @@ asserts these SHA-256 vectors (not actual bindings):
 
 | Object | Digest |
 | --- | --- |
-| Registry proof, with LF | `5aa55ed813e5b9a9fcc07c2bd65586e860297a2c6590192a4c495de21d3b11f3` |
-| CLI operation, compact, no LF | `562a03bf47653e154d488daf469a1f7e2208933b06235c7eaf24e914130eefb9` |
+| Registry proof, with LF | `1a8e40bb6fbab6a0536c7d368593830c73a7c2adbc4deafa68b00b431bd3428b` |
+| CLI operation, compact, no LF | `891cad480c4db103c1f50de960584e1a1ba9b78d04b522129c1d6476dd893b54` |
 | CLI `default_params` map only, compact, no LF | `388f2b5b366d258618c76661a7bbcefa093c4c800b95264f525414f146edc81f` |
 
 ## Existing blocked pair cohort (#1006)
