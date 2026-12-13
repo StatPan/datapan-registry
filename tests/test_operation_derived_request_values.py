@@ -1,18 +1,25 @@
 """Offline contract tests; all admissible documents here are synthetic."""
 
+import csv
 import hashlib
 import importlib.util
 import json
+import subprocess
 import sys
 import unittest
+from collections import Counter
 from dataclasses import replace
+from functools import cache
 from pathlib import Path
+from typing import NamedTuple
 
 
-SCRIPT = Path(__file__).resolve().parents[1] / "scripts/operation_derived_request_values.py"
+ROOT = Path(__file__).resolve().parents[1]
+SCRIPT = ROOT / "scripts/operation_derived_request_values.py"
 SPEC = importlib.util.spec_from_file_location("operation_derived_request_values", SCRIPT)
 contract = importlib.util.module_from_spec(SPEC)
 sys.modules[SPEC.name] = contract
+sys.path.insert(0, str(SCRIPT.parent))
 SPEC.loader.exec_module(contract)
 
 SCOPE_PREFIX = ("data_go_kr:99999999:1", "fixture-api", "v1", "b" * 64)
@@ -54,7 +61,8 @@ class Fixture:
 
     def pin(self, role, parameter, document, pointer="/evidence", *, source=None, source_pointer="/original"):
         sha = self.raw(document)
-        source_sha = self.raw({"original": document["evidence"]} if source is None else source)
+        semantic = contract._source_facts(document["evidence"])
+        source_sha = self.raw({"original": semantic} if source is None else source)
         self.refs[role, parameter] = contract.EvidenceRef(
             role, parameter, "fixture-provider", sha, pointer,
             f"https://docs.example.invalid/fixture/{role}", source_sha, source_pointer,
@@ -173,7 +181,7 @@ class DerivedValuesTest(unittest.TestCase):
     def test_untrusted_raw_bytes_are_checked_separately(self):
         f = Fixture(type="format")
         rule = f.record("rule", "type", kind="format", enum=["json"])
-        assertion = contract.canonical_json(rule)
+        assertion = contract.canonical_json(contract._source_facts(rule))
         f.pin("rule", "type", {"evidence": rule}, source=b"[" + assertion + b"]",
               source_pointer=f"bytes:1:{len(assertion) + 1}")
         self.assertEqual(f.run()["default_params"], {"type": "json"})
@@ -226,7 +234,7 @@ class DerivedValuesTest(unittest.TestCase):
                 f.add("rule", "type", kind="format", enum=["json"])
                 ref = f.refs["operation", None]
                 record = json.loads(f.blobs[ref.sha256])["evidence"]
-                f.refs["operation", None] = replace(ref, source_sha256=f.raw({"original": record | updates}))
+                f.refs["operation", None] = replace(ref, source_sha256=f.raw({"original": contract._source_facts(record) | updates}))
                 outcome, operation = f.run(project=True)
                 self.assert_blocked(outcome, "rejected", "source_assertion_mismatch")
                 self.assertIsNone(operation)
@@ -253,6 +261,44 @@ class DerivedValuesTest(unittest.TestCase):
         for raw in (b'{"original":{"test":1e999}}', b'{"original":{"test":"\\ud800"}}'):
             f.pin("rule", "type", {"evidence": rule}, source=raw)
             self.assert_blocked(f.run(), "rejected", "invalid_evidence_json")
+
+    def test_swagger_rule_reads_the_exact_pinned_declaration(self):
+        f = Fixture(pageNo="page")
+        f.add("rule", "pageNo", kind="page", minima=[1], maximum=9)
+        f.add("query", parameters={}, operation_pointer="", operation_name="", capture={})
+        query = f.refs["query", None]
+        rule = f.refs["rule", "pageNo"]
+        pins = contract._Evidence(f.scope, contract._timestamp(EVAL), AUTHORITIES, (), {})
+        query = replace(query, source_pointer="bytes:1:50")
+        pins.query_facts = query, {"parameters": {"pageNo": {"required": True, "pointer": "#/parameters/0/required"}}}
+        rule = replace(rule, source_sha256=query.source_sha256, source_url=query.source_url,
+                       source_pointer="bytes:1:50#/parameters/0")
+        review = f.record("rule", "pageNo", kind="page", minima=[1], maximum=9)
+        source = {"name": "pageNo", "type": "integer", "minimum": 1, "maximum": 9}
+        self.assertEqual(pins._swagger_rule(rule, review, source), contract._source_facts(review))
+        self.assertNotEqual(pins._swagger_rule(rule, review, source | {"minimum": 2}), contract._source_facts(review))
+        with self.assertRaisesRegex(contract._Blocked, "swagger_rule_parameter_unbound"):
+            pins._swagger_rule(replace(rule, source_pointer="bytes:1:50#/parameters/1"), review, source)
+
+    def test_canonical_semantic_conflicts_and_optional_aliases(self):
+        for update, reason in [({"enum_values": ["xml"]}, "canonical_value_conflict"),
+                               ({"type": "integer"}, "canonical_value_conflict"),
+                               ({"unsupported_constraint": True}, "unsupported_canonical_constraint"),
+                               ({}, "parameter_alias_conflict")]:
+            with self.subTest(update=update):
+                f = Fixture(type="format")
+                rows = f.canonical["registry_parameters"]["request"]
+                rows[0].update(update)
+                if not update:
+                    rows.append({"name": "t_ype", "required": False, "location": "query"})
+                    f.canonical["operation_manifest_requirements"]["approval_parameter_names"] = ["t_ype", "type"]
+                f.scope = (*f.scope[:-1], hashlib.sha256(contract.canonical_json(f.canonical)).hexdigest())
+                f.add("operation", parameters={"type": "format"}, access="public_free_unrestricted",
+                      effect="reviewed_bounded_read_only", gate="unconditional_exact_query", method="GET",
+                      endpoint="https://apis.example.invalid/fixture/list")
+                f.add("joint", parameters=["type"], mode="independent")
+                f.add("rule", "type", kind="format", enum=["json"])
+                self.assert_blocked(f.run(), "rejected", reason)
 
     def test_timestamps_never_normalize_invalid_fields(self):
         f = Fixture(type="format")
@@ -291,10 +337,10 @@ class DerivedValuesTest(unittest.TestCase):
         self.assertEqual(hashlib.sha256(contract.canonical_json(operation["default_params"])).hexdigest(),
                          "388f2b5b366d258618c76661a7bbcefa093c4c800b95264f525414f146edc81f")
         proof_digest = hashlib.sha256(contract.proof_bytes(proof)).hexdigest()
-        self.assertEqual(proof_digest, "1a8e40bb6fbab6a0536c7d368593830c73a7c2adbc4deafa68b00b431bd3428b")
+        self.assertEqual(proof_digest, "e565b1e4209a0571fc97523c4cfe3ed7dc3d607a56ce55a963f75429387c998b")
         self.assertIn(proof_digest, operation["evidence_refs"])
         self.assertEqual(hashlib.sha256(contract.canonical_json(operation)).hexdigest(),
-                         "891cad480c4db103c1f50de960584e1a1ba9b78d04b522129c1d6476dd893b54")
+                         "ca37b53c426d5efaef2e53b3bfe97e84ec3d0069e419bdc07b648b66de0ff65e")
         outcome, projection = f.run("2027-01-01T00:00:00Z", project=True)
         self.assert_blocked(outcome, "rejected", "evidence_not_current")
         self.assertIsNone(projection)
@@ -317,5 +363,153 @@ class DerivedValuesTest(unittest.TestCase):
         self.assert_blocked(f.run(), "rejected", "evidence_not_current")
 
 
+class FrozenOperation(NamedTuple):
+    identity: str
+    dataset_id: str
+    endpoint: str
+    operation_id: str
+    preimage: dict
+    digest: str
+    source: dict
+
+
+@cache
+def frozen_operations():
+    """Read the actual frozen #998 snapshot without writing or fetching Git LFS."""
+    from official_request_requiredness import scope, values
+    from runtime_evidence_projection import _parameter_contract, digest, operation_contract
+
+    def pinned(relative, expected):
+        raw = (ROOT / relative).read_bytes()
+        if hashlib.sha256(raw).hexdigest() != expected:
+            git = ("git", "-C", str(ROOT))
+            raw = subprocess.check_output((*git, "show", f"dc64d121a66c0073ad844ff9455ca853e90efbf4:{relative}"))
+            if raw.startswith(b"version https://git-lfs.github.com/spec/v1\n"):
+                common_dir = Path(subprocess.check_output((*git, "rev-parse", "--path-format=absolute",
+                                                           "--git-common-dir"), text=True).strip())
+                raw = (common_dir / "lfs/objects" / expected[:2] / expected[2:4] / expected).read_bytes()
+        if hashlib.sha256(raw).hexdigest() != expected:
+            raise ValueError(f"#998 frozen input drift ({relative})")
+        return json.loads(raw)
+
+    proof = pinned("contracts/official-request-requiredness/49090621613.json",
+                   "5145af7fb9b17fe5a7a6c3bd7b53deac5f0c2720283124bf04aab0860bab9c65")
+    by_dataset = {}
+    for row in proof["operations"]:
+        by_dataset.setdefault(row["dataset_id"], {})[row["operation_seq"]] = row
+    manifest = pinned("reports/data-go-kr/operation-manifest.json",
+                      "bde9de6189933eff7d269bbf95a37cd8baa0c61f570fe47b13d1c2dfc896eeb7")
+    entries = {row["operation_id"]: row for row in manifest["operations"]}
+    registry = pinned("data/data-go-kr.registry.json", "68dd80aa372f9e0afcf30972f2a8799d18c014951af998b5e9f470ecc51ea8b9")
+    operations = {}
+    for dataset in registry:
+        by_seq = by_dataset.get(dataset["id"], {})
+        for index, op in enumerate(dataset["operations"] if by_seq else []):
+            seq = op.get("source", {}).get("raw", {}).get("operation_seq")
+            fact = by_seq.get(seq)
+            if fact is None:
+                continue
+            op_id, _ = scope(dataset, op)
+            if not values(dataset, op, fact) or dataset.get("smoke") or op.get("default_params"):
+                raise ValueError("#998 fixture has an override or unproved catalogue facts")
+            entry = entries[op_id]
+            preimage = {"operation_manifest_requirements": entry["requirements"],
+                        "registry_parameters": _parameter_contract(op, op["source"]["raw"])[0]}
+            canonical = operation_contract(dataset, op, index, entry)
+            if not canonical["contract_complete"] or digest(preimage) != canonical["parameter_contract_sha256"]:
+                raise ValueError("#998 incomplete preimage")
+            identity = f"data_go_kr:{dataset['id']}:{seq}"
+            row = dict(fact, capture=proof["captures"][dataset["id"]], operation_name=op["name"])
+            if identity in operations:
+                raise ValueError("#998 duplicate identity")
+            operations[identity] = FrozenOperation(identity, dataset["id"], op["endpoint"], op_id,
+                                                   preimage, digest(preimage), row)
+    if len(operations) != 435:
+        raise ValueError("#998 cohort is not 435 operations")
+    return operations
+
+
+class FrozenSnapshotTest(unittest.TestCase):
+    def test_native_preimages_reach_requiredness_without_synthesizing_fields(self):
+        for identity, expected_digest, names in (
+            ("data_go_kr:15154966:64641", "285d64a517c49a807c1cb34ad0ed75748c9b1126d0ec40798fecfc3281ed402e", {DATE, CODE, "pageNo", "numOfRows"}),
+            ("data_go_kr:15154966:64640", "58ad8396719db0af4d6953facab3d465631dfb3eca19f2c31b68c2937dc8bfe4", {"pageNo", "numOfRows"}),
+            ("data_go_kr:15157485:68005", "d7fdd1272bb18922dd49ba59759849b36e2e1673ff551896a956d4a9d5f9497e",
+             {"pageNo", "numOfRows"}),
+        ):
+            with self.subTest(identity=identity):
+                operation = frozen_operations()[identity]
+                self.assertEqual(operation.digest, expected_digest)
+                flags = {name: row["required"] for name, row in operation.source["parameters"].items()}
+                flags_before = contract.canonical_json(operation.preimage)
+                self.assertTrue(all("location" not in row and "auth" not in row
+                                    for row in operation.preimage["operation_manifest_requirements"]["all_request_parameters"]))
+                with self.assertRaisesRegex(contract._Blocked, "missing_official_query_scope") as exc:
+                    contract._canonical_parameters(operation.preimage, operation.digest, None, None)
+                self.assertEqual(exc.exception.status, "missing_evidence")
+                selected, _ = contract._canonical_parameters(operation.preimage, operation.digest, flags, None)
+                self.assertEqual(selected, names)
+                self.assertEqual(contract.canonical_json(operation.preimage), flags_before)
+
+
+def replay_cohort(capture_root, prior_tsv, output):
+    """Recheck every actual preimage and original source; never grant an operation review."""
+    prior = prior_tsv.read_bytes()
+    if hashlib.sha256(prior).hexdigest() != "77e8c4471c5e94aebf31112742cbabc2cdee1dc86894ec970116e4751512451a":
+        raise ValueError("historical pair census digest changed")
+    pairs = {row["identity"] for row in csv.DictReader(prior.decode("utf-8").splitlines(), delimiter="\t")
+             if DATE in row["slot_classes"] and CODE in row["slot_classes"]}
+    operations = frozen_operations()
+    if len(pairs) != 123 or not pairs <= operations.keys():
+        raise ValueError("historical 123-pair cohort does not match the frozen set")
+    table = []
+    for identity, operation in sorted(operations.items()):
+        row = operation.source
+        capture = row["capture"]
+        group = "date_admin_pair" if identity in pairs else "other_998"
+        start, end = capture["swagger_byte_range"]
+        source = capture_root / "requiredness-downloads" / operation.dataset_id / "page.html"
+        if not source.is_file():
+            source = capture_root / f"official-{operation.dataset_id}" / "page.html"
+        disposition, scope_status = "rejected", "not_verified"
+        try:
+            raw = source.read_bytes()
+            flags, hints, source_doc = contract._verified_query(operation.dataset_id, row["official_operation_id"],
+                                                                  operation.endpoint, row, raw, capture["sha256"],
+                                                                  capture["url"], f"bytes:{start}:{end}")
+            mandatory, _ = contract._canonical_parameters(operation.preimage, operation.digest, flags, None)
+            scope_status = "verified"
+            if hints or row.get("conditional_requirement_hint"):
+                reason = "conditional_query_requirement"
+            elif identity in pairs:
+                if not {DATE, CODE} <= mandatory:
+                    raise ValueError("required date/admin pair does not match the #998 proof")
+                slot = row["parameters"][DATE]["pointer"].removeprefix("#").removesuffix("/required")
+                parameter = contract._pointer(source_doc, slot)
+                # Only classify an explicit contradiction; unknown or missing semantics remain missing evidence.
+                reason = ("conflicting_date_operator" if "미만" in parameter.get("description", "")
+                          else "missing_independent_date_operator")
+            elif not mandatory:
+                reason = "no_required_non_auth_parameters"
+            else:
+                reason = "missing_reviewed_operation_and_value_evidence"
+        except FileNotFoundError:
+            reason = "missing_original_source_bytes"
+        except contract._Blocked as blocked:
+            reason = blocked.reason
+        table.append((identity, operation.operation_id, operation.digest, group, scope_status, disposition, reason,
+                      capture["sha256"], row["operation_pointer"]))
+    with output.open("x", encoding="utf-8", newline="") as stream:
+        writer = csv.writer(stream, delimiter="\t", lineterminator="\n")
+        writer.writerow(("identity", "operation_id", "parameter_contract_sha256", "cohort", "scope", "disposition",
+                         "reason", "source_sha256", "source_operation_pointer"))
+        writer.writerows(table)
+    for outcome, count in sorted(Counter((row[3], row[4], row[5], row[6]) for row in table).items()):
+        print(*outcome, count, sep="\t")
+
+
 if __name__ == "__main__":
-    unittest.main()
+    if len(sys.argv) == 5 and sys.argv[1] == "--replay-cohort":
+        replay_cohort(*(Path(value).resolve() for value in sys.argv[2:]))
+    else:
+        unittest.main()

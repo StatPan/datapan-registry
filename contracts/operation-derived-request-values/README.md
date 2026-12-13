@@ -32,14 +32,18 @@ Call `evaluate` (or `evaluate_for_rotation`) with five keyword arguments:
   are SHA-256 checked and exact selectors replayed on both. JSON pointers are
   plain RFC 6901, not URL fragments; source-only selectors can also use
   `bytes:<start>:<end>` (zero-based, end-exclusive). The source selector must
-  resolve to a JSON assertion that exactly matches the scoped review (except
-  code tables, which verify the independently resolved official table and row
-  facts as described below). A byte range may select embedded UTF-8 JSON, not
-  prose, placeholders or an unrelated nonempty span. The official issuer or
-  previously authenticated evidence pipeline must supply admissible
-  machine-readable scoped facts. Arbitrary HTML, Swagger fragments without
-  the required facts, PDFs and manual paraphrases cannot qualify by pinning
-  alone. No fetching, discovery, interpretation, or reference expansion.
+  resolve to versioned issuer facts or a native document with a supported
+  deterministic extractor. Registry review metadata is not required upstream.
+  For `query`, the pin is the original #998 portal HTML and exact inline
+  Swagger byte range, with separate normalized operation/parameter pointers;
+  the #998 extractor independently revalidates source dataset, rights, HTTPS
+  operation identity, exact unique query declarations, required bools,
+  sibling aliases, mirror conflicts and conditional hints. For a supported
+  Swagger paging or format rule the same raw pin adds `#/...` to select the
+  actual declaration; minimum, maximum or enum must match the review.
+  The remaining semantic roles require structured issuer facts matching the
+  reviewed fields (not capture/authority metadata or the canonical digest
+  preimage). No unsupported prose or unrelated span qualifies by pinning.
 - `evaluation_time`: explicit UTC second `YYYY-MM-DDTHH:MM:SSZ`, never host time.
   A record must have been captured by that instant, remain within its reviewed
   half-open validity window, and be at most 30 days old (inclusive). Date
@@ -62,7 +66,8 @@ coerce or silently drop evidence to fit it.
 
 | Role | Additional record fields and proof obligation |
 | --- | --- |
-| `operation` | `parameters` maps exact required non-auth query names to allowed kinds; `method` must be `GET`, `endpoint` plain HTTPS with no query/credentials, `gate` must be `unconditional_exact_query`, `access` must be `public_free_unrestricted`, `effect` must be `reviewed_bounded_read_only`. The full `canonical_parameters` preimage of `parameter_contract_sha256` (the existing `operation_manifest_requirements` and `registry_parameters` objects) is independently pinned and rehashed. Registry and manifest must agree on every exact query name, requiredness and auth designation; `parameters` must exactly cover mandatory non-auth slots. `default_params` must match the canonical preimage and be absent (`null`) or empty (`{}`); `conditional_parameters` and `aliases` must be empty, and `smoke` must be null. The separately authenticated source assertion and reviewed operation record must agree on all facts, including transport, rights, applicability, absence of overrides and side effects. GET alone does not prove safety. |
+| `operation` | `parameters` maps exact required non-auth query names to allowed kinds; `method` must be `GET`, `endpoint` plain HTTPS with no query/credentials, `gate` must be `unconditional_exact_query`, `access` must be `public_free_unrestricted`, `effect` must be `reviewed_bounded_read_only`. The full `canonical_parameters` preimage of `parameter_contract_sha256` (the existing `operation_manifest_requirements` and `registry_parameters` objects) is independently pinned and rehashed. Registry and manifest must agree on every exact name and explicit requiredness; when original rows omit `location`, a matching `query` source is mandatory. Auth designation comes from the exact manifest `auth_parameter_names`, not an implicit `auth: false`; conflicts in explicit fields reject. Canonical type and enum must be consistent with each chosen value, and case/underscore aliases are rejected across required, optional and auth rows; `parameters` must exactly cover mandatory non-auth slots. `default_params` must match the canonical preimage and be absent (`null`) or empty (`{}`); `conditional_parameters` and `aliases` must be empty, and `smoke` must be null. The separately authenticated source assertion and reviewed operation record must agree on all facts, including transport, rights, applicability, absence of overrides and side effects. GET alone does not prove safety. |
+| `query` | `operation_name`, `operation_pointer`, `parameters` (the exact #998 facts, including their `required`, `location` and pointers), and `capture` (original `sha256`, `url`, `retrieved_at`, `swagger_byte_range`, `rights_selector`). Binds the full query set from the pinned raw document; never substitutes for a value or bounded-effect review. |
 | `rule` (`page`, `page_size`) | `kind`, `minima` (exactly one documented integer), `maximum` (reviewed integer ceiling consistent with the minimum). Use only that minimum, page `1` or page size `1..10`; never substitute a smaller value or use an example. |
 | `rule` (`format`) | `kind`, `enum` (single documented applicable literal `json` or `xml`). Multiple members do not authorize a preference or fallback. |
 | `rule` (`code`), `table`, `row` | `rule` has `kind`, `table`, and exactly one officially named applicable `member`, not “any” member. `table` has `table` and `rows`; its `row` pin must resolve directly to a row inside the same pinned table, same authority, operation and slot. The source table JSON pin likewise selects an array and the source row selects a direct child whose `table`, `member`, `value`, `valid_from`, and `valid_until` agree with the review. Duplicate matching members reject even if values agree. Only bounded public decimal classification codes of 1–7 digits are represented; preserve leading zeroes. No personal, station, agency, account, arbitrary record or secret identifier earns admission on syntax alone. |
@@ -102,24 +107,50 @@ asserts these SHA-256 vectors (not actual bindings):
 
 | Object | Digest |
 | --- | --- |
-| Registry proof, with LF | `1a8e40bb6fbab6a0536c7d368593830c73a7c2adbc4deafa68b00b431bd3428b` |
-| CLI operation, compact, no LF | `891cad480c4db103c1f50de960584e1a1ba9b78d04b522129c1d6476dd893b54` |
+| Registry proof, with LF | `e565b1e4209a0571fc97523c4cfe3ed7dc3d607a56ce55a963f75429387c998b` |
+| CLI operation, compact, no LF | `ca37b53c426d5efaef2e53b3bfe97e84ec3d0069e419bdc07b648b66de0ff65e` |
 | CLI `default_params` map only, compact, no LF | `388f2b5b366d258618c76661a7bbcefa093c4c800b95264f525414f146edc81f` |
 
-## Existing blocked pair cohort (#1006)
+## Frozen #998 cohort replay (#1006)
 
-The initial census has **123 operations across 123 datasets** with both
-`cond[BASE_DATE::EQ]` and `cond[OPN_ATMY_GRP_CD::EQ]` and **zero newly admitted**.
-The source reports `EQ` and `미만` (strictly less than), has no proven date
-window, and has no applicable code-table row reference. The negative test
-models these blockers in order: conflict; missing date window after operator
-resolution; missing code refs after window resolution. The prior census is
-not a trust input, and this pilot does not reevaluate its 123 original captures.
+The actual frozen `dc64d121` preimages and all matching original source bytes
+were replayed offline. The 123 date/admin pairs are included in the 435 #998
+operations; they are not an additional denominator. Acceptance here means a
+complete derived binding, not successful execution.
 
-For the prior census TSV (SHA-256 `77e8c4471c5e94aebf31112742cbabc2cdee1dc86894ec970116e4751512451a`),
-filter `slot_classes` for both exact names and count rows and distinct middle
-segments of `identity`. This reproduces the denominator, not coverage or a
-verification success. The historical safe-request-value results remain separate.
+| Scope replay | Binding disposition | Reason | Operations |
+| --- | --- | --- | ---: |
+| Verified | Not admitted | Actual source contradicts `cond[BASE_DATE::EQ]` with `미만` (strictly less than) | 123 |
+| Verified | Not admitted | Conditional query requirement | 1 |
+| Verified | Not admitted | No required non-auth parameters | 30 |
+| Verified | Not admitted | No separately reviewed bounded-operation and complete value evidence | 281 |
+| Verified | Accepted | Complete derived binding | 0 |
+
+No operation failed because canonical `location` or `auth` was absent. For the
+pair cohort the real raw date declaration conflicts with its exact query key;
+a synthetic regression separately confirms that resolving that conflict still
+requires proven date windows and an applicable official code-table row. The
+three native-preimage regression fixtures are `15154966:64641`,
+`15154966:64640`, and `15157485:68005`; the tests load their actual bytes from
+hash-pinned snapshots rather than inventing extra fields. The read-only cohort
+harness runs the same canonical and source validators, but does not mint an
+operation-safety review or derive an input from #998 requiredness alone.
+
+Reproduce the per-operation TSV on the exact frozen catalogue, manifest and
+#998 sidecar, with the independently captured original HTML files available at
+`<capture-root>/requiredness-downloads/<id>/page.html` or
+`<capture-root>/official-<id>/page.html`. No raw sources are added to this
+repository. The input prior census SHA-256 is
+`77e8c4471c5e94aebf31112742cbabc2cdee1dc86894ec970116e4751512451a`;
+the complete 435-row output SHA-256 is
+`863a47ec266e24903c80bd7eded42a4d6985444629da35969876cf23b8431765`.
+Keep the output outside the worktree; the harness refuses to overwrite it.
+
+```sh
+uv run --offline --no-project --python 3.12 --with jsonschema --with 'PyYAML==6.0.2' \
+  python -I -B "${PWD}/tests/test_operation_derived_request_values.py" \
+  --replay-cohort /absolute/capture-root /absolute/required-class-dispositions.tsv /absolute/new-output.tsv
+```
 
 From the repository root, run the new synthetic and old safe-value tests:
 

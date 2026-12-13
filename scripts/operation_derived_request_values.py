@@ -5,16 +5,20 @@ See contracts/operation-derived-request-values/README.md for the trust boundary.
 """
 
 import hashlib
+import html
 import json
 import math
 import re
 from dataclasses import asdict, dataclass
 from datetime import UTC, date, datetime, time, timedelta
+from functools import cache
+from importlib.util import module_from_spec, spec_from_file_location
+from pathlib import Path
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 
 CONTRACT = "operation-derived-request-values.v1"
-_ROLES = frozenset({"operation", "joint", "rule", "operator", "table", "row"})
+_ROLES = frozenset({"operation", "joint", "rule", "operator", "table", "row", "query"})
 _KINDS = frozenset({"page", "page_size", "format", "code", "date"})
 _SHA = re.compile(r"[0-9a-f]{64}")
 _TOKEN = re.compile(r"[A-Za-z0-9_.-]{1,96}")
@@ -135,6 +139,12 @@ def _pointer(document, pointer):
     return document
 
 
+def _source_facts(record):
+    # The issuer does not embed our provenance metadata or Registry digest preimage.
+    excluded = {"role", "authority", "captured_at", "valid_from", "valid_until", "canonical_parameters"}
+    return {name: value for name, value in record.items() if name not in excluded}
+
+
 class _Evidence:
     def __init__(self, scope, now, authorities, refs, blobs):
         self.scope = scope
@@ -144,6 +154,7 @@ class _Evidence:
         self.documents = {}
         self.raw = {}
         self.sources = {}
+        self.query_facts = None
         self.blobs = blobs
         _require(isinstance(refs, tuple) and len(refs) <= 128, "invalid_evidence_refs")
         for ref in refs:
@@ -153,7 +164,7 @@ class _Evidence:
                      and len(ref.source_url) <= 512 and _matches(_SELECTOR, ref.pointer)
                      and _matches(_SELECTOR, ref.source_pointer), "invalid_evidence_ref")
             _require(_matches(_TOKEN, ref.authority) and ref.authority in authorities, "unknown_authority")
-            _require(ref.parameter is None if ref.role in {"joint", "operation"} else _parameter(ref.parameter),
+            _require(ref.parameter is None if ref.role in {"joint", "operation", "query"} else _parameter(ref.parameter),
                      "invalid_ref_parameter")
             key = (ref.role, ref.parameter)
             _require(key not in self.refs, "duplicate_evidence_ref")
@@ -181,13 +192,15 @@ class _Evidence:
         pointer = ref.source_pointer
         if not pointer.startswith("bytes:"):
             return self._json(ref.source_sha256, pointer)
-        match = re.fullmatch(r"bytes:(0|[1-9][0-9]{0,7}):([1-9][0-9]{0,7})", pointer)
+        match = re.fullmatch(r"bytes:(0|[1-9][0-9]{0,7}):([1-9][0-9]{0,7})(?:#(/.*))?", pointer)
         _require(match is not None, "invalid_source_byte_range")
-        start, end = map(int, match.groups())
+        start, end = map(int, match.groups()[:2])
         raw = self._bytes(ref.source_sha256)
         _require(start < end <= len(raw), "invalid_source_byte_range")
         try:
-            return _json_document(raw[start:end])
+            decoded = html.unescape(raw[start:end].decode("utf-8")) if match[3] else raw[start:end]
+            return _pointer(_json_document(decoded.encode("utf-8") if isinstance(decoded, str) else decoded),
+                            match[3] or "")
         except (ValueError, RecursionError):
             raise _Blocked("rejected", "invalid_source_assertion_json") from None
 
@@ -203,13 +216,37 @@ class _Evidence:
         start, end, captured = map(_timestamp, (record["valid_from"], record["valid_until"], record["captured_at"]))
         _require(start <= self.now < end and captured <= self.now and captured < end, "evidence_not_current")
         _require(self.now - captured <= _MAX_CAPTURE_AGE, "stale_evidence_capture")
-        source = self._source(ref)
-        if role not in {"table", "row"}:
-            _require(isinstance(source, dict) and canonical_json(source) == canonical_json(record),
-                     "source_assertion_mismatch")
+        source = None if role == "query" else self._source(ref)
+        if role not in {"table", "row", "query"}:
+            semantic = self._swagger_rule(ref, record, source) if role == "rule" else None
+            _require(isinstance(source, dict) and canonical_json(source if semantic is None else semantic)
+                     == canonical_json(_source_facts(record)), "source_assertion_mismatch")
         self.sources[key] = source
         self.used.add(key)
         return record
+
+    def _swagger_rule(self, ref, record, source):
+        if self.query_facts is None or record.get("kind") not in ("page", "page_size", "format"):
+            return None
+        query_ref, query_record = self.query_facts
+        if ref.source_sha256 != query_ref.source_sha256 or ref.source_url != query_ref.source_url:
+            return None
+        declaration = query_record["parameters"].get(ref.parameter)
+        _require(declaration is not None and declaration["required"] is True
+                 and ref.source_pointer == query_ref.source_pointer + declaration["pointer"].removesuffix("/required")
+                 and isinstance(source, dict) and source.get("name") == ref.parameter,
+                 "swagger_rule_parameter_unbound")
+        kind = record["kind"]
+        facts = {"scope": record["scope"], "parameter": ref.parameter, "kind": kind}
+        if kind == "format":
+            _require(source.get("type") == "string", "swagger_rule_parameter_unbound")
+            facts["enum"] = source.get("enum")
+        else:
+            _require(source.get("type") == "integer" and source.get("exclusiveMinimum", False) is False
+                     and source.get("exclusiveMaximum", False) is False and "enum" not in source
+                     and "multipleOf" not in source, "swagger_rule_parameter_unbound")
+            facts.update(minima=[source.get("minimum")], maximum=source.get("maximum"))
+        return facts
 
     def output_refs(self):
         _require(self.used == self.refs.keys(), "unconsumed_evidence_ref")
@@ -319,7 +356,7 @@ def _joint(evidence, values, dates, codes):
     _require(all(first <= start < end <= last for start, end in dates for first, last in codes),
              "incompatible_code_date_validity")
 
-def _canonical_operation(operation, scope):
+def _canonical_operation(operation, scope, query=None):
     """Cross-check the full canonical digest preimage, not a labelled digest."""
     _keys(operation, "parameters", "access", "effect", "gate", "method", "endpoint", "canonical_parameters",
           "default_params", "conditional_parameters", "aliases", "smoke")
@@ -330,42 +367,131 @@ def _canonical_operation(operation, scope):
     _require(operation["default_params"] in ({}, None) and operation["conditional_parameters"] == []
              and operation["aliases"] == {} and operation["smoke"] is None, "operation_override_not_admitted")
     parameters = operation["parameters"]
-    _require(isinstance(parameters, dict) and 0 < len(parameters) <= 24, "invalid_parameter_contract")
+    _require(isinstance(parameters, dict) and len(parameters) <= 24, "invalid_parameter_contract")
     preimage = operation["canonical_parameters"]
+    actual, constraints = _canonical_parameters(preimage, scope[4], query, operation["default_params"])
+    _require(parameters.keys() == actual, "canonical_required_scope_mismatch")
+    return parameters, constraints
+
+
+def _canonical_parameters(preimage, expected_digest, query, defaults):
+    """Check the frozen native preimage and independent all-field query projection."""
     _require(isinstance(preimage, dict) and preimage.keys() == {"operation_manifest_requirements", "registry_parameters"}
-             and hashlib.sha256(canonical_json(preimage)).hexdigest() == scope[4], "canonical_parameter_digest_mismatch")
+             and hashlib.sha256(canonical_json(preimage)).hexdigest() == expected_digest, "canonical_parameter_digest_mismatch")
     requirements, registry = preimage["operation_manifest_requirements"], preimage["registry_parameters"]
     _require(isinstance(registry, dict) and registry.keys() == {
                  "request", "request_names_en", "request_names", "response", "response_names_en", "response_names",
                  "default_params"}
-             and registry["default_params"] == operation["default_params"] and isinstance(requirements, dict)
+             and registry["default_params"] == defaults and isinstance(requirements, dict)
              and requirements.keys() == {"all_request_parameters", "auth_parameter_names", "approval_parameter_names"},
              "canonical_parameter_shape_mismatch")
     auth = requirements["auth_parameter_names"]
-    _require(isinstance(auth, list) and all(name in ("serviceKey", "service_key") for name in auth)
+    _require(isinstance(auth, list) and all(isinstance(name, str) and name.lower() in ("servicekey", "service_key") for name in auth)
              and len(auth) <= 1, "unsupported_auth_contract")
     wire, manifest = (registry["request"], requirements["all_request_parameters"])
-    projected = []
+    projected, constraints = [], {}
+    needs_query = False
     for rows in (wire, manifest):
         _require(isinstance(rows, list) and len(rows) <= 128, "canonical_request_unproven")
         flags = {}
         for row in rows:
-            _require(isinstance(row, dict) and isinstance(row.get("name"), str)
-                     and row["name"] not in flags and row.get("location") == "query"
-                     and type(row.get("required")) is bool and row.get("auth", False) is (row["name"] in auth)
-                     and not any(field in row for field in ("conditional_requirement_hint", "alias", "aliases", "default")),
+            _require(isinstance(row, dict) and isinstance(row.get("name"), str) and row["name"]
+                     and row["name"] not in flags and type(row.get("required")) is bool,
                      "canonical_request_unproven")
-            flags[row["name"]] = row["required"]
+            name = row["name"]
+            _require(("auth" not in row or row["auth"] is (name in auth))
+                     and ("location" not in row or row["location"] == "query"), "canonical_scope_conflict")
+            needs_query |= "location" not in row
+            _require(row.keys() <= {"name", "label", "required", "location", "auth", "type", "enum_values", "enum_labels"},
+                     "unsupported_canonical_constraint")
+            for field in ("type", "enum_values"):
+                if field in row:
+                    constraint = constraints.setdefault(name, {})
+                    _require(field not in constraint or canonical_json(constraint[field]) == canonical_json(row[field]),
+                             "canonical_value_conflict")
+                    constraint[field] = row[field]
+            flags[name] = row["required"]
         _require(set(auth) <= flags.keys(), "canonical_auth_scope_mismatch")
         projected.append(flags)
-    _require(projected[0] == projected[1] and parameters.keys() == {
-                 name for name, required in projected[0].items() if required and name not in auth},
-             "canonical_required_scope_mismatch")
-    # The manifest historically labels all non-auth slots as requiring value review;
-    # this is not a provider access/approval grant. Never accept undeclared slots.
-    _require(requirements["approval_parameter_names"] == sorted(set(projected[0]) - set(auth)),
+    _require(projected[0] == projected[1], "canonical_required_scope_mismatch")
+    # Keep condition operators part of the physical name: EQ and GTE are not aliases.
+    names = projected[0]
+    _require(len({name.lower().replace("_", "") for name in names}) == len(names), "parameter_alias_conflict")
+    _require(requirements["approval_parameter_names"] == sorted(set(names) - set(auth)),
              "canonical_parameter_shape_mismatch")
-    return parameters
+    _require(not needs_query or query is not None, "missing_official_query_scope", missing=True)
+    _require(query is None or query == names, "official_query_scope_mismatch")
+    return {name for name, required in names.items() if required and name not in auth}, constraints
+
+
+def _check_canonical_value(constraint, kind, value):
+    expected = {"integer", "string"} if kind in {"page", "page_size"} else {"string"}
+    _require("type" not in constraint or (isinstance(constraint["type"], str) and constraint["type"] in expected),
+             "canonical_value_conflict")
+    if "enum_values" in constraint:
+        allowed = constraint["enum_values"]
+        _require(isinstance(allowed, list) and len(allowed) == 1 and allowed[0] == value,
+                 "canonical_value_conflict")
+
+
+@cache
+def _requiredness_extractor():
+    # Reuse #998's source parser and ambiguity checks, never reimplement them here.
+    path = Path(__file__).with_name("build-official-request-requiredness-proof.py")
+    spec = spec_from_file_location("derived_values_requiredness_extractor", path)
+    extractor = module_from_spec(spec)
+    spec.loader.exec_module(extractor)
+    return extractor
+
+
+def _official_query(evidence, operation):
+    if ("query", None) not in evidence.refs:
+        return None
+    record = evidence.get("query")
+    _keys(record, "parameters", "operation_pointer", "operation_name", "capture")
+    ref = evidence.refs["query", None]
+    flags, hints, _ = _verified_query(evidence.scope[0].split(":")[1], evidence.scope[1], operation["endpoint"], record,
+                                     evidence._bytes(ref.source_sha256), ref.source_sha256, ref.source_url,
+                                     ref.source_pointer)
+    _require(not hints, "conditional_query_requirement")
+    _require(record["capture"].get("retrieved_at") == record["captured_at"], "official_query_capture_mismatch")
+    evidence.query_facts = ref, record
+    return flags
+
+
+def _verified_query(dataset_id, official_id, endpoint, record, raw, source_sha, source_url, source_pointer):
+    """Replay a pinned #998-compatible raw portal capture against its normalized row."""
+    extractor = _requiredness_extractor()
+    capture = record["capture"]
+    span = capture.get("swagger_byte_range") if isinstance(capture, dict) else None
+    _require(isinstance(span, list) and len(span) == 2 and all(type(n) is int for n in span)
+             and 0 <= span[0] < span[1] <= len(raw) and source_pointer == f"bytes:{span[0]}:{span[1]}"
+             and capture.get("sha256") == source_sha == hashlib.sha256(raw).hexdigest()
+             and capture.get("url") == source_url, "official_query_capture_mismatch")
+    _timestamp(capture.get("retrieved_at"))
+    try:
+        document = extractor.detail(raw, dataset_id, capture)
+    except (ValueError, KeyError, TypeError, AttributeError):
+        raise _Blocked("rejected", "official_operation_rights_or_scope_unverified") from None
+    _require(isinstance(record["parameters"], dict) and isinstance(document, dict)
+             and all(isinstance(name, str) and isinstance(fact, dict) for name, fact in record["parameters"].items()),
+             "official_query_scope_mismatch")
+    try:
+        observed = extractor.facts_for_operation(document, endpoint, record["operation_name"],
+                                                 official_id, record["operation_pointer"], record["parameters"])
+        observed = extractor.corroborate_mirrors(document, record["operation_name"], official_id, observed)
+        hints = extractor.conditional_hints(document, record["operation_pointer"], observed,
+                                             official_id=official_id, summary=record["operation_name"])
+        # The extraction checks named facts. Independently reject unlisted or ambiguous declarations.
+        endpoint_declaration = _pointer(document, record["operation_pointer"].removeprefix("#"))
+        path_declaration = _pointer(document, record["operation_pointer"].removeprefix("#").rsplit("/", 1)[0])
+        raw_names = [row["name"] for source in (endpoint_declaration, path_declaration)
+                     for row in source.get("parameters", [])]
+    except (ValueError, KeyError, TypeError, AttributeError):
+        raise _Blocked("rejected", "official_query_scope_mismatch") from None
+    _require(canonical_json(observed) == canonical_json(record["parameters"])
+             and len(raw_names) == len(observed) and set(raw_names) == observed.keys(), "official_query_scope_mismatch")
+    return {name: fact["required"] for name, fact in observed.items()}, hints, document
 
 
 def evaluate(*, scope, evaluation_time, authorities, refs, blobs):
@@ -382,7 +508,9 @@ def evaluate(*, scope, evaluation_time, authorities, refs, blobs):
         _require(isinstance(authorities, frozenset) and hasattr(blobs, "get"), "invalid_trust_inputs")
         evidence = _Evidence(scope, _timestamp(evaluation_time), authorities, refs, blobs)
         operation = evidence.get("operation")
-        parameters = _canonical_operation(operation, scope)
+        query = _official_query(evidence, operation)
+        parameters, constraints = _canonical_operation(operation, scope, query)
+        _require(bool(parameters), "no_required_non_auth_parameters")
         for parameter, kind in parameters.items():
             _require(_parameter(parameter) and (not parameter.startswith("cond[") or kind in ("date", "code")),
                      "unsafe_parameter")
@@ -402,6 +530,7 @@ def evaluate(*, scope, evaluation_time, authorities, refs, blobs):
             else:
                 values[parameter], first, last = _latest_completed(evidence, parameter, rule)
                 dates.append((first, last))
+            _check_canonical_value(constraints.get(parameter, {}), kind, values[parameter])
         _joint(evidence, values, dates, codes)
         return {"contract": CONTRACT, "status": "derived_complete", "binding_kind": "derived",
                 "scope": list(scope), "evaluated_at": evaluation_time, "default_params": dict(sorted(values.items())),
