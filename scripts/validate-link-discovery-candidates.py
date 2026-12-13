@@ -4,10 +4,12 @@
 import argparse
 from datetime import datetime
 import hashlib
+from io import BytesIO
 import json
 from pathlib import Path
 import re
 from urllib.parse import parse_qsl, unquote, urlsplit
+from zipfile import BadZipFile, ZipFile
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -69,12 +71,19 @@ def unique_fields(pairs):
     return result
 
 
-def read_json(path, label, expected_sha=None):
-    data = path.read_bytes()
+def check_digest(data, label, expected_sha):
+    require(sha256(expected_sha) and hashlib.sha256(data).hexdigest() == expected_sha,
+            f"{label}_sha256_mismatch")
+
+
+def decode_json(data, label, expected_sha=None):
     if expected_sha is not None:
-        require(sha256(expected_sha) and hashlib.sha256(data).hexdigest() == expected_sha,
-                f"{label}_sha256_mismatch")
+        check_digest(data, label, expected_sha)
     return json.loads(data, object_pairs_hook=unique_fields)
+
+
+def read_json(path, label, expected_sha=None):
+    return decode_json(path.read_bytes(), label, expected_sha)
 
 
 def fields(value, expected, code):
@@ -127,13 +136,11 @@ def registry_index(rows, identities, targets):
         seen.add(identity)
         operations = row["operations"]
         require(isinstance(operations, list), "registry_operations_not_array")
-        source = row["source"]
-        raw = source["raw"]
         if identity in identities:
-            selected[identity] = (row.get("provider"), source.get("system"), raw.get("api_type"),
-                                  raw.get("list_id"), source.get("url"), row.get("organization"),
-                                  raw.get("org_nm"), len(operations), raw.get("is_deleted"),
-                                  raw.get("is_list_deleted"))
+            selected[identity] = row
+        if not targets:
+            continue
+        raw = row["source"]["raw"]
         for entry in (row, *operations):
             entry_source = entry.get("source", {})
             entry_raw = entry_source.get("raw", {})
@@ -150,13 +157,18 @@ def registry_index(rows, identities, targets):
 
 
 def check_subject(subject, identity):
-    provider, system, kind, source_id, url, org, raw_org, operations, deleted, list_deleted = subject
-    require((provider, system, kind, source_id, url) ==
+    source = subject["source"]
+    raw = source["raw"]
+    require((subject.get("provider"), source.get("system"), raw.get("api_type"),
+             raw.get("list_id"), source.get("url")) ==
             ("data.go.kr", "data.go.kr", "LINK", identity, CATALOGUE.format(identity)),
             "source_dataset_identity_mismatch")
-    require(isinstance(org, str) and bool(org.strip()) and org == raw_org, "source_organization_mismatch")
-    require(operations == 0 and deleted == list_deleted == "N", "source_not_zero_operation_link")
-    return org
+    org = raw.get("org_nm")
+    require(isinstance(org, str) and bool(org.strip()) and org == subject.get("organization"),
+            "source_organization_mismatch")
+    require(subject["operations"] == [] and raw.get("is_deleted") == raw.get("is_list_deleted") == "N",
+            "source_not_zero_operation_link")
+    return org, raw.get("org_cd")
 
 
 def check_producer(producer, evidence):
@@ -168,8 +180,10 @@ def check_producer(producer, evidence):
             "producer_run_mismatch")
     obs = evidence["observation"]
     expected = {k: obs[k] for k in ("repository", "producer_run_id", "run_attempt", "head_sha", "observation_id",
-                                   "list_sha256", "archive_sha256", "refresh_evidence_sha256", "observed_at")}
+                                   "artifact_id", "list_sha256", "archive_sha256", "refresh_evidence_sha256",
+                                   "observed_at")}
     require(producer["observation"] == expected and obs["repository"] == REPOSITORY
+            and dataset_id(obs["artifact_id"])
             and obs["observation_id"] == evidence["key"]["observation_id"]
             and obs["archive_sha256"] == obs["artifact_digest_sha256"]
             and re.fullmatch(r"[0-9a-f]{40}", obs["head_sha"])
@@ -178,6 +192,24 @@ def check_producer(producer, evidence):
     require(sha256(producer["source_baseline_sha256"])
             and producer["source_baseline_sha256"] == evidence["key"]["canonical_sha256"]
             and producer["candidate_registry_sha256"] == evidence["candidate_sha256"], "registry_commitment_mismatch")
+
+
+def read_collector(archive, observation):
+    # Hash the same bytes that are opened, then read only the named members in memory.
+    data = archive.read_bytes()
+    check_digest(data, "collector_archive", observation["archive_sha256"])
+    snapshot_name = "candidate.registry.json"
+    evidence_name = "upstream-refresh-evidence.json"
+    with ZipFile(BytesIO(data)) as bundle:
+        names = bundle.namelist()
+        require(names.count(snapshot_name) == names.count(evidence_name) == 1, "collector_members_invalid")
+        snapshot = bundle.read(snapshot_name)
+        refresh = decode_json(bundle.read(evidence_name), "collector_refresh_evidence",
+                              observation["refresh_evidence_sha256"])
+    require(refresh["observed_at"] == observation["observed_at"]
+            and refresh["snapshot"]["sha256"] == observation["list_sha256"]
+            and refresh["snapshot"]["bytes"] == len(snapshot), "collector_snapshot_commitment_mismatch")
+    return decode_json(snapshot, "collector_snapshot", observation["list_sha256"])
 
 
 def read_detail(shadow, identity, held):
@@ -198,7 +230,7 @@ def read_detail(shadow, identity, held):
     return checked, detail
 
 
-def validate(contract, shadow, registry, hosts, *, registry_sha=None):
+def validate(contract, shadow, registry, hosts, *, collector_archive, registry_sha=None):
     fields(contract, "schema_version producer excluded candidates", "contract_fields_invalid")
     require(contract["schema_version"] == SCHEMA, "contract_schema_invalid")
     producer = contract["producer"]
@@ -219,7 +251,7 @@ def validate(contract, shadow, registry, hosts, *, registry_sha=None):
     require(observed.utcoffset() is not None, "collector_observation_time_invalid")
     for row in rows:
         identity = row["dataset_id"]
-        fields(row, "dataset_id catalogue_url organization resolver_url verified_at detail_sha256 "
+        fields(row, "dataset_id catalogue_url organization organization_code resolver_url verified_at detail_sha256 "
                "catalog_sha256 page_sha256 resolver_sha256 discovery_url", "candidate_fields_invalid")
         held = holds[identity]
         checked, detail = read_detail(shadow, identity, held)
@@ -244,15 +276,19 @@ def validate(contract, shadow, registry, hosts, *, registry_sha=None):
         holds, targets | excluded_targets,
     )
     require(collisions == excluded_targets.keys(), "shadow_registry_url_overlap_or_exclusion_mismatch")
-    require(NONZERO in shadow_rows and shadow_rows[NONZERO][7] > 0, "excluded_operation_missing")
+    require(NONZERO in shadow_rows and bool(shadow_rows[NONZERO]["operations"]), "excluded_operation_missing")
+    collector_rows, _ = registry_index(read_collector(collector_archive, producer["observation"]), set(ids), {})
     for row in rows:
         identity = row["dataset_id"]
+        require(identity in collector_rows, "collector_source_subject_missing")
+        org, code = check_subject(collector_rows[identity], identity)
+        require(isinstance(code, str) and bool(code.strip())
+                and (row["organization"], row["organization_code"]) == (org, code),
+                "collector_organization_mismatch")
         if checked_details[identity] == "added":
-            # The producer did not materialize held additions. The supplied
-            # artifact has no organization field for them, so do not infer one.
-            require(identity not in shadow_rows and row["organization"] is None, "unproven_source_organization")
+            require(identity not in shadow_rows, "shadow_added_subject_present")
         else:
-            require(identity in shadow_rows and row["organization"] == check_subject(shadow_rows[identity], identity),
+            require(identity in shadow_rows and (org, code) == check_subject(shadow_rows[identity], identity),
                     "source_organization_mismatch")
     current_rows, collisions = registry_index(read_json(registry, "source_registry", registry_sha), holds, targets)
     require(not collisions, "source_registry_url_overlap")
@@ -273,16 +309,17 @@ def manifest_digest(assets, path):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--shadow-dir", type=Path, required=True, help="local, extracted shadow evidence directory")
+    parser.add_argument("--collector-archive", type=Path, required=True, help="local, original collector artifact ZIP")
     args = parser.parse_args()
     try:
         assets = read_json(ROOT / "manifest.json", "manifest")["artifacts"]
         index = read_json(PROVIDER_INDEX, "provider_index", manifest_digest(assets, PROVIDER_INDEX))
         hosts = {host.strip().lower() for adapter in index["adapters"] for host in adapter.get("hosts", [])}
         count = validate(read_json(CONTRACT, "contract"), args.shadow_dir, CURRENT_REGISTRY, hosts,
-                         registry_sha=manifest_digest(assets, CURRENT_REGISTRY))
+                         collector_archive=args.collector_archive, registry_sha=manifest_digest(assets, CURRENT_REGISTRY))
     except InvalidSnapshot as exc:
         parser.exit(1, f"LINK discovery snapshot rejected: {exc}\n")
-    except (OSError, KeyError, ValueError, TypeError, AttributeError, IndexError, RecursionError):
+    except (OSError, KeyError, ValueError, TypeError, AttributeError, IndexError, RecursionError, BadZipFile):
         parser.exit(1, "LINK discovery snapshot rejected: missing or malformed local input\n")
     print(f"Verified {count} offline LINK discovery candidates (shadow run {SHADOW_RUN}, attempt {SHADOW_ATTEMPT}).")
 

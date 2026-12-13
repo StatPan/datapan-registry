@@ -5,6 +5,7 @@ from pathlib import Path
 import tempfile
 import unittest
 from urllib.parse import urlsplit
+from zipfile import ZipFile
 
 
 SPEC = importlib.util.spec_from_file_location(
@@ -21,7 +22,7 @@ def write_json(path, value):
     return hashlib.sha256(data).hexdigest()
 
 
-def subject(identity, organization="Test organization", endpoint=None):
+def subject(identity, organization="Test organization", endpoint=None, organization_code="1234567"):
     return {
         "id": identity,
         "provider": "data.go.kr",
@@ -29,7 +30,7 @@ def subject(identity, organization="Test organization", endpoint=None):
         "operations": [{"endpoint": endpoint}] if endpoint else [],
         "source": {
             "system": "data.go.kr", "url": MODULE.CATALOGUE.format(identity),
-            "raw": {"api_type": "LINK", "list_id": identity, "org_nm": organization,
+            "raw": {"api_type": "LINK", "list_id": identity, "org_nm": organization, "org_cd": organization_code,
                     "is_deleted": "N", "is_list_deleted": "N"},
         },
     }
@@ -42,6 +43,7 @@ class LinkDiscoveryCandidatesTests(unittest.TestCase):
         self.root = Path(temp.name)
         (self.root / "details").mkdir()
         self.source_path = self.root / "source.json"
+        self.collector_archive = self.root / "collector.zip"
         self.contract = json.loads(MODULE.CONTRACT.read_bytes())
         self.producer = self.contract["producer"]
         obs = self.producer["observation"]
@@ -54,11 +56,15 @@ class LinkDiscoveryCandidatesTests(unittest.TestCase):
         self.rows = self.contract["candidates"]
         self.hosts = {urlsplit(row["discovery_url"]).hostname for row in self.rows}
         self.shadow_rows = []
-        for row in self.rows:
-            organization = row["organization"]
-            if organization is not None:
-                self.shadow_rows.append(subject(row["dataset_id"], organization))
-            self.bind_detail(row, "changed" if organization is not None else "added")
+        self.collector_rows = []
+        for i, row in enumerate(self.rows):
+            args = row["dataset_id"], row["organization"]
+            kwargs = {"organization_code": row["organization_code"]}
+            self.collector_rows.append(subject(*args, **kwargs))
+            if i < 11:
+                self.shadow_rows.append(subject(*args, **kwargs))
+            self.bind_detail(row, "changed" if i < 11 else "added")
+        self.added = self.rows[11]
         self.shadow_rows.append(subject(MODULE.NONZERO, endpoint="https://example.org/existing"))
         for pos, identity in enumerate(sorted(MODULE.OVERLAPS)):
             endpoint = f"https://example.org/existing/{pos}"
@@ -66,6 +72,7 @@ class LinkDiscoveryCandidatesTests(unittest.TestCase):
             self.bind_detail({**self.rows[0], "dataset_id": identity, "discovery_url": endpoint}, "changed")
         self.bind_detail({**self.rows[0], "dataset_id": MODULE.NONZERO}, "changed")
         self.bind_shadow()
+        self.bind_collector()
         self.source_sha = write_json(self.source_path, self.shadow_rows)
 
     def bind_detail(self, row, list_diff, **overrides):
@@ -90,8 +97,24 @@ class LinkDiscoveryCandidatesTests(unittest.TestCase):
         self.producer["candidate_registry_sha256"] = self.evidence["candidate_sha256"] = digest
         self.bind_evidence()
 
+    def bind_collector(self, *, snapshot_suffix=b"", refresh_suffix=b""):
+        snapshot = json.dumps(self.collector_rows).encode()
+        obs = self.producer["observation"]
+        obs["list_sha256"] = hashlib.sha256(snapshot).hexdigest()
+        snapshot += snapshot_suffix
+        refresh = json.dumps({"observed_at": obs["observed_at"],
+                              "snapshot": {"sha256": obs["list_sha256"], "bytes": len(snapshot)}}).encode()
+        obs["refresh_evidence_sha256"] = hashlib.sha256(refresh).hexdigest()
+        with ZipFile(self.collector_archive, "w") as bundle:
+            bundle.writestr("candidate.registry.json", snapshot)
+            bundle.writestr("upstream-refresh-evidence.json", refresh + refresh_suffix)
+        obs["archive_sha256"] = hashlib.sha256(self.collector_archive.read_bytes()).hexdigest()
+        self.evidence["observation"].update(obs, artifact_digest_sha256=obs["archive_sha256"])
+        self.bind_evidence()
+
     def validate(self):
-        return MODULE.validate(self.contract, self.root, self.source_path, self.hosts, registry_sha=self.source_sha)
+        return MODULE.validate(self.contract, self.root, self.source_path, self.hosts,
+                               collector_archive=self.collector_archive, registry_sha=self.source_sha)
 
     def test_accepts_snapshot_with_distinct_gwangjin_boards(self):
         self.assertEqual(self.validate(), 26)
@@ -106,6 +129,7 @@ class LinkDiscoveryCandidatesTests(unittest.TestCase):
             ("detail", self.root / "details" / f"{self.rows[0]['detail_sha256']}.json"),
             ("candidate_registry", self.root / "candidate.registry.json"),
             ("source_registry", self.source_path),
+            ("collector_archive", self.collector_archive),
         ):
             with self.subTest(label=label):
                 data = path.read_bytes()
@@ -113,6 +137,24 @@ class LinkDiscoveryCandidatesTests(unittest.TestCase):
                 with self.assertRaisesRegex(MODULE.InvalidSnapshot, f"{label}_sha256_mismatch"):
                     self.validate()
                 path.write_bytes(data)
+
+    def test_collector_archive_is_required(self):
+        self.collector_archive.unlink()
+        with self.assertRaises(FileNotFoundError):
+            self.validate()
+
+    def test_rejects_tampered_members_even_if_archive_is_rehashed(self):
+        for kwargs, reason in (({"snapshot_suffix": b" "}, "collector_snapshot_sha256_mismatch"),
+                               ({"refresh_suffix": b" "}, "collector_refresh_evidence_sha256_mismatch")):
+            with self.subTest(reason=reason):
+                self.bind_collector(**kwargs)
+                with self.assertRaisesRegex(MODULE.InvalidSnapshot, reason):
+                    self.validate()
+
+    def test_rejects_wrong_collector_artifact_id(self):
+        self.producer["observation"]["artifact_id"] = "1"
+        with self.assertRaisesRegex(MODULE.InvalidSnapshot, "collector_observation_mismatch"):
+            self.validate()
 
     def test_rejects_wrong_run_attempt(self):
         self.producer["run_attempt"] = 2
@@ -176,18 +218,49 @@ class LinkDiscoveryCandidatesTests(unittest.TestCase):
         with self.assertRaisesRegex(MODULE.InvalidSnapshot, "shadow_registry_url_overlap"):
             self.validate()
 
-    def test_rejects_nonzero_candidate_and_unproven_organization(self):
+    def test_rejects_nonzero_shadow_candidate(self):
         row = self.rows[0]
         existing = next(r for r in self.shadow_rows if r["id"] == row["dataset_id"])
         existing["operations"] = [{"endpoint": "https://example.org/unrelated"}]
         self.bind_shadow()
         with self.assertRaisesRegex(MODULE.InvalidSnapshot, "source_not_zero_operation_link"):
             self.validate()
-        existing["operations"].clear()
+
+    def test_rejects_wrong_organization_or_code_for_existing_and_added_candidates(self):
+        for row in (self.rows[0], self.added):
+            for field, value in (("organization", None), ("organization", "Unverified guess"),
+                                 ("organization_code", "9876543")):
+                with self.subTest(identity=row["dataset_id"], field=field, value=value):
+                    original, row[field] = row[field], value
+                    with self.assertRaisesRegex(MODULE.InvalidSnapshot, "collector_organization_mismatch"):
+                        self.validate()
+                    row[field] = original
+
+    def test_rejects_wrong_collector_raw_identity_or_organization(self):
+        added = next(row for row in self.collector_rows if row["id"] == self.added["dataset_id"])
+        raw = added["source"]["raw"]
+        for field, value, reason in (("list_id", "99999999", "source_dataset_identity_mismatch"),
+                                     ("api_type", "REST", "source_dataset_identity_mismatch"),
+                                     ("org_nm", "Wrong organization", "source_organization_mismatch"),
+                                     ("org_cd", None, "collector_organization_mismatch")):
+            with self.subTest(field=field):
+                original, raw[field] = raw[field], value
+                self.bind_collector()
+                with self.assertRaisesRegex(MODULE.InvalidSnapshot, reason):
+                    self.validate()
+                raw[field] = original
+
+    def test_distinguishes_missing_collector_subject_from_empty_shadow_operations(self):
+        added = next(row for row in self.collector_rows if row["id"] == self.added["dataset_id"])
+        self.collector_rows.remove(added)
+        self.bind_collector()
+        with self.assertRaisesRegex(MODULE.InvalidSnapshot, "collector_source_subject_missing"):
+            self.validate()
+        self.collector_rows.append(added)
+        self.bind_collector()
+        self.shadow_rows.append(added)  # An empty row is still present, not absent.
         self.bind_shadow()
-        row = next(r for r in self.rows if r["organization"] is None)
-        row["organization"] = "Unverified guess"
-        with self.assertRaisesRegex(MODULE.InvalidSnapshot, "unproven_source_organization"):
+        with self.assertRaisesRegex(MODULE.InvalidSnapshot, "shadow_added_subject_present"):
             self.validate()
 
     def test_excluded_subject_cannot_replace_candidate(self):
