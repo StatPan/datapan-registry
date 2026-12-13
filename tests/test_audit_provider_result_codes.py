@@ -10,6 +10,7 @@ from zipfile import ZipFile
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 import audit_provider_result_codes as audit
+import check_provider_result_code_guide as guides
 
 
 class ReceiptTests(unittest.TestCase):
@@ -141,6 +142,26 @@ class SourceTests(unittest.TestCase):
         self.assertNotIn("provider_result_codes", hint)
         raw["response_param_nm_en"] = "unrelated,resultMsg"
         self.assertIsNone(audit.catalogue_hint({"source": {"raw": raw}}, (1, 2), self.ref))
+
+
+class GuideTests(unittest.TestCase):
+    def test_xml_example_path_preserves_namespace_and_lexical_type(self):
+        path, literal = guides.code_path('<r xmlns="urn:provider"><resultCode>000</resultCode></r>')
+        self.assertEqual(path, [{"namespace": "urn:provider", "local_name": "r"},
+                                {"namespace": "urn:provider", "local_name": "resultCode"}])
+        self.assertEqual(literal, "000")
+
+    def test_missing_duplicate_and_entities_are_rejected(self):
+        cases = ["<r/>", "<r><resultCode>1</resultCode><resultCode>1</resultCode></r>",
+                 '<!DOCTYPE r [<!ENTITY a "1">]><r><resultCode>&a;</resultCode></r>']
+        for value in cases:
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                guides.code_path(value)
+
+    def test_provenance_carries_no_runtime_review(self):
+        data = audit.strict_json(guides.PROVENANCE.read_bytes())
+        self.assertEqual(data["review_status"], "not_reviewed_for_runtime")
+        self.assertEqual(len({row["operation_id"] for row in data["operations"]}), 4)
 
 
 if __name__ == "__main__":
