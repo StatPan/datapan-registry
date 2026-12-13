@@ -6477,11 +6477,13 @@ def _release_manifest_rows(
 
 
 def _require_manifest_artifact(
-    rows: dict[str, dict[str, Any]], expected: dict[str, Any], *, kind: str, schema_path: str, label: str,
+    rows: dict[str, dict[str, Any]], expected: dict[str, Any], *, kind: str, schema_path: str | None, label: str,
 ) -> None:
     row = rows.get(expected["path"], {})
     if row.get("kind") != kind or any(row.get(key) != value for key, value in expected.items()):
         raise ValueError(f"target release manifest does not bind the exact {label} identity")
+    if schema_path is None:
+        return
     schema_id = SCHEMA_BASE_URL + pathlib.PurePosixPath(schema_path).name
     if row.get("schema") != schema_id:
         raise ValueError(f"target release manifest does not bind the exact {label} schema: {schema_id}")
@@ -6559,6 +6561,11 @@ def evaluate_current_release(
     _require_manifest_artifact(
         rows, snapshot_identity, kind="completeness_proof_rollup", schema_path=ROLLUP_V2_SCHEMA_PATH, label="snapshot",
     )
+    markdown_raw = git_read_only(root, ["show", f"{head}:{OUTPUT_MARKDOWN_PATH}"])
+    _require_manifest_artifact(
+        rows, artifact(OUTPUT_MARKDOWN_PATH, markdown_raw), kind="completeness_proof_rollup_markdown",
+        schema_path=None, label="snapshot Markdown",
+    )
     snapshot = json.loads(snapshot_raw)
     validate_schema_at_revision(
         root=root, revision=head, relative_path=ROLLUP_V2_SCHEMA_PATH,
@@ -6585,6 +6592,8 @@ def evaluate_current_release(
     rebuilt = build_report(root=root, input_root=input_root, input_index_path=input_index_path, as_of=snapshot["evaluation_epoch"])
     if render_json(rebuilt) != snapshot_raw:
         raise ValueError("snapshot does not rebuild from named inputs")
+    if render_markdown(rebuilt) != markdown_raw:
+        raise ValueError("verified release snapshot Markdown differs from the committed Markdown")
 
     # Target identity and retained evidence do not establish applicability.
     # This offline caller has no admitted current-target operational evidence.
@@ -6880,9 +6889,6 @@ def main(argv: list[str] | None = None) -> int:
             )
             if evaluation["snapshot"] != artifact(OUTPUT_JSON_PATH, json_bytes):
                 raise ValueError("verified release snapshot JSON differs from the evaluated committed snapshot")
-            committed_markdown = git_read_only(root, ["show", f"{args.release_source_sha}:{OUTPUT_MARKDOWN_PATH}"])
-            if markdown_bytes != committed_markdown:
-                raise ValueError("verified release snapshot Markdown differs from the committed Markdown")
             require_claims(evaluation, args.require_claim)
             if args.write:
                 atomic_write(evaluation_output, render_json(evaluation))

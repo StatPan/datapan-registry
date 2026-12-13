@@ -92,22 +92,22 @@ class CurrentReleaseEvaluationTest(unittest.TestCase):
         snapshot = cls.module.build_report(
             root=checkout, input_root=checkout, input_index_path=checkout / "reports/completeness-proof-inputs.json",
         )
-        snapshot_raw = cls.module.render_json(snapshot)
-        (checkout / SNAPSHOT_PATH).write_bytes(snapshot_raw)
-        (checkout / "reports/completeness-proof-rollup.md").write_bytes(cls.module.render_markdown(snapshot))
         manifest_path = checkout / "manifest.json"
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-        bound = [
-            row for row in manifest["artifacts"] if row.get("path") == SNAPSHOT_PATH
-        ]
-        if len(bound) != 1:
-            raise AssertionError("fixture release manifest must bind exactly one completeness snapshot")
-        bound[0]["bytes"] = len(snapshot_raw)
-        bound[0]["sha256"] = hashlib.sha256(snapshot_raw).hexdigest()
+        for path, raw in (
+            (SNAPSHOT_PATH, cls.module.render_json(snapshot)),
+            (MARKDOWN_PATH, cls.module.render_markdown(snapshot)),
+        ):
+            (checkout / path).write_bytes(raw)
+            bound = [row for row in manifest["artifacts"] if row.get("path") == path]
+            if len(bound) != 1:
+                raise AssertionError(f"fixture release manifest must bind exactly one {path}")
+            bound[0]["bytes"] = len(raw)
+            bound[0]["sha256"] = hashlib.sha256(raw).hexdigest()
         manifest_path.write_text(
             json.dumps(manifest, ensure_ascii=False, indent=2, sort_keys=True) + "\n", encoding="utf-8",
         )
-        _git(checkout, "add", SNAPSHOT_PATH, "reports/completeness-proof-rollup.md", "manifest.json")
+        _git(checkout, "add", SNAPSHOT_PATH, MARKDOWN_PATH, "manifest.json")
         _git(checkout, "commit", "--quiet", "-m", "fixture generated v2 completeness snapshot")
 
     def _run(self, *args: str, repo: pathlib.Path = ROOT) -> subprocess.CompletedProcess[str]:
@@ -223,11 +223,11 @@ class CurrentReleaseEvaluationTest(unittest.TestCase):
         self.assertEqual(evaluation["summary"]["statuses"]["unavailable"], 0)
         self.assertEqual(evaluation["target_applicability"]["status"], "not_applicable")
 
-    def _run_current(self, *extra_args: str) -> subprocess.CompletedProcess[str]:
+    def _run_current(self, *extra_args: str, source_sha: str | None = None) -> subprocess.CompletedProcess[str]:
         return self._run(
             "--repo-root", str(self.checkout), "--input-root", str(self.checkout),
             "--input-index", str(self.index_path), "--evaluate-current-release",
-            "--release-source-sha", self.current_main_sha, "--evaluation-as-of", AS_OF,
+            "--release-source-sha", source_sha or self.current_main_sha, "--evaluation-as-of", AS_OF,
             "--evaluation-output", EVALUATION_PATH, *extra_args,
         )
 
@@ -290,6 +290,24 @@ class CurrentReleaseEvaluationTest(unittest.TestCase):
         self.assertIn("generated output drift", result.stderr)
         self.assertIn(MARKDOWN_PATH, result.stderr)
         self.assertEqual(markdown.read_bytes(), b"drift\n")
+        self.assertEqual(output.read_bytes(), b"last good\n")
+
+    def test_cli_rejects_committed_markdown_digest_drift_before_write(self) -> None:
+        self._checkout(self.current_main_sha)
+        self.addCleanup(self._checkout, self.current_main_sha)
+        output = self._last_good()
+        path = self.checkout / "manifest.json"
+        manifest = json.loads(path.read_bytes())
+        row = next(row for row in manifest["artifacts"] if row["path"] == MARKDOWN_PATH)
+        row["sha256"] = "0" * 64
+        path.write_bytes(self.module.render_json(manifest))
+        _git(self.checkout, "commit", "--quiet", "-m", "fixture wrong Markdown digest", "--", "manifest.json")
+        sha = _git(self.checkout, "rev-parse", "HEAD").stdout.strip()
+        self.addCleanup(_git, self.checkout, "update-ref", "refs/remotes/origin/main", self.current_main_sha)
+        _git(self.checkout, "update-ref", "refs/remotes/origin/main", sha)
+        result = self._run_current("--write", source_sha=sha)
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("exact snapshot Markdown identity", result.stderr)
         self.assertEqual(output.read_bytes(), b"last good\n")
 
     def test_cli_rejects_a_rebuilt_working_snapshot_at_a_different_epoch(self) -> None:
