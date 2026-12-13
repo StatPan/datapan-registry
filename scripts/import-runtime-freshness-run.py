@@ -85,7 +85,13 @@ SCHEMA_DIR = pathlib.Path(__file__).resolve().parents[1] / "schemas"
 RESULT_SCHEMA = SCHEMA_DIR / "datapan.verification.v1.schema.json"
 RECEIPT_SCHEMA = SCHEMA_DIR / "datapan.runtime-freshness-run-receipt.v1.schema.json"
 SHA256 = re.compile(r"[a-f0-9]{64}")
-UTC_TIMESTAMP = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]+)?Z")
+# Check ranges explicitly before parsing: fromisoformat can normalize invalid
+# inputs, including 24:00 on Python 3.14 and offsets such as +00:60.
+RFC3339_TIMESTAMP = re.compile(
+    r"(?P<whole>[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])"
+    r"T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9])(?:\.(?P<fraction>[0-9]+))?"
+    r"(?P<offset>Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])"
+)
 
 
 @cache
@@ -118,16 +124,18 @@ def bound_receipt_validator() -> jsonschema.Draft202012Validator:
     return jsonschema.Draft202012Validator(load(RECEIPT_SCHEMA))
 
 
-def validate_receipt_generated_at(receipt: dict[str, Any]) -> None:
-    value = receipt.get("generated_at")
-    if isinstance(value, str) and UTC_TIMESTAMP.fullmatch(value):
+def parse_generated_at(value: object, *, label: str, utc_only: bool = False) -> tuple[datetime, str]:
+    match = RFC3339_TIMESTAMP.fullmatch(value) if isinstance(value, str) else None
+    if match and (not utc_only or match["offset"] == "Z"):
         try:
-            datetime.fromisoformat(value)
+            whole = datetime.fromisoformat(match["whole"] + match["offset"])
+            # Aware datetimes order whole seconds across offsets; compare the
+            # exact fractional digits separately, ignoring trailing zeroes.
+            return whole, (match["fraction"] or "").rstrip("0")
         except ValueError:
-            pass
-        else:
-            return
-    raise ValueError("receipt generated_at must be a valid RFC 3339 UTC timestamp")
+            pass  # A syntactically valid timestamp may not be a real calendar date.
+    kind = "RFC 3339 UTC" if utc_only else "RFC 3339"
+    raise ValueError(f"{label} generated_at must be a valid {kind} timestamp")
 
 
 def validate_result_mappings(results: list[dict[str, Any]]) -> None:
@@ -268,7 +276,7 @@ def validate_receipt(report_path: pathlib.Path, report: dict[str, Any], receipt:
         raise ValueError("planned and reported identity sets are not exactly equal")
     if type(summary.get("planned_operations")) is not int or summary["planned_operations"] != observed["total"]:
         raise ValueError("planned_operations and reported status counts do not reconcile")
-    validate_receipt_generated_at(receipt)
+    parse_generated_at(receipt.get("generated_at"), label="receipt", utc_only=True)
     validate_result_diagnostics_and_bindings(report["results"], receipt)
     return observed
 
@@ -303,6 +311,13 @@ def import_run(
             selected_results.append(importable)
             selected_identities.add(result["identity_key"])
     selected_counts = counts({"results": selected_results})
+    # A replay may land after a newer slice; retain its exact evaluation time.
+    current_time = current.get("generated_at")
+    if selected_results and isinstance(current_time, str):
+        if parse_generated_at(current_time, label="current verification") > parse_generated_at(
+            generated_at, label="receipt", utc_only=True,
+        ):
+            generated_at = current_time
     with tempfile.TemporaryDirectory(prefix="datapan-freshness-import-") as directory:
         root = pathlib.Path(directory)
         selected_path = root / "selected.json"
@@ -321,13 +336,7 @@ def import_run(
             # The pinned CLI's typed merge omits Registry-only row bindings.
             # Keep its report metadata, but persist each exact sanitized row.
             merged_value["results"] = expected_rows
-            # Explicit replay may land after a newer scheduled slice. Add its
-            # observations without moving the projection's as-of time backwards.
-            current_time = current.get("generated_at")
-            if isinstance(current_time, str) and datetime.fromisoformat(current_time) > datetime.fromisoformat(generated_at):
-                merged_value["generated_at"] = current_time
-            else:
-                merged_value["generated_at"] = generated_at
+            merged_value["generated_at"] = generated_at
             merged.write_text(json.dumps(merged_value, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
             run(datapan_command + ["catalog", "verify", "summary", "--input", str(merged), "--output", str(summary), "--limit", "0", "--json"])
             summary_value = load(summary)

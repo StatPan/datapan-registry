@@ -179,7 +179,7 @@ class ImportRuntimeFreshnessRunTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             report, receipt, current, summary = self.fixture(pathlib.Path(directory))
             latest = json.loads(current.read_bytes())
-            latest["generated_at"] = "2026-07-12T00:00:00Z"
+            latest["generated_at"] = "2026-07-12T00:00:00+09:00"
             self.write_json(current, latest)
             with mock.patch.object(MODULE, "run", side_effect=self.fake_datapan):
                 MODULE.import_run(report_path=report, receipt_path=receipt, current_path=current,
@@ -406,7 +406,11 @@ class ImportRuntimeFreshnessRunTest(unittest.TestCase):
                 self.assert_rejected_unchanged(report, receipt, current, summary, reason)
 
     def test_receipt_rejects_malformed_timestamp_even_for_a_noop(self) -> None:
-        for value in ("invalidZ", "2026-02-30T00:00:00Z", "2026-07-11T24:00:00Z", "2026-07-11X00:00:00Z"):
+        for value in (
+            "invalidZ", "2026-02-30T00:00:00Z", "2026-02-29T00:00:00Z",
+            "2026-07-11T24:00:00Z", "2026-07-11T24:00:00.000Z",
+            "2026-07-11T23:60:00Z", "2026-07-11T23:59:60Z", "2026-07-11X00:00:00Z",
+        ):
             with self.subTest(value=value), tempfile.TemporaryDirectory() as directory:
                 report, receipt, current, summary = self.fixture(pathlib.Path(directory))
                 current.write_bytes(report.read_bytes())
@@ -414,6 +418,52 @@ class ImportRuntimeFreshnessRunTest(unittest.TestCase):
                 receipt_value["generated_at"] = value
                 self.write_json(receipt, receipt_value)
                 self.assert_rejected_unchanged(report, receipt, current, summary, "generated_at")
+
+    def test_evaluation_time_compares_exact_fraction_across_timezones(self) -> None:
+        for latest_fraction, incoming_fraction, keep_latest in (
+            ("123456900", "123456100", True),
+            ("123456100", "123456900", False),
+            ("123456100", "1234561", False),
+        ):
+            with self.subTest(latest_fraction=latest_fraction, incoming_fraction=incoming_fraction), tempfile.TemporaryDirectory() as directory:
+                report, receipt, current, summary = self.fixture(pathlib.Path(directory))
+                latest_time = f"2026-07-12T00:00:00.{latest_fraction}+09:00"
+                incoming_time = f"2026-07-11T15:00:00.{incoming_fraction}Z"
+                latest = json.loads(current.read_bytes())
+                latest["generated_at"] = latest_time
+                self.write_json(current, latest)
+                incoming = json.loads(receipt.read_bytes())
+                incoming["generated_at"] = incoming_time
+                self.write_json(receipt, incoming)
+                with mock.patch.object(MODULE, "run", side_effect=self.fake_datapan):
+                    MODULE.import_run(report_path=report, receipt_path=receipt, current_path=current,
+                                      summary_path=summary, datapan_command=["datapan"], apply=True)
+                self.assertEqual(json.loads(current.read_bytes())["generated_at"],
+                                 latest_time if keep_latest else incoming_time)
+
+    def test_current_verification_rejects_hour_and_offset_rollover_before_merge(self) -> None:
+        for value in ("2026-07-11T24:00:00Z", "2026-07-11T12:00:00+00:60"):
+            with self.subTest(value=value), tempfile.TemporaryDirectory() as directory:
+                report, receipt, current, summary = self.fixture(pathlib.Path(directory))
+                latest = json.loads(current.read_bytes())
+                latest["generated_at"] = value
+                self.write_json(current, latest)
+                self.assert_rejected_unchanged(report, receipt, current, summary, "current verification generated_at")
+
+    def test_valid_utc_timestamp_keeps_original_bytes(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            report, receipt, current, summary = self.fixture(pathlib.Path(directory))
+            value = "2028-02-29T23:59:59.000000123Z"
+            receipt_value = json.loads(receipt.read_bytes())
+            receipt_value["generated_at"] = value
+            self.write_json(receipt, receipt_value)
+            original = receipt.read_bytes()
+            with mock.patch.object(MODULE, "run", side_effect=self.fake_datapan):
+                proposal = MODULE.import_run(report_path=report, receipt_path=receipt, current_path=current,
+                                             summary_path=summary, datapan_command=["datapan"], apply=True)
+            self.assertEqual(json.loads(current.read_bytes())["generated_at"], value)
+            self.assertEqual(receipt.read_bytes(), original)
+            self.assertEqual(proposal["receipt_sha256"], hashlib.sha256(original).hexdigest())
 
     def test_duration_ms_is_optional_but_malformed_values_are_never_ignored(self) -> None:
         for duration in (None, True, False, -1, 1.0, "17", [], {}):
