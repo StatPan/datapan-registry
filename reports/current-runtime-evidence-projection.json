@@ -3,9 +3,9 @@
   "generated_at": "2026-12-13T09:11:04.587498Z",
   "inputs": {
     "registry": "data/data-go-kr.registry.json",
-    "registry_source_sha256": "5e6477055094a0d8b3adf2a4d53f465ee5e8f9e62f8815354f9802b4ebc6a9ca",
+    "registry_source_sha256": "1f5b04e39660c5d845651e078bdd85924c0e9823c7e7af3635093783b207c84a",
     "operation_manifest": "reports/data-go-kr/operation-manifest.json",
-    "operation_manifest_sha256": "dfb1ca22f44ed4e1750a25d45dd4f59210434d9846455e916fcf4c305b000a85",
+    "operation_manifest_sha256": "cc72fecb0b87533a908eca582e733e2027a8e0355fd3b7e754c98a2c1f07c272",
     "latest_verification": "reports/latest-verification.json",
     "latest_verification_sha256": "2ccc84984e090cd3c7d09ce500a8247269be39ff0b03b84d9735e4f3d43edc86"
   },
@@ -15,9 +15,9 @@
     "expire_days": 90
   },
   "current_contracts": {
-    "operation_count": 21461,
-    "complete_operation_count": 12756,
-    "contract_set_sha256": "34b3663f7bfe6b4394d53ec8e8c42d03f764747a359fa7dad7aac5273875823b"
+    "operation_count": 21467,
+    "complete_operation_count": 12762,
+    "contract_set_sha256": "9f3fb1b6eeb9f9c90350cc161f42b6de035a5f6ecab3fd1a1554b482f0fd9a66"
   },
   "provenance": {
     "admitted_runs": 16,
@@ -261834,6 +261834,72 @@
     },
     {
       "source_id": "data_go_kr",
+      "identity_key": "data_go_kr:15101578:74471",
+      "dataset_id": "15101578",
+      "operation": "무장애 이미지 조회",
+      "operation_seq": "74471",
+      "upstream_api_id": "uddi:5f6e3d4a-5b6e-4e40-8a4a-e95be38ed35a_202504161413",
+      "operation_manifest_id": "1bd9bcac347662ba5e00584d0f3b02a5bca9bd060c51ad3ce872dd97a2a2c9ce",
+      "upstream_operation_key": "74471",
+      "source_identity_sha256": "932026e4876b97dd4386e73dfad68da0876b072187b73ae5c733cfabee071f6e",
+      "endpoint": {
+        "scheme": "https",
+        "host": "apis.data.go.kr",
+        "path": "/B551011/KorService2/barrierFreeImage2",
+        "query_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "method_action_sha256": "d595f33c9211497f7afb42f281f24f5ae2b2856154841584bf56c332f0a8a77f",
+      "parameter_contract_sha256": "a110cf397c51af753373c6dfc5a7bd96a6c29c3d3dc0d98509e9cd2bf52d6983",
+      "contract_sha256": "8f121e1582cd0a99ea29991395e90a5c4668e8be042a1a464e925e67fc5acaa3",
+      "contract_complete": true,
+      "incomplete_reasons": []
+    },
+    {
+      "source_id": "data_go_kr",
+      "identity_key": "data_go_kr:15101578:74467",
+      "dataset_id": "15101578",
+      "operation": "무장애 정보 목록 조회",
+      "operation_seq": "74467",
+      "upstream_api_id": "uddi:5f6e3d4a-5b6e-4e40-8a4a-e95be38ed35a_202504161413",
+      "operation_manifest_id": "18dc72886d5c71919d9fbb963c988b5b74d0a83fc564f862d177659d31aaa1b0",
+      "upstream_operation_key": "74467",
+      "source_identity_sha256": "1c873a403ae2c36173050f016419be10cadddd2309a760eb5e02a5b8875b94a4",
+      "endpoint": {
+        "scheme": "https",
+        "host": "apis.data.go.kr",
+        "path": "/B551011/KorService2/barrierFreeList2",
+        "query_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "method_action_sha256": "dedaf3f961130174096130f4f83bc59f590e023315a300bc1a54e39ac770794e",
+      "parameter_contract_sha256": "36fe030609ba59ad6c0432a5a8103d6939e01b439a38e3572ac5cb8ef6fcf25a",
+      "contract_sha256": "744b2f95dbbd3cd82d0d8a5d2b7af9188d5262ff321880f348acef506b97c4db",
+      "contract_complete": true,
+      "incomplete_reasons": []
+    },
+    {
+      "source_id": "data_go_kr",
+      "identity_key": "data_go_kr:15101578:74469",
+      "dataset_id": "15101578",
+      "operation": "무장애 정보 상세 조회",
+      "operation_seq": "74469",
+      "upstream_api_id": "uddi:5f6e3d4a-5b6e-4e40-8a4a-e95be38ed35a_202504161413",
+      "operation_manifest_id": "9c772058f883ab48051d0b35ffa29d31847a0253ea1c78a71fb36c217375d7cd",
+      "upstream_operation_key": "74469",
+      "source_identity_sha256": "9ee68031bd2a134922c696a7bf34db93ac31ee680d4a86b32f6fe24ea51c9fc2",
+      "endpoint": {
+        "scheme": "https",
+        "host": "apis.data.go.kr",
+        "path": "/B551011/KorService2/barrierFreeDetail2",
+        "query_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "method_action_sha256": "f213da4c4205f6016f497219ed1a8d7f3ebdf7e69b8e5dcaafe69ed351048a2c",
+      "parameter_contract_sha256": "a110cf397c51af753373c6dfc5a7bd96a6c29c3d3dc0d98509e9cd2bf52d6983",
+      "contract_sha256": "d98e0a0ed24fd12bb665f92949a7df53654d644a47dfc664a812a4110840d1cb",
+      "contract_complete": true,
+      "incomplete_reasons": []
+    },
+    {
+      "source_id": "data_go_kr",
       "identity_key": "data_go_kr:15101578:61871",
       "dataset_id": "15101578",
       "operation": "반려동물 동반 여행 정보",
@@ -262771,6 +262837,72 @@
       "method_action_sha256": "9bf098ed640d89f53244007d80e1cc79f1aa55de9970184cb708810a4ea1fbf7",
       "parameter_contract_sha256": "8a631196e208a2257d3252cbdca60021b9cdb6c53dd17d35727fc8036bec35ef",
       "contract_sha256": "5b23c784de3da515324f9ba3ebc5cc863b0473ac1b06a85cec776e3e61484b7b",
+      "contract_complete": true,
+      "incomplete_reasons": []
+    },
+    {
+      "source_id": "data_go_kr",
+      "identity_key": "data_go_kr:15101753:74477",
+      "dataset_id": "15101753",
+      "operation": "무장애 이미지 조회",
+      "operation_seq": "74477",
+      "upstream_api_id": "uddi:4e74cc31-e27b-41c5-a0d8-8611d43edffd_202504211459",
+      "operation_manifest_id": "06ffd43a30442abe764f4a0d2d6703f8ba8f1ba198d7d7fd636197683b02032d",
+      "upstream_operation_key": "74477",
+      "source_identity_sha256": "db4b79970b7e31f3c3bd3fa34bb2cc1c646a9fab51876803723d4d48e84875c7",
+      "endpoint": {
+        "scheme": "https",
+        "host": "apis.data.go.kr",
+        "path": "/B551011/EngService2/barrierFreeImage2",
+        "query_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "method_action_sha256": "3f010e2a3bc6186373cffc3bb8d5c69da96c380a5594896d4d3084651c328b2f",
+      "parameter_contract_sha256": "a110cf397c51af753373c6dfc5a7bd96a6c29c3d3dc0d98509e9cd2bf52d6983",
+      "contract_sha256": "1c1aed4bbfd59aaac6ab6de092cebdc96ba83ef3378c7f8407aefbfb03126898",
+      "contract_complete": true,
+      "incomplete_reasons": []
+    },
+    {
+      "source_id": "data_go_kr",
+      "identity_key": "data_go_kr:15101753:74473",
+      "dataset_id": "15101753",
+      "operation": "무장애 정보 목록 조회",
+      "operation_seq": "74473",
+      "upstream_api_id": "uddi:4e74cc31-e27b-41c5-a0d8-8611d43edffd_202504211459",
+      "operation_manifest_id": "ebcdae4b51e9a96bbea5766a4d55e6b5cd13200f176ff8ea5bbff9ee77724fdc",
+      "upstream_operation_key": "74473",
+      "source_identity_sha256": "9d696f5c9df7ec44ee89597f0cd8f41cd177eede04124ff2d60e2c47bb39a3f6",
+      "endpoint": {
+        "scheme": "https",
+        "host": "apis.data.go.kr",
+        "path": "/B551011/EngService2/barrierFreeList2",
+        "query_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "method_action_sha256": "ac55ad9bb13f52e8e47346ed509bbe36662e889d55f809ddc2bf1efd601de627",
+      "parameter_contract_sha256": "2fb03fcad8b2ab179054f301d42eb2e4e0fa5f337ba4800404b2907b5763da8f",
+      "contract_sha256": "323ef804a79b5ca0be9f70207f69ff302ef6d480610566ed26a0a8b508937c84",
+      "contract_complete": true,
+      "incomplete_reasons": []
+    },
+    {
+      "source_id": "data_go_kr",
+      "identity_key": "data_go_kr:15101753:74475",
+      "dataset_id": "15101753",
+      "operation": "무장애 정보 상세 조회",
+      "operation_seq": "74475",
+      "upstream_api_id": "uddi:4e74cc31-e27b-41c5-a0d8-8611d43edffd_202504211459",
+      "operation_manifest_id": "19c55733430728981c8c06f59de60d4a9c17d3ace231aaa2318b0e8457cc054c",
+      "upstream_operation_key": "74475",
+      "source_identity_sha256": "67dd7956c6d6d7ca2bad7f77c1e07c0a2c2ea0e0ab0bb040f8c2643e7a87b093",
+      "endpoint": {
+        "scheme": "https",
+        "host": "apis.data.go.kr",
+        "path": "/B551011/EngService2/barrierFreeDetail2",
+        "query_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "method_action_sha256": "11a257a9fbba97489768cd47301e1291895bef97de34bee9fbee648f39d18605",
+      "parameter_contract_sha256": "a110cf397c51af753373c6dfc5a7bd96a6c29c3d3dc0d98509e9cd2bf52d6983",
+      "contract_sha256": "060cd070a69dc0081c2392b99b29e8494338abe7b3aafcb6bb4437f0c3410b40",
       "contract_complete": true,
       "incomplete_reasons": []
     },
