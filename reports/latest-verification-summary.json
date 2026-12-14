@@ -1,27 +1,27 @@
 {
-  "generated_at": "2026-12-13T09:11:04.587498Z",
+  "generated_at": "2026-12-14T09:33:45.446037Z",
   "source": "reports/latest-verification.json",
   "provider": "data.go.kr",
   "registry": "data/data-go-kr.registry.json",
   "limit": 0,
   "truncated": false,
   "summary": {
-    "total": 17581,
-    "verified": 4230,
+    "total": 18381,
+    "verified": 4232,
     "failed": 1562,
-    "skipped": 11789,
+    "skipped": 12587,
     "unknown": 0
   },
   "groups": {
     "by_status": [
       {
         "key": "skipped",
-        "count": 11789,
+        "count": 12587,
         "status": "skipped"
       },
       {
         "key": "verified",
-        "count": 4230,
+        "count": 4232,
         "status": "verified"
       },
       {
@@ -33,12 +33,12 @@
     "by_reason": [
       {
         "key": "missing_required_params",
-        "count": 6777,
+        "count": 7282,
         "reason": "missing_required_params"
       },
       {
         "key": "approval_required",
-        "count": 3670,
+        "count": 3957,
         "reason": "approval_required"
       },
       {
@@ -87,6 +87,11 @@
         "reason": "vworld_request_timeout"
       },
       {
+        "key": "external_provider_adapter_missing",
+        "count": 59,
+        "reason": "external_provider_adapter_missing"
+      },
+      {
         "key": "qnet_separate_service_key_required",
         "count": 56,
         "reason": "qnet_separate_service_key_required"
@@ -95,11 +100,6 @@
         "key": "ekape_missing_required_params",
         "count": 54,
         "reason": "ekape_missing_required_params"
-      },
-      {
-        "key": "external_provider_adapter_missing",
-        "count": 53,
-        "reason": "external_provider_adapter_missing"
       },
       {
         "key": "epost_wadl_metadata_only",
@@ -1330,7 +1330,7 @@
     "by_provider": [
       {
         "key": "data.go.kr",
-        "count": 11780,
+        "count": 12580,
         "provider": "data.go.kr"
       },
       {
@@ -1997,7 +1997,7 @@
     "by_endpoint_host": [
       {
         "key": "apis.data.go.kr",
-        "count": 11626,
+        "count": 12417,
         "host": "apis.data.go.kr"
       },
       {
@@ -2301,6 +2301,11 @@
         "host": "www.xn--6-6v7en42by2es7i6jc.com"
       },
       {
+        "key": "openapi.coast.kr",
+        "count": 18,
+        "host": "openapi.coast.kr"
+      },
+      {
         "key": "openapi.epost.go.kr",
         "count": 18,
         "host": "openapi.epost.go.kr"
@@ -2361,11 +2366,6 @@
         "host": "openapi.airport.co.kr"
       },
       {
-        "key": "openapi.coast.kr",
-        "count": 12,
-        "host": "openapi.coast.kr"
-      },
-      {
         "key": "openapi.ebid.lh.or.kr",
         "count": 12,
         "host": "openapi.ebid.lh.or.kr"
@@ -2414,6 +2414,11 @@
         "key": "www.safetydata.go.kr",
         "count": 10,
         "host": "www.safetydata.go.kr"
+      },
+      {
+        "key": "api.odcloud.kr",
+        "count": 9,
+        "host": "api.odcloud.kr"
       },
       {
         "key": "data.floodmap.go.kr",
@@ -2494,11 +2499,6 @@
         "key": "www.wamis.go.kr:8080",
         "count": 7,
         "host": "www.wamis.go.kr:8080"
-      },
-      {
-        "key": "api.odcloud.kr",
-        "count": 6,
-        "host": "api.odcloud.kr"
       },
       {
         "key": "data.gwanak.go.kr",
@@ -2869,12 +2869,12 @@
     "by_kind": [
       {
         "key": "data_go_kr_gateway",
-        "count": 11626,
+        "count": 12420,
         "kind": "data_go_kr_gateway"
       },
       {
         "key": "external_endpoint",
-        "count": 5835,
+        "count": 5841,
         "kind": "external_endpoint"
       },
       {
