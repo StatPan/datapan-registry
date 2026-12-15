@@ -213,6 +213,57 @@ class GenerateDatasetResolversTest(unittest.TestCase):
             self.assertEqual(parsed["distribution_policy"], "byo_local_only")
             self.assertTrue(any("apis.data.go.kr" in op["endpoint"] for op in parsed["operations"]))
 
+    def test_deterministic_archive_packaging_and_integrity_checks(self) -> None:
+        import tarfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            out1 = root / "r1"
+            out2 = root / "r2"
+            archive1 = root / "a1" / "dataset-resolvers.tar.gz"
+            archive2 = root / "a2" / "dataset-resolvers.tar.gz"
+
+            for out_dir, archive in ((out1, archive1), (out2, archive2)):
+                rc = MODULE.main(
+                    [
+                        "--operation-manifest",
+                        str(MANIFEST_PATH),
+                        "--output-dir",
+                        str(out_dir),
+                        "--dataset-id",
+                        "15084084",
+                        "--dataset-id",
+                        "15000480",
+                        "--archive",
+                        str(archive),
+                    ]
+                )
+                self.assertEqual(rc, 0)
+
+            self.assertEqual(archive1.read_bytes(), archive2.read_bytes())
+            self.assertEqual(MODULE.main(["--check-archive", str(archive1)]), 0)
+
+            # Tampering a member payload must fail check_resolver_archive.
+            tampered_dir = root / "tampered"
+            with tarfile.open(archive1, "r:gz") as tf:
+                tf.extractall(tampered_dir, filter="data")
+            (tampered_dir / "datasets/15084084.json").write_text('{"tampered":true}', encoding="utf-8")
+            tampered_archive = root / "tampered.tar.gz"
+            with tarfile.open(tampered_archive, "w:gz") as tf:
+                tf.add(tampered_dir / "index.json", arcname="index.json")
+                tf.add(tampered_dir / "datasets/15084084.json", arcname="datasets/15084084.json")
+                tf.add(tampered_dir / "datasets/15000480.json", arcname="datasets/15000480.json")
+            with self.assertRaisesRegex(ValueError, "SHA-256 mismatch"):
+                MODULE.check_resolver_archive(tampered_archive)
+
+            # Missing member must also fail check_resolver_archive.
+            missing_archive = root / "missing.tar.gz"
+            with tarfile.open(missing_archive, "w:gz") as tf:
+                tf.add(tampered_dir / "index.json", arcname="index.json")
+                tf.add(tampered_dir / "datasets/15084084.json", arcname="datasets/15084084.json")
+            with self.assertRaisesRegex(ValueError, "missing member"):
+                MODULE.check_resolver_archive(missing_archive)
+
 
 if __name__ == "__main__":
     unittest.main()

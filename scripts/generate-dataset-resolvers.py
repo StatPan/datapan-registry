@@ -4,10 +4,13 @@
 from __future__ import annotations
 
 import argparse
+import gzip
 import hashlib
+import io
 import json
 import pathlib
 import sys
+import tarfile
 from collections import defaultdict
 from typing import Any
 
@@ -229,6 +232,128 @@ def write_or_check(
         dest.write_bytes(raw)
 
 
+def _safe_archive_relpath(rel_path: str) -> str:
+    if not rel_path or "\\" in rel_path:
+        raise ValueError(f"unsafe resolver archive path: {rel_path!r}")
+    posix = pathlib.PurePosixPath(rel_path)
+    if posix.is_absolute() or ".." in posix.parts or "." in posix.parts:
+        raise ValueError(f"unsafe resolver archive path: {rel_path!r}")
+    return posix.as_posix()
+
+
+def package_resolver_archive(output_dir: pathlib.Path, archive_path: pathlib.Path) -> dict[str, Any]:
+    """Package generated per-dataset resolver files into a byte-deterministic .tar.gz."""
+    index_file = output_dir / "index.json"
+    if not index_file.is_file():
+        raise ValueError(f"resolver index.json is missing in {output_dir}")
+    index_bytes = index_file.read_bytes()
+    index_payload = json.loads(index_bytes.decode("utf-8"))
+    if not isinstance(index_payload, dict) or index_payload.get("schema_version") != INDEX_SCHEMA_VERSION:
+        raise ValueError("unsupported dataset resolver index schema_version")
+    datasets = index_payload.get("datasets")
+    if not isinstance(datasets, dict):
+        raise ValueError("resolver index.json is missing datasets map")
+
+    member_names = ["index.json"]
+    expected_sha_by_member: dict[str, str] = {}
+    for ds_id, entry in sorted(datasets.items()):
+        safe_id = _safe_archive_relpath(str(ds_id))
+        if "/" in safe_id:
+            raise ValueError(f"unsafe dataset_id in resolver index: {ds_id!r}")
+        rel_path = f"datasets/{safe_id}.json"
+        member_names.append(rel_path)
+        if isinstance(entry, dict) and entry.get("sha256"):
+            expected_sha_by_member[rel_path] = str(entry["sha256"])
+
+    members: list[tuple[str, bytes]] = []
+    for rel_path in sorted(set(member_names)):
+        src = output_dir / rel_path
+        if not src.is_file():
+            raise ValueError(f"resolver member missing before archiving: {rel_path}")
+        payload = src.read_bytes()
+        expected_sha = expected_sha_by_member.get(rel_path)
+        if expected_sha and _sha256_bytes(payload) != expected_sha:
+            raise ValueError(f"resolver member SHA-256 mismatch before archiving: {rel_path}")
+        members.append((rel_path, payload))
+
+    archive_path.parent.mkdir(parents=True, exist_ok=True)
+    with (
+        archive_path.open("wb") as raw_out,
+        gzip.GzipFile(filename="", mode="wb", fileobj=raw_out, mtime=0) as gz_out,
+        tarfile.open(fileobj=gz_out, mode="w", format=tarfile.PAX_FORMAT) as tf,
+    ):
+        for rel_path, payload in members:
+            info = tarfile.TarInfo(name=rel_path)
+            info.size = len(payload)
+            info.mtime = 0
+            info.mode = 0o644
+            info.uid = 0
+            info.gid = 0
+            info.uname = ""
+            info.gname = ""
+            info.type = tarfile.REGTYPE
+            tf.addfile(info, io.BytesIO(payload))
+
+    archive_bytes = archive_path.read_bytes()
+    return {
+        "archive_sha256": _sha256_bytes(archive_bytes),
+        "archive_bytes": len(archive_bytes),
+        "member_count": len(members),
+    }
+
+
+def check_resolver_archive(archive_path: pathlib.Path) -> dict[str, Any]:
+    """Verify safety, completeness, and SHA-256 integrity of a packaged resolver archive."""
+    if not archive_path.is_file():
+        raise ValueError(f"resolver archive does not exist: {archive_path}")
+
+    contents: dict[str, bytes] = {}
+    with tarfile.open(archive_path, mode="r:gz") as tf:
+        for member in tf.getmembers():
+            if not member.isfile():
+                raise ValueError(f"resolver archive contains non-regular member: {member.name!r}")
+            rel_path = _safe_archive_relpath(member.name)
+            if rel_path in contents:
+                raise ValueError(f"resolver archive contains duplicate member: {rel_path}")
+            extracted = tf.extractfile(member)
+            if extracted is None:
+                raise ValueError(f"cannot read resolver archive member: {rel_path}")
+            contents[rel_path] = extracted.read()
+
+    if "index.json" not in contents:
+        raise ValueError("resolver archive is missing index.json")
+    index_payload = json.loads(contents["index.json"].decode("utf-8"))
+    if not isinstance(index_payload, dict) or index_payload.get("schema_version") != INDEX_SCHEMA_VERSION:
+        raise ValueError("unsupported dataset resolver index schema_version in archive")
+    datasets = index_payload.get("datasets")
+    if not isinstance(datasets, dict):
+        raise ValueError("resolver archive index.json is missing datasets map")
+
+    expected_paths = {"index.json"}
+    for ds_id, entry in datasets.items():
+        safe_id = _safe_archive_relpath(str(ds_id))
+        if "/" in safe_id:
+            raise ValueError(f"unsafe dataset_id in archive index: {ds_id!r}")
+        rel_path = f"datasets/{safe_id}.json"
+        expected_paths.add(rel_path)
+        if rel_path not in contents:
+            raise ValueError(f"resolver archive is missing member: {rel_path}")
+        if not isinstance(entry, dict) or not entry.get("sha256"):
+            raise ValueError(f"resolver archive index entry missing sha256: {ds_id}")
+        if _sha256_bytes(contents[rel_path]) != entry["sha256"]:
+            raise ValueError(f"resolver archive member SHA-256 mismatch: {rel_path}")
+
+    extra_paths = sorted(set(contents) - expected_paths)
+    if extra_paths:
+        raise ValueError(f"resolver archive contains unexpected member: {extra_paths[0]}")
+
+    return {
+        "dataset_count": len(datasets),
+        "operation_count": int(index_payload.get("operation_count") or 0),
+        "member_count": len(contents),
+    }
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--operation-manifest", type=pathlib.Path, default=DEFAULT_MANIFEST)
@@ -236,9 +361,20 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--output-dir", type=pathlib.Path, default=DEFAULT_OUTPUT_DIR)
     parser.add_argument("--schema", type=pathlib.Path, default=DEFAULT_SCHEMA)
     parser.add_argument("--dataset-id", action="append", default=[])
+    parser.add_argument("--archive", type=pathlib.Path, default=None)
+    parser.add_argument("--check-archive", type=pathlib.Path, default=None)
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--validate", action="store_true")
     args = parser.parse_args(argv)
+
+    if args.check_archive is not None:
+        summary = check_resolver_archive(args.check_archive)
+        print(
+            f"ok dataset resolver archive (datasets={summary['dataset_count']}, "
+            f"operations={summary['operation_count']}, members={summary['member_count']}, "
+            f"path={args.check_archive})"
+        )
+        return 0
 
     manifest = _load_json(args.operation_manifest)
     rights_map = _normalize_rights_map(args.source_rights)
@@ -257,6 +393,13 @@ def main(argv: list[str] | None = None) -> int:
         f"{verb} dataset resolvers (datasets={index_payload['dataset_count']}, "
         f"operations={index_payload['operation_count']}, out={args.output_dir})"
     )
+    if args.archive is not None:
+        pkg = package_resolver_archive(args.output_dir, args.archive)
+        print(
+            f"packaged dataset resolver archive (bytes={pkg['archive_bytes']}, "
+            f"members={pkg['member_count']}, sha256={pkg['archive_sha256']}, "
+            f"path={args.archive})"
+        )
     return 0
 
 
