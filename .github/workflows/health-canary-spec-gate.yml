@@ -64,6 +64,7 @@ jobs:
               echo "- deleted_upstream: \`$(jq -r .counts.deleted_upstream "${report}")\`"
               echo "- endpoint_drifted: \`$(jq -r .counts.endpoint_drifted "${report}")\`"
               echo "- fetch_error: \`$(jq -r .counts.fetch_error "${report}")\`"
+              echo "- transient retry passes: \`$(jq -r '.retry.passes_run // 0' "${report}")\` (recovered: \`$(jq -r '.retry.recovered // 0' "${report}")\`)"
               echo
               jq -r '.results[] | select(.status != "ok") | "- **\(.operation_id)** (`\(.dataset_id)`): `\(.status)` (\(.reason)) — pinned `\(.pinned_host)\(.pinned_path)` vs live `\(.live_distribution_urls | join(", "))`"' "${report}"
             } >> "${GITHUB_STEP_SUMMARY}"

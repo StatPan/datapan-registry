@@ -262,5 +262,87 @@ class VerifyHealthCanarySpecsTest(unittest.TestCase):
             self.assertEqual(MODULE.fetch_catalog_json("123", 8), (200, None, "response_too_large"))
         response.read.assert_called_once_with(MODULE.MAX_RESPONSE_BYTES + 1)
 
+    def _run_live(self, fetch_plan):
+        """Run verify_catalog in live mode with a scripted fetch per dataset id.
+
+        fetch_plan maps dataset_id -> list of fetch results consumed in order.
+        """
+        healthy = {
+            "15000480": {"name": "ok", "distribution": [{"contentUrl": "https://apis.data.go.kr/B552657/ErmctInfoInqireService"}]},
+            "15001839": {"name": "ok", "distribution": [{"contentUrl": "https://apis.data.go.kr/B554287/resrceInfoInqireService"}]},
+            "15004206": {"name": "ok", "distribution": [{"contentUrl": "http://www.korad.or.kr/openapi/service/weatherMoniterSvc"}]},
+        }
+        calls = []
+        sleeps = []
+        clock = [0.0]
+
+        def fetch(dataset_id, timeout, fixture_dir):
+            calls.append(dataset_id)
+            plan = fetch_plan.get(dataset_id)
+            if plan:
+                return plan.pop(0)
+            return 200, healthy[dataset_id], None
+
+        def sleep(delay):
+            sleeps.append(delay)
+            clock[0] += delay
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = pathlib.Path(tmp) / "catalog.json"
+            path.write_text(json.dumps(sample_catalog()), encoding="utf-8")
+            with mock.patch.object(MODULE.time, "monotonic", side_effect=lambda: clock[0]), \
+                 mock.patch.object(MODULE.time, "sleep", side_effect=sleep), \
+                 mock.patch.object(MODULE, "fetch_catalog_json", side_effect=fetch):
+                report = MODULE.verify_catalog(path)
+        return report, calls, sleeps
+
+    def test_transient_timeout_recovers_on_bounded_retry(self) -> None:
+        report, calls, sleeps = self._run_live({"15001839": [(None, None, "network_error:TimeoutError")]})
+        self.assertEqual(report["status"], "pass")
+        self.assertEqual(report["counts"]["fetch_error"], 0)
+        self.assertEqual(report["retry"]["passes_run"], 1)
+        self.assertEqual(report["retry"]["recovered"], 1)
+        by_op = {r["operation_id"]: r for r in report["results"]}
+        self.assertEqual(by_op["dpr-op-00000004"]["attempts"], 2)
+        self.assertEqual(by_op["dpr-op-00000001"]["attempts"], 1)
+        self.assertEqual(calls.count("15001839"), 2)
+        self.assertIn(MODULE.RETRY_COOLDOWN_SECONDS, sleeps)
+
+    def test_persistent_timeout_still_fails_closed_after_max_passes(self) -> None:
+        failures = [(None, None, "network_error:TimeoutError")] * (MODULE.MAX_RETRY_PASSES + 1)
+        report, calls, _ = self._run_live({"15001839": list(failures)})
+        self.assertEqual(report["status"], "fail")
+        self.assertEqual(report["counts"]["fetch_error"], 1)
+        self.assertEqual(report["retry"]["passes_run"], MODULE.MAX_RETRY_PASSES)
+        self.assertEqual(report["retry"]["recovered"], 0)
+        self.assertEqual(calls.count("15001839"), MODULE.MAX_RETRY_PASSES + 1)
+        by_op = {r["operation_id"]: r for r in report["results"]}
+        self.assertEqual(by_op["dpr-op-00000004"]["attempts"], MODULE.MAX_RETRY_PASSES + 1)
+
+    def test_deletion_and_drift_are_never_retried(self) -> None:
+        report, calls, sleeps = self._run_live({
+            "15004206": [(404, None, None)],
+            "15001839": [(200, {"name": "x", "distribution": [{"contentUrl": "https://apis.data.go.kr/B554287/other"}]}, None)],
+        })
+        self.assertEqual(report["status"], "fail")
+        self.assertEqual(report["counts"]["deleted_upstream"], 1)
+        self.assertEqual(report["counts"]["endpoint_drifted"], 1)
+        self.assertEqual(report["retry"]["passes_run"], 0)
+        self.assertEqual(len(calls), 3)
+        self.assertNotIn(MODULE.RETRY_COOLDOWN_SECONDS, sleeps)
+
+    def test_rate_limit_429_is_not_retried(self) -> None:
+        report, calls, _ = self._run_live({"15001839": [(429, None, "http_error_429")]})
+        self.assertEqual(report["status"], "fail")
+        self.assertEqual(report["retry"]["passes_run"], 0)
+        self.assertEqual(calls.count("15001839"), 1)
+
+    def test_transient_5xx_without_retry_after_is_retried(self) -> None:
+        report, calls, _ = self._run_live({"15000480": [(502, None, "http_error_502")]})
+        self.assertEqual(report["status"], "pass")
+        self.assertEqual(report["retry"]["recovered"], 1)
+        self.assertEqual(calls.count("15000480"), 2)
+
+
 if __name__ == "__main__":
     unittest.main()
