@@ -2,7 +2,7 @@
   "schema_version": "datapan.schema-index.v1",
   "generated_at": "2026-10-07T00:00:00Z",
   "datapan_version": "0.1.0-dev",
-  "count": 124,
+  "count": 125,
   "schemas": [
     {
       "path": "schemas/datapan.adapter-targets.v1.schema.json",
@@ -1119,6 +1119,15 @@
       "version": "v1",
       "bytes": 4127,
       "sha256": "20f4f38a41497ebec1ab7999eb01864ad8a4c36b628f51e7795e61c08f787227"
+    },
+    {
+      "path": "schemas/datapan.dataset-resolver.v1.schema.json",
+      "id": "https://schemas.datapan.dev/datapan.dataset-resolver.v1.schema.json",
+      "title": "Datapan Per-Dataset Resolver v1",
+      "contract": "dataset-resolver",
+      "version": "v1",
+      "bytes": 2590,
+      "sha256": "597b27ad645fbafe6198e83afa19e6737a9c8bfd5fcae6e587e173f8925353e0"
     }
   ]
 }

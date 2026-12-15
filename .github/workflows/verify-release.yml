@@ -303,6 +303,7 @@ jobs:
           python -m pip install --disable-pip-version-check 'PyYAML==6.0.2'
           python scripts/generate-data-go-kr-operation-manifest.py --check
           python -m unittest tests/test_validate_data_go_kr_operation_manifest.py
+          python -m unittest tests/test_generate_dataset_resolvers.py
           python scripts/generate-operation-observation-plan.py --check
           python scripts/register-operation-observation-plan-artifacts.py --check
           python -m unittest tests/test_operation_document_evidence.py
