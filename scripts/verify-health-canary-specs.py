@@ -30,6 +30,30 @@ DELETED_MARKERS = (
 MAX_TIMEOUT = 30.0
 MAX_RESPONSE_BYTES = 2 * 1024 * 1024
 THROTTLE_STATUSES = {429, 503}
+# Bounded re-verification of transient (inconclusive) fetch failures. A single
+# upstream slowdown must not be reported as a spec failure, but a persistent one
+# still fails closed.
+MAX_RETRY_PASSES = 2
+RETRY_COOLDOWN_SECONDS = 30.0
+
+
+def is_transient_failure(result: dict[str, Any]) -> bool:
+    """Return True only for inconclusive fetch errors that are safe to re-verify.
+
+    Deletion (404 / missing marker) and endpoint drift are conclusive and never
+    retried. 429 and Retry-After throttles are never retried, to respect
+    upstream rate limits.
+    """
+    if result.get("status") != "fetch_error":
+        return False
+    reason = str(result.get("reason") or "")
+    if reason.endswith(":retry_after") or reason == "not_attempted_throttling":
+        return False
+    if reason.startswith("network_error:") or reason == "invalid_json_response":
+        return True
+    if reason.startswith("http_error_5") or reason.startswith("unexpected_http_status_"):
+        return result.get("http_status") != 429
+    return False
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -244,6 +268,36 @@ def verify_catalog(
                 and result["reason"].endswith(":retry_after")
             )
 
+    for result in results:
+        result["attempts"] = 0 if result["reason"] == "not_attempted_throttling" else 1
+    passes_run = 0
+    recovered = 0
+    if fixture_dir is None and not stopped:
+        for _ in range(MAX_RETRY_PASSES):
+            pending = [i for i, r in enumerate(results) if is_transient_failure(r)]
+            if not pending:
+                break
+            passes_run += 1
+            time.sleep(RETRY_COOLDOWN_SECONDS)
+            last_completion = None
+            for index in pending:
+                if last_completion is not None:
+                    delay = 1.0 - (time.monotonic() - last_completion)
+                    if delay > 0:
+                        time.sleep(delay)
+                attempts = results[index]["attempts"] + 1
+                retried = _check(entries[index])
+                last_completion = time.monotonic()
+                retried["attempts"] = attempts
+                if retried["status"] != "fetch_error":
+                    recovered += 1
+                results[index] = retried
+                if retried["http_status"] in THROTTLE_STATUSES and str(retried["reason"]).endswith(":retry_after"):
+                    stopped = True
+                    break
+            if stopped:
+                break
+
     counts = {
         "total": len(results),
         "ok": sum(1 for r in results if r["status"] == "ok"),
@@ -258,6 +312,12 @@ def verify_catalog(
         "catalog_path": catalog_path.as_posix(),
         "status": "pass" if passed else "fail",
         "counts": counts,
+        "retry": {
+            "max_passes": MAX_RETRY_PASSES if fixture_dir is None else 0,
+            "cooldown_seconds": RETRY_COOLDOWN_SECONDS,
+            "passes_run": passes_run,
+            "recovered": recovered,
+        },
         "results": results,
     }
 
