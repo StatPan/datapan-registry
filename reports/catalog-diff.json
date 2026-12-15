@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-14T00:08:21Z",
+  "generated_at": "2026-12-15T05:40:28Z",
   "provider": "data.go.kr",
   "old": "/home/runner/work/datapan-registry/datapan-registry/.datapan/catalogue-release-baseline.json",
   "new": "/home/runner/work/datapan-registry/datapan-registry/data/data-go-kr.registry.json",
@@ -19,24 +19,26 @@
   "removed": [],
   "changed": [
     {
-      "id": "15101578",
-      "old_title": "한국관광공사_국문 관광정보 서비스_GW",
-      "new_title": "한국관광공사_국문 관광정보 서비스_GW",
+      "id": "15179550",
+      "old_title": "성평등가족부_인공지능 위기청소년 복합추론 합성 데이터 서비스",
+      "new_title": "성평등가족부_인공지능 위기청소년 복합추론 합성 데이터 서비스",
       "fields": [
-        "operations"
+        "source",
+        "description"
       ],
-      "old_digest": "c819b8bc58159ce6a249da6a58eec86f0a57d0e00dd4704a92543b9b8df295ae",
-      "new_digest": "f94073b58263e47f6ca7779e7a0efcc1aec94e5405d61eb272e8abaad33dedb2"
+      "old_digest": "386e7b80c08d83978a38897b2105de205346803a3d2384adfb18b79763954eaf",
+      "new_digest": "35f7994b89d97acc81ca57b6ff93e5e2f582ff0758763a760184f60e776eba07"
     },
     {
-      "id": "15101753",
-      "old_title": "한국관광공사_영문 관광정보서비스_GW",
-      "new_title": "한국관광공사_영문 관광정보서비스_GW",
+      "id": "15179564",
+      "old_title": "성평등가족부_인공지능 정보화사업 표준체계 복합추론 데이터 서비스",
+      "new_title": "성평등가족부_인공지능 정보화사업 표준체계 복합추론 데이터 서비스",
       "fields": [
-        "operations"
+        "source",
+        "description"
       ],
-      "old_digest": "f5b83608ff3c1a537980b5e264318206f1e4587b4642d0693f326f25050f25b3",
-      "new_digest": "b83194cc6c7a545221520348478d445240bab41a19455690c6a8e149e55c0b22"
+      "old_digest": "d87c7cacd48d8e93e9f745acfcc5a29b3b79bdfd6b84ef6d36c5c16bdac1ca25",
+      "new_digest": "fbf658fcb836fe86b77fc3c03091f539e35bc3b9d869a8a511f6e5d2b591f3cd"
     }
   ]
 }

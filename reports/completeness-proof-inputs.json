@@ -2,44 +2,44 @@
   "evaluation_context": {
     "baseline_input_index": {
       "bytes": 61824,
-      "path": "git:67ec34f198c145f2fc711eed84196baea34d6d79:reports/completeness-proof-inputs.json",
-      "sha256": "7ebf104738043109066b504eb424e362ef5cb6c053d240b87d35387cee71c3a7"
+      "path": "git:1165fa0a2b78eac07854461ad4cf19228f01d833:reports/completeness-proof-inputs.json",
+      "sha256": "fd8a6e43e92b54a8a633ddae3cece5770103e54852606d8d27de3bf7eefe6405"
     },
-    "baseline_main_sha": "67ec34f198c145f2fc711eed84196baea34d6d79",
+    "baseline_main_sha": "1165fa0a2b78eac07854461ad4cf19228f01d833",
     "baseline_operation_manifest": {
-      "bytes": 25056897,
-      "path": "git:67ec34f198c145f2fc711eed84196baea34d6d79:reports/data-go-kr/operation-manifest.json",
-      "sha256": "dfb1ca22f44ed4e1750a25d45dd4f59210434d9846455e916fcf4c305b000a85"
+      "bytes": 25072386,
+      "path": "git:1165fa0a2b78eac07854461ad4cf19228f01d833:reports/data-go-kr/operation-manifest.json",
+      "sha256": "cc72fecb0b87533a908eca582e733e2027a8e0355fd3b7e754c98a2c1f07c272"
     },
     "baseline_policy": {
       "bytes": 4114,
-      "path": "git:67ec34f198c145f2fc711eed84196baea34d6d79:policy/completeness-proof.json",
+      "path": "git:1165fa0a2b78eac07854461ad4cf19228f01d833:policy/completeness-proof.json",
       "sha256": "f1199f36335bf0eb16a59279c30d03b819acfa8e1f833431d9a0c674adf896b6"
     },
     "baseline_registry": {
-      "bytes": 141374896,
-      "path": "git-lfs-payload:67ec34f198c145f2fc711eed84196baea34d6d79:data/data-go-kr.registry.json",
-      "sha256": "5e6477055094a0d8b3adf2a4d53f465ee5e8f9e62f8815354f9802b4ebc6a9ca"
+      "bytes": 141410204,
+      "path": "git-lfs-payload:1165fa0a2b78eac07854461ad4cf19228f01d833:data/data-go-kr.registry.json",
+      "sha256": "1f5b04e39660c5d845651e078bdd85924c0e9823c7e7af3635093783b207c84a"
     },
     "baseline_release_manifest": {
-      "bytes": 201418,
-      "path": "git:67ec34f198c145f2fc711eed84196baea34d6d79:manifest.json",
-      "sha256": "fa693c2b5cc14f7b211ab1eb2c82cae054a3524f5202734e9a10ed8b4d012597"
+      "bytes": 201419,
+      "path": "git:1165fa0a2b78eac07854461ad4cf19228f01d833:manifest.json",
+      "sha256": "95ccefd01aaec1d424f2ab81c86274dbe297d7150f2b2e27cfc1c6c272d5e419"
     },
     "baseline_scope_registry": {
       "bytes": 8035,
-      "path": "git:67ec34f198c145f2fc711eed84196baea34d6d79:policy/completeness-proof-scopes.json",
+      "path": "git:1165fa0a2b78eac07854461ad4cf19228f01d833:policy/completeness-proof-scopes.json",
       "sha256": "74c0e48ea9cb240049fe4aa04b367f4b9c26e3d96928ed57fc0aa884a155dc36"
     },
     "candidate_operation_manifest": {
       "bytes": 25072386,
       "path": "reports/data-go-kr/operation-manifest.json",
-      "sha256": "cc72fecb0b87533a908eca582e733e2027a8e0355fd3b7e754c98a2c1f07c272"
+      "sha256": "8dbe9907a6d91bba85d43f594716a72389bad4ed731fb43b8d0acb8d5e1408c4"
     },
     "candidate_registry": {
-      "bytes": 141410204,
+      "bytes": 141412044,
       "path": "data/data-go-kr.registry.json",
-      "sha256": "1f5b04e39660c5d845651e078bdd85924c0e9823c7e7af3635093783b207c84a"
+      "sha256": "ee57edcf0f085a4aac90a5a8aadaac7c0840b3f2a37bbcc7d407c96a237bd121"
     },
     "mode": "candidate"
   },
@@ -47,7 +47,7 @@
   "inputs": [
     {
       "artifact_type": "local_inventory",
-      "bytes": 141410204,
+      "bytes": 141412044,
       "input_id": "data-go-kr.api-catalog.source_catalog_snapshot",
       "namespace": "repository_snapshot",
       "observed_at": null,
@@ -59,7 +59,7 @@
       "role": "source_catalog_snapshot",
       "root": "repository",
       "scope_id": "data-go-kr.api-catalog",
-      "sha256": "1f5b04e39660c5d845651e078bdd85924c0e9823c7e7af3635093783b207c84a"
+      "sha256": "ee57edcf0f085a4aac90a5a8aadaac7c0840b3f2a37bbcc7d407c96a237bd121"
     },
     {
       "artifact_type": "source_profile",
@@ -1226,7 +1226,7 @@
       "role": "local_operation_manifest",
       "root": "repository",
       "scope_id": "data-go-kr.api-operations",
-      "sha256": "cc72fecb0b87533a908eca582e733e2027a8e0355fd3b7e754c98a2c1f07c272"
+      "sha256": "8dbe9907a6d91bba85d43f594716a72389bad4ed731fb43b8d0acb8d5e1408c4"
     },
     {
       "artifact_type": "source_profile",
