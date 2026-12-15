@@ -21,6 +21,14 @@ on:
 permissions:
   contents: read
 
+# Superseded pull_request runs are cancelled (a newer push to the same PR makes
+# them irrelevant). Every non-PR run (main push, tag, schedule, promotion
+# dispatch) gets a unique group so release-authority runs are never cancelled
+# or replaced while pending.
+concurrency:
+  group: verify-release-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   verify-fast:
     runs-on: ubuntu-latest
@@ -300,6 +308,7 @@ jobs:
           python -m unittest tests/test_operation_document_evidence.py
           python -m unittest tests/test_operation_observation_plan_fixtures.py tests/test_generate_operation_observation_plan.py
           python -m unittest tests/test_materialize_canonical_registry.py
+          python -m unittest tests/test_completeness_schema_validation_memo.py
           python -m unittest tests/test_canonical_update_pr.py
           python -m unittest tests/test_canonical_update_ci.py
           python -m unittest tests/test_refresh_canonical_snapshot_evidence.py
