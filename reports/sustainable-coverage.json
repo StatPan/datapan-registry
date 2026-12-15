@@ -1,6 +1,6 @@
 {
   "schema_version": "datapan.sustainable-coverage.v1",
-  "generated_at": "2026-12-14T09:33:45.446037Z",
+  "generated_at": "2026-12-15T15:27:50.754927Z",
   "policy": {
     "path": "policy/sustainable-coverage.json",
     "policy_id": "datapan-registry-supported-sources",
@@ -24,8 +24,8 @@
     "layers_total": 9,
     "layers_meeting_target": 7,
     "layers_below_target": 2,
-    "unknown_timestamp_records": 6694,
-    "stale_records": 298,
+    "unknown_timestamp_records": 6726,
+    "stale_records": 601,
     "expired_records": 0,
     "unbound_evidence_records": 8605,
     "contract_changed_evidence_records": 781,
@@ -96,9 +96,9 @@
     },
     {
       "id": "runtime_evidence_operation",
-      "numerator": 8061,
+      "numerator": 8096,
       "denominator": 21471,
-      "percent": 37.5,
+      "percent": 37.7,
       "target_percent": 80.0,
       "meets_target": false,
       "scope": "operation_denominator_sources",
@@ -106,9 +106,9 @@
     },
     {
       "id": "fresh_verified_operation",
-      "numerator": 429,
+      "numerator": 314,
       "denominator": 21471,
-      "percent": 2.0,
+      "percent": 1.5,
       "target_percent": 80.0,
       "meets_target": false,
       "scope": "operation_denominator_sources",
@@ -126,21 +126,21 @@
     }
   ],
   "freshness": {
-    "as_of": "2026-12-14T09:33:45.446037Z",
+    "as_of": "2026-12-15T15:27:50.754927Z",
     "fresh_days": 30,
     "expire_days": 90,
-    "fresh": 1069,
-    "stale": 298,
+    "fresh": 769,
+    "stale": 601,
     "expired": 0,
-    "unknown_timestamp": 6694,
-    "fresh_verified": 429
+    "unknown_timestamp": 6726,
+    "fresh_verified": 314
   },
   "failure_recovery": {
     "active": 7861,
     "persistent": 4280,
     "recovered": 6,
     "unowned": 0,
-    "overdue": 2663,
+    "overdue": 2688,
     "durable_work_items": 1623
   },
   "source_status": [
@@ -150,7 +150,7 @@
       "catalog_denominator": true,
       "call_capability": true,
       "reviewed_runtime_receipt": true,
-      "runtime_evidence": 8061,
+      "runtime_evidence": 8096,
       "active_recovery_failures": 7861,
       "recovered_failures": 1
     },

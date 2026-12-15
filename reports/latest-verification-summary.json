@@ -1,44 +1,44 @@
 {
-  "generated_at": "2026-12-14T09:33:45.446037Z",
+  "generated_at": "2026-12-15T15:27:50.754927Z",
   "source": "reports/latest-verification.json",
   "provider": "data.go.kr",
   "registry": "data/data-go-kr.registry.json",
   "limit": 0,
   "truncated": false,
   "summary": {
-    "total": 18381,
-    "verified": 4232,
-    "failed": 1562,
-    "skipped": 12587,
+    "total": 19181,
+    "verified": 4233,
+    "failed": 1564,
+    "skipped": 13384,
     "unknown": 0
   },
   "groups": {
     "by_status": [
       {
         "key": "skipped",
-        "count": 12587,
+        "count": 13384,
         "status": "skipped"
       },
       {
         "key": "verified",
-        "count": 4232,
+        "count": 4233,
         "status": "verified"
       },
       {
         "key": "failed",
-        "count": 1562,
+        "count": 1564,
         "status": "failed"
       }
     ],
     "by_reason": [
       {
         "key": "missing_required_params",
-        "count": 7282,
+        "count": 7859,
         "reason": "missing_required_params"
       },
       {
         "key": "approval_required",
-        "count": 3957,
+        "count": 4171,
         "reason": "approval_required"
       },
       {
@@ -82,14 +82,14 @@
         "reason": "chungnam_http_404"
       },
       {
+        "key": "external_provider_adapter_missing",
+        "count": 65,
+        "reason": "external_provider_adapter_missing"
+      },
+      {
         "key": "vworld_request_timeout",
         "count": 62,
         "reason": "vworld_request_timeout"
-      },
-      {
-        "key": "external_provider_adapter_missing",
-        "count": 59,
-        "reason": "external_provider_adapter_missing"
       },
       {
         "key": "qnet_separate_service_key_required",
@@ -390,6 +390,11 @@
         "key": "seoul_bus_service_key_not_registered",
         "count": 4,
         "reason": "seoul_bus_service_key_not_registered"
+      },
+      {
+        "key": "NO_DATA",
+        "count": 3,
+        "reason": "NO_DATA"
       },
       {
         "key": "consumer_request_timeout",
@@ -1237,11 +1242,6 @@
         "reason": "NO MANDATORY REQUEST PARAMETERS ERROR"
       },
       {
-        "key": "NO_DATA",
-        "count": 1,
-        "reason": "NO_DATA"
-      },
-      {
         "key": "SUCCESS",
         "count": 1,
         "reason": "SUCCESS"
@@ -1330,7 +1330,7 @@
     "by_provider": [
       {
         "key": "data.go.kr",
-        "count": 12580,
+        "count": 13380,
         "provider": "data.go.kr"
       },
       {
@@ -1997,7 +1997,7 @@
     "by_endpoint_host": [
       {
         "key": "apis.data.go.kr",
-        "count": 12417,
+        "count": 13211,
         "host": "apis.data.go.kr"
       },
       {
@@ -2276,6 +2276,11 @@
         "host": "www.yuseong.go.kr"
       },
       {
+        "key": "openapi.coast.kr",
+        "count": 24,
+        "host": "openapi.coast.kr"
+      },
+      {
         "key": "info.childcare.go.kr",
         "count": 23,
         "host": "info.childcare.go.kr"
@@ -2299,11 +2304,6 @@
         "key": "www.xn--6-6v7en42by2es7i6jc.com",
         "count": 19,
         "host": "www.xn--6-6v7en42by2es7i6jc.com"
-      },
-      {
-        "key": "openapi.coast.kr",
-        "count": 18,
-        "host": "openapi.coast.kr"
       },
       {
         "key": "openapi.epost.go.kr",
@@ -2869,12 +2869,12 @@
     "by_kind": [
       {
         "key": "data_go_kr_gateway",
-        "count": 12420,
+        "count": 13214,
         "kind": "data_go_kr_gateway"
       },
       {
         "key": "external_endpoint",
-        "count": 5841,
+        "count": 5847,
         "kind": "external_endpoint"
       },
       {
