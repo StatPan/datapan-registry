@@ -1,18 +1,22 @@
 #!/usr/bin/env python3
 """Stdlib-only parallel unittest runner for slow, isolated test suites.
 
-Partitions discovered unittest cases into up to `--workers` shards and runs each
-shard in an isolated `python -m unittest <test_ids...>` subprocess. Classes that
+Partitions discovered unittest cases into up to `--workers` persistent shards
+and runs each shard in an isolated `python -m unittest <test_ids...>` subprocess
+so process-local caches/memos stay warm across tests in a shard. Classes that
 override `setUpClass` are kept intact in a single shard so class fixtures run
-once. Fails closed if zero tests are discovered or any shard exits non-zero.
+once. When optional duration hints (`--durations-file`, default
+`tests/parallel-unittest-durations.json`) are present, groups are packed with
+longest-processing-time-first (LPT) scheduling; missing or stale hints only
+affect shard balance, never which tests run. Fails closed if zero tests are
+discovered, executed count mismatches, or any shard exits non-zero.
 """
 
 from __future__ import annotations
 
 import argparse
 import concurrent.futures
-import importlib.util
-import inspect
+import json
 import os
 import pathlib
 import subprocess
@@ -21,6 +25,9 @@ import time
 import unittest
 from collections import defaultdict
 from typing import Any
+
+
+DEFAULT_DURATIONS_FILE = pathlib.Path("tests/parallel-unittest-durations.json")
 
 
 def _path_to_module_name(target: str) -> str:
@@ -82,19 +89,60 @@ def discover_test_groups(targets: list[str]) -> list[list[str]]:
     return groups
 
 
-def partition_groups(groups: list[list[str]], workers: int) -> list[list[str]]:
-    """Assign atomic test groups round-robin into `<= workers` non-empty shards."""
+def load_duration_hints(path: pathlib.Path | None) -> dict[str, float]:
+    """Load {test_id: seconds}; unreadable or malformed hints are ignored (balance only)."""
+    if path is None or not path.is_file():
+        return {}
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    durations = raw.get("durations") if isinstance(raw, dict) else None
+    if not isinstance(durations, dict):
+        return {}
+    hints: dict[str, float] = {}
+    for test_id, seconds in durations.items():
+        if isinstance(test_id, str) and isinstance(seconds, (int, float)) and not isinstance(seconds, bool) and seconds >= 0:
+            hints[test_id] = float(seconds)
+    return hints
+
+
+def partition_groups(
+    groups: list[list[str]],
+    workers: int,
+    hints: dict[str, float] | None = None,
+) -> list[list[str]]:
+    """Pack atomic test groups into `<= workers` persistent non-empty shards.
+
+    When `hints` is non-empty, applies longest-processing-time-first (LPT) bin
+    packing using conservative max-hint fallback for unknown tests. Without
+    hints, falls back to largest-group-first round-robin by count.
+    """
     if workers < 1:
         raise ValueError("workers must be >= 1")
     if not groups:
         return []
     shard_count = min(workers, len(groups))
     shards: list[list[str]] = [[] for _ in range(shard_count)]
-    # Place larger atomic groups first, then round-robin singletons for balance.
-    ordered = sorted(groups, key=lambda g: (-len(g), g[0]))
-    for group in ordered:
-        lightest = min(range(shard_count), key=lambda idx: len(shards[idx]))
-        shards[lightest].extend(group)
+
+    if hints:
+        default_unit = max(hints.values(), default=1.0)
+
+        def group_weight(group: list[str]) -> float:
+            return sum(hints.get(test_id, default_unit) for test_id in group)
+
+        ordered = sorted(groups, key=lambda g: (-group_weight(g), -len(g), g[0]))
+        shard_weights = [0.0] * shard_count
+        for group in ordered:
+            lightest = min(range(shard_count), key=lambda idx: (shard_weights[idx], len(shards[idx]), idx))
+            shards[lightest].extend(group)
+            shard_weights[lightest] += group_weight(group)
+    else:
+        ordered = sorted(groups, key=lambda g: (-len(g), g[0]))
+        for group in ordered:
+            lightest = min(range(shard_count), key=lambda idx: len(shards[idx]))
+            shards[lightest].extend(group)
+
     return [shard for shard in shards if shard]
 
 
@@ -121,6 +169,12 @@ def main(argv: list[str] | None = None) -> int:
         default=max(1, min(4, os.cpu_count() or 1)),
         help="Maximum parallel worker subprocesses (default: min(4, cpu_count)).",
     )
+    parser.add_argument(
+        "--durations-file",
+        type=pathlib.Path,
+        default=DEFAULT_DURATIONS_FILE,
+        help="Optional JSON duration hints used only for LPT shard balancing.",
+    )
     parser.add_argument("targets", nargs="+", help="Test file paths or dotted module names.")
     args = parser.parse_args(argv)
 
@@ -133,7 +187,8 @@ def main(argv: list[str] | None = None) -> int:
         print("FAIL run-parallel-unittest: discovered 0 tests (fail-closed)", file=sys.stderr)
         return 1
 
-    shards = partition_groups(groups, max(1, args.workers))
+    hints = load_duration_hints(args.durations_file)
+    shards = partition_groups(groups, max(1, args.workers), hints=hints)
     started_all = time.monotonic()
     results: list[dict[str, Any]] = []
     with concurrent.futures.ThreadPoolExecutor(max_workers=len(shards)) as pool:
@@ -145,6 +200,7 @@ def main(argv: list[str] | None = None) -> int:
             results.append(fut.result())
 
     results.sort(key=lambda r: r["shard"])
+    executed = sum(r["test_count"] for r in results)
     failed = [r for r in results if r["returncode"] != 0]
     elapsed_all = round(time.monotonic() - started_all, 2)
 
@@ -160,6 +216,13 @@ def main(argv: list[str] | None = None) -> int:
                 sys.stderr.write(res["stdout"])
             if res["stderr"]:
                 sys.stderr.write(res["stderr"])
+
+    if executed != total_tests:
+        print(
+            f"FAIL run-parallel-unittest: executed {executed} of {total_tests} discovered tests (fail-closed)",
+            file=sys.stderr,
+        )
+        return 1
 
     if failed:
         print(

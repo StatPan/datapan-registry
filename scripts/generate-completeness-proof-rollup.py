@@ -240,7 +240,63 @@ def validate_schema(value: Any, schema_path: pathlib.Path, label: str) -> None:
     validate_schema_value(value, schema, label)
 
 
+# Process-local memo of (schema, instance) pairs that already validated cleanly.
+# JSON Schema validation is a pure function of the schema and instance bytes, so
+# a process-local memo of successful (schema_sha256, value_sha256) pairs cannot
+# change any verdict. Failures are never memoized: they are always re-validated
+# so exception types and error details remain exact.
+_SCHEMA_VALIDATION_SUCCESS_MEMO: set[tuple[str, str]] = set()
+
+
+def _is_strict_json_tree(value: Any) -> bool:
+    """True only for exact JSON-native trees, so canonical bytes identify the instance.
+
+    Tuples, non-string dict keys, and builtin subclasses serialize to the same
+    JSON bytes as a differently-typed instance that jsonschema may judge
+    differently; such values are never memoized.
+    """
+    stack = [value]
+    while stack:
+        item = stack.pop()
+        kind = type(item)
+        if kind is dict:
+            for key, child in item.items():
+                if type(key) is not str:
+                    return False
+                stack.append(child)
+        elif kind is list:
+            stack.extend(item)
+        elif kind not in (str, int, float, bool) and item is not None:
+            return False
+    return True
+
+
+def _canonical_json_sha256(value: Any) -> str | None:
+    if not _is_strict_json_tree(value):
+        return None
+    try:
+        encoded = json.dumps(
+            value, sort_keys=True, ensure_ascii=False, separators=(",", ":"), allow_nan=False
+        ).encode("utf-8")
+    except (TypeError, ValueError):
+        return None
+    return hashlib.sha256(encoded).hexdigest()
+
+
+def _memo_key(schema: Any, value: Any) -> tuple[str, str] | None:
+    schema_key = _canonical_json_sha256(schema)
+    if schema_key is None:
+        return None
+    value_key = _canonical_json_sha256(value)
+    if value_key is None:
+        return None
+    return (schema_key, value_key)
+
+
 def validate_schema_value(value: Any, schema: Any, label: str) -> None:
+    key = _memo_key(schema, value)
+    if key is not None and key in _SCHEMA_VALIDATION_SUCCESS_MEMO:
+        return
     errors = sorted(
         jsonschema.Draft202012Validator(
             schema, format_checker=jsonschema.FormatChecker()
@@ -253,6 +309,60 @@ def validate_schema_value(value: Any, schema: Any, label: str) -> None:
             for error in errors
         )
         raise ValueError(f"{label} schema: {detail}")
+    if key is not None:
+        _SCHEMA_VALIDATION_SUCCESS_MEMO.add(key)
+
+
+def validate_schema_strict(value: Any, schema: Any) -> None:
+    """Validate via Draft202012Validator.validate and preserve jsonschema.ValidationError."""
+    key = _memo_key(schema, value)
+    if key is not None and key in _SCHEMA_VALIDATION_SUCCESS_MEMO:
+        return
+    jsonschema.Draft202012Validator(
+        schema, format_checker=jsonschema.FormatChecker()
+    ).validate(value)
+    if key is not None:
+        _SCHEMA_VALIDATION_SUCCESS_MEMO.add(key)
+
+
+class _MemoizingDraft202012Validator:
+    """Proxy over jsonschema.Draft202012Validator sharing the process-local success memo."""
+
+    def __init__(self, schema: Any, *args: Any, **kwargs: Any) -> None:
+        self._schema = schema
+        self._args = args
+        self._kwargs = kwargs
+        self._can_memoize = (
+            not args
+            and set(kwargs) == {"format_checker"}
+            and type(kwargs.get("format_checker")) is jsonschema.FormatChecker
+        )
+        self._inner: Any = None
+
+    def _get_inner(self) -> Any:
+        if self._inner is None:
+            self._inner = jsonschema.Draft202012Validator(self._schema, *self._args, **self._kwargs)
+        return self._inner
+
+    def validate(self, instance: Any, *args: Any, **kwargs: Any) -> None:
+        if self._can_memoize and not args and not kwargs:
+            validate_schema_strict(instance, self._schema)
+            return
+        self._get_inner().validate(instance, *args, **kwargs)
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._get_inner(), name)
+
+
+class _MemoizingJsonSchema:
+    def Draft202012Validator(self, schema: Any, *args: Any, **kwargs: Any) -> _MemoizingDraft202012Validator:
+        return _MemoizingDraft202012Validator(schema, *args, **kwargs)
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(jsonschema, name)
+
+
+_MEMOIZING_JSONSCHEMA = _MemoizingJsonSchema()
 
 
 def validate_schema_at_revision(
@@ -870,6 +980,7 @@ def input_path(item: dict[str, Any]) -> str:
 
 def validate_data_go_operation_manifest(root: pathlib.Path, manifest_path: pathlib.Path) -> dict[str, Any]:
     module = import_module("data_go_operation_manifest_validator", root / "scripts/validate-data-go-kr-operation-manifest.py")
+    module.jsonschema = _MEMOIZING_JSONSCHEMA
     module.ROOT = root
     module.MANIFEST = root / "reports/data-go-kr/operation-manifest.json"
     module.SCHEMA = root / "schemas/datapan.data-go-kr-operation-manifest.v1.schema.json"
@@ -1243,18 +1354,7 @@ def project_registered_data_go_operation_manifest(
         (projected, schema, "#605 projected manifest"),
         (expectation, expectation_schema, "#605 source-bound denominator expectation"),
     ):
-        errors = sorted(
-            jsonschema.Draft202012Validator(
-                schema_value, format_checker=jsonschema.FormatChecker(),
-            ).iter_errors(value),
-            key=lambda error: tuple(str(part) for part in error.absolute_path),
-        )
-        if errors:
-            detail = "; ".join(
-                f"{'/'.join(str(part) for part in error.absolute_path) or '$'}: {error.message}"
-                for error in errors
-            )
-            raise ValueError(f"{label} schema: {detail}")
+        validate_schema_value(value, schema_value, label)
     snapshot = {
         "path": "data/data-go-kr.registry.json",
         "bytes": len(registry_bytes),

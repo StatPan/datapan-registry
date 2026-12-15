@@ -12,3 +12,7 @@ Thumbs.db
 
 # Temporary archives
 *.tmp
+
+# Python bytecode (must never reach PRs: it forces the full verify lane)
+__pycache__/
+*.pyc
