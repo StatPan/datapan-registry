@@ -3,9 +3,9 @@
   "generated_at": "2026-12-16T09:38:31.465340Z",
   "inputs": {
     "registry": "data/data-go-kr.registry.json",
-    "registry_source_sha256": "52d1acd65af8230bc28f5616ba4c2d180e79253b3732be937bcc435ddff678b1",
+    "registry_source_sha256": "9b02726cf9e1797e6eefa94abcc93be007d29e58af06dc9ad368efdb768d3264",
     "operation_manifest": "reports/data-go-kr/operation-manifest.json",
-    "operation_manifest_sha256": "390274bbe38369d0a44a4ac6b554ca4b1ab6dab6b4d394e7403f796aa491b195",
+    "operation_manifest_sha256": "a83381ee5e15a18ea2c1405e6674666b01ad2f493ad6ad8b14e6770e39f5d1e7",
     "latest_verification": "reports/latest-verification.json",
     "latest_verification_sha256": "34bbe229a86edd9f457739258001dc8d9594050995f3205ef46c170b679e9234"
   },
@@ -15,9 +15,9 @@
     "expire_days": 90
   },
   "current_contracts": {
-    "operation_count": 21473,
-    "complete_operation_count": 12768,
-    "contract_set_sha256": "32d8ba5e180d844775664a549927592fd5ee74978931d016b08277141679fe79"
+    "operation_count": 21475,
+    "complete_operation_count": 12770,
+    "contract_set_sha256": "f39941a47daba6e9853a57a8e98d4f8be7273d205c715dc4d372ca8af5c17ea8"
   },
   "provenance": {
     "admitted_runs": 19,
@@ -463560,6 +463560,50 @@
       "method_action_sha256": "ea1376a7e9eb5ed8855444ca638c6e50245dec5058efe6c9a7fc7839f922f035",
       "parameter_contract_sha256": "ada9c4ce4bf36b40d39c60d430dfca6ca152025fc46d3ec32393177ae77fc2bd",
       "contract_sha256": "fe0d89ab688c197f1981b51276caf0ede629bcb59c0f758244701e028c8ddc42",
+      "contract_complete": true,
+      "incomplete_reasons": []
+    },
+    {
+      "source_id": "data_go_kr",
+      "identity_key": "data_go_kr:15179394:74029",
+      "dataset_id": "15179394",
+      "operation": "태양광설비 공기차단기 운전정보 조회",
+      "operation_seq": "74029",
+      "upstream_api_id": "uddi:bba682ab-786c-46ac-b955-d53b9ebcb377",
+      "operation_manifest_id": "55a1fb563da29cbd40200ddac16caa016c7049ed2d4d15098dbba4b790dffeea",
+      "upstream_operation_key": "74029",
+      "source_identity_sha256": "66ab55e6017db530643ae503afb60e45343c582ce61a49bbcb24b95138805f8c",
+      "endpoint": {
+        "scheme": "https",
+        "host": "apis.data.go.kr",
+        "path": "/B552521/solarAcb/getData",
+        "query_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "method_action_sha256": "c1a33189813385fba3b121a28a2a84680644e3d882333a07bb0f9f0c0d9ab9fc",
+      "parameter_contract_sha256": "686adbccef1e270c1e35495a6dd722628c92a4abcb0bfafef3b9035a19b90d19",
+      "contract_sha256": "09c79b586873b0b8fb0cdbe62c93e9d2b5c0c7e75ade80fe0c6a7fb6c9c6961b",
+      "contract_complete": true,
+      "incomplete_reasons": []
+    },
+    {
+      "source_id": "data_go_kr",
+      "identity_key": "data_go_kr:15179834:74813",
+      "dataset_id": "15179834",
+      "operation": "농지은행포털 매물목록 조회",
+      "operation_seq": "74813",
+      "upstream_api_id": "uddi:75090755-edb7-47b3-a9e2-bcbb7d50a786_202612151141",
+      "operation_manifest_id": "312411c6fd473b6030d3226df62ef2955d8c924e2a82250213ed62bc4f6db9d3",
+      "upstream_operation_key": "74813",
+      "source_identity_sha256": "defd431aa06e1b4cb3b97fec6acab408414350dc6194c9aeb835ee6eab2417c8",
+      "endpoint": {
+        "scheme": "https",
+        "host": "apis.data.go.kr",
+        "path": "/B552149/farmlandTradeList/TradeList",
+        "query_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "method_action_sha256": "ea5924f3fbf4b45a25a502610e5cdea53514eb232b608ea9ca65e8c2f1bde7b2",
+      "parameter_contract_sha256": "267f5100c4ae21196eaa2bae9e5de571ece1dd089cdd59b27c71fb2dc7799ccf",
+      "contract_sha256": "94c7f1f5838ddc4c654421a5a152f773e37cd81e7861d1968a26f44ae88d556b",
       "contract_complete": true,
       "incomplete_reasons": []
     }

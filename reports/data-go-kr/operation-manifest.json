@@ -3,8 +3,8 @@
   "authority": "datapan-registry",
   "source_snapshot": {
     "path": "data/data-go-kr.registry.json",
-    "bytes": 141454966,
-    "sha256": "52d1acd65af8230bc28f5616ba4c2d180e79253b3732be937bcc435ddff678b1"
+    "bytes": 141477410,
+    "sha256": "9b02726cf9e1797e6eefa94abcc93be007d29e58af06dc9ad368efdb768d3264"
   },
   "identity_contract": {
     "algorithm": "sha256-length-prefixed-utf8-v1",
@@ -20,13 +20,13 @@
     ]
   },
   "summary": {
-    "api_operations": 12953,
+    "api_operations": 12955,
     "protocols": {
-      "REST": 12918,
+      "REST": 12920,
       "SOAP": 35
     },
     "eligibility": {
-      "approval_required": 12811,
+      "approval_required": 12813,
       "excluded": 142
     },
     "exclusions": {
@@ -157542,6 +157542,55 @@
       }
     },
     {
+      "operation_id": "312411c6fd473b6030d3226df62ef2955d8c924e2a82250213ed62bc4f6db9d3",
+      "protocol": "REST",
+      "provenance": {
+        "provider": "data.go.kr",
+        "dataset_id": "15179834",
+        "operation_name": "농지은행포털 매물목록 조회",
+        "source_system": "data.go.kr",
+        "source_url": "https://www.data.go.kr/catalog/15179834/openapi.json",
+        "upstream_operation_key": "74813"
+      },
+      "transport": {
+        "endpoint": "https://apis.data.go.kr/B552149/farmlandTradeList/TradeList",
+        "method": "GET",
+        "action": null,
+        "method_evidence": "registry_default_get"
+      },
+      "call_readiness": {
+        "status": "approval_required",
+        "reason": "non_auth_request_parameters_require_explicit_value_approval"
+      },
+      "requirements": {
+        "auth_parameter_names": [
+          "serviceKey"
+        ],
+        "approval_parameter_names": [
+          "numOfRows",
+          "pageNo"
+        ],
+        "all_request_parameters": [
+          {
+            "name": "serviceKey",
+            "label": "공공데이터포털에서 받은 인증키"
+          },
+          {
+            "name": "pageNo",
+            "label": "페이지번호"
+          },
+          {
+            "name": "numOfRows",
+            "label": "한 페이지 결과 수"
+          }
+        ]
+      },
+      "eligibility": {
+        "status": "approval_required",
+        "excluded_reason": "required_parameter_approval"
+      }
+    },
+    {
       "operation_id": "312786a95b8146c998ae812b2a0ca4f65780e4ab6e524bfa8edd23215e170700",
       "protocol": "REST",
       "provenance": {
@@ -272439,6 +272488,95 @@
           {
             "name": "type",
             "label": "타입"
+          }
+        ]
+      },
+      "eligibility": {
+        "status": "approval_required",
+        "excluded_reason": "required_parameter_approval"
+      }
+    },
+    {
+      "operation_id": "55a1fb563da29cbd40200ddac16caa016c7049ed2d4d15098dbba4b790dffeea",
+      "protocol": "REST",
+      "provenance": {
+        "provider": "data.go.kr",
+        "dataset_id": "15179394",
+        "operation_name": "태양광설비 공기차단기 운전정보 조회",
+        "source_system": "data.go.kr",
+        "source_url": "https://www.data.go.kr/catalog/15179394/openapi.json",
+        "upstream_operation_key": "74029"
+      },
+      "transport": {
+        "endpoint": "https://apis.data.go.kr/B552521/solarAcb/getData",
+        "method": "GET",
+        "action": null,
+        "method_evidence": "registry_default_get"
+      },
+      "call_readiness": {
+        "status": "approval_required",
+        "reason": "non_auth_request_parameters_require_explicit_value_approval"
+      },
+      "requirements": {
+        "auth_parameter_names": [
+          "serviceKey"
+        ],
+        "approval_parameter_names": [
+          "dataType",
+          "equip",
+          "numOfRows",
+          "pageNo",
+          "plantNm",
+          "searchFromDt",
+          "searchFromTime",
+          "searchToDt",
+          "searchToTime",
+          "unitNm"
+        ],
+        "all_request_parameters": [
+          {
+            "name": "serviceKey",
+            "label": "공공데이터포털에서 발급받은 이용 인증키입니다. 주소에 넣을 때는 특수문자를 URL 인코딩한 값을 사용합니다."
+          },
+          {
+            "name": "pageNo",
+            "label": "조회할 결과의 페이지 번호입니다. 1부터 시작하며 생략하면 1페이지를 조회합니다. 최대 9999까지 입력할 수 있습니다."
+          },
+          {
+            "name": "numOfRows",
+            "label": "한 페이지에 받을 결과의 개수입니다. 생략하면 10건이며 최대 1000건까지 지정할 수 있습니다."
+          },
+          {
+            "name": "dataType",
+            "label": "결과를 받을 데이터 형식입니다. XML 또는 JSON을 입력합니다. 생략하면 XML이며 영문 대소문자는 구분하지 않습니다."
+          },
+          {
+            "name": "plantNm",
+            "label": "조회할 발전소 또는 사업소의 이름입니다(최대 60자). 공통 조회조건 API(API14)의 발전소·사업소 목록에서 받은 이름을 그대로 입력합니다."
+          },
+          {
+            "name": "unitNm",
+            "label": "발전소 안의 호기 또는 설비 묶음을 구분하는 유닛 이름입니다(최대 100자). 이 수상태양광 설비는 유닛 구분이 없으므로 입력하지 않습니다."
+          },
+          {
+            "name": "equip",
+            "label": "조회할 설비의 이름입니다(최대 30자). 공"
+          },
+          {
+            "name": "searchFromDt",
+            "label": ""
+          },
+          {
+            "name": "searchToDt",
+            "label": ""
+          },
+          {
+            "name": "searchFromTime",
+            "label": ""
+          },
+          {
+            "name": "searchToTime",
+            "label": ""
           }
         ]
       },
