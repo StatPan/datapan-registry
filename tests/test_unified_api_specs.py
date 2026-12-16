@@ -210,6 +210,112 @@ class UnifiedApiSpecsTest(unittest.TestCase):
                 {"serviceKey": "dgk-key", "pageNo": 1, "numOfRows": 10, "resultType": "json", "base_date": "20261216", "nx": 60},
             )
 
+    def test_compile_data_go_kr_fail_closed_source_rights_whitelist(self) -> None:
+        manifest = {
+            "schema_version": "datapan.data-go-kr-operation-manifest.v1",
+            "source_snapshot": {"path": "data/data-go-kr.registry.json", "bytes": 1, "sha256": "a" * 64},
+            "operations": [
+                {
+                    "operation_id": f"op-{idx}",
+                    "protocol": "REST",
+                    "provenance": {"provider": "data.go.kr", "dataset_id": ds_id, "operation_name": f"op_{idx}"},
+                    "transport": {"endpoint": f"https://apis.data.go.kr/test/{ds_id}", "method": "GET"},
+                    "requirements": {"auth_parameter_names": ["serviceKey"], "approval_parameter_names": []},
+                }
+                for idx, ds_id in enumerate(
+                    ["1001", "1002", "1003", "1004", "1005", "1006"],
+                    start=1,
+                )
+            ],
+        }
+        registry = [{"id": str(i), "title": f"ds-{i}", "provider": "data.go.kr"} for i in range(1001, 1007)]
+        source_rights = {
+            "schema_version": "datapan.source-rights.v1",
+            "entries": [
+                {
+                    "spec_id": "1001",
+                    "commercial_ok": True,
+                    "derivative_ok": True,
+                    "third_party_rights": False,
+                    "license_code": "kogl_1",
+                    "observed_at": "2026-12-16T00:00:00Z",
+                },
+                {
+                    "spec_id": "1002",
+                    "commercial_ok": False,
+                    "derivative_ok": True,
+                    "third_party_rights": False,
+                    "license_code": "kogl_2",
+                    "observed_at": "2026-12-16T00:00:00Z",
+                },
+                {
+                    "spec_id": "1003",
+                    "commercial_ok": False,
+                    "derivative_ok": False,
+                    "third_party_rights": False,
+                    "license_code": "kogl_4",
+                    "observed_at": "2026-12-16T00:00:00Z",
+                },
+                {
+                    "spec_id": "1004",
+                    "commercial_ok": True,
+                    "derivative_ok": True,
+                    "third_party_rights": True,
+                    "license_code": "kogl_1",
+                    "observed_at": "2026-12-16T00:00:00Z",
+                },
+                {
+                    "spec_id": "1005",
+                    "provider": "portal.koreaconnect.kr",
+                    "commercial_ok": True,
+                    "derivative_ok": True,
+                    "third_party_rights": False,
+                    "license_code": "kogl_1",
+                    "observed_at": "2026-12-16T00:00:00Z",
+                },
+                # 1006 intentionally omitted -> fail-closed byo_local_only
+            ],
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            specs_dir = root / "specs"
+            specs_dir.mkdir()
+            (specs_dir / "open_assembly.spec.json").write_text(
+                (ROOT / "specs/v1/open_assembly.spec.json").read_text(encoding="utf-8"),
+                encoding="utf-8",
+            )
+            m_path = root / "operation-manifest.json"
+            r_path = root / "registry.json"
+            sr_path = root / "source-rights.json"
+            m_path.write_text(json.dumps(manifest), encoding="utf-8")
+            r_path.write_text(json.dumps(registry), encoding="utf-8")
+            sr_path.write_text(json.dumps(source_rights), encoding="utf-8")
+
+            compiled = MODULE.compile_data_go_kr(
+                m_path, r_path, "2026-12-16T00:00:00Z", source_rights_path=sr_path
+            )
+            self.spec_validator.validate(compiled)
+            by_id = {ds["dataset_id"]: ds for ds in compiled["datasets"]}
+            self.assertEqual(by_id["1001"]["distribution_policy"], "hosted_pack_ok")
+            for restricted_id in ("1002", "1003", "1004", "1005", "1006"):
+                self.assertEqual(by_id[restricted_id]["distribution_policy"], "byo_local_only")
+
+            archive_dir = root / "archives"
+            index_payload = MODULE.build_archives(
+                specs_dir,
+                archive_dir,
+                spec_validator=self.spec_validator,
+                index_validator=self.index_validator,
+                generated_at="2026-12-16T00:00:00Z",
+                operation_manifest=m_path,
+                registry_path=r_path,
+                source_rights=sr_path,
+                check_only=False,
+            )
+            dgk_entry = next(s for s in index_payload["sources"] if s["source_id"] == "data_go_kr")
+            self.assertEqual(dgk_entry["hosted_pack_ok_count"], 1)
+            self.assertEqual(dgk_entry["byo_local_only_count"], 5)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -86,6 +86,18 @@ jobs:
             --top-seo-limit 1000 \
             --compact
 
+      - name: Build and verify rights-enriched unified API specs
+        if: steps.observe.outputs.exit_code == '0'
+        run: |
+          . .datapan/ci/source-rights-venv/bin/activate
+          python scripts/build-unified-api-specs.py \
+            --source-rights .datapan/ci/source-rights-refresh/data-go-kr.source-rights.v1.json \
+            --validate \
+            --archive-dir .datapan/ci/source-rights-refresh/api-specs
+          python scripts/build-unified-api-specs.py \
+            --source-rights .datapan/ci/source-rights-refresh/data-go-kr.source-rights.v1.json \
+            --check-archives .datapan/ci/source-rights-refresh/api-specs
+
       - name: Upload source-rights, diff, and public catalog index artifacts
         if: always()
         uses: actions/upload-artifact@v7
