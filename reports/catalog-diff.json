@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-15T15:00:16Z",
+  "generated_at": "2026-12-16T03:57:27Z",
   "provider": "data.go.kr",
   "old": "/home/runner/work/datapan-registry/datapan-registry/.datapan/catalogue-release-baseline.json",
   "new": "/home/runner/work/datapan-registry/datapan-registry/data/data-go-kr.registry.json",
@@ -7,38 +7,78 @@
   "truncated": false,
   "counts": {
     "old": 12462,
-    "new": 12462
+    "new": 12465
   },
   "summary": {
-    "added": 0,
+    "added": 3,
     "removed": 0,
-    "changed": 2,
-    "stable": 12460
+    "changed": 1,
+    "stable": 12461
   },
-  "added": [],
+  "added": [
+    {
+      "id": "15179296",
+      "title": "서울교통공사_실시간 지하철 혼잡도 정보",
+      "provider": "data.go.kr",
+      "organization": "서울교통공사",
+      "source_category": "교통물류",
+      "priority": "P2",
+      "operations_count": 4,
+      "source_keywords": [
+        "서울지하철",
+        "지하철",
+        "혼잡도",
+        "혼잡률"
+      ],
+      "description": "서울교통공사에서 제공하는 실시간 열차 혼잡도 API는 2,4,5,7호선 열차에서 발생한 운행 정보를 포함합니다. 열차의 발생일자, 열차번호, 현재역 및 다음역의 번호·코드·명칭, 상하행구분, 내외선구분 정보를 제공합니다. 열차의 1~10번째 칸별 혼잡도 등급과 혼잡률, 데이터 갱신일시가 제공됩니다. 서울교통공사 실시간 지하철 혼잡도 조회 서비스를 통해 열차별·칸별 혼잡 현황 파악, 혼잡 구간 분석, 승객 분산 유도, 열차 운영 효율 평가 및 대중교통 이용 편의 개선 등에 API 데이터를 활용할 수 있습니다."
+    },
+    {
+      "id": "15179384",
+      "title": "한국중부발전(주)_신재생 ESS 충방전정보 조회 서비스",
+      "provider": "data.go.kr",
+      "organization": "한국중부발전(주)",
+      "source_category": "산업고용",
+      "priority": "P2",
+      "operations_count": 1,
+      "source_keywords": [
+        "에너지저장장치",
+        "ESS",
+        "충전량",
+        "방전량",
+        "배터리",
+        "신재생에너지"
+      ],
+      "description": "한국중부발전이 운영하는 태양광 연계 ESS(에너지저장장치)의 충전·방전 운전 데이터를 제공하는 오픈API입니다. 데이터는 1분 단위로 수집해 매일 공개용 데이터 저장소에 반영하며 2025년 1월부터의 데이터를 제공합니다. 응답 항목은 수집일시와 충전·방전 전력을 바꾸는 전력변환장치(PCS)의 입력·출력 전압·전류·전력, 배터리 SOC(남은 충전량의 비율)·SOH(성능 저하 정도를 나타내는 건강 상태), 누적 충전량·방전량입니다. 측정값이 없는 항목은 빈 값으로 표시되며, 측정값 0과 구분됩니다. 이용자는 발전소명(plantNm), 장비명(equip), 조회 시작일자(searchFromDt)를 필수로 지정하고 발전소 안의 호기 또는 설비 묶음인 유닛명(unitNm), 조회 종료일자(searchToDt), 조회 시각(시·분을 붙인 네 자리 숫자)을 선택하여 원하는 설비와 기간의 데이터를 조회합니다. 조회 기간은 시작일과 종료일을 포함해 최대 31일입니다. 결과는 수집일시 순으로 정렬되며 페이지 번호(pageNo)와 한 페이지 결과 수(numOfRows, 최대 1000건)로 나누어 받을 수 있고 응답 형식은 dataType 요청 항목으로 XML 또는 JSON을 선택합니다. ESS 충방전 패턴 분석, 배터리 열화(SOH) 추이 분석, 태양광 연계 운영 효율 분석 등에 활용할 수 있습니다."
+    },
+    {
+      "id": "15179652",
+      "title": "국립공원공단_국립공원 자연관찰로 조회서비스",
+      "provider": "data.go.kr",
+      "organization": "국립공원공단",
+      "source_category": "환경기상",
+      "priority": "P2",
+      "operations_count": 1,
+      "source_keywords": [
+        "국립공원",
+        "자연관찰로",
+        "생태탐방",
+        "자연자원"
+      ],
+      "description": "국립공원에 조성된 자연관찰로 정보를 조회하는 서비스입니다. 관찰로 이름과 거리, 걸으며 관찰할 수 있는 식물·지형·경관 등 자연자원, \r\n조성 시작 연도와 완료 연도를 제공합니다. 전국 74개 자연관찰로를 대상으로 하며 공원 식별자(parkId)로 원하는 공원의 관찰로만 검색할 수 있습니다. \r\n가족 단위 방문객과 학생을 위한 생태 학습 코스 안내, 짧은 산책 코스 추천, 환경교육 프로그램 기획, 지역 생태관광 서비스 개발 등에 활용할 수 있습니다. \r\n응답은 JSON 형식으로 제공합니다."
+    }
+  ],
   "removed": [],
   "changed": [
     {
-      "id": "15179520",
-      "old_title": "성평등가족부_인공지능 성별영향평가 복합추론 합성 데이터 서비스",
-      "new_title": "성평등가족부_인공지능 성별영향평가 복합추론 합성 데이터 서비스",
+      "id": "15179522",
+      "old_title": "성평등가족부_인공지능 성별편향(안전성) 벤치마크 데이터 서비스",
+      "new_title": "성평등가족부_인공지능 성별편향(안전성) 벤치마크 데이터 서비스",
       "fields": [
         "source",
         "description"
       ],
-      "old_digest": "7631a6f57239754e7c875e635b34beb154a81bc16cd8f8b16e3a15fce035c148",
-      "new_digest": "a5601bc4f301b40bd4cb4875214639b2f49a7f1e22e07caca1afaa03167052c9"
-    },
-    {
-      "id": "15179544",
-      "old_title": "성평등가족부_인공지능 취약계층편향(다문화가족) 벤치마크 데이터 서비스",
-      "new_title": "성평등가족부_인공지능 취약계층편향(다문화가족) 벤치마크 데이터 서비스",
-      "fields": [
-        "source",
-        "description"
-      ],
-      "old_digest": "1c3712542e79481a9d12a4ba09095ca81f4f6a386e1fed0f5b9b33c93bc25700",
-      "new_digest": "9e6265180e0ba49d1009d920ac3cb65932f3bcf306c0f88d1b09e18971567082"
+      "old_digest": "e0441d18515cfa1ee87fe3f13c0f07c302baea560a5cc61c46318b9d0d96f5db",
+      "new_digest": "0af9307720198dba93ddf4ebf17124f050dd51ae559049b9e49fb2a5018e8ee2"
     }
   ]
 }

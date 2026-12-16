@@ -3,8 +3,8 @@
   "authority": "datapan-registry",
   "source_snapshot": {
     "path": "data/data-go-kr.registry.json",
-    "bytes": 141413476,
-    "sha256": "53360a68a0cb5b91eec504d7ec66e6d8073837edc65e6fe7c15de14d0ca61276"
+    "bytes": 141454966,
+    "sha256": "52d1acd65af8230bc28f5616ba4c2d180e79253b3732be937bcc435ddff678b1"
   },
   "identity_contract": {
     "algorithm": "sha256-length-prefixed-utf8-v1",
@@ -20,13 +20,13 @@
     ]
   },
   "summary": {
-    "api_operations": 12947,
+    "api_operations": 12953,
     "protocols": {
-      "REST": 12912,
+      "REST": 12918,
       "SOAP": 35
     },
     "eligibility": {
-      "approval_required": 12805,
+      "approval_required": 12811,
       "excluded": 142
     },
     "exclusions": {
@@ -155863,6 +155863,95 @@
       }
     },
     {
+      "operation_id": "309377fb9efcc96455234c46b890b317c2e898d1d1fb7c796819929d2ad6a37b",
+      "protocol": "REST",
+      "provenance": {
+        "provider": "data.go.kr",
+        "dataset_id": "15179384",
+        "operation_name": "신재생 ESS 충방전정보 조회",
+        "source_system": "data.go.kr",
+        "source_url": "https://www.data.go.kr/catalog/15179384/openapi.json",
+        "upstream_operation_key": "74019"
+      },
+      "transport": {
+        "endpoint": "https://apis.data.go.kr/B552521/essChargeDischarge/getData",
+        "method": "GET",
+        "action": null,
+        "method_evidence": "registry_default_get"
+      },
+      "call_readiness": {
+        "status": "approval_required",
+        "reason": "non_auth_request_parameters_require_explicit_value_approval"
+      },
+      "requirements": {
+        "auth_parameter_names": [
+          "serviceKey"
+        ],
+        "approval_parameter_names": [
+          "dataType",
+          "equip",
+          "numOfRows",
+          "pageNo",
+          "plantNm",
+          "searchFromDt",
+          "searchFromTime",
+          "searchToDt",
+          "searchToTime",
+          "unitNm"
+        ],
+        "all_request_parameters": [
+          {
+            "name": "serviceKey",
+            "label": "공공데이터포털에서 발급받은 이용 인증키입니다. 주소에 넣을 때는 특수문자를 URL 인코딩한 값을 사용합니다."
+          },
+          {
+            "name": "pageNo",
+            "label": "조회할 결과의 페이지 번호입니다. 1부터 시작하며 생략하면 1페이지를 조회합니다. 최대 9999까지 입력할 수 있습니다."
+          },
+          {
+            "name": "numOfRows",
+            "label": "한 페이지에 받을 결과의 개수입니다. 생략하면 10건이며 최대 1000건까지 지정할 수 있습니다."
+          },
+          {
+            "name": "dataType",
+            "label": "결과를 받을 데이터 형식입니다. XML 또는 JSON을 입력합니다. 생략하면 XML이며 영문 대소문자는 구분하지 않습니다."
+          },
+          {
+            "name": "plantNm",
+            "label": "조회할 발전소 또는 사업소의 이름입니다(최대 60자). 공통 조회조건 API(API14)의 발전소·사업소 목록에서 받은 이름을 그대로 입력합니다."
+          },
+          {
+            "name": "unitNm",
+            "label": "조회할 유닛의 이름입니다(최대 100자). 유닛은 발전소 안에서 설비를 구분하는 호기 또는 설비 묶음입니다. 공통 조회조건 API(API14)의 유닛 목록을 사용합니다. 생략하면 같은 발전소에"
+          },
+          {
+            "name": "equip",
+            "label": ""
+          },
+          {
+            "name": "searchFromDt",
+            "label": ""
+          },
+          {
+            "name": "searchToDt",
+            "label": ""
+          },
+          {
+            "name": "searchFromTime",
+            "label": ""
+          },
+          {
+            "name": "searchToTime",
+            "label": ""
+          }
+        ]
+      },
+      "eligibility": {
+        "status": "approval_required",
+        "excluded_reason": "required_parameter_approval"
+      }
+    },
+    {
       "operation_id": "30938e9b55f1da200c2637a5daea061b46a6aa0758483507484fef8da3f7eb43",
       "protocol": "REST",
       "provenance": {
@@ -194330,6 +194419,60 @@
           {
             "name": "resultType",
             "label": "JSON방식으로 호출 시 파라미터 resultType=json 입력"
+          }
+        ]
+      },
+      "eligibility": {
+        "status": "approval_required",
+        "excluded_reason": "required_parameter_approval"
+      }
+    },
+    {
+      "operation_id": "3d1b0f59bbde4e8d445dc2ec88d3e3675430686c73315f038a8efdf6a132dde3",
+      "protocol": "REST",
+      "provenance": {
+        "provider": "data.go.kr",
+        "dataset_id": "15179296",
+        "operation_name": "실시간 지하철 혼잡도 5호선",
+        "source_system": "data.go.kr",
+        "source_url": "https://www.data.go.kr/catalog/15179296/openapi.json",
+        "upstream_operation_key": "74851"
+      },
+      "transport": {
+        "endpoint": "https://apis.data.go.kr/B553766/congestion/getLine5",
+        "method": "GET",
+        "action": null,
+        "method_evidence": "registry_default_get"
+      },
+      "call_readiness": {
+        "status": "approval_required",
+        "reason": "non_auth_request_parameters_require_explicit_value_approval"
+      },
+      "requirements": {
+        "auth_parameter_names": [
+          "serviceKey"
+        ],
+        "approval_parameter_names": [
+          "dataType",
+          "numOfRows",
+          "pageNo"
+        ],
+        "all_request_parameters": [
+          {
+            "name": "serviceKey",
+            "label": "공공데이터포털에서 받은 인증키"
+          },
+          {
+            "name": "pageNo",
+            "label": "페이지번호"
+          },
+          {
+            "name": "numOfRows",
+            "label": "한 페이지 결과 수"
+          },
+          {
+            "name": "dataType",
+            "label": "결과 유형 (JSON/XML, default:XML)"
           }
         ]
       },
@@ -511692,6 +511835,60 @@
       }
     },
     {
+      "operation_id": "9dd82199255caeb7a13d1ac94806c69565e3a4e9d59631638468abbc53e9b91b",
+      "protocol": "REST",
+      "provenance": {
+        "provider": "data.go.kr",
+        "dataset_id": "15179652",
+        "operation_name": "자연관찰로 현황 조회",
+        "source_system": "data.go.kr",
+        "source_url": "https://www.data.go.kr/catalog/15179652/openapi.json",
+        "upstream_operation_key": "74363"
+      },
+      "transport": {
+        "endpoint": "https://apis.data.go.kr/B553991/NatureTrailService/getNatureTrail",
+        "method": "GET",
+        "action": null,
+        "method_evidence": "registry_default_get"
+      },
+      "call_readiness": {
+        "status": "approval_required",
+        "reason": "non_auth_request_parameters_require_explicit_value_approval"
+      },
+      "requirements": {
+        "auth_parameter_names": [
+          "serviceKey"
+        ],
+        "approval_parameter_names": [
+          "numOfRows",
+          "pageNo",
+          "parkId"
+        ],
+        "all_request_parameters": [
+          {
+            "name": "serviceKey",
+            "label": "공공데이터포털에서 받은 인증키"
+          },
+          {
+            "name": "pageNo",
+            "label": "페이지번호"
+          },
+          {
+            "name": "numOfRows",
+            "label": "한 페이지 결과 수"
+          },
+          {
+            "name": "parkId",
+            "label": "공원 식별자(영문)"
+          }
+        ]
+      },
+      "eligibility": {
+        "status": "approval_required",
+        "excluded_reason": "required_parameter_approval"
+      }
+    },
+    {
       "operation_id": "9dda374bf4ac6445a56993ff33adb86e92d828530d82117ff9fc2060c370e12a",
       "protocol": "REST",
       "provenance": {
@@ -625589,6 +625786,60 @@
       }
     },
     {
+      "operation_id": "c1d8cf4591d9fbf3d64625c8d28f1982706ef0b3e579c017e22c795a904e241d",
+      "protocol": "REST",
+      "provenance": {
+        "provider": "data.go.kr",
+        "dataset_id": "15179296",
+        "operation_name": "실시간 지하철 혼잡도 7호선",
+        "source_system": "data.go.kr",
+        "source_url": "https://www.data.go.kr/catalog/15179296/openapi.json",
+        "upstream_operation_key": "74853"
+      },
+      "transport": {
+        "endpoint": "https://apis.data.go.kr/B553766/congestion/getLine7",
+        "method": "GET",
+        "action": null,
+        "method_evidence": "registry_default_get"
+      },
+      "call_readiness": {
+        "status": "approval_required",
+        "reason": "non_auth_request_parameters_require_explicit_value_approval"
+      },
+      "requirements": {
+        "auth_parameter_names": [
+          "serviceKey"
+        ],
+        "approval_parameter_names": [
+          "dataType",
+          "numOfRows",
+          "pageNo"
+        ],
+        "all_request_parameters": [
+          {
+            "name": "serviceKey",
+            "label": "공공데이터포털에서 받은 인증키"
+          },
+          {
+            "name": "pageNo",
+            "label": "페이지번호"
+          },
+          {
+            "name": "numOfRows",
+            "label": "한 페이지 결과 수"
+          },
+          {
+            "name": "dataType",
+            "label": "결과 유형 (JSON/XML, default:XML)"
+          }
+        ]
+      },
+      "eligibility": {
+        "status": "approval_required",
+        "excluded_reason": "required_parameter_approval"
+      }
+    },
+    {
       "operation_id": "c1dd559fb1d02b5f80f89b9dedcf78017c949911673941304c320c3ee0285402",
       "protocol": "REST",
       "provenance": {
@@ -639215,6 +639466,60 @@
           {
             "name": "type",
             "label": "JSON/XML"
+          }
+        ]
+      },
+      "eligibility": {
+        "status": "approval_required",
+        "excluded_reason": "required_parameter_approval"
+      }
+    },
+    {
+      "operation_id": "c6128fb6cd2faa51bda7b53f408f34b48557e75d7819c486a859134f05c9418e",
+      "protocol": "REST",
+      "provenance": {
+        "provider": "data.go.kr",
+        "dataset_id": "15179296",
+        "operation_name": "실시간 지하철 혼잡도 2호선",
+        "source_system": "data.go.kr",
+        "source_url": "https://www.data.go.kr/catalog/15179296/openapi.json",
+        "upstream_operation_key": "74847"
+      },
+      "transport": {
+        "endpoint": "https://apis.data.go.kr/B553766/congestion/getLine2",
+        "method": "GET",
+        "action": null,
+        "method_evidence": "registry_default_get"
+      },
+      "call_readiness": {
+        "status": "approval_required",
+        "reason": "non_auth_request_parameters_require_explicit_value_approval"
+      },
+      "requirements": {
+        "auth_parameter_names": [
+          "serviceKey"
+        ],
+        "approval_parameter_names": [
+          "dataType",
+          "numOfRows",
+          "pageNo"
+        ],
+        "all_request_parameters": [
+          {
+            "name": "serviceKey",
+            "label": "공공데이터포털에서 받은 인증키"
+          },
+          {
+            "name": "pageNo",
+            "label": "페이지번호"
+          },
+          {
+            "name": "numOfRows",
+            "label": "한 페이지 결과 수"
+          },
+          {
+            "name": "dataType",
+            "label": "결과 유형 (JSON/XML, default:XML)"
           }
         ]
       },
@@ -815776,6 +816081,60 @@
           {
             "name": "pageNo",
             "label": "페이지 번호"
+          }
+        ]
+      },
+      "eligibility": {
+        "status": "approval_required",
+        "excluded_reason": "required_parameter_approval"
+      }
+    },
+    {
+      "operation_id": "fe099601a2ed39eb2e0b299e554e84f4a8cca50035cfb03df8c62944e12779f4",
+      "protocol": "REST",
+      "provenance": {
+        "provider": "data.go.kr",
+        "dataset_id": "15179296",
+        "operation_name": "실시간 지하철 혼잡도 4호선",
+        "source_system": "data.go.kr",
+        "source_url": "https://www.data.go.kr/catalog/15179296/openapi.json",
+        "upstream_operation_key": "74849"
+      },
+      "transport": {
+        "endpoint": "https://apis.data.go.kr/B553766/congestion/getLine4",
+        "method": "GET",
+        "action": null,
+        "method_evidence": "registry_default_get"
+      },
+      "call_readiness": {
+        "status": "approval_required",
+        "reason": "non_auth_request_parameters_require_explicit_value_approval"
+      },
+      "requirements": {
+        "auth_parameter_names": [
+          "serviceKey"
+        ],
+        "approval_parameter_names": [
+          "dataType",
+          "numOfRows",
+          "pageNo"
+        ],
+        "all_request_parameters": [
+          {
+            "name": "serviceKey",
+            "label": "공공데이터포털에서 받은 인증키"
+          },
+          {
+            "name": "pageNo",
+            "label": "페이지번호"
+          },
+          {
+            "name": "numOfRows",
+            "label": "한 페이지 결과 수"
+          },
+          {
+            "name": "dataType",
+            "label": "결과 유형 (JSON/XML, default:XML)"
           }
         ]
       },

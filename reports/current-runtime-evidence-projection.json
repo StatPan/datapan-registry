@@ -3,9 +3,9 @@
   "generated_at": "2026-12-15T15:27:50.754927Z",
   "inputs": {
     "registry": "data/data-go-kr.registry.json",
-    "registry_source_sha256": "53360a68a0cb5b91eec504d7ec66e6d8073837edc65e6fe7c15de14d0ca61276",
+    "registry_source_sha256": "52d1acd65af8230bc28f5616ba4c2d180e79253b3732be937bcc435ddff678b1",
     "operation_manifest": "reports/data-go-kr/operation-manifest.json",
-    "operation_manifest_sha256": "3820953aa93438a0782c8f54bf5334965de89034931bc50300b5b577f781f154",
+    "operation_manifest_sha256": "390274bbe38369d0a44a4ac6b554ca4b1ab6dab6b4d394e7403f796aa491b195",
     "latest_verification": "reports/latest-verification.json",
     "latest_verification_sha256": "de600495543da235a520809658148b338f1b9fe63e182115487c3cf92601631e"
   },
@@ -15,9 +15,9 @@
     "expire_days": 90
   },
   "current_contracts": {
-    "operation_count": 21467,
-    "complete_operation_count": 12762,
-    "contract_set_sha256": "9f3fb1b6eeb9f9c90350cc161f42b6de035a5f6ecab3fd1a1554b482f0fd9a66"
+    "operation_count": 21473,
+    "complete_operation_count": 12768,
+    "contract_set_sha256": "32d8ba5e180d844775664a549927592fd5ee74978931d016b08277141679fe79"
   },
   "provenance": {
     "admitted_runs": 18,
@@ -463428,6 +463428,138 @@
       "method_action_sha256": "c1a795385ff912a6ea4d2df12da4349eb46f59ced8e083e8d1f68a678203922e",
       "parameter_contract_sha256": "13f68a5fc475d147f28fabc61455651495d312f12797a534c504299e6750db49",
       "contract_sha256": "d1ce4c51e14c1ed65ce53963f7762c1351f1efbfc7ca101e3d4340d619e15da3",
+      "contract_complete": true,
+      "incomplete_reasons": []
+    },
+    {
+      "source_id": "data_go_kr",
+      "identity_key": "data_go_kr:15179296:74847",
+      "dataset_id": "15179296",
+      "operation": "실시간 지하철 혼잡도 2호선",
+      "operation_seq": "74847",
+      "upstream_api_id": "uddi:dd601432-6db0-46ff-883e-ebd9b939d218_202612151339",
+      "operation_manifest_id": "c6128fb6cd2faa51bda7b53f408f34b48557e75d7819c486a859134f05c9418e",
+      "upstream_operation_key": "74847",
+      "source_identity_sha256": "c4321f94e2d184002b955c1392157c97fae5551b0bd876b58814c550a7cee036",
+      "endpoint": {
+        "scheme": "https",
+        "host": "apis.data.go.kr",
+        "path": "/B553766/congestion/getLine2",
+        "query_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "method_action_sha256": "2757a514d4dd1bf8a5ab71e907d64597d802a2c58d13a3d5381bbc40b727df20",
+      "parameter_contract_sha256": "2ac54990db251db2eed7e1b3acc51ca4c83ce5e90afb06a495ce8ee5253e10a8",
+      "contract_sha256": "76f55fd605f0a7911048f747c7c0c8e170fa1b229f2435aae5bbf58f2338176a",
+      "contract_complete": true,
+      "incomplete_reasons": []
+    },
+    {
+      "source_id": "data_go_kr",
+      "identity_key": "data_go_kr:15179296:74849",
+      "dataset_id": "15179296",
+      "operation": "실시간 지하철 혼잡도 4호선",
+      "operation_seq": "74849",
+      "upstream_api_id": "uddi:dd601432-6db0-46ff-883e-ebd9b939d218_202612151339",
+      "operation_manifest_id": "fe099601a2ed39eb2e0b299e554e84f4a8cca50035cfb03df8c62944e12779f4",
+      "upstream_operation_key": "74849",
+      "source_identity_sha256": "1f0872b4b00e70ceca3c04ae7b660c7a86ca1b8a2ea61497cf005d94d3649cf4",
+      "endpoint": {
+        "scheme": "https",
+        "host": "apis.data.go.kr",
+        "path": "/B553766/congestion/getLine4",
+        "query_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "method_action_sha256": "684a8888503a7bbf96b2bd0855dbaffea7de5fc299ff8b792c603d0444790146",
+      "parameter_contract_sha256": "2ac54990db251db2eed7e1b3acc51ca4c83ce5e90afb06a495ce8ee5253e10a8",
+      "contract_sha256": "2c4f9fcec8231a3b1104e1775edfbe84442c467beb0b7f68952a71509a0d6597",
+      "contract_complete": true,
+      "incomplete_reasons": []
+    },
+    {
+      "source_id": "data_go_kr",
+      "identity_key": "data_go_kr:15179296:74851",
+      "dataset_id": "15179296",
+      "operation": "실시간 지하철 혼잡도 5호선",
+      "operation_seq": "74851",
+      "upstream_api_id": "uddi:dd601432-6db0-46ff-883e-ebd9b939d218_202612151339",
+      "operation_manifest_id": "3d1b0f59bbde4e8d445dc2ec88d3e3675430686c73315f038a8efdf6a132dde3",
+      "upstream_operation_key": "74851",
+      "source_identity_sha256": "547e99fbeb8cc902c1241ad152edec040076eb4aea2ba05dd9e4c08aa624ef1e",
+      "endpoint": {
+        "scheme": "https",
+        "host": "apis.data.go.kr",
+        "path": "/B553766/congestion/getLine5",
+        "query_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "method_action_sha256": "2fa09e8589db1f049bcb9d9daf394513c87b11cf096a4eb56a13b3eb3be08bbc",
+      "parameter_contract_sha256": "2ac54990db251db2eed7e1b3acc51ca4c83ce5e90afb06a495ce8ee5253e10a8",
+      "contract_sha256": "954b04ddfcb2d44520c33a80b4e199ce6e9aa9f86e84b40c87776b56940bde2d",
+      "contract_complete": true,
+      "incomplete_reasons": []
+    },
+    {
+      "source_id": "data_go_kr",
+      "identity_key": "data_go_kr:15179296:74853",
+      "dataset_id": "15179296",
+      "operation": "실시간 지하철 혼잡도 7호선",
+      "operation_seq": "74853",
+      "upstream_api_id": "uddi:dd601432-6db0-46ff-883e-ebd9b939d218_202612151339",
+      "operation_manifest_id": "c1d8cf4591d9fbf3d64625c8d28f1982706ef0b3e579c017e22c795a904e241d",
+      "upstream_operation_key": "74853",
+      "source_identity_sha256": "a4d6fa1afd66cda7c2635660c9df72d63ad4b6ca42debf529205d6bef2e9a81d",
+      "endpoint": {
+        "scheme": "https",
+        "host": "apis.data.go.kr",
+        "path": "/B553766/congestion/getLine7",
+        "query_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "method_action_sha256": "de7172cda40c25d00de8b3f90e4cb066e1fa6c6f12f583d35f8b116623976b7e",
+      "parameter_contract_sha256": "2ac54990db251db2eed7e1b3acc51ca4c83ce5e90afb06a495ce8ee5253e10a8",
+      "contract_sha256": "cdc93c954e9df5a21242822d6b40345ee12ab475d9ee6166999a37246b5bd163",
+      "contract_complete": true,
+      "incomplete_reasons": []
+    },
+    {
+      "source_id": "data_go_kr",
+      "identity_key": "data_go_kr:15179384:74019",
+      "dataset_id": "15179384",
+      "operation": "신재생 ESS 충방전정보 조회",
+      "operation_seq": "74019",
+      "upstream_api_id": "uddi:01b4f643-2578-4dd3-99eb-b428f9f3c516",
+      "operation_manifest_id": "309377fb9efcc96455234c46b890b317c2e898d1d1fb7c796819929d2ad6a37b",
+      "upstream_operation_key": "74019",
+      "source_identity_sha256": "1ecd91beb277fb365e811fe4db5bc36b7ae1ed9b785b11adf9ace19f1ab03b9c",
+      "endpoint": {
+        "scheme": "https",
+        "host": "apis.data.go.kr",
+        "path": "/B552521/essChargeDischarge/getData",
+        "query_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "method_action_sha256": "03ba21c4eab69e0ba7f980fc1c688697eb343f771a40b083ffda33ac4c6242ac",
+      "parameter_contract_sha256": "508aca5224b1f791edd39ef9a1d8964fe96caf728d253bbced4d42108fe5b1bd",
+      "contract_sha256": "4174c0b91e4a6bb119bdcae8d83f6a84e0bdb72dd7658fe6c1b98d9d59191753",
+      "contract_complete": true,
+      "incomplete_reasons": []
+    },
+    {
+      "source_id": "data_go_kr",
+      "identity_key": "data_go_kr:15179652:74363",
+      "dataset_id": "15179652",
+      "operation": "자연관찰로 현황 조회",
+      "operation_seq": "74363",
+      "upstream_api_id": "uddi:09a33c9c-27e4-4b26-b973-9296e2e375b2",
+      "operation_manifest_id": "9dd82199255caeb7a13d1ac94806c69565e3a4e9d59631638468abbc53e9b91b",
+      "upstream_operation_key": "74363",
+      "source_identity_sha256": "774cf93898b4455b921b4a20011a4595607ed3d0eef5b8924e04e8a5c5ea5f5f",
+      "endpoint": {
+        "scheme": "https",
+        "host": "apis.data.go.kr",
+        "path": "/B553991/NatureTrailService/getNatureTrail",
+        "query_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "method_action_sha256": "ea1376a7e9eb5ed8855444ca638c6e50245dec5058efe6c9a7fc7839f922f035",
+      "parameter_contract_sha256": "ada9c4ce4bf36b40d39c60d430dfca6ca152025fc46d3ec32393177ae77fc2bd",
+      "contract_sha256": "fe0d89ab688c197f1981b51276caf0ede629bcb59c0f758244701e028c8ddc42",
       "contract_complete": true,
       "incomplete_reasons": []
     }
