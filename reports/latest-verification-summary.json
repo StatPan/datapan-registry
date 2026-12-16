@@ -1,44 +1,44 @@
 {
-  "generated_at": "2026-12-15T15:27:50.754927Z",
+  "generated_at": "2026-12-16T09:38:31.465340Z",
   "source": "reports/latest-verification.json",
   "provider": "data.go.kr",
   "registry": "data/data-go-kr.registry.json",
   "limit": 0,
   "truncated": false,
   "summary": {
-    "total": 19181,
-    "verified": 4233,
-    "failed": 1564,
-    "skipped": 13384,
+    "total": 19981,
+    "verified": 4337,
+    "failed": 1638,
+    "skipped": 14006,
     "unknown": 0
   },
   "groups": {
     "by_status": [
       {
         "key": "skipped",
-        "count": 13384,
+        "count": 14006,
         "status": "skipped"
       },
       {
         "key": "verified",
-        "count": 4233,
+        "count": 4337,
         "status": "verified"
       },
       {
         "key": "failed",
-        "count": 1564,
+        "count": 1638,
         "status": "failed"
       }
     ],
     "by_reason": [
       {
         "key": "missing_required_params",
-        "count": 7859,
+        "count": 8353,
         "reason": "missing_required_params"
       },
       {
         "key": "approval_required",
-        "count": 4171,
+        "count": 4240,
         "reason": "approval_required"
       },
       {
@@ -48,7 +48,7 @@
       },
       {
         "key": "HTTP 에러",
-        "count": 284,
+        "count": 286,
         "reason": "HTTP 에러"
       },
       {
@@ -58,7 +58,7 @@
       },
       {
         "key": "NORMAL SERVICE",
-        "count": 125,
+        "count": 159,
         "reason": "NORMAL SERVICE"
       },
       {
@@ -68,7 +68,7 @@
       },
       {
         "key": "jeonju_missing_required_params",
-        "count": 111,
+        "count": 119,
         "reason": "jeonju_missing_required_params"
       },
       {
@@ -82,8 +82,13 @@
         "reason": "chungnam_http_404"
       },
       {
+        "key": "qnet_separate_service_key_required",
+        "count": 69,
+        "reason": "qnet_separate_service_key_required"
+      },
+      {
         "key": "external_provider_adapter_missing",
-        "count": 65,
+        "count": 66,
         "reason": "external_provider_adapter_missing"
       },
       {
@@ -92,24 +97,19 @@
         "reason": "vworld_request_timeout"
       },
       {
-        "key": "qnet_separate_service_key_required",
-        "count": 56,
-        "reason": "qnet_separate_service_key_required"
+        "key": "ekape_missing_required_params",
+        "count": 59,
+        "reason": "ekape_missing_required_params"
       },
       {
-        "key": "ekape_missing_required_params",
+        "key": "geoje_missing_required_params",
         "count": 54,
-        "reason": "ekape_missing_required_params"
+        "reason": "geoje_missing_required_params"
       },
       {
         "key": "epost_wadl_metadata_only",
         "count": 51,
         "reason": "epost_wadl_metadata_only"
-      },
-      {
-        "key": "geoje_missing_required_params",
-        "count": 50,
-        "reason": "geoje_missing_required_params"
       },
       {
         "key": "daejeon_request_timeout",
@@ -118,8 +118,18 @@
       },
       {
         "key": "uiryeong_missing_required_params",
-        "count": 35,
+        "count": 37,
         "reason": "uiryeong_missing_required_params"
+      },
+      {
+        "key": "qnet_missing_required_params",
+        "count": 36,
+        "reason": "qnet_missing_required_params"
+      },
+      {
+        "key": "ulsan_missing_required_params",
+        "count": 35,
+        "reason": "ulsan_missing_required_params"
       },
       {
         "key": "hug_request_timeout",
@@ -127,24 +137,14 @@
         "reason": "hug_request_timeout"
       },
       {
-        "key": "ulsan_missing_required_params",
-        "count": 32,
-        "reason": "ulsan_missing_required_params"
+        "key": "sisul_wadl_metadata_only",
+        "count": 33,
+        "reason": "sisul_wadl_metadata_only"
       },
       {
         "key": "open-assembly_http_400",
         "count": 30,
         "reason": "open-assembly_http_400"
-      },
-      {
-        "key": "qnet_missing_required_params",
-        "count": 30,
-        "reason": "qnet_missing_required_params"
-      },
-      {
-        "key": "sisul_wadl_metadata_only",
-        "count": 30,
-        "reason": "sisul_wadl_metadata_only"
       },
       {
         "key": "HTTP 403",
@@ -177,14 +177,14 @@
         "reason": "open-law_request_timeout"
       },
       {
+        "key": "andong_service_not_registered",
+        "count": 22,
+        "reason": "andong_service_not_registered"
+      },
+      {
         "key": "lofin365_request_timeout",
         "count": 21,
         "reason": "lofin365_request_timeout"
-      },
-      {
-        "key": "andong_service_not_registered",
-        "count": 20,
-        "reason": "andong_service_not_registered"
       },
       {
         "key": "chungnam_http_403",
@@ -202,14 +202,29 @@
         "reason": "OK"
       },
       {
+        "key": "itfind_missing_required_params",
+        "count": 18,
+        "reason": "itfind_missing_required_params"
+      },
+      {
         "key": "qnet_wadl_metadata_only",
         "count": 18,
         "reason": "qnet_wadl_metadata_only"
       },
       {
+        "key": "epost_missing_required_params",
+        "count": 16,
+        "reason": "epost_missing_required_params"
+      },
+      {
         "key": "korad_wadl_metadata_only",
         "count": 16,
         "reason": "korad_wadl_metadata_only"
+      },
+      {
+        "key": "정상",
+        "count": 16,
+        "reason": "정상"
       },
       {
         "key": "epost_unsupported_protocol",
@@ -227,19 +242,9 @@
         "reason": "lofin365_http_400"
       },
       {
-        "key": "epost_missing_required_params",
-        "count": 12,
-        "reason": "epost_missing_required_params"
-      },
-      {
         "key": "incheon_http_400",
         "count": 12,
         "reason": "incheon_http_400"
-      },
-      {
-        "key": "itfind_missing_required_params",
-        "count": 12,
-        "reason": "itfind_missing_required_params"
       },
       {
         "key": "jeonju_http_405_method_not_allowed",
@@ -257,11 +262,6 @@
         "reason": "oneclick_connection_refused"
       },
       {
-        "key": "정상",
-        "count": 11,
-        "reason": "정상"
-      },
-      {
         "key": "andong_missing_required_params",
         "count": 10,
         "reason": "andong_missing_required_params"
@@ -273,7 +273,7 @@
       },
       {
         "key": "sisul_missing_required_params",
-        "count": 9,
+        "count": 10,
         "reason": "sisul_missing_required_params"
       },
       {
@@ -292,6 +292,11 @@
         "reason": "pqis_service_key_not_registered"
       },
       {
+        "key": "provider returned HTML instead of data",
+        "count": 8,
+        "reason": "provider returned HTML instead of data"
+      },
+      {
         "key": "HTTP 503",
         "count": 7,
         "reason": "HTTP 503"
@@ -300,6 +305,11 @@
         "key": "humetro_service_access_denied",
         "count": 7,
         "reason": "humetro_service_access_denied"
+      },
+      {
+        "key": "itfind_request_failed",
+        "count": 7,
+        "reason": "itfind_request_failed"
       },
       {
         "key": "sisul_request_timeout",
@@ -317,6 +327,11 @@
         "reason": "context deadline exceeded"
       },
       {
+        "key": "jeju_missing_required_params",
+        "count": 6,
+        "reason": "jeju_missing_required_params"
+      },
+      {
         "key": "jeonju_http_404_not_found",
         "count": 6,
         "reason": "jeonju_http_404_not_found"
@@ -327,9 +342,19 @@
         "reason": "uiryeong_service_key_not_registered"
       },
       {
+        "key": "ulsan_result_code_200",
+        "count": 6,
+        "reason": "ulsan_result_code_200"
+      },
+      {
         "key": "unsupported_protocol_wms",
         "count": 6,
         "reason": "unsupported_protocol_wms"
+      },
+      {
+        "key": "airport_missing_required_params",
+        "count": 5,
+        "reason": "airport_missing_required_params"
       },
       {
         "key": "airport_service_key_not_registered",
@@ -347,19 +372,9 @@
         "reason": "lh_ebid_service_key_not_registered"
       },
       {
-        "key": "provider returned HTML instead of data",
-        "count": 5,
-        "reason": "provider returned HTML instead of data"
-      },
-      {
         "key": "provider returned resultCode OK",
         "count": 5,
         "reason": "provider returned resultCode OK"
-      },
-      {
-        "key": "airport_missing_required_params",
-        "count": 4,
-        "reason": "airport_missing_required_params"
       },
       {
         "key": "ekape_service_key_not_registered",
@@ -377,11 +392,6 @@
         "reason": "gblib_service_key_not_registered"
       },
       {
-        "key": "jeju_missing_required_params",
-        "count": 4,
-        "reason": "jeju_missing_required_params"
-      },
-      {
         "key": "nongsaro_request_timeout",
         "count": 4,
         "reason": "nongsaro_request_timeout"
@@ -390,6 +400,16 @@
         "key": "seoul_bus_service_key_not_registered",
         "count": 4,
         "reason": "seoul_bus_service_key_not_registered"
+      },
+      {
+        "key": "접속성공",
+        "count": 4,
+        "reason": "접속성공"
+      },
+      {
+        "key": "Get \"https://apis.data.go.kr/6500000/jejuBusEcall/viewEcallDetail?numOfRows=1&pageNo=1&type=json&[redacted credential assignment] context deadline exceeded",
+        "count": 3,
+        "reason": "Get \"https://apis.data.go.kr/6500000/jejuBusEcall/viewEcallDetail?numOfRows=1&pageNo=1&type=json&[redacted credential assignment] context deadline exceeded"
       },
       {
         "key": "NO_DATA",
@@ -412,6 +432,11 @@
         "reason": "jeju-www_request_failed"
       },
       {
+        "key": "jeju_request_timeout",
+        "count": 3,
+        "reason": "jeju_request_timeout"
+      },
+      {
         "key": "oneclick_request_failed",
         "count": 3,
         "reason": "oneclick_request_failed"
@@ -422,19 +447,44 @@
         "reason": "seoul_bus_missing_required_params"
       },
       {
-        "key": "ulsan_result_code_200",
-        "count": 3,
-        "reason": "ulsan_result_code_200"
-      },
-      {
         "key": "ulsan_service_key_not_registered",
         "count": 3,
         "reason": "ulsan_service_key_not_registered"
       },
       {
-        "key": "Get \"https://apis.data.go.kr/6500000/jejuBusEcall/viewEcallDetail?numOfRows=1&pageNo=1&type=json&[redacted credential assignment] context deadline exceeded",
+        "key": "Get \"http://data.uiryeong.go.kr/rest/uiryeongmotelinfo/getUiryeongmotelinfoList?[redacted credential assignment]&numOfRows=1&pageNo=1\": context deadline exceeded",
         "count": 2,
-        "reason": "Get \"https://apis.data.go.kr/6500000/jejuBusEcall/viewEcallDetail?numOfRows=1&pageNo=1&type=json&[redacted credential assignment] context deadline exceeded"
+        "reason": "Get \"http://data.uiryeong.go.kr/rest/uiryeongmotelinfo/getUiryeongmotelinfoList?[redacted credential assignment]&numOfRows=1&pageNo=1\": context deadline exceeded"
+      },
+      {
+        "key": "Get \"http://data.uiryeong.go.kr/rest/uiryeongnursetree/getUiryeongnursetreeList?[redacted credential assignment]&numOfRows=1&pageNo=1\": context deadline exceeded",
+        "count": 2,
+        "reason": "Get \"http://data.uiryeong.go.kr/rest/uiryeongnursetree/getUiryeongnursetreeList?[redacted credential assignment]&numOfRows=1&pageNo=1\": context deadline exceeded"
+      },
+      {
+        "key": "Get \"http://data.uiryeong.go.kr/rest/uiryeongrelics/uiryeongrelicsList?[redacted credential assignment]&numOfRows=1&pageNo=1\": context deadline exceeded",
+        "count": 2,
+        "reason": "Get \"http://data.uiryeong.go.kr/rest/uiryeongrelics/uiryeongrelicsList?[redacted credential assignment]&numOfRows=1&pageNo=1\": context deadline exceeded"
+      },
+      {
+        "key": "Get \"http://data.uiryeong.go.kr/rest/uiryeongrestarea/getUiryeongrestareaList?[redacted credential assignment]&numOfRows=1&pageNo=1\": context deadline exceeded",
+        "count": 2,
+        "reason": "Get \"http://data.uiryeong.go.kr/rest/uiryeongrestarea/getUiryeongrestareaList?[redacted credential assignment]&numOfRows=1&pageNo=1\": context deadline exceeded"
+      },
+      {
+        "key": "Get \"http://data.uiryeong.go.kr/rest/uiryeongseniorwelfare/getUiryeongseniorwelfareList?[redacted credential assignment]&numOfRows=1&pageNo=1\": context deadline exceeded",
+        "count": 2,
+        "reason": "Get \"http://data.uiryeong.go.kr/rest/uiryeongseniorwelfare/getUiryeongseniorwelfareList?[redacted credential assignment]&numOfRows=1&pageNo=1\": context deadline exceeded"
+      },
+      {
+        "key": "Get \"http://data.uiryeong.go.kr/rest/uiryeongsingleparent/getUiryeongsingleparentList?[redacted credential assignment]&numOfRows=1&pageNo=1\": context deadline exceeded",
+        "count": 2,
+        "reason": "Get \"http://data.uiryeong.go.kr/rest/uiryeongsingleparent/getUiryeongsingleparentList?[redacted credential assignment]&numOfRows=1&pageNo=1\": context deadline exceeded"
+      },
+      {
+        "key": "Get \"http://data.uiryeong.go.kr/rest/uiryeongsmokefree/getUiryeongsmokefreeList?[redacted credential assignment]&numOfRows=1&pageNo=1\": context deadline exceeded",
+        "count": 2,
+        "reason": "Get \"http://data.uiryeong.go.kr/rest/uiryeongsmokefree/getUiryeongsmokefreeList?[redacted credential assignment]&numOfRows=1&pageNo=1\": context deadline exceeded"
       },
       {
         "key": "INVALID_REQUEST_PARAMETER_ERROR - [crtrYm is required.]",
@@ -467,11 +517,6 @@
         "reason": "humetro_deadline_expired"
       },
       {
-        "key": "jeju_request_timeout",
-        "count": 2,
-        "reason": "jeju_request_timeout"
-      },
-      {
         "key": "lh_ebid_missing_required_params",
         "count": 2,
         "reason": "lh_ebid_missing_required_params"
@@ -485,11 +530,6 @@
         "key": "seoul_bus_header_code_4",
         "count": 2,
         "reason": "seoul_bus_header_code_4"
-      },
-      {
-        "key": "접속성공",
-        "count": 2,
-        "reason": "접속성공"
       },
       {
         "key": "Get \"http://apis.data.go.kr/1360000/AmmIwxxmService/getAirmet?dataType=json&numOfRows=1&pageNo=1&[redacted credential assignment] context deadline exceeded",
@@ -667,16 +707,6 @@
         "reason": "Get \"http://data.uiryeong.go.kr/rest/uiryeongmaintenance/getUiryeongmaintenanceList?[redacted credential assignment]&numOfRows=1&pageNo=1\": context deadline exceeded"
       },
       {
-        "key": "Get \"http://data.uiryeong.go.kr/rest/uiryeongmotelinfo/getUiryeongmotelinfoList?[redacted credential assignment]&numOfRows=1&pageNo=1\": context deadline exceeded",
-        "count": 1,
-        "reason": "Get \"http://data.uiryeong.go.kr/rest/uiryeongmotelinfo/getUiryeongmotelinfoList?[redacted credential assignment]&numOfRows=1&pageNo=1\": context deadline exceeded"
-      },
-      {
-        "key": "Get \"http://data.uiryeong.go.kr/rest/uiryeongnursetree/getUiryeongnursetreeList?[redacted credential assignment]&numOfRows=1&pageNo=1\": context deadline exceeded",
-        "count": 1,
-        "reason": "Get \"http://data.uiryeong.go.kr/rest/uiryeongnursetree/getUiryeongnursetreeList?[redacted credential assignment]&numOfRows=1&pageNo=1\": context deadline exceeded"
-      },
-      {
         "key": "Get \"http://data.uiryeong.go.kr/rest/uiryeongpark/getUiryeongparkList?[redacted credential assignment]&numOfRows=1&pageNo=1\": context deadline exceeded",
         "count": 1,
         "reason": "Get \"http://data.uiryeong.go.kr/rest/uiryeongpark/getUiryeongparkList?[redacted credential assignment]&numOfRows=1&pageNo=1\": context deadline exceeded"
@@ -690,31 +720,6 @@
         "key": "Get \"http://data.uiryeong.go.kr/rest/uiryeongphysical/uiryeongphysicalList?[redacted credential assignment] context deadline exceeded",
         "count": 1,
         "reason": "Get \"http://data.uiryeong.go.kr/rest/uiryeongphysical/uiryeongphysicalList?[redacted credential assignment] context deadline exceeded"
-      },
-      {
-        "key": "Get \"http://data.uiryeong.go.kr/rest/uiryeongrelics/uiryeongrelicsList?[redacted credential assignment]&numOfRows=1&pageNo=1\": context deadline exceeded",
-        "count": 1,
-        "reason": "Get \"http://data.uiryeong.go.kr/rest/uiryeongrelics/uiryeongrelicsList?[redacted credential assignment]&numOfRows=1&pageNo=1\": context deadline exceeded"
-      },
-      {
-        "key": "Get \"http://data.uiryeong.go.kr/rest/uiryeongrestarea/getUiryeongrestareaList?[redacted credential assignment]&numOfRows=1&pageNo=1\": context deadline exceeded",
-        "count": 1,
-        "reason": "Get \"http://data.uiryeong.go.kr/rest/uiryeongrestarea/getUiryeongrestareaList?[redacted credential assignment]&numOfRows=1&pageNo=1\": context deadline exceeded"
-      },
-      {
-        "key": "Get \"http://data.uiryeong.go.kr/rest/uiryeongseniorwelfare/getUiryeongseniorwelfareList?[redacted credential assignment]&numOfRows=1&pageNo=1\": context deadline exceeded",
-        "count": 1,
-        "reason": "Get \"http://data.uiryeong.go.kr/rest/uiryeongseniorwelfare/getUiryeongseniorwelfareList?[redacted credential assignment]&numOfRows=1&pageNo=1\": context deadline exceeded"
-      },
-      {
-        "key": "Get \"http://data.uiryeong.go.kr/rest/uiryeongsingleparent/getUiryeongsingleparentList?[redacted credential assignment]&numOfRows=1&pageNo=1\": context deadline exceeded",
-        "count": 1,
-        "reason": "Get \"http://data.uiryeong.go.kr/rest/uiryeongsingleparent/getUiryeongsingleparentList?[redacted credential assignment]&numOfRows=1&pageNo=1\": context deadline exceeded"
-      },
-      {
-        "key": "Get \"http://data.uiryeong.go.kr/rest/uiryeongsmokefree/getUiryeongsmokefreeList?[redacted credential assignment]&numOfRows=1&pageNo=1\": context deadline exceeded",
-        "count": 1,
-        "reason": "Get \"http://data.uiryeong.go.kr/rest/uiryeongsmokefree/getUiryeongsmokefreeList?[redacted credential assignment]&numOfRows=1&pageNo=1\": context deadline exceeded"
       },
       {
         "key": "Get \"http://data.uiryeong.go.kr/rest/uiryeongstation/uiryeongstationList?[redacted credential assignment]&numOfRows=1&pageNo=1\": context deadline exceeded",
@@ -832,6 +837,16 @@
         "reason": "Get \"https://apis.data.go.kr/6260000/BusanAcstcBcnInfoService/getAcstcBcnInfo?numOfRows=1&pageNo=1&resultType=json&[redacted credential assignment] context deadline exceeded"
       },
       {
+        "key": "Get \"https://apis.data.go.kr/6260000/BusanAgriculturalStaticInfoService/getAgriculturalStaticInfo?numOfRows=1&pageNo=1&resultType=json&[redacted credential assignment] context deadline exceeded",
+        "count": 1,
+        "reason": "Get \"https://apis.data.go.kr/6260000/BusanAgriculturalStaticInfoService/getAgriculturalStaticInfo?numOfRows=1&pageNo=1&resultType=json&[redacted credential assignment] context deadline exceeded"
+      },
+      {
+        "key": "Get \"https://apis.data.go.kr/6260000/BusanBicycleInfoService/getAirInjectorInfo?numOfRows=1&pageNo=1&[redacted credential assignment] context deadline exceeded",
+        "count": 1,
+        "reason": "Get \"https://apis.data.go.kr/6260000/BusanBicycleInfoService/getAirInjectorInfo?numOfRows=1&pageNo=1&[redacted credential assignment] context deadline exceeded"
+      },
+      {
         "key": "Get \"https://apis.data.go.kr/6260000/BusanCarbonInfoService/getBuildingInfo?numOfRows=1&pageNo=1&resultType=json&[redacted credential assignment] context deadline exceeded",
         "count": 1,
         "reason": "Get \"https://apis.data.go.kr/6260000/BusanCarbonInfoService/getBuildingInfo?numOfRows=1&pageNo=1&resultType=json&[redacted credential assignment] context deadline exceeded"
@@ -922,9 +937,19 @@
         "reason": "Get \"https://apis.data.go.kr/6260000/BusanWaterImrsnInfoService/getWaterImrsnInfo?numOfRows=1&pageNo=1&resultType=json&[redacted credential assignment] context deadline exceeded"
       },
       {
+        "key": "Get \"https://apis.data.go.kr/6260000/BusanWindInfoService/getWindInfo?numOfRows=1&pageNo=1&resultType=json&[redacted credential assignment] context deadline exceeded",
+        "count": 1,
+        "reason": "Get \"https://apis.data.go.kr/6260000/BusanWindInfoService/getWindInfo?numOfRows=1&pageNo=1&resultType=json&[redacted credential assignment] context deadline exceeded"
+      },
+      {
         "key": "Get \"https://apis.data.go.kr/6260000/BusanWtrtrFcltsInfoService/getWtrtrFcltsInfo?numOfRows=1&pageNo=1&resultType=json&[redacted credential assignment] context deadline exceeded",
         "count": 1,
         "reason": "Get \"https://apis.data.go.kr/6260000/BusanWtrtrFcltsInfoService/getWtrtrFcltsInfo?numOfRows=1&pageNo=1&resultType=json&[redacted credential assignment] context deadline exceeded"
+      },
+      {
+        "key": "Get \"https://apis.data.go.kr/6260000/ByMarketCostTrend/getByMarketTradeltemList?numOfRows=1&pageNo=1&resultType=json&[redacted credential assignment] context deadline exceeded",
+        "count": 1,
+        "reason": "Get \"https://apis.data.go.kr/6260000/ByMarketCostTrend/getByMarketTradeltemList?numOfRows=1&pageNo=1&resultType=json&[redacted credential assignment] context deadline exceeded"
       },
       {
         "key": "Get \"https://apis.data.go.kr/6260000/PublicArt/getPublicArtInfo?numOfRows=1&pageNo=1&resultType=json&[redacted credential assignment] context deadline exceeded",
@@ -975,6 +1000,11 @@
         "key": "Get \"https://apis.data.go.kr/B550935/RsltThesService/getThesList?numOfRows=1&pageNo=1&[redacted credential assignment] context deadline exceeded",
         "count": 1,
         "reason": "Get \"https://apis.data.go.kr/B550935/RsltThesService/getThesList?numOfRows=1&pageNo=1&[redacted credential assignment] context deadline exceeded"
+      },
+      {
+        "key": "Get \"https://apis.data.go.kr/B551172/BladderCancerRegistryMetaService/getBladderCancerRegistryMeta?numOfRows=1&pageNo=1&resultType=json&[redacted credential assignment] context deadline exceeded",
+        "count": 1,
+        "reason": "Get \"https://apis.data.go.kr/B551172/BladderCancerRegistryMetaService/getBladderCancerRegistryMeta?numOfRows=1&pageNo=1&resultType=json&[redacted credential assignment] context deadline exceeded"
       },
       {
         "key": "Get \"https://apis.data.go.kr/B551172/CancerScreenorCohortMetaService/getCancerScreenorCohortAnamnesisMeta?numOfRows=1&pageNo=1&resultType=json&[redacted credential assignment] context deadline exceeded",
@@ -1110,6 +1140,16 @@
         "key": "Get \"https://apis.data.go.kr/B551971/openlist/tbcl/tbcl1?numOfRows=1&pageNo=1&[redacted credential assignment] context deadline exceeded",
         "count": 1,
         "reason": "Get \"https://apis.data.go.kr/B551971/openlist/tbcl/tbcl1?numOfRows=1&pageNo=1&[redacted credential assignment] context deadline exceeded"
+      },
+      {
+        "key": "Get \"https://apis.data.go.kr/B551982/openApiFinaDebt3/openXmlFinaDebt2?ac_year=2024&numOfRows=1&pageNo=1&type=json&[redacted credential assignment] context deadline exceeded",
+        "count": 1,
+        "reason": "Get \"https://apis.data.go.kr/B551982/openApiFinaDebt3/openXmlFinaDebt2?ac_year=2024&numOfRows=1&pageNo=1&type=json&[redacted credential assignment] context deadline exceeded"
+      },
+      {
+        "key": "Get \"https://apis.data.go.kr/B551982/openApiNewHire2/openXmlNewHire2?ac_year=2024&numOfRows=1&pageNo=1&type=json&[redacted credential assignment] context deadline exceeded",
+        "count": 1,
+        "reason": "Get \"https://apis.data.go.kr/B551982/openApiNewHire2/openXmlNewHire2?ac_year=2024&numOfRows=1&pageNo=1&type=json&[redacted credential assignment] context deadline exceeded"
       },
       {
         "key": "Get \"https://apis.data.go.kr/B552881/cbinfoAllimiService1/getPbanAnulStudOperInfoList?numOfRows=1&pageNo=1&year=2024&[redacted credential assignment] context deadline exceeded",
@@ -1330,7 +1370,7 @@
     "by_provider": [
       {
         "key": "data.go.kr",
-        "count": 13380,
+        "count": 14062,
         "provider": "data.go.kr"
       },
       {
@@ -1349,14 +1389,14 @@
         "provider": "mafra"
       },
       {
+        "key": "q-net",
+        "count": 321,
+        "provider": "q-net"
+      },
+      {
         "key": "ex",
         "count": 278,
         "provider": "ex"
-      },
-      {
-        "key": "q-net",
-        "count": 272,
-        "provider": "q-net"
       },
       {
         "key": "opendart",
@@ -1380,7 +1420,7 @@
       },
       {
         "key": "jeonju",
-        "count": 137,
+        "count": 145,
         "provider": "jeonju"
       },
       {
@@ -1395,13 +1435,28 @@
       },
       {
         "key": "ekape",
-        "count": 98,
+        "count": 104,
         "provider": "ekape"
       },
       {
         "key": "chungnam",
         "count": 89,
         "provider": "chungnam"
+      },
+      {
+        "key": "epost",
+        "count": 88,
+        "provider": "epost"
+      },
+      {
+        "key": "geoje",
+        "count": 88,
+        "provider": "geoje"
+      },
+      {
+        "key": "uiryeong",
+        "count": 88,
+        "provider": "uiryeong"
       },
       {
         "key": "work24",
@@ -1419,24 +1474,9 @@
         "provider": "seogu"
       },
       {
-        "key": "epost",
-        "count": 84,
-        "provider": "epost"
-      },
-      {
         "key": "open-law",
         "count": 83,
         "provider": "open-law"
-      },
-      {
-        "key": "geoje",
-        "count": 82,
-        "provider": "geoje"
-      },
-      {
-        "key": "uiryeong",
-        "count": 79,
-        "provider": "uiryeong"
       },
       {
         "key": "kric",
@@ -1489,6 +1529,11 @@
         "provider": "lofin365"
       },
       {
+        "key": "sisul",
+        "count": 58,
+        "provider": "sisul"
+      },
+      {
         "key": "nfqs",
         "count": 55,
         "provider": "nfqs"
@@ -1504,11 +1549,6 @@
         "provider": "kopis"
       },
       {
-        "key": "sisul",
-        "count": 54,
-        "provider": "sisul"
-      },
-      {
         "key": "keit",
         "count": 48,
         "provider": "keit"
@@ -1517,6 +1557,11 @@
         "key": "foodsafetykorea",
         "count": 46,
         "provider": "foodsafetykorea"
+      },
+      {
+        "key": "ulsan",
+        "count": 46,
+        "provider": "ulsan"
       },
       {
         "key": "kma-apihub",
@@ -1529,9 +1574,9 @@
         "provider": "openfiscaldata"
       },
       {
-        "key": "ulsan",
-        "count": 40,
-        "provider": "ulsan"
+        "key": "itfind",
+        "count": 39,
+        "provider": "itfind"
       },
       {
         "key": "nie-ecobank",
@@ -1545,7 +1590,7 @@
       },
       {
         "key": "andong",
-        "count": 30,
+        "count": 32,
         "provider": "andong"
       },
       {
@@ -1570,7 +1615,7 @@
       },
       {
         "key": "korad",
-        "count": 28,
+        "count": 29,
         "provider": "korad"
       },
       {
@@ -1587,11 +1632,6 @@
         "key": "anyang",
         "count": 26,
         "provider": "anyang"
-      },
-      {
-        "key": "itfind",
-        "count": 26,
-        "provider": "itfind"
       },
       {
         "key": "tour",
@@ -1644,9 +1684,19 @@
         "provider": "ecos"
       },
       {
+        "key": "humetro",
+        "count": 15,
+        "provider": "humetro"
+      },
+      {
         "key": "its",
         "count": 15,
         "provider": "its"
+      },
+      {
+        "key": "lh-ebid",
+        "count": 15,
+        "provider": "lh-ebid"
       },
       {
         "key": "seoul-bus",
@@ -1654,14 +1704,14 @@
         "provider": "seoul-bus"
       },
       {
-        "key": "humetro",
-        "count": 14,
-        "provider": "humetro"
-      },
-      {
         "key": "incheon",
         "count": 14,
         "provider": "incheon"
+      },
+      {
+        "key": "airport",
+        "count": 13,
+        "provider": "airport"
       },
       {
         "key": "consumer",
@@ -1674,14 +1724,9 @@
         "provider": "jejudatahub"
       },
       {
-        "key": "airport",
+        "key": "kpx",
         "count": 12,
-        "provider": "airport"
-      },
-      {
-        "key": "lh-ebid",
-        "count": 12,
-        "provider": "lh-ebid"
+        "provider": "kpx"
       },
       {
         "key": "pqis",
@@ -1699,6 +1744,11 @@
         "provider": "hrfco"
       },
       {
+        "key": "jeju",
+        "count": 11,
+        "provider": "jeju"
+      },
+      {
         "key": "smartfarm-korea",
         "count": 11,
         "provider": "smartfarm-korea"
@@ -1707,11 +1757,6 @@
         "key": "fairdata",
         "count": 10,
         "provider": "fairdata"
-      },
-      {
-        "key": "kpx",
-        "count": 10,
-        "provider": "kpx"
       },
       {
         "key": "safemap",
@@ -1727,11 +1772,6 @@
         "key": "cancer",
         "count": 8,
         "provider": "cancer"
-      },
-      {
-        "key": "jeju",
-        "count": 8,
-        "provider": "jeju"
       },
       {
         "key": "milipass",
@@ -1997,7 +2037,7 @@
     "by_endpoint_host": [
       {
         "key": "apis.data.go.kr",
-        "count": 13211,
+        "count": 13892,
         "host": "apis.data.go.kr"
       },
       {
@@ -2027,7 +2067,7 @@
       },
       {
         "key": "openapi.q-net.or.kr",
-        "count": 198,
+        "count": 234,
         "host": "openapi.q-net.or.kr"
       },
       {
@@ -2042,7 +2082,7 @@
       },
       {
         "key": "openapi.jeonju.go.kr",
-        "count": 137,
+        "count": 145,
         "host": "openapi.jeonju.go.kr"
       },
       {
@@ -2062,13 +2102,28 @@
       },
       {
         "key": "data.ekape.or.kr",
-        "count": 98,
+        "count": 104,
         "host": "data.ekape.or.kr"
+      },
+      {
+        "key": "data.geoje.go.kr",
+        "count": 88,
+        "host": "data.geoje.go.kr"
+      },
+      {
+        "key": "data.uiryeong.go.kr",
+        "count": 88,
+        "host": "data.uiryeong.go.kr"
       },
       {
         "key": "www.work24.go.kr",
         "count": 88,
         "host": "www.work24.go.kr"
+      },
+      {
+        "key": "c.q-net.or.kr",
+        "count": 86,
+        "host": "c.q-net.or.kr"
       },
       {
         "key": "www.garak.co.kr",
@@ -2081,24 +2136,9 @@
         "host": "seogu.go.kr"
       },
       {
-        "key": "data.geoje.go.kr",
-        "count": 82,
-        "host": "data.geoje.go.kr"
-      },
-      {
-        "key": "data.uiryeong.go.kr",
-        "count": 79,
-        "host": "data.uiryeong.go.kr"
-      },
-      {
         "key": "data.kric.go.kr",
         "count": 78,
         "host": "data.kric.go.kr"
-      },
-      {
-        "key": "c.q-net.or.kr",
-        "count": 73,
-        "host": "c.q-net.or.kr"
       },
       {
         "key": "data.dongjak.go.kr",
@@ -2146,14 +2186,14 @@
         "host": "www.lofin365.go.kr"
       },
       {
+        "key": "data.sisul.or.kr",
+        "count": 58,
+        "host": "data.sisul.or.kr"
+      },
+      {
         "key": "www.nfqs.go.kr",
         "count": 55,
         "host": "www.nfqs.go.kr"
-      },
-      {
-        "key": "data.sisul.or.kr",
-        "count": 54,
-        "host": "data.sisul.or.kr"
       },
       {
         "key": "kopis.or.kr",
@@ -2176,6 +2216,11 @@
         "host": "www.seogwipo.go.kr"
       },
       {
+        "key": "openapi.its.ulsan.kr",
+        "count": 46,
+        "host": "openapi.its.ulsan.kr"
+      },
+      {
         "key": "www.foodsafetykorea.go.kr",
         "count": 46,
         "host": "www.foodsafetykorea.go.kr"
@@ -2184,11 +2229,6 @@
         "key": "apihub.kma.go.kr",
         "count": 45,
         "host": "apihub.kma.go.kr"
-      },
-      {
-        "key": "openapi.its.ulsan.kr",
-        "count": 40,
-        "host": "openapi.its.ulsan.kr"
       },
       {
         "key": "www.nabis.go.kr",
@@ -2206,6 +2246,11 @@
         "host": "www.openfiscaldata.go.kr"
       },
       {
+        "key": "open.itfind.or.kr",
+        "count": 39,
+        "host": "open.itfind.or.kr"
+      },
+      {
         "key": "www.nie-ecobank.kr",
         "count": 39,
         "host": "www.nie-ecobank.kr"
@@ -2221,6 +2266,11 @@
         "host": "www.eshare.go.kr"
       },
       {
+        "key": "www.andong.go.kr",
+        "count": 32,
+        "host": "www.andong.go.kr"
+      },
+      {
         "key": "open.assembly.go.kr",
         "count": 30,
         "host": "open.assembly.go.kr"
@@ -2229,11 +2279,6 @@
         "key": "sgis.kostat.go.kr",
         "count": 30,
         "host": "sgis.kostat.go.kr"
-      },
-      {
-        "key": "www.andong.go.kr",
-        "count": 30,
-        "host": "www.andong.go.kr"
       },
       {
         "key": "www.ulsan.go.kr",
@@ -2247,7 +2292,7 @@
       },
       {
         "key": "www.korad.or.kr",
-        "count": 28,
+        "count": 29,
         "host": "www.korad.or.kr"
       },
       {
@@ -2259,11 +2304,6 @@
         "key": "openapi.seoul.go.kr:8088",
         "count": 27,
         "host": "openapi.seoul.go.kr:8088"
-      },
-      {
-        "key": "open.itfind.or.kr",
-        "count": 26,
-        "host": "open.itfind.or.kr"
       },
       {
         "key": "www.anyang.go.kr",
@@ -2286,6 +2326,11 @@
         "host": "info.childcare.go.kr"
       },
       {
+        "key": "openapi.epost.go.kr",
+        "count": 22,
+        "host": "openapi.epost.go.kr"
+      },
+      {
         "key": "www.gogung.go.kr",
         "count": 22,
         "host": "www.gogung.go.kr"
@@ -2304,11 +2349,6 @@
         "key": "www.xn--6-6v7en42by2es7i6jc.com",
         "count": 19,
         "host": "www.xn--6-6v7en42by2es7i6jc.com"
-      },
-      {
-        "key": "openapi.epost.go.kr",
-        "count": 18,
-        "host": "openapi.epost.go.kr"
       },
       {
         "key": "www.iwest.co.kr",
@@ -2331,19 +2371,29 @@
         "host": "scienceon.kisti.re.kr"
       },
       {
+        "key": "data.humetro.busan.kr",
+        "count": 15,
+        "host": "data.humetro.busan.kr"
+      },
+      {
+        "key": "openapi.ebid.lh.or.kr",
+        "count": 15,
+        "host": "openapi.ebid.lh.or.kr"
+      },
+      {
         "key": "ws.bus.go.kr",
         "count": 15,
         "host": "ws.bus.go.kr"
       },
       {
-        "key": "data.humetro.busan.kr",
-        "count": 14,
-        "host": "data.humetro.busan.kr"
-      },
-      {
         "key": "www.its.go.kr",
         "count": 14,
         "host": "www.its.go.kr"
+      },
+      {
+        "key": "openapi.airport.co.kr",
+        "count": 13,
+        "host": "openapi.airport.co.kr"
       },
       {
         "key": "www.consumer.go.kr",
@@ -2361,14 +2411,9 @@
         "host": "ifac.or.kr"
       },
       {
-        "key": "openapi.airport.co.kr",
+        "key": "openapi.kpx.or.kr",
         "count": 12,
-        "host": "openapi.airport.co.kr"
-      },
-      {
-        "key": "openapi.ebid.lh.or.kr",
-        "count": 12,
-        "host": "openapi.ebid.lh.or.kr"
+        "host": "openapi.kpx.or.kr"
       },
       {
         "key": "openapi.pqis.go.kr",
@@ -2381,6 +2426,11 @@
         "host": "www.utic.go.kr"
       },
       {
+        "key": "data.jeju.go.kr",
+        "count": 11,
+        "host": "data.jeju.go.kr"
+      },
+      {
         "key": "seogwipo.go.kr",
         "count": 11,
         "host": "seogwipo.go.kr"
@@ -2389,11 +2439,6 @@
         "key": "www.lawmaking.go.kr",
         "count": 11,
         "host": "www.lawmaking.go.kr"
-      },
-      {
-        "key": "openapi.kpx.or.kr",
-        "count": 10,
-        "host": "openapi.kpx.or.kr"
       },
       {
         "key": "www.fairdata.go.kr",
@@ -2439,11 +2484,6 @@
         "key": "car.daegu.go.kr",
         "count": 8,
         "host": "car.daegu.go.kr"
-      },
-      {
-        "key": "data.jeju.go.kr",
-        "count": 8,
-        "host": "data.jeju.go.kr"
       },
       {
         "key": "www.milipass.kr",
@@ -2551,6 +2591,11 @@
         "host": "www.smartfarmkorea.net"
       },
       {
+        "key": "data.wanju.go.kr",
+        "count": 5,
+        "host": "data.wanju.go.kr"
+      },
+      {
         "key": "smartfarmkorea.net",
         "count": 5,
         "host": "smartfarmkorea.net"
@@ -2564,11 +2609,6 @@
         "key": "aida.kisti.re.kr",
         "count": 4,
         "host": "aida.kisti.re.kr"
-      },
-      {
-        "key": "data.wanju.go.kr",
-        "count": 4,
-        "host": "data.wanju.go.kr"
       },
       {
         "key": "openapi.price.go.kr",
@@ -2869,12 +2909,12 @@
     "by_kind": [
       {
         "key": "data_go_kr_gateway",
-        "count": 13214,
+        "count": 13895,
         "kind": "data_go_kr_gateway"
       },
       {
         "key": "external_endpoint",
-        "count": 5847,
+        "count": 5966,
         "kind": "external_endpoint"
       },
       {
