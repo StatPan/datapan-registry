@@ -1,0 +1,324 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.datapan.dev/datapan.api-spec.v1.schema.json",
+  "title": "Datapan Unified API Spec v1",
+  "description": "Canonical multi-provider API specification IR for Datapan (data_go_kr, open_assembly, law_go_kr, and future public-data providers).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "source_id",
+    "provider",
+    "display_name",
+    "generated_at",
+    "dialect",
+    "datasets"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "datapan.api-spec.v1"
+    },
+    "source_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(?:_[a-z0-9]+)*$"
+    },
+    "provider": {
+      "type": "string",
+      "minLength": 1
+    },
+    "display_name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "generated_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "dialect": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["auth", "pagination", "response"],
+      "properties": {
+        "auth": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "param_name", "location"],
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": ["api_key", "service_key", "oc_id", "oauth2", "none"]
+            },
+            "param_name": {
+              "type": ["string", "null"],
+              "minLength": 1
+            },
+            "location": {
+              "type": "string",
+              "enum": ["query", "header", "none"]
+            }
+          }
+        },
+        "pagination": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "page_param", "size_param", "default_size", "max_size"],
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": ["page", "offset", "cursor", "none"]
+            },
+            "page_param": {
+              "type": ["string", "null"],
+              "minLength": 1
+            },
+            "size_param": {
+              "type": ["string", "null"],
+              "minLength": 1
+            },
+            "default_size": {
+              "type": ["integer", "null"],
+              "minimum": 1
+            },
+            "max_size": {
+              "type": ["integer", "null"],
+              "minimum": 1
+            }
+          }
+        },
+        "response": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["formats", "default_format", "format_param", "envelope_kind"],
+          "properties": {
+            "formats": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "enum": ["json", "xml", "html", "csv", "binary"]
+              }
+            },
+            "default_format": {
+              "type": "string",
+              "enum": ["json", "xml", "html", "csv", "binary"]
+            },
+            "format_param": {
+              "type": ["string", "null"],
+              "minLength": 1
+            },
+            "envelope_kind": {
+              "type": "string",
+              "enum": [
+                "assembly_head_row",
+                "law_root_key",
+                "data_go_kr_body",
+                "raw_json",
+                "raw_xml"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "datasets": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/dataset"
+      }
+    }
+  },
+  "$defs": {
+    "dataset": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "dataset_id",
+        "title",
+        "description",
+        "organization",
+        "category",
+        "portal_url",
+        "distribution_policy",
+        "rights",
+        "operations"
+      ],
+      "properties": {
+        "dataset_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "description": {
+          "type": ["string", "null"]
+        },
+        "organization": {
+          "type": ["string", "null"]
+        },
+        "category": {
+          "type": ["string", "null"]
+        },
+        "portal_url": {
+          "type": ["string", "null"],
+          "pattern": "^https?://"
+        },
+        "distribution_policy": {
+          "type": "string",
+          "enum": ["byo_local_only", "hosted_pack_ok"]
+        },
+        "rights": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "commercial_ok",
+            "derivative_ok",
+            "third_party_rights",
+            "license_code",
+            "observed_at"
+          ],
+          "properties": {
+            "commercial_ok": {"type": ["boolean", "null"]},
+            "derivative_ok": {"type": ["boolean", "null"]},
+            "third_party_rights": {"type": ["boolean", "null"]},
+            "license_code": {"type": ["string", "null"]},
+            "observed_at": {"type": ["string", "null"]}
+          }
+        },
+        "operations": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/operation"
+          }
+        }
+      }
+    },
+    "operation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "operation_id",
+        "operation_name",
+        "protocol",
+        "method",
+        "endpoint",
+        "fixed_params",
+        "auth_params",
+        "request_params",
+        "response_fields",
+        "response_hint"
+      ],
+      "properties": {
+        "operation_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "operation_name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "protocol": {
+          "type": "string",
+          "enum": ["REST", "SOAP"]
+        },
+        "method": {
+          "type": "string",
+          "enum": ["GET", "POST", "PUT", "DELETE"]
+        },
+        "endpoint": {
+          "type": "string",
+          "pattern": "^https?://"
+        },
+        "fixed_params": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "auth_params": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "request_params": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/request_param"
+          }
+        },
+        "response_fields": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/response_field"
+          }
+        },
+        "response_hint": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["root_key", "item_key"],
+          "properties": {
+            "root_key": {"type": ["string", "null"]},
+            "item_key": {"type": ["string", "null"]}
+          }
+        }
+      }
+    },
+    "request_param": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "type", "required", "description", "default", "enum"],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "type": {
+          "type": "string",
+          "enum": ["string", "integer", "number", "boolean", "date", "enum", "unknown"]
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "description": {
+          "type": ["string", "null"]
+        },
+        "default": {
+          "type": ["string", "integer", "number", "boolean", "null"]
+        },
+        "enum": {
+          "type": ["array", "null"],
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "response_field": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "type", "nullable", "description"],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "type": {
+          "type": "string",
+          "enum": ["string", "integer", "number", "boolean", "date", "object", "array", "unknown"]
+        },
+        "nullable": {
+          "type": "boolean"
+        },
+        "description": {
+          "type": ["string", "null"]
+        }
+      }
+    }
+  }
+}

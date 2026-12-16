@@ -12,12 +12,17 @@ on:
       - "policy/registry-distribution.json"
       - "reports/**"
       - "scripts/generate-dataset-resolvers.py"
+      - "scripts/build-unified-api-specs.py"
       - "scripts/huggingface_registry_distribution.py"
       - "scripts/bind_registry_publication_source.py"
+      - "schemas/datapan.api-spec.v1.schema.json"
+      - "schemas/datapan.api-spec-index.v1.schema.json"
       - "schemas/datapan.dataset-resolver.v1.schema.json"
       - "schemas/datapan.huggingface-distribution.v1.schema.json"
       - "schemas/datapan.post-publication-admission.v1.schema.json"
+      - "specs/v1/**"
       - "tests/test_generate_dataset_resolvers.py"
+      - "tests/test_unified_api_specs.py"
       - "tests/test_huggingface_registry_distribution.py"
       - "tests/test_registry_publication_source_binding.py"
   pull_request:
@@ -28,12 +33,17 @@ on:
       - "policy/registry-distribution.json"
       - "reports/**"
       - "scripts/generate-dataset-resolvers.py"
+      - "scripts/build-unified-api-specs.py"
       - "scripts/huggingface_registry_distribution.py"
       - "scripts/bind_registry_publication_source.py"
+      - "schemas/datapan.api-spec.v1.schema.json"
+      - "schemas/datapan.api-spec-index.v1.schema.json"
       - "schemas/datapan.dataset-resolver.v1.schema.json"
       - "schemas/datapan.huggingface-distribution.v1.schema.json"
       - "schemas/datapan.post-publication-admission.v1.schema.json"
+      - "specs/v1/**"
       - "tests/test_generate_dataset_resolvers.py"
+      - "tests/test_unified_api_specs.py"
       - "tests/test_huggingface_registry_distribution.py"
       - "tests/test_registry_publication_source_binding.py"
   workflow_dispatch:
@@ -121,6 +131,7 @@ jobs:
           python scripts/generate-diagnostic-publication.py --check
           python -m unittest tests/test_diagnostic_publication.py
           python -m unittest tests/test_generate_dataset_resolvers.py
+          python -m unittest tests/test_unified_api_specs.py
           python -m unittest tests/test_huggingface_registry_distribution.py
 
       - name: Materialize canonical Registry from the immutable public mirror
@@ -152,6 +163,15 @@ jobs:
           python scripts/generate-dataset-resolvers.py \
             --check-archive .datapan/hf-assets/dataset-resolvers.tar.gz
 
+      - name: Build and verify unified sharded API specs
+        run: |
+          mkdir -p .datapan/hf-api-specs
+          python scripts/build-unified-api-specs.py \
+            --validate \
+            --archive-dir .datapan/hf-api-specs
+          python scripts/build-unified-api-specs.py \
+            --check-archives .datapan/hf-api-specs
+
       - name: Generate exact-manifest verification and readiness receipts
         working-directory: datapan-cli
         run: |
@@ -173,6 +193,10 @@ jobs:
             --extra release/data-go-kr-shards.tar.gz=.datapan/hf-assets/data-go-kr-shards.tar.gz \
             --extra release/dataset-resolvers-index.json=.datapan/hf-resolvers/index.json \
             --extra release/dataset-resolvers.tar.gz=.datapan/hf-assets/dataset-resolvers.tar.gz \
+            --extra release/api-specs/index.json=.datapan/hf-api-specs/index.json \
+            --extra release/api-specs/data_go_kr.spec.tar.gz=.datapan/hf-api-specs/data_go_kr.spec.tar.gz \
+            --extra release/api-specs/law_go_kr.spec.tar.gz=.datapan/hf-api-specs/law_go_kr.spec.tar.gz \
+            --extra release/api-specs/open_assembly.spec.tar.gz=.datapan/hf-api-specs/open_assembly.spec.tar.gz \
             --extra reports/latest-release-verification.json=.datapan/hf-assets/latest-release-verification.json \
             --extra reports/latest-release-readiness.json=.datapan/hf-assets/latest-release-readiness.json \
             --extra reports/data-go-kr/error-action-catalog.json=reports/data-go-kr/error-action-catalog.json
