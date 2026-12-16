@@ -1,0 +1,215 @@
+#!/usr/bin/env python3
+"""Unit and consumer-contract tests for Datapan Unified API Specs (v1)."""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import pathlib
+import tempfile
+import unittest
+from typing import Any
+
+import jsonschema
+
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+SCRIPT = ROOT / "scripts/build-unified-api-specs.py"
+SPEC_SCHEMA_PATH = ROOT / "schemas/datapan.api-spec.v1.schema.json"
+INDEX_SCHEMA_PATH = ROOT / "schemas/datapan.api-spec-index.v1.schema.json"
+
+SPEC = importlib.util.spec_from_file_location("build_unified_api_specs_under_test", SCRIPT)
+assert SPEC and SPEC.loader
+MODULE = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(MODULE)
+
+
+def build_generic_request(
+    spec: dict[str, Any],
+    operation_id: str,
+    api_key: str,
+    *,
+    params: dict[str, Any] | None = None,
+    page: int = 1,
+    size: int | None = None,
+    response_format: str | None = None,
+) -> tuple[str, str, dict[str, Any]]:
+    """Zero-branch generic request builder driven purely by spec['dialect'] + operation."""
+    op = next(
+        o
+        for ds in spec["datasets"]
+        for o in ds["operations"]
+        if o["operation_id"] == operation_id
+    )
+    dialect = spec["dialect"]
+    query: dict[str, Any] = dict(op["fixed_params"])
+    if dialect["auth"]["location"] == "query" and dialect["auth"]["param_name"]:
+        query[dialect["auth"]["param_name"]] = api_key
+    paging = dialect["pagination"]
+    if paging["kind"] == "page" and paging["page_param"]:
+        query[paging["page_param"]] = page
+    if paging["kind"] == "page" and paging["size_param"]:
+        query[paging["size_param"]] = size if size is not None else paging["default_size"]
+    resp = dialect["response"]
+    if resp["format_param"]:
+        query[resp["format_param"]] = response_format or resp["default_format"]
+    if params:
+        query.update(params)
+    return op["method"], op["endpoint"], query
+
+
+class UnifiedApiSpecsTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.spec_schema = json.loads(SPEC_SCHEMA_PATH.read_text(encoding="utf-8"))
+        cls.index_schema = json.loads(INDEX_SCHEMA_PATH.read_text(encoding="utf-8"))
+        jsonschema.Draft202012Validator.check_schema(cls.spec_schema)
+        jsonschema.Draft202012Validator.check_schema(cls.index_schema)
+        cls.spec_validator = jsonschema.Draft202012Validator(
+            cls.spec_schema, format_checker=jsonschema.FormatChecker()
+        )
+        cls.index_validator = jsonschema.Draft202012Validator(
+            cls.index_schema, format_checker=jsonschema.FormatChecker()
+        )
+        cls.open_assembly = json.loads((ROOT / "specs/v1/open_assembly.spec.json").read_text(encoding="utf-8"))
+        cls.law_go_kr = json.loads((ROOT / "specs/v1/law_go_kr.spec.json").read_text(encoding="utf-8"))
+
+    def test_checked_in_open_assembly_spec_invariants(self) -> None:
+        self.spec_validator.validate(self.open_assembly)
+        datasets = self.open_assembly["datasets"]
+        self.assertEqual(len(datasets), 274)
+        hosted = [d for d in datasets if d["distribution_policy"] == "hosted_pack_ok"]
+        byo = [d for d in datasets if d["distribution_policy"] == "byo_local_only"]
+        self.assertEqual(len(hosted), 273)
+        self.assertEqual(len(byo), 1)
+        for ds in datasets:
+            op = ds["operations"][0]
+            self.assertEqual(op["response_hint"]["item_key"], "row")
+            req_names = {p["name"].lower() for p in op["request_params"]}
+            self.assertTrue(req_names.isdisjoint({"key", "type", "pindex", "psize"}))
+            for p in op["request_params"]:
+                self.assertIn(p["type"], {"string", "integer", "number", "boolean", "date", "enum", "unknown"})
+
+    def test_checked_in_law_go_kr_spec_invariants(self) -> None:
+        self.spec_validator.validate(self.law_go_kr)
+        datasets = self.law_go_kr["datasets"]
+        ops = [op for ds in datasets for op in ds["operations"]]
+        self.assertEqual(len(datasets), 101)
+        self.assertEqual(len(ops), 195)
+        self.assertTrue(all(ds["distribution_policy"] == "byo_local_only" for ds in datasets))
+        for op in ops:
+            self.assertTrue(op["endpoint"].startswith("https://www.law.go.kr/DRF/"))
+            self.assertNotIn("요청", op["endpoint"])
+            req_names = {p["name"].lower() for p in op["request_params"]}
+            self.assertTrue(req_names.isdisjoint({"oc", "type", "page", "display", "target"}))
+
+        by_id = {op["operation_id"]: op for op in ops}
+        self.assertEqual(by_id["admrulListGuide"]["response_hint"]["root_key"], "AdmRulSearch")
+        self.assertEqual(by_id["lsEfYdListGuide"]["response_hint"]["root_key"], "LawSearch")
+        self.assertEqual(by_id["mobLsInfoGuide"]["fixed_params"].get("mobileYn"), "Y")
+        self.assertEqual(by_id["mobLsInfoGuide"]["fixed_params"].get("target"), "law")
+
+    def test_compile_data_go_kr_fixture_and_archive_determinism(self) -> None:
+        manifest = {
+            "schema_version": "datapan.data-go-kr-operation-manifest.v1",
+            "source_snapshot": {"path": "data/data-go-kr.registry.json", "bytes": 1, "sha256": "a" * 64},
+            "operations": [
+                {
+                    "operation_id": "op-rest-1",
+                    "protocol": "REST",
+                    "provenance": {"provider": "data.go.kr", "dataset_id": "15084084", "operation_name": "단기예보조회"},
+                    "transport": {"endpoint": "https://apis.data.go.kr/1360000/VilageFcstInfoService_2.0/getVilageFcst", "method": "GET"},
+                    "requirements": {"auth_parameter_names": ["serviceKey"], "approval_parameter_names": ["base_date"]},
+                },
+                {
+                    "operation_id": "op-soap-1",
+                    "protocol": "SOAP",
+                    "provenance": {"provider": "data.go.kr", "dataset_id": "15084085", "operation_name": "비누조회"},
+                    "transport": {"endpoint": "https://apis.data.go.kr/soap/Service", "method": None},
+                    "requirements": {"auth_parameter_names": ["serviceKey"], "approval_parameter_names": []},
+                },
+            ],
+        }
+        registry = [
+            {
+                "id": "15084084",
+                "title": "기상청 단기예보 조회서비스",
+                "description": "동네예보 정보 조회",
+                "organization": "기상청",
+                "source_category": "과학기술",
+                "provider": "data.go.kr",
+                "source": {"url": "https://www.data.go.kr/data/15084084/openapi.do"},
+                "operations": [
+                    {
+                        "name": "단기예보조회",
+                        "request_params": [
+                            {"name": "serviceKey", "label": "인증키"},
+                            {"name": "base_date", "label": "발표일자"},
+                            {"name": "nx", "label": "예보지점 X 좌표"},
+                        ],
+                        "response_params": [{"name": "fcstValue", "label": "예보 값"}],
+                    }
+                ],
+            }
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            specs_dir = root / "specs"
+            specs_dir.mkdir()
+            for name in ("open_assembly.spec.json", "law_go_kr.spec.json"):
+                (specs_dir / name).write_text((ROOT / "specs/v1" / name).read_text(encoding="utf-8"), encoding="utf-8")
+            m_path = root / "operation-manifest.json"
+            r_path = root / "registry.json"
+            m_path.write_text(json.dumps(manifest), encoding="utf-8")
+            r_path.write_text(json.dumps(registry), encoding="utf-8")
+
+            archive_dir = root / "archives"
+            index_payload = MODULE.build_archives(
+                specs_dir,
+                archive_dir,
+                spec_validator=self.spec_validator,
+                index_validator=self.index_validator,
+                generated_at="2026-12-16T00:00:00Z",
+                operation_manifest=m_path,
+                registry_path=r_path,
+                check_only=False,
+            )
+            self.assertEqual([s["source_id"] for s in index_payload["sources"]], ["data_go_kr", "law_go_kr", "open_assembly"])
+            MODULE.build_archives(
+                specs_dir,
+                archive_dir,
+                spec_validator=self.spec_validator,
+                index_validator=self.index_validator,
+                generated_at="2026-12-16T00:00:00Z",
+                operation_manifest=m_path,
+                registry_path=r_path,
+                check_only=True,
+            )
+
+            compiled = MODULE.compile_data_go_kr(m_path, r_path, "2026-12-16T00:00:00Z")
+            self.spec_validator.validate(compiled)
+            soap_ds = next(d for d in compiled["datasets"] if d["dataset_id"] == "15084085")
+            self.assertEqual(soap_ds["operations"][0]["method"], "POST")
+
+            # Generic zero-branch consumer builds exact requests across all 3 dialects.
+            m1, u1, q1 = build_generic_request(self.open_assembly, "BILLRCP", "asm-key", params={"AGE": "22"}, page=2)
+            self.assertEqual(m1, "GET")
+            self.assertEqual(u1, "https://open.assembly.go.kr/portal/openapi/BILLRCP")
+            self.assertEqual(q1, {"KEY": "asm-key", "pIndex": 2, "pSize": 100, "Type": "json", "AGE": "22"})
+
+            m2, u2, q2 = build_generic_request(self.law_go_kr, "lsEfYdListGuide", "user-oc", params={"query": "민법"})
+            self.assertEqual(m2, "GET")
+            self.assertEqual(u2, "https://www.law.go.kr/DRF/lawSearch.do")
+            self.assertEqual(q2, {"target": "eflaw", "OC": "user-oc", "page": 1, "display": 20, "type": "xml", "query": "민법"})
+
+            m3, u3, q3 = build_generic_request(compiled, "op-rest-1", "dgk-key", params={"base_date": "20261216", "nx": 60})
+            self.assertEqual(m3, "GET")
+            self.assertEqual(u3, "https://apis.data.go.kr/1360000/VilageFcstInfoService_2.0/getVilageFcst")
+            self.assertEqual(
+                q3,
+                {"serviceKey": "dgk-key", "pageNo": 1, "numOfRows": 10, "resultType": "json", "base_date": "20261216", "nx": 60},
+            )
+
+
+if __name__ == "__main__":
+    unittest.main()

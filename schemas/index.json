@@ -2,7 +2,7 @@
   "schema_version": "datapan.schema-index.v1",
   "generated_at": "2026-10-07T00:00:00Z",
   "datapan_version": "0.1.0-dev",
-  "count": 125,
+  "count": 127,
   "schemas": [
     {
       "path": "schemas/datapan.adapter-targets.v1.schema.json",
@@ -1128,6 +1128,24 @@
       "version": "v1",
       "bytes": 2590,
       "sha256": "597b27ad645fbafe6198e83afa19e6737a9c8bfd5fcae6e587e173f8925353e0"
+    },
+    {
+      "path": "schemas/datapan.api-spec-index.v1.schema.json",
+      "id": "https://schemas.datapan.dev/datapan.api-spec-index.v1.schema.json",
+      "title": "Datapan Unified API Spec Index v1",
+      "contract": "api-spec-index",
+      "version": "v1",
+      "bytes": 2287,
+      "sha256": "bc05c73ec1bf782122525a8501d0f9ca33067def3de845ee18079701bb29a6ac"
+    },
+    {
+      "path": "schemas/datapan.api-spec.v1.schema.json",
+      "id": "https://schemas.datapan.dev/datapan.api-spec.v1.schema.json",
+      "title": "Datapan Unified API Spec v1",
+      "contract": "api-spec",
+      "version": "v1",
+      "bytes": 8507,
+      "sha256": "2add2974445c84ded86d56ba79c81f1bbcea9a211f9b79b86c2b23d19b6e34da"
     }
   ]
 }
