@@ -89,6 +89,7 @@ def default_http_fetch(url: str, *, timeout: float = 15.0) -> tuple[int, str]:
         headers={
             "User-Agent": DEFAULT_USER_AGENT,
             "Accept": "application/json, application/ld+json;q=0.9, */*;q=0.1",
+            "Connection": "close",
         },
     )
     try:
@@ -112,8 +113,8 @@ def observe_single_spec(
     provider: str,
     gen: Any,
     fetcher: Callable[[str], tuple[int, str]],
-    retries: int = 2,
-    retry_delay: float = 0.5,
+    retries: int = 4,
+    retry_delay: float = 0.8,
 ) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
     """Observe one data.go.kr JSON-LD endpoint.
 
@@ -163,7 +164,7 @@ def observe_single_spec(
             last_error = f"{type(exc).__name__}: {exc}"
 
         if attempt < retries and retry_delay > 0:
-            time.sleep(retry_delay * (attempt + 1))
+            time.sleep(min(retry_delay * (2**attempt), 8.0))
 
     return None, {
         "spec_id": spec_id,
@@ -180,9 +181,9 @@ def collect_observations(
     provider: str,
     gen: Any,
     fetcher: Callable[[str], tuple[int, str]],
-    workers: int = 16,
-    retries: int = 2,
-    retry_delay: float = 0.5,
+    workers: int = 6,
+    retries: int = 4,
+    retry_delay: float = 0.8,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     entries: list[dict[str, Any]] = []
     errors: list[dict[str, Any]] = []
@@ -427,9 +428,9 @@ def run_collection_pipeline(
     provider: str = "data.go.kr",
     schema_path: pathlib.Path | None = None,
     validate: bool = False,
-    workers: int = 16,
-    retries: int = 2,
-    retry_delay: float = 0.5,
+    workers: int = 6,
+    retries: int = 4,
+    retry_delay: float = 0.8,
     timeout: float = 15.0,
     max_error_rate: float = 0.05,
     limit: int | None = None,
@@ -546,9 +547,9 @@ def main(argv: list[str] | None = None) -> int:
         default=pathlib.Path("schemas/datapan.source-rights.v1.schema.json"),
     )
     parser.add_argument("--validate", action="store_true")
-    parser.add_argument("--workers", type=int, default=16)
-    parser.add_argument("--retries", type=int, default=2)
-    parser.add_argument("--retry-delay", type=float, default=0.5)
+    parser.add_argument("--workers", type=int, default=6)
+    parser.add_argument("--retries", type=int, default=4)
+    parser.add_argument("--retry-delay", type=float, default=0.8)
     parser.add_argument("--timeout", type=float, default=15.0)
     parser.add_argument("--max-error-rate", type=float, default=0.05)
     parser.add_argument("--limit", type=int, default=None)

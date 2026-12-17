@@ -395,6 +395,58 @@ class TestPublicCatalogIndexBuilder(unittest.TestCase):
         self.assertEqual(policy, "byo_local_only")
         self.assertEqual(zones, ["zone_a_byo"])
 
+    def test_observe_single_spec_recovers_after_remote_disconnected_with_backoff(self) -> None:
+        import http.client
+        from unittest import mock
+
+        attempts = {"count": 0}
+        sleeps: list[float] = []
+
+        def flaky_fetcher(url: str) -> tuple[int, str]:
+            attempts["count"] += 1
+            if attempts["count"] <= 2:
+                raise http.client.RemoteDisconnected("Remote end closed connection without response")
+            return (
+                200,
+                json.dumps(
+                    {
+                        "name": "테스트 API",
+                        "license": "공공누리 제1유형",
+                    }
+                ),
+            )
+
+        with mock.patch.object(COLLECTOR.time, "sleep", side_effect=sleeps.append):
+            entry, err = COLLECTOR.observe_single_spec(
+                {
+                    "spec_id": "15009999",
+                    "source_url": "https://www.data.go.kr/catalog/15009999/openapi.json",
+                },
+                observed_at="2026-12-18T00:00:00Z",
+                provider="data.go.kr",
+                gen=GENERATOR,
+                fetcher=flaky_fetcher,
+                retries=4,
+                retry_delay=0.8,
+            )
+
+        self.assertIsNone(err)
+        assert entry is not None
+        self.assertEqual(entry["fetch_status"], "ok")
+        self.assertEqual(attempts["count"], 3)
+        self.assertEqual(sleeps, [0.8, 1.6])
+
+    def test_collector_defaults_reduced_workers_and_increased_retries(self) -> None:
+        import inspect
+
+        sig_obs = inspect.signature(COLLECTOR.observe_single_spec)
+        self.assertEqual(sig_obs.parameters["retries"].default, 4)
+        self.assertEqual(sig_obs.parameters["retry_delay"].default, 0.8)
+
+        sig_collect = inspect.signature(COLLECTOR.collect_observations)
+        self.assertEqual(sig_collect.parameters["workers"].default, 6)
+        self.assertEqual(sig_collect.parameters["retries"].default, 4)
+
 
 if __name__ == "__main__":
     unittest.main()
