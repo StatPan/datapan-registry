@@ -1,57 +1,77 @@
 {
-  "generated_at": "2026-12-16T18:39:22Z",
+  "generated_at": "2026-12-17T01:26:59Z",
   "provider": "data.go.kr",
   "old": "/home/runner/work/datapan-registry/datapan-registry/.datapan/catalogue-release-baseline.json",
   "new": "/home/runner/work/datapan-registry/datapan-registry/data/data-go-kr.registry.json",
   "limit": 0,
   "truncated": false,
   "counts": {
-    "old": 12465,
-    "new": 12467
+    "old": 12467,
+    "new": 12469
   },
   "summary": {
     "added": 2,
     "removed": 0,
-    "changed": 0,
+    "changed": 2,
     "stable": 12465
   },
   "added": [
     {
-      "id": "15179394",
-      "title": "한국중부발전(주)_태양광설비 공기차단기 운전정보 조회 서비스",
+      "id": "15178394",
+      "title": "부산광역시_카드 소비 월 합계(행정동, 청년, 성별, 카드사)",
       "provider": "data.go.kr",
-      "organization": "한국중부발전(주)",
-      "source_category": "산업고용",
+      "organization": "부산광역시",
+      "source_category": "공공행정",
       "priority": "P2",
       "operations_count": 1,
       "source_keywords": [
-        "공기차단기",
-        "ACB",
-        "수상태양광",
-        "역률",
-        "선간전압",
-        "태양광설비"
+        "부산",
+        "청년소비",
+        "카드사",
+        "성별"
       ],
-      "description": "보령 수상태양광 발전설비 저압 공기차단기(ACB) 계측기의 운전 데이터를 제공하는 오픈API입니다. 보령 수상태양광 감시시스템에서 1분 단위로 수집해 매일 공개용 데이터 저장소에 반영하며 2026년 3월부터의 데이터를 제공합니다. 응답 항목은 수집일시와 R-S·S-T·T-R 선간전압, R·S·T 상전압·상전류, 역률, 현재 출력, 누적 발전량입니다. 측정값이 없는 항목은 빈 값으로 표시되며, 측정값 0과 구분됩니다. 이용자는 발전소명(plantNm), 장비명(equip), 조회 시작일자(searchFromDt)를 필수로 지정하고 발전소 안의 호기 또는 설비 묶음인 유닛명(unitNm), 조회 종료일자(searchToDt), 조회 시각(시·분을 붙인 네 자리 숫자)을 선택하여 원하는 설비와 기간의 데이터를 조회합니다. 조회 기간은 시작·종료 분을 포함해 최대 24시간입니다. 결과는 수집일시 순으로 정렬되며 페이지 번호(pageNo)와 한 페이지 결과 수(numOfRows, 최대 1000건)로 나누어 받을 수 있고 응답 형식은 dataType 요청 항목으로 XML 또는 JSON을 선택합니다. 저압 배전 계통 전압·전류 감시, 역률 관리, 인버터 그룹별 발전량 집계 등에 활용할 수 있습니다. R·S·T는 3상 전력의 각 상을 구분하는 이름이며, 선간전압은 두 상 사이의 전압입니다."
+      "description": "부산광역시 행정동별 청년층의 카드 소비 정보를 성별 및 연령별로 구분하여 월별 이용금액과 이용건수를 집계한 데이터로, 청년층의 지역별 소비 규모와 성별·연령별 소비 특성 및 소비 패턴을 파악할 수 있는 자료"
     },
     {
-      "id": "15179834",
-      "title": "한국농어촌공사_농지은행포털 매물목록 조회 서비스",
+      "id": "15178398",
+      "title": "부산광역시_카드 소비 월 합계(행정동, 청년, 업종, 카드사)",
       "provider": "data.go.kr",
-      "organization": "한국농어촌공사",
-      "source_category": "농축수산",
+      "organization": "부산광역시",
+      "source_category": "공공행정",
       "priority": "P2",
       "operations_count": 1,
       "source_keywords": [
-        "농지은행",
-        "농지구하기",
-        "농지매물",
-        "농지매입",
-        "농지임차"
+        "부산",
+        "청년소비",
+        "카드사",
+        "업종별"
       ],
-      "description": "한국농어촌공사 농지은행처가 운영하는 농지은행포털에 게시된 매물 정보를 제공하는 API입니다. 현재 매도·임대·임대수탁·공공임대 농지 매물을 실시간으로 조회할 수 있어 농업인·예비 창업자·공공기관이 농지 확보에 필요한 정보를 한눈에 파악할 수 있습니다.  \r\n\r\n데이터는 전, 답, 과수원 등 지목별 농지를 포함하며, 각 매물의 위치, 면적, 가격·임대료, 계약조건 등 주요 속성을 포함합니다. 조회 시점의 날짜·시간을 기준으로 www.fbo.or.kr에 등록된 최신 매물을 반환하며, 일일 단위로 자동 업데이트됩니다.  \r\n\r\n이 API를 활용하면 농지 매입·임대 의사결정 지원, 지역별 농지 공급 현황 분석, 정책 연구 등 다양한 활용이 가능합니다. RESTful 형식으로 제공되며, 인증키 발급 후 HTTP GET 요청으로 손쉽게 연동할 수 있습니다."
+      "description": "부산광역시 행정동별 카드 소비 정보를 업종대분류 및 업종중분류 기준으로 구분하여 월별 이용금액과 이용건수를 집계한 데이터로, 지역별·업종별 소비 규모와 소비 특성 및 업종에 따른 소비 패턴을 파악할 수 있는 자료"
     }
   ],
   "removed": [],
-  "changed": []
+  "changed": [
+    {
+      "id": "15058815",
+      "old_title": "조달청_나라장터 공공데이터개방표준서비스",
+      "new_title": "조달청_나라장터 공공데이터개방표준서비스",
+      "fields": [
+        "source",
+        "description"
+      ],
+      "old_digest": "9bf1a1cebf1c0e748954199de26c7257b243147f93f3c997f88284415a01f4d0",
+      "new_digest": "20b3c1fea39b10e7310d8f10fe0f644442b0dc1f582dde43cef624bacc605f45"
+    },
+    {
+      "id": "15098799",
+      "old_title": "보건복지부_보건·복지현황_정신요양시설 수 및 입소자 수",
+      "new_title": "보건복지부_보건·복지현황_정신요양시설 수 및 입소자 수",
+      "fields": [
+        "source",
+        "description"
+      ],
+      "old_digest": "6af4427c71e5526e62bf7c8985728ed39a31bca1cfc463bb992702c73a73295f",
+      "new_digest": "0479bb734d028de4175a30b9a02b817dd12850ed973e61a84268502e472e0938"
+    }
+  ]
 }

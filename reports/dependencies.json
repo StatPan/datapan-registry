@@ -1,13 +1,13 @@
 {
-  "generated_at": "2026-12-16T18:39:22Z",
+  "generated_at": "2026-12-17T01:26:59Z",
   "provider": "data.go.kr",
   "registry": "/home/runner/work/datapan-registry/datapan-registry/data/data-go-kr.registry.json",
   "limit": 0,
   "truncated": false,
-  "filtered_count": 21475,
+  "filtered_count": 21477,
   "summary": {
-    "operations_total": 21475,
-    "data_go_kr_gateway_operations": 11989,
+    "operations_total": 21477,
+    "data_go_kr_gateway_operations": 11991,
     "external_endpoint_operations": 9295,
     "service_root_operations": 19,
     "no_endpoint_operations": 123,
@@ -485553,6 +485553,60 @@
         "dongCd",
         "dongNm",
         "tmzonVl"
+      ]
+    },
+    {
+      "dataset_id": "15178394",
+      "title": "부산광역시_카드 소비 월 합계(행정동, 청년, 성별, 카드사)",
+      "organization": "부산광역시",
+      "source_category": "공공행정",
+      "operation": "청년 카드 소비 현황 행정동별 성별·연령별 조회",
+      "provider": "data.go.kr",
+      "endpoint": "https://apis.data.go.kr/6260000/DongYgmnAgeCardCnsmpMmAmtService/getDongYgmnAgeCardCnsmpMmAmt",
+      "endpoint_host": "apis.data.go.kr",
+      "dependency_class": "data_go_kr_gateway",
+      "adapter_status": "builtin",
+      "provider_family": "data.go.kr",
+      "api_type": "REST",
+      "data_format": "JSON+XML",
+      "dev_approval": "자동승인",
+      "prod_approval": "자동승인",
+      "approval_required": false,
+      "skip_reason": "missing_required_params",
+      "request_params_count": 8,
+      "response_params_count": 2,
+      "missing_params": [
+        "crtrYm",
+        "dongCd",
+        "dongNm",
+        "gdr"
+      ]
+    },
+    {
+      "dataset_id": "15178398",
+      "title": "부산광역시_카드 소비 월 합계(행정동, 청년, 업종, 카드사)",
+      "organization": "부산광역시",
+      "source_category": "공공행정",
+      "operation": "행정동별 업종별 카드 소비 현황 조회",
+      "provider": "data.go.kr",
+      "endpoint": "https://apis.data.go.kr/6260000/DongYgmnTpbizCardCnsmpMmAmtService/getDongYgmnTpbizCardCnsmpMmAmt",
+      "endpoint_host": "apis.data.go.kr",
+      "dependency_class": "data_go_kr_gateway",
+      "adapter_status": "builtin",
+      "provider_family": "data.go.kr",
+      "api_type": "REST",
+      "data_format": "JSON+XML",
+      "dev_approval": "자동승인",
+      "prod_approval": "자동승인",
+      "approval_required": false,
+      "skip_reason": "missing_required_params",
+      "request_params_count": 8,
+      "response_params_count": 2,
+      "missing_params": [
+        "crtrYm",
+        "dongCd",
+        "dongNm",
+        "tpbizLclsfNm"
       ]
     },
     {

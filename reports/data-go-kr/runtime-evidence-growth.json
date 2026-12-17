@@ -15,9 +15,9 @@
     "provider_index": "data/provider-index.json"
   },
   "coverage": {
-    "operations": 21475,
-    "callable_operations": 21333,
-    "data_go_kr_gateway_operations": 11989,
+    "operations": 21477,
+    "callable_operations": 21335,
+    "data_go_kr_gateway_operations": 11991,
     "external_endpoint_operations": 9295,
     "registered_adapter_operations": 9285,
     "call_capable_adapters": 23
@@ -55,7 +55,7 @@
   "verification_plan": {
     "planned_batches": 37,
     "planned_operations": 229,
-    "uncovered_gateway_candidates": 3638,
+    "uncovered_gateway_candidates": 3640,
     "uncovered_adapter_candidates": 4365,
     "missing_adapter_hosts": 11,
     "planned_by_kind": [
@@ -72,8 +72,8 @@
       {
         "label": "gateway",
         "kind": "data_go_kr_gateway",
-        "candidates": 11989,
-        "uncovered_candidates": 3638,
+        "candidates": 11991,
+        "uncovered_candidates": 3640,
         "planned_operations": 10,
         "output": ".datapan/verification/gateway-next.json"
       },

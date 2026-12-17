@@ -3,8 +3,8 @@
   "authority": "datapan-registry",
   "source_snapshot": {
     "path": "data/data-go-kr.registry.json",
-    "bytes": 141477410,
-    "sha256": "9b02726cf9e1797e6eefa94abcc93be007d29e58af06dc9ad368efdb768d3264"
+    "bytes": 141491688,
+    "sha256": "8d2236967b36c140e790da2707de477dd743989c854bcc9672fc425f100f1aa0"
   },
   "identity_contract": {
     "algorithm": "sha256-length-prefixed-utf8-v1",
@@ -20,13 +20,13 @@
     ]
   },
   "summary": {
-    "api_operations": 12955,
+    "api_operations": 12957,
     "protocols": {
-      "REST": 12920,
+      "REST": 12922,
       "SOAP": 35
     },
     "eligibility": {
-      "approval_required": 12813,
+      "approval_required": 12815,
       "excluded": 142
     },
     "exclusions": {
@@ -726428,6 +726428,80 @@
       }
     },
     {
+      "operation_id": "e17a4b47a2a618151fd2c4f40c57c77b87062a0f0304d1c810507dc54e23f4b9",
+      "protocol": "REST",
+      "provenance": {
+        "provider": "data.go.kr",
+        "dataset_id": "15178394",
+        "operation_name": "청년 카드 소비 현황 행정동별 성별·연령별 조회",
+        "source_system": "data.go.kr",
+        "source_url": "https://www.data.go.kr/catalog/15178394/openapi.json",
+        "upstream_operation_key": "73183"
+      },
+      "transport": {
+        "endpoint": "https://apis.data.go.kr/6260000/DongYgmnAgeCardCnsmpMmAmtService/getDongYgmnAgeCardCnsmpMmAmt",
+        "method": "GET",
+        "action": null,
+        "method_evidence": "registry_default_get"
+      },
+      "call_readiness": {
+        "status": "approval_required",
+        "reason": "non_auth_request_parameters_require_explicit_value_approval"
+      },
+      "requirements": {
+        "auth_parameter_names": [
+          "serviceKey"
+        ],
+        "approval_parameter_names": [
+          "crtrYm",
+          "dongCd",
+          "dongNm",
+          "gdr",
+          "numOfRows",
+          "pageNo",
+          "resultType"
+        ],
+        "all_request_parameters": [
+          {
+            "name": "pageNo",
+            "label": "페이지번호"
+          },
+          {
+            "name": "numOfRows",
+            "label": "한 페이지 결과 수"
+          },
+          {
+            "name": "resultType",
+            "label": "데이터포맷"
+          },
+          {
+            "name": "crtrYm",
+            "label": "기준연월"
+          },
+          {
+            "name": "dongCd",
+            "label": "행정동코드"
+          },
+          {
+            "name": "dongNm",
+            "label": "행정동명"
+          },
+          {
+            "name": "gdr",
+            "label": "성별"
+          },
+          {
+            "name": "serviceKey",
+            "label": "공공데이터포털에서 받은 인증키"
+          }
+        ]
+      },
+      "eligibility": {
+        "status": "approval_required",
+        "excluded_reason": "required_parameter_approval"
+      }
+    },
+    {
       "operation_id": "e18cf241c714a9b2fe167503ccbc9d726306b92a4fdb34ca149dcb24445318c9",
       "protocol": "REST",
       "provenance": {
@@ -738472,6 +738546,80 @@
           {
             "name": "dataType",
             "label": "요청자료형식(XML/JSON) Default : XML"
+          }
+        ]
+      },
+      "eligibility": {
+        "status": "approval_required",
+        "excluded_reason": "required_parameter_approval"
+      }
+    },
+    {
+      "operation_id": "e59832456eeb92d41f3b49b72053d279cceb320202d0a3ebb8466268ba274514",
+      "protocol": "REST",
+      "provenance": {
+        "provider": "data.go.kr",
+        "dataset_id": "15178398",
+        "operation_name": "행정동별 업종별 카드 소비 현황 조회",
+        "source_system": "data.go.kr",
+        "source_url": "https://www.data.go.kr/catalog/15178398/openapi.json",
+        "upstream_operation_key": "73187"
+      },
+      "transport": {
+        "endpoint": "https://apis.data.go.kr/6260000/DongYgmnTpbizCardCnsmpMmAmtService/getDongYgmnTpbizCardCnsmpMmAmt",
+        "method": "GET",
+        "action": null,
+        "method_evidence": "registry_default_get"
+      },
+      "call_readiness": {
+        "status": "approval_required",
+        "reason": "non_auth_request_parameters_require_explicit_value_approval"
+      },
+      "requirements": {
+        "auth_parameter_names": [
+          "serviceKey"
+        ],
+        "approval_parameter_names": [
+          "crtrYm",
+          "dongCd",
+          "dongNm",
+          "numOfRows",
+          "pageNo",
+          "resultType",
+          "tpbizLclsfNm"
+        ],
+        "all_request_parameters": [
+          {
+            "name": "pageNo",
+            "label": "페이지번호"
+          },
+          {
+            "name": "numOfRows",
+            "label": "한 페이지 결과 수"
+          },
+          {
+            "name": "resultType",
+            "label": "데이터포맷"
+          },
+          {
+            "name": "crtrYm",
+            "label": "기준연월"
+          },
+          {
+            "name": "dongCd",
+            "label": "행정동코드"
+          },
+          {
+            "name": "dongNm",
+            "label": "행정동명"
+          },
+          {
+            "name": "tpbizLclsfNm",
+            "label": "업종대분류명"
+          },
+          {
+            "name": "serviceKey",
+            "label": "공공데이터포털에서 받은 인증키"
           }
         ]
       },
