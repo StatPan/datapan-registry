@@ -1,0 +1,195 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.datapan.dev/datapan.source-legal-clearance.v1.schema.json",
+  "title": "Datapan Source Legal Clearance Policy v1",
+  "description": "Fail-closed institutional legal, ToS, third-party rights, attribution, and privacy onboarding clearance policy for every source in sources/*.json.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "policy_version",
+    "updated_at",
+    "fail_closed_default",
+    "sources"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "datapan.source-legal-clearance.v1"
+    },
+    "policy_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "updated_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "fail_closed_default": {
+      "const": "zone_a_byo_only"
+    },
+    "sources": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/source_clearance"
+      }
+    }
+  },
+  "$defs": {
+    "source_clearance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_id",
+        "review_status",
+        "default_zone",
+        "zone_b_requires_dataset_whitelist",
+        "tos_and_proxy_boundary",
+        "third_party_rights_boundary",
+        "attribution_and_modification_boundary",
+        "privacy_and_scope_boundary"
+      ],
+      "properties": {
+        "source_id": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(?:_[a-z0-9]+)*$"
+        },
+        "review_status": {
+          "enum": ["verified", "pending_review", "blocked"]
+        },
+        "default_zone": {
+          "enum": ["zone_a_byo_only", "zone_b_hosted_eligible", "blocked"]
+        },
+        "zone_b_requires_dataset_whitelist": {
+          "type": "boolean"
+        },
+        "tos_and_proxy_boundary": {
+          "$ref": "#/$defs/tos_and_proxy_boundary"
+        },
+        "third_party_rights_boundary": {
+          "$ref": "#/$defs/third_party_rights_boundary"
+        },
+        "attribution_and_modification_boundary": {
+          "$ref": "#/$defs/attribution_and_modification_boundary"
+        },
+        "privacy_and_scope_boundary": {
+          "$ref": "#/$defs/privacy_and_scope_boundary"
+        }
+      }
+    },
+    "tos_and_proxy_boundary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "tos_url",
+        "tos_reviewed_at",
+        "key_sharing_prohibited",
+        "pass_through_proxy_allowed",
+        "hosted_derived_layer_allowed",
+        "evidence_note"
+      ],
+      "properties": {
+        "tos_url": {
+          "type": ["string", "null"],
+          "format": "uri"
+        },
+        "tos_reviewed_at": {
+          "type": ["string", "null"],
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "key_sharing_prohibited": {
+          "type": "boolean"
+        },
+        "pass_through_proxy_allowed": {
+          "type": "boolean"
+        },
+        "hosted_derived_layer_allowed": {
+          "type": "boolean"
+        },
+        "evidence_note": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "third_party_rights_boundary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "policy",
+        "requires_dataset_level_whitelist",
+        "evidence_note"
+      ],
+      "properties": {
+        "policy": {
+          "enum": ["none", "mixed_per_dataset_fail_closed", "prohibited"]
+        },
+        "requires_dataset_level_whitelist": {
+          "type": "boolean"
+        },
+        "evidence_note": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "attribution_and_modification_boundary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "attribution_required",
+        "attribution_fields",
+        "non_modification_datasets_present",
+        "evidence_note"
+      ],
+      "properties": {
+        "attribution_required": {
+          "type": "boolean"
+        },
+        "attribution_fields": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "non_modification_datasets_present": {
+          "type": "boolean"
+        },
+        "evidence_note": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "privacy_and_scope_boundary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "pii_risk",
+        "reidentification_guard_required",
+        "non_government_disclaimer_required",
+        "evidence_note"
+      ],
+      "properties": {
+        "pii_risk": {
+          "enum": [
+            "none_public_aggregate",
+            "requires_pii_redaction",
+            "personal_data_blocked"
+          ]
+        },
+        "reidentification_guard_required": {
+          "type": "boolean"
+        },
+        "non_government_disclaimer_required": {
+          "type": "boolean"
+        },
+        "evidence_note": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    }
+  }
+}

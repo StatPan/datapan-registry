@@ -2,7 +2,7 @@
   "schema_version": "datapan.schema-index.v1",
   "generated_at": "2026-10-07T00:00:00Z",
   "datapan_version": "0.1.0-dev",
-  "count": 127,
+  "count": 128,
   "schemas": [
     {
       "path": "schemas/datapan.adapter-targets.v1.schema.json",
@@ -1146,6 +1146,15 @@
       "version": "v1",
       "bytes": 8507,
       "sha256": "2add2974445c84ded86d56ba79c81f1bbcea9a211f9b79b86c2b23d19b6e34da"
+    },
+    {
+      "path": "schemas/datapan.source-legal-clearance.v1.schema.json",
+      "id": "https://schemas.datapan.dev/datapan.source-legal-clearance.v1.schema.json",
+      "title": "Datapan Source Legal Clearance Policy v1",
+      "contract": "source-legal-clearance",
+      "version": "v1",
+      "bytes": 5167,
+      "sha256": "d59ebca067575e09fd612a1c3478129a372f291d9f3e30841c0f6d9ca4f6fdc3"
     }
   ]
 }
