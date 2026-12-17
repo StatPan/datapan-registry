@@ -3,9 +3,9 @@
   "generated_at": "2026-12-17T01:50:54.138011Z",
   "inputs": {
     "registry": "data/data-go-kr.registry.json",
-    "registry_source_sha256": "8d2236967b36c140e790da2707de477dd743989c854bcc9672fc425f100f1aa0",
+    "registry_source_sha256": "e1eb181c7c10846cce6db52581a8521ea8225864e017cb2d7c1224c4acee88b8",
     "operation_manifest": "reports/data-go-kr/operation-manifest.json",
-    "operation_manifest_sha256": "de92fd13fdb7ea36818d2f01308feb3558d4c46f2434a772239e3bf98a77e7bb",
+    "operation_manifest_sha256": "d4f6ef2a71a28be1e8b7a326b41eca9d8f3114dadc3dbb5d2869a185860567b8",
     "latest_verification": "reports/latest-verification.json",
     "latest_verification_sha256": "0e2c670f2cb92dc3e5c9aa96ed36c9f367f1df8551936fc18779d14f48f07526"
   },
@@ -15,9 +15,9 @@
     "expire_days": 90
   },
   "current_contracts": {
-    "operation_count": 21477,
-    "complete_operation_count": 12772,
-    "contract_set_sha256": "022d9c9fdb60e842bd8e13430c772b40b8a7994952d938c0d6469e80e7534fb6"
+    "operation_count": 21481,
+    "complete_operation_count": 12776,
+    "contract_set_sha256": "284e33690698109e774a783f86faac310bcd7a4f6ae894d9f47ee33c0784b9b3"
   },
   "provenance": {
     "admitted_runs": 20,
@@ -463648,6 +463648,94 @@
       "method_action_sha256": "34b4134c2b24f467a7933c2f4ad56626d491489dc450418d3df25e910ac5b0cd",
       "parameter_contract_sha256": "a9b08e410cd28a0480a6273046573ee11b8beafad38150a256bc5d9c65d90147",
       "contract_sha256": "29397bb12d7631b217f31b2e1faaa9ff955d3c28647d674a2c93a3729203b669",
+      "contract_complete": true,
+      "incomplete_reasons": []
+    },
+    {
+      "source_id": "data_go_kr",
+      "identity_key": "data_go_kr:15178362:73173",
+      "dataset_id": "15178362",
+      "operation": "행정동별 유입지역·업종별 카드 소비 현황 조회",
+      "operation_seq": "73173",
+      "upstream_api_id": "uddi:bbab63a8-dd48-4544-924c-f7453b606ca1",
+      "operation_manifest_id": "288450baee5520bea2f60a61468d7cddc1c935d3a4ea04bd3d630cacf076cbda",
+      "upstream_operation_key": "73173",
+      "source_identity_sha256": "41464348cc1762ec35909700c329a4a2494e112c950354c40958db92983de30c",
+      "endpoint": {
+        "scheme": "https",
+        "host": "apis.data.go.kr",
+        "path": "/6260000/DongInflwCardCnsmpMmAmtService/getDongInflwCardCnsmpMmAmt",
+        "query_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "method_action_sha256": "b2a2117059b7a82022ec54e8099146f9a34425a9013b5439a20043b950934bcd",
+      "parameter_contract_sha256": "3546460ddf9ef8c7e7898461869f40eb97abd2cac6e6c0a72b742927ca1af4c6",
+      "contract_sha256": "afea189deb6c0d880d6e68ccbe1c4cc166aad1f4f83a85e5eb37546572acd27a",
+      "contract_complete": true,
+      "incomplete_reasons": []
+    },
+    {
+      "source_id": "data_go_kr",
+      "identity_key": "data_go_kr:15179376:74857",
+      "dataset_id": "15179376",
+      "operation": "발전소·사업소 목록 조회",
+      "operation_seq": "74857",
+      "upstream_api_id": "uddi:14470b0f-aa5e-41f8-90cc-b76701f26f0d_202612151539",
+      "operation_manifest_id": "86d29bf3009f19cbb0a6bbad111e24546cef3ef88e9b5f83779610ac29452acf",
+      "upstream_operation_key": "74857",
+      "source_identity_sha256": "308f67db911b315b0a4a49c92370935ec3e8b57d1625d00ebbdf6800cd58c4a5",
+      "endpoint": {
+        "scheme": "https",
+        "host": "apis.data.go.kr",
+        "path": "/B552521/searchCondition/getPlantList",
+        "query_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "method_action_sha256": "9bb3431ce6691ef0cb590d90fb19a7cac069d2e2fb5b4a4934d203d8757ca6d4",
+      "parameter_contract_sha256": "20d90d7f73c3354452f416165874904636caa2ee1f1e6e9b91e36bb16719d3b3",
+      "contract_sha256": "5fd97179024b498919174f0253a549b0390dca1a091cee3acd70f77c06921b26",
+      "contract_complete": true,
+      "incomplete_reasons": []
+    },
+    {
+      "source_id": "data_go_kr",
+      "identity_key": "data_go_kr:15179376:74861",
+      "dataset_id": "15179376",
+      "operation": "설비 목록 조회",
+      "operation_seq": "74861",
+      "upstream_api_id": "uddi:14470b0f-aa5e-41f8-90cc-b76701f26f0d_202612151539",
+      "operation_manifest_id": "8f0ad4bc7fdf563930b891d3a65eea3128602993cc007bc907e66f6a35082c17",
+      "upstream_operation_key": "74861",
+      "source_identity_sha256": "86532a90df5abe8d3501b814e7c777b7507385368418b41615654c0e884ec955",
+      "endpoint": {
+        "scheme": "https",
+        "host": "apis.data.go.kr",
+        "path": "/B552521/searchCondition/getEquipList",
+        "query_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "method_action_sha256": "1f4e4fd3937caaa4e70d481938fac40c1f6edac154201493d2e740b0af7bd86b",
+      "parameter_contract_sha256": "a062ce282db08baabb8a7cdb803a0e9c127ad98afa76ee64f07f05f9ee1bfbd6",
+      "contract_sha256": "4902b2dd5612973fb544d51b6b09a63c76b09e902c511f2e088138f86aac17c5",
+      "contract_complete": true,
+      "incomplete_reasons": []
+    },
+    {
+      "source_id": "data_go_kr",
+      "identity_key": "data_go_kr:15179376:74859",
+      "dataset_id": "15179376",
+      "operation": "유닛 목록 조회",
+      "operation_seq": "74859",
+      "upstream_api_id": "uddi:14470b0f-aa5e-41f8-90cc-b76701f26f0d_202612151539",
+      "operation_manifest_id": "58e7ae483e78cf25e0b1c4daca4b967cd64761e23004c0365c069d91353a46a5",
+      "upstream_operation_key": "74859",
+      "source_identity_sha256": "9c9a5815bc3d22ac05befe2c85e1ac771622908ce5026aa3599e823c4c66d7d3",
+      "endpoint": {
+        "scheme": "https",
+        "host": "apis.data.go.kr",
+        "path": "/B552521/searchCondition/getUnitList",
+        "query_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "method_action_sha256": "2760e37643dc1fddd9e758606f7d4da9e39b987e9c6863e4b3058a618e3f13c0",
+      "parameter_contract_sha256": "5fdff774ccae82ea0bc1a3b08d2f44ce75b74aa1404da6f4be17fffdc4df109d",
+      "contract_sha256": "26c80af4548f042cae1dae49ae1833debd87386d9c4c371114ea083df9054804",
       "contract_complete": true,
       "incomplete_reasons": []
     }

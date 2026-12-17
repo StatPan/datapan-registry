@@ -1,13 +1,13 @@
 {
-  "generated_at": "2026-12-17T01:26:59Z",
+  "generated_at": "2026-12-17T13:59:00Z",
   "provider": "data.go.kr",
   "registry": "/home/runner/work/datapan-registry/datapan-registry/data/data-go-kr.registry.json",
   "limit": 0,
   "truncated": false,
-  "filtered_count": 21477,
+  "filtered_count": 21481,
   "summary": {
-    "operations_total": 21477,
-    "data_go_kr_gateway_operations": 11991,
+    "operations_total": 21481,
+    "data_go_kr_gateway_operations": 11995,
     "external_endpoint_operations": 9295,
     "service_root_operations": 19,
     "no_endpoint_operations": 123,
@@ -485556,6 +485556,36 @@
       ]
     },
     {
+      "dataset_id": "15178362",
+      "title": "부산광역시_카드 소비 월 합계(행정동, 유입지, 카드사)",
+      "organization": "부산광역시",
+      "source_category": "공공행정",
+      "operation": "행정동별 유입지역·업종별 카드 소비 현황 조회",
+      "provider": "data.go.kr",
+      "endpoint": "https://apis.data.go.kr/6260000/DongInflwCardCnsmpMmAmtService/getDongInflwCardCnsmpMmAmt",
+      "endpoint_host": "apis.data.go.kr",
+      "dependency_class": "data_go_kr_gateway",
+      "adapter_status": "builtin",
+      "provider_family": "data.go.kr",
+      "api_type": "REST",
+      "data_format": "JSON+XML",
+      "dev_approval": "자동승인",
+      "prod_approval": "자동승인",
+      "approval_required": false,
+      "skip_reason": "missing_required_params",
+      "request_params_count": 11,
+      "response_params_count": 2,
+      "missing_params": [
+        "dongCd",
+        "dongNm",
+        "inflwAreaCd",
+        "inflwAreaNm",
+        "tpbizLclsfNm",
+        "tpbizMclsfNm",
+        "crtrYm"
+      ]
+    },
+    {
       "dataset_id": "15178394",
       "title": "부산광역시_카드 소비 월 합계(행정동, 청년, 성별, 카드사)",
       "organization": "부산광역시",
@@ -489201,6 +489231,81 @@
       "response_params_count": 2,
       "missing_params": [
         "stdgCd"
+      ]
+    },
+    {
+      "dataset_id": "15179376",
+      "title": "한국중부발전(주)_발전소·유닛·설비 목록 조회 서비스",
+      "organization": "한국중부발전(주)",
+      "source_category": "산업고용",
+      "operation": "발전소·사업소 목록 조회",
+      "provider": "data.go.kr",
+      "endpoint": "https://apis.data.go.kr/B552521/searchCondition/getPlantList",
+      "endpoint_host": "apis.data.go.kr",
+      "dependency_class": "data_go_kr_gateway",
+      "adapter_status": "builtin",
+      "provider_family": "data.go.kr",
+      "api_type": "REST",
+      "data_format": "JSON+XML",
+      "dev_approval": "자동승인",
+      "prod_approval": "자동승인",
+      "approval_required": false,
+      "skip_reason": "missing_required_params",
+      "request_params_count": 3,
+      "response_params_count": 2,
+      "missing_params": [
+        "serviceName"
+      ]
+    },
+    {
+      "dataset_id": "15179376",
+      "title": "한국중부발전(주)_발전소·유닛·설비 목록 조회 서비스",
+      "organization": "한국중부발전(주)",
+      "source_category": "산업고용",
+      "operation": "설비 목록 조회",
+      "provider": "data.go.kr",
+      "endpoint": "https://apis.data.go.kr/B552521/searchCondition/getEquipList",
+      "endpoint_host": "apis.data.go.kr",
+      "dependency_class": "data_go_kr_gateway",
+      "adapter_status": "builtin",
+      "provider_family": "data.go.kr",
+      "api_type": "REST",
+      "data_format": "JSON+XML",
+      "dev_approval": "자동승인",
+      "prod_approval": "자동승인",
+      "approval_required": false,
+      "skip_reason": "missing_required_params",
+      "request_params_count": 5,
+      "response_params_count": 2,
+      "missing_params": [
+        "serviceName",
+        "plantCd",
+        "unitNm"
+      ]
+    },
+    {
+      "dataset_id": "15179376",
+      "title": "한국중부발전(주)_발전소·유닛·설비 목록 조회 서비스",
+      "organization": "한국중부발전(주)",
+      "source_category": "산업고용",
+      "operation": "유닛 목록 조회",
+      "provider": "data.go.kr",
+      "endpoint": "https://apis.data.go.kr/B552521/searchCondition/getUnitList",
+      "endpoint_host": "apis.data.go.kr",
+      "dependency_class": "data_go_kr_gateway",
+      "adapter_status": "builtin",
+      "provider_family": "data.go.kr",
+      "api_type": "REST",
+      "data_format": "JSON+XML",
+      "dev_approval": "자동승인",
+      "prod_approval": "자동승인",
+      "approval_required": false,
+      "skip_reason": "missing_required_params",
+      "request_params_count": 4,
+      "response_params_count": 2,
+      "missing_params": [
+        "serviceName",
+        "plantCd"
       ]
     },
     {
