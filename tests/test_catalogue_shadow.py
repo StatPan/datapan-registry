@@ -1251,6 +1251,132 @@ class ShadowTests(unittest.TestCase):
                     URL.replace("apis.data.go.kr", "apis.data.go.kr.example.com"), URL + "\ufeff", URL + "\t"):
             self.assertFalse(detail.probe_url_allowed(url))
 
+    def test_transport_error_classification_preserves_high_failure_rate_circuit_breaker(self):
+        import http.client
+        import socket
+        import ssl
+        import urllib.error
+
+        cases = [
+            (TimeoutError("timed out"), "detail_transport_timeout"),
+            (urllib.error.URLError(TimeoutError("t")), "detail_transport_timeout"),
+            (http.client.RemoteDisconnected("closed"), "detail_transport_remote_disconnected"),
+            (ssl.SSLError("tls"), "detail_transport_tls_error"),
+            (socket.gaierror(-2, "name"), "detail_transport_dns_error"),
+            (ConnectionResetError("reset"), "detail_transport_connection_error"),
+            (http.client.BadStatusLine("bad"), "detail_transport_http_protocol_error"),
+        ]
+        for exc, expected in cases:
+            self.assertEqual(detail.classify_transport_error(exc), expected)
+
+        # 20 failed probes across 10 pairs -> trips 15/20 high_failure_rate circuit breaker while recording error classes.
+        exc_seq = [
+            http.client.RemoteDisconnected("closed"),
+            TimeoutError("timed out"),
+        ] * 10
+        idx = {"i": 0}
+
+        def failing_send(*_):
+            i = idx["i"]
+            idx["i"] += 1
+            raise exc_seq[i % len(exc_seq)]
+
+        budget = detail.Budget(100, lambda: None, failing_send, clock=lambda: 100.0, sleep=lambda _: None)
+        saw_transient = []
+        with self.assertRaises(detail.Throttled):
+            for _ in range(15):
+                try:
+                    budget.get(URL, 1024)
+                except detail.Transient as exc:
+                    saw_transient.append(str(exc))
+
+        self.assertEqual(budget.stop_reason, "high_failure_rate")
+        self.assertEqual(budget.used, 20)
+        self.assertEqual(budget.transport_error_counts["detail_transport_remote_disconnected"], 10)
+        self.assertEqual(budget.transport_error_counts["detail_transport_timeout"], 10)
+        self.assertIn("detail_transport_timeout", saw_transient)
+
+    def test_reconcile_separates_attempted_unattempted_and_preserves_first_pending_at_across_runs(self):
+        import http.client
+
+        now_utc = dt.datetime.now(dt.timezone.utc).replace(microsecond=0)
+        t0 = (now_utc - dt.timedelta(hours=35)).isoformat().replace("+00:00", "Z")
+        t1 = now_utc.isoformat().replace("+00:00", "Z")
+
+        # Run 1 (obs-1 at T0 = now - 35h): budget exhausts after attempting first few rows, leaving rest unattempted.
+        incoming = [row(str(i), f"changed-{i}") for i in range(1, 26)]
+        base = [row(str(i), f"orig-{i}") for i in range(1, 26)]
+
+        def failing_fetch(identity, kind, absent, budget, **_):
+            budget.get(URL, 1024)
+            return {"kind": "rest", "operations": [{"url": URL, "verified_url": URL, "method": "GET"}]}
+
+        def always_disconnect(*_):
+            raise http.client.RemoteDisconnected("Remote end closed connection without response")
+
+        # Simulate fail-fast transport on first 10 items (20 calls -> high_failure_rate), remaining 15 unattempted.
+        with patch.object(self, "fetch", side_effect=failing_fetch):
+            report1 = self.run_shadow(
+                base,
+                incoming,
+                observation="obs-1",
+                fresh=True,
+                budget=100,
+                observed_at=t0,
+                transport=always_disconnect,
+            )
+
+        self.assertEqual(report1["stop_reason"], "high_failure_rate")
+        self.assertEqual(report1["pending"], 25)
+        self.assertGreater(report1["retry_pending_attempted"], 0)
+        self.assertGreater(report1["retry_pending_unattempted"], 0)
+        self.assertEqual(
+            report1["retry_pending_attempted"] + report1["retry_pending_unattempted"],
+            report1["pending"],
+        )
+        backlog1 = report1["retry_pending_backlog"]
+        self.assertEqual(backlog1["schema_version"], "datapan.catalogue-retry-pending-backlog.v1")
+        self.assertEqual(backlog1["total"], 25)
+        self.assertEqual(backlog1["oldest_first_pending_at"], t0)
+        self.assertGreaterEqual(backlog1["age_buckets"]["over_24h"], 25)
+        self.assertEqual(backlog1["by_list_diff"], {"changed": 25})
+        self.assertEqual(backlog1["transport_errors_by_class"].get("detail_transport_remote_disconnected"), 20)
+
+        attempted_ids_r1 = {k for k, v in report1["per_id"].items() if v.get("attempted")}
+        unattempted_ids_r1 = {k for k, v in report1["per_id"].items() if v.get("attempt_status") == "unattempted"}
+        self.assertTrue(attempted_ids_r1 and unattempted_ids_r1)
+
+        # Run 2 (obs-2 at T1 = now): unattempted rows from obs-1 get attempted first, preserved first_pending_at == T0,
+        # and rows resolved in Run 2 leave checkpoint pending_since.
+        attempted_in_r2 = []
+
+        def partial_ok_fetch(identity, kind, absent, budget, **_):
+            attempted_in_r2.append(identity)
+            budget.get(URL, 1024)
+            return {"kind": "rest", "operations": [{"url": URL, "verified_url": URL, "method": "GET"}]}
+
+        self.fetch = partial_ok_fetch
+        report2 = self.run_shadow(
+            base,
+            incoming,
+            observation="obs-2",
+            fresh=True,
+            budget=5,
+            observed_at=t1,
+            transport=lambda *_: (200, "", None),
+        )
+        # First 5 targets attempted in Run 2 must all come from Run 1's unattempted set!
+        self.assertEqual(len(attempted_in_r2), 5)
+        self.assertTrue(set(attempted_in_r2).issubset(unattempted_ids_r1))
+        self.assertEqual(report2["pending"], 20)
+        self.assertEqual(report2["retry_pending_backlog"]["oldest_first_pending_at"], t0)
+        self.assertGreaterEqual(report2["oldest_retry_pending_age_seconds"], 35 * 3600)
+        cp2 = self.read("checkpoint.json")
+        self.assertEqual(len(cp2["pending_since"]), 20)
+        for resolved_id in attempted_in_r2:
+            self.assertNotIn(resolved_id, cp2["pending_since"])
+            self.assertEqual(report2["per_id"][resolved_id]["disposition"], "verified_update")
+
 
 if __name__ == "__main__":
     unittest.main()

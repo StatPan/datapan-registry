@@ -158,12 +158,61 @@ def checkpoint_link_diagnostics(state):
     return diagnostics
 
 
+def change_signature(identity, action, incoming, *, fresh=False):
+    """Observation-independent digest of an identity's unresolved LIST delta."""
+    if incoming is None or action == "possibly_removed":
+        return digest(encode([POLICY, "possibly_removed", identity]))
+    if fresh:
+        ops = [
+            [
+                method,
+                endpoint,
+                [p.decode("utf-8") for p in req],
+                [p.decode("utf-8") for p in resp],
+            ]
+            for method, endpoint, req, resp in operation_view(incoming)
+        ]
+    else:
+        ops = operation_urls(incoming)
+    return digest(encode([POLICY, action, identity, list_view(incoming), ops]))
+
+
+def _validated_pending_since(raw_value):
+    cleaned = {}
+    if not isinstance(raw_value, dict):
+        return cleaned
+    for identity, entry in raw_value.items():
+        if not isinstance(identity, str) or not isinstance(entry, dict):
+            continue
+        first_at = entry.get("first_pending_at")
+        change_sha = entry.get("change_sha256")
+        list_diff_kind = entry.get("list_diff")
+        if (
+            isinstance(first_at, str)
+            and isinstance(change_sha, str)
+            and len(change_sha) == 64
+            and isinstance(list_diff_kind, str)
+        ):
+            try:
+                parsed = dt.datetime.fromisoformat(first_at)
+                if parsed.tzinfo is not None:
+                    cleaned[identity] = {
+                        "first_pending_at": first_at,
+                        "change_sha256": change_sha,
+                        "list_diff": list_diff_kind,
+                    }
+            except ValueError:
+                continue
+    return cleaned
+
+
 def checkpoint(root, key, *, carry_attempts=False):
-    attempts, review, diagnostics = {}, {}, {}
+    attempts, review, diagnostics, pending_since = {}, {}, {}, {}
     path = root / "checkpoint.json"
     if path.exists():
         old = json.loads(path.read_bytes())
         if old["key"] == key:
+            old.setdefault("pending_since", {})
             return old
         if "link_hold_diagnostics" in old:
             # The rotated checkpoint is published too: redact the active file
@@ -176,13 +225,20 @@ def checkpoint(root, key, *, carry_attempts=False):
             write(path, old)
         if carry_attempts and old["key"].get("policy") == key["policy"]:
             # Prefer previously unattempted delta rows on a new daily observation;
-            # do not reuse old dispositions or freshness evidence.
+            # preserve cumulative pending start timestamps for identical unchanged LIST deltas.
             attempts = old["attempts"]
+            pending_since = _validated_pending_since(old.get("pending_since"))
             if old["key"].get("observation_id") == key["observation_id"]:
                 review = old["review"]
                 diagnostics = old.get("link_hold_diagnostics", {})
         path.replace(root / "previous-checkpoint.json")
-    state = {"key": key, "requests": 0, "attempts": attempts, "review": review}
+    state = {
+        "key": key,
+        "requests": 0,
+        "attempts": attempts,
+        "review": review,
+        "pending_since": pending_since,
+    }
     if diagnostics:
         state["link_hold_diagnostics"] = diagnostics
     return state
@@ -897,10 +953,23 @@ def reconcile(root, base, observed, evidence, proof, base_digest, maximum, fetch
             rotation = DetailRotation(root, proof, usable_list=usable_list)
         except (OSError, ValueError, KeyError, TypeError):
             rotation_error = "rotation_cursor_unavailable"
+    prior_pending_since = _validated_pending_since(state.get("pending_since"))
+    change_sigs = {
+        identity: change_signature(identity, action, observed.get(identity), fresh=fresh)
+        for identity, action in changes.items()
+    }
+    next_pending_since = {}
     if progress is not None:
         progress.update(counts=dict(Counter(changes.values())), per_id=results, started_requests=budget)
-    for identity in sorted(changes, key=lambda key: (state["attempts"].get(key, 0), changes[key] != "periodic",
-                                                      digest(key.encode()))):
+    for identity in sorted(
+        changes,
+        key=lambda k: (
+            state["attempts"].get(k, 0),
+            changes[k] != "periodic",
+            prior_pending_since.get(k, {}).get("first_pending_at", "9999"),
+            digest(k.encode()),
+        ),
+    ):
         action = changes[identity]
         absent = action == "possibly_removed"
         incoming = observed.get(identity)
@@ -979,6 +1048,25 @@ def reconcile(root, base, observed, evidence, proof, base_digest, maximum, fetch
         finally:
             requests = budget.used - requests_before
             delta_attempted += bool(requests)
+            if result.get("disposition") == "retry_pending":
+                attempted = bool(requests > 0)
+                result["attempted"] = attempted
+                result["attempt_status"] = "attempted_failed" if attempted else "unattempted"
+                prior_pending = prior_pending_since.get(identity)
+                first_pending_at = proof["observed_at"]
+                if (
+                    prior_pending
+                    and prior_pending.get("list_diff") == action
+                    and prior_pending.get("change_sha256") == change_sigs[identity]
+                    and prior_pending.get("first_pending_at") <= proof["observed_at"]
+                ):
+                    first_pending_at = prior_pending["first_pending_at"]
+                result["first_pending_at"] = first_pending_at
+                next_pending_since[identity] = {
+                    "first_pending_at": first_pending_at,
+                    "change_sha256": change_sigs[identity],
+                    "list_diff": action,
+                }
             # Cached details and old review dispositions are not fresh evaluations.
             if rotation is not None and not absent and requests:
                 try:
@@ -1000,6 +1088,7 @@ def reconcile(root, base, observed, evidence, proof, base_digest, maximum, fetch
                 except OSError:
                     rotation = None
                     rotation_error = "rotation_cursor_write_failed"
+    state["pending_since"] = next_pending_since
     save()
     # Prior workflow artifacts retain their original cache; ship only unexpired verified records.
     addresses = {record[1] for record in details.values()}
@@ -1021,11 +1110,59 @@ def reconcile(root, base, observed, evidence, proof, base_digest, maximum, fetch
     dispositions = Counter(item["disposition"] for item in results.values())
     pending = dispositions["retry_pending"]
     observed_at = dt.datetime.fromisoformat(proof["observed_at"])
-    oldest_age = max(0, int((dt.datetime.now(dt.timezone.utc) - observed_at).total_seconds())) if pending else None
+    now_utc = dt.datetime.now(dt.timezone.utc)
+    pending_items = [item for item in results.values() if item["disposition"] == "retry_pending"]
+    pending_timestamps = []
+    age_buckets = {"under_6h": 0, "6h_to_24h": 0, "over_24h": 0}
+    pending_by_list_diff = Counter()
+    pending_attempted = 0
+    pending_unattempted = 0
+    for item in pending_items:
+        if item.get("attempted"):
+            pending_attempted += 1
+        else:
+            pending_unattempted += 1
+        pending_by_list_diff[item.get("list_diff", "unknown")] += 1
+        ts_raw = item.get("first_pending_at") or proof["observed_at"]
+        try:
+            ts = dt.datetime.fromisoformat(ts_raw)
+        except ValueError:
+            ts = observed_at
+        pending_timestamps.append((ts_raw, ts))
+        age_sec = max(0.0, (now_utc - ts).total_seconds())
+        if age_sec < 6 * 3600:
+            age_buckets["under_6h"] += 1
+        elif age_sec < 24 * 3600:
+            age_buckets["6h_to_24h"] += 1
+        else:
+            age_buckets["over_24h"] += 1
+
+    if pending_timestamps:
+        oldest_first_pending_at, oldest_ts = min(pending_timestamps, key=lambda pair: pair[1])
+        oldest_age = max(0, int((now_utc - oldest_ts).total_seconds()))
+    else:
+        oldest_first_pending_at, oldest_age = None, None
+
+    transport_errors_by_class = dict(sorted(budget.transport_error_counts.items()))
+    retry_pending_backlog = {
+        "schema_version": "datapan.catalogue-retry-pending-backlog.v1",
+        "total": pending,
+        "attempted": pending_attempted,
+        "unattempted": pending_unattempted,
+        "oldest_first_pending_at": oldest_first_pending_at,
+        "oldest_age_seconds": oldest_age,
+        "by_list_diff": dict(sorted(pending_by_list_diff.items())),
+        "age_buckets": age_buckets,
+        "transport_errors_by_class": transport_errors_by_class,
+    }
     report = {"status": "pending", "key": key,
               "observation": proof, "list_integrity": "count_matched" if count_matched else "count_mismatch",
               "list_completeness": "unknown" if usable_list else "incomplete",
               "dispositions": dict(dispositions), "oldest_retry_pending_age_seconds": oldest_age,
+              "retry_pending_attempted": pending_attempted,
+              "retry_pending_unattempted": pending_unattempted,
+              "retry_pending_backlog": retry_pending_backlog,
+              "transport_errors_by_class": transport_errors_by_class,
               "stable_not_revalidated": len(observed) - sum(kind != "possibly_removed" for kind in changes.values()),
               "candidate_sha256": digest((root / "candidate.registry.json").read_bytes()),
               "counts": dict(Counter(changes.values())), "pending": pending,
