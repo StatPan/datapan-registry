@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import json
 import pathlib
 import sys
@@ -28,6 +29,23 @@ def main() -> int:
         default="schemas/datapan.source-profile.v1.schema.json",
         type=pathlib.Path,
         help="source profile JSON Schema path",
+    )
+    parser.add_argument(
+        "--legal-clearance",
+        default="policy/source-legal-clearance.v1.json",
+        type=pathlib.Path,
+        help="institutional legal clearance policy path",
+    )
+    parser.add_argument(
+        "--legal-schema",
+        default="schemas/datapan.source-legal-clearance.v1.schema.json",
+        type=pathlib.Path,
+        help="legal clearance JSON Schema path",
+    )
+    parser.add_argument(
+        "--skip-legal-clearance",
+        action="store_true",
+        help="skip checking policy/source-legal-clearance.v1.json",
     )
     parser.add_argument(
         "profiles",
@@ -65,6 +83,28 @@ def main() -> int:
 
         source_id = instance.get("source_id", "<unknown>") if isinstance(instance, dict) else "<unknown>"
         print(f"ok {profile_path} ({source_id})")
+
+    if not args.profiles and not args.skip_legal_clearance:
+        clearance_script = pathlib.Path(__file__).resolve().parent / "validate-source-legal-clearance.py"
+        spec = importlib.util.spec_from_file_location(
+            "validate_source_legal_clearance", clearance_script
+        )
+        if spec is None or spec.loader is None:
+            print(f"FAIL unable to load {clearance_script}", file=sys.stderr)
+            return 1
+        clearance_mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(clearance_mod)
+        legal_errors = clearance_mod.validate_clearance(
+            policy_path=args.legal_clearance,
+            schema_path=args.legal_schema,
+            sources_dir=pathlib.Path("sources"),
+        )
+        if legal_errors:
+            failures += 1
+            for err in legal_errors:
+                print(f"FAIL legal-clearance: {err}", file=sys.stderr)
+        else:
+            print(f"legal clearance ok ({len(profiles)} sources)")
 
     return 1 if failures else 0
 
