@@ -1,188 +1,139 @@
 {
   "schema_version": "datapan.source-legal-clearance.v1",
-  "policy_version": "2026.12.17",
-  "updated_at": "2026-12-17T11:45:00Z",
-  "fail_closed_default": "zone_a_byo_only",
+  "policy_version": "2026.12.17-whitelist",
+  "updated_at": "2026-12-17T12:40:00Z",
+  "default_delivery_modes": ["byo_local"],
+  "allowed_hosted_licenses": [
+    "kogl_1",
+    "cc_by_4_0",
+    "cc0_1_0",
+    "public_domain"
+  ],
   "sources": [
     {
       "source_id": "data_go_kr",
-      "review_status": "verified",
-      "default_zone": "zone_b_hosted_eligible",
-      "zone_b_requires_dataset_whitelist": true,
-      "tos_and_proxy_boundary": {
+      "clearance_status": "cleared",
+      "allowed_delivery_modes": ["byo_local", "hosted_derived_layer"],
+      "tos_evidence": {
         "tos_url": "https://www.data.go.kr/ugs/selectPortalPolicyView.do",
-        "tos_reviewed_at": "2026-12-08",
-        "key_sharing_prohibited": true,
-        "pass_through_proxy_allowed": false,
-        "hosted_derived_layer_allowed": true,
-        "evidence_note": "Public Data Act permits commercial reuse for open datasets; serviceKey sharing or uncached pass-through proxying stays disallowed, whereas lawfully collected, normalized, cited 2nd-layer supply is eligible per dataset whitelist (10,536/11,690 surveyed)."
+        "reviewed_at": "2026-12-08",
+        "evidence_summary": "Public Data Act permits commercial reuse; cleared for derived hosted collection, normalization, and attributed supply strictly for dataset-level whitelisted KOGL 1 entries (10,536/11,690 surveyed)."
       },
-      "third_party_rights_boundary": {
-        "policy": "mixed_per_dataset_fail_closed",
-        "requires_dataset_level_whitelist": true,
-        "evidence_note": "Survey found 912 third-party-rights datasets and 407 non-commercial datasets; per-spec datapan.source-rights.v1 whitelist quarantines non-commercial or third_party_rights=true specs to Zone A BYO."
+      "allowed_rights_scope": {
+        "mode": "dataset_whitelist_only",
+        "allowed_licenses": ["kogl_1"],
+        "require_third_party_rights_clear": true
       },
-      "attribution_and_modification_boundary": {
-        "attribution_required": true,
-        "attribution_fields": [
+      "required_attribution": {
+        "fields": [
           "source_provider",
           "dataset_title",
           "observed_at",
           "license_code"
         ],
-        "non_modification_datasets_present": true,
-        "evidence_note": "119 KOGL 3 (attribution + non-modification) datasets present; KOGL 3 sources must remain isolated from content transformation while KOGL 1 sources require explicit attribution."
+        "service_identity_label": "Datapan Independent Public Data Layer"
       },
-      "privacy_and_scope_boundary": {
-        "pii_risk": "requires_pii_redaction",
-        "reidentification_guard_required": true,
-        "non_government_disclaimer_required": true,
-        "evidence_note": "Enforce anonymous/public aggregation boundaries against combinatorial PII re-identification and display explicit non-government disclosure."
-      }
+      "allowed_data_granularity": "redacted_public_entity_only"
     },
     {
       "source_id": "ecos",
-      "review_status": "pending_review",
-      "default_zone": "zone_a_byo_only",
-      "zone_b_requires_dataset_whitelist": true,
-      "tos_and_proxy_boundary": {
+      "clearance_status": "unreviewed",
+      "allowed_delivery_modes": ["byo_local"],
+      "tos_evidence": {
         "tos_url": "https://ecos.bok.or.kr/api/",
-        "tos_reviewed_at": null,
-        "key_sharing_prohibited": true,
-        "pass_through_proxy_allowed": false,
-        "hosted_derived_layer_allowed": false,
-        "evidence_note": "Bank of Korea ECOS API terms not yet cleared for commercial hosted redistribution; quarantine fail-closed to Zone A user-owned API key."
+        "reviewed_at": null,
+        "evidence_summary": "Cleared strictly for user-key local BYO execution until Bank of Korea ECOS terms review grants hosted_derived_layer."
       },
-      "third_party_rights_boundary": {
-        "policy": "mixed_per_dataset_fail_closed",
-        "requires_dataset_level_whitelist": true,
-        "evidence_note": "Individual statistical series require per-dataset rights confirmation prior to Zone B promotion."
+      "allowed_rights_scope": {
+        "mode": "dataset_whitelist_only",
+        "allowed_licenses": [],
+        "require_third_party_rights_clear": true
       },
-      "attribution_and_modification_boundary": {
-        "attribution_required": true,
-        "attribution_fields": [
+      "required_attribution": {
+        "fields": [
           "source_provider",
           "dataset_title",
           "observed_at",
           "license_code"
         ],
-        "non_modification_datasets_present": false,
-        "evidence_note": "Require Bank of Korea source attribution and observation timestamp metadata."
+        "service_identity_label": "Datapan Independent Public Data Layer"
       },
-      "privacy_and_scope_boundary": {
-        "pii_risk": "requires_pii_redaction",
-        "reidentification_guard_required": true,
-        "non_government_disclaimer_required": true,
-        "evidence_note": "Default privacy guard and non-government disclosure apply until formal institutional clearance."
-      }
+      "allowed_data_granularity": "public_aggregate_only"
     },
     {
       "source_id": "kosis",
-      "review_status": "pending_review",
-      "default_zone": "zone_a_byo_only",
-      "zone_b_requires_dataset_whitelist": true,
-      "tos_and_proxy_boundary": {
+      "clearance_status": "unreviewed",
+      "allowed_delivery_modes": ["byo_local"],
+      "tos_evidence": {
         "tos_url": "https://kosis.kr/openapi/index/index.jsp",
-        "tos_reviewed_at": null,
-        "key_sharing_prohibited": true,
-        "pass_through_proxy_allowed": false,
-        "hosted_derived_layer_allowed": false,
-        "evidence_note": "KOSIS OpenAPI portal ToS review pending; quarantine fail-closed to Zone A BYO key execution."
+        "reviewed_at": null,
+        "evidence_summary": "Cleared strictly for user-key local BYO execution until KOSIS OpenAPI terms review grants hosted_derived_layer."
       },
-      "third_party_rights_boundary": {
-        "policy": "mixed_per_dataset_fail_closed",
-        "requires_dataset_level_whitelist": true,
-        "evidence_note": "KOSIS hosts multi-agency statistical tables requiring per-dataset rights verification before Zone B promotion."
+      "allowed_rights_scope": {
+        "mode": "dataset_whitelist_only",
+        "allowed_licenses": [],
+        "require_third_party_rights_clear": true
       },
-      "attribution_and_modification_boundary": {
-        "attribution_required": true,
-        "attribution_fields": [
+      "required_attribution": {
+        "fields": [
           "source_provider",
           "dataset_title",
           "observed_at",
           "license_code"
         ],
-        "non_modification_datasets_present": false,
-        "evidence_note": "Preserve statistical agency attribution and observation period."
+        "service_identity_label": "Datapan Independent Public Data Layer"
       },
-      "privacy_and_scope_boundary": {
-        "pii_risk": "requires_pii_redaction",
-        "reidentification_guard_required": true,
-        "non_government_disclaimer_required": true,
-        "evidence_note": "Aggregate public statistics only; explicit non-government disclosure required."
-      }
+      "allowed_data_granularity": "public_aggregate_only"
     },
     {
       "source_id": "open_assembly",
-      "review_status": "pending_review",
-      "default_zone": "zone_a_byo_only",
-      "zone_b_requires_dataset_whitelist": true,
-      "tos_and_proxy_boundary": {
+      "clearance_status": "unreviewed",
+      "allowed_delivery_modes": ["byo_local"],
+      "tos_evidence": {
         "tos_url": "https://open.assembly.go.kr/portal/mainPage.do",
-        "tos_reviewed_at": null,
-        "key_sharing_prohibited": true,
-        "pass_through_proxy_allowed": false,
-        "hosted_derived_layer_allowed": false,
-        "evidence_note": "National Assembly OpenAPI ToS review pending; quarantine fail-closed to Zone A BYO execution."
+        "reviewed_at": null,
+        "evidence_summary": "Cleared strictly for user-key local BYO execution until National Assembly OpenAPI terms review grants hosted_derived_layer."
       },
-      "third_party_rights_boundary": {
-        "policy": "mixed_per_dataset_fail_closed",
-        "requires_dataset_level_whitelist": true,
-        "evidence_note": "Per-operation license and third-party rights check required prior to any Zone B promotion."
+      "allowed_rights_scope": {
+        "mode": "dataset_whitelist_only",
+        "allowed_licenses": [],
+        "require_third_party_rights_clear": true
       },
-      "attribution_and_modification_boundary": {
-        "attribution_required": true,
-        "attribution_fields": [
+      "required_attribution": {
+        "fields": [
           "source_provider",
           "dataset_title",
           "observed_at",
           "license_code"
         ],
-        "non_modification_datasets_present": false,
-        "evidence_note": "Preserve National Assembly attribution and statutory citation timestamps."
+        "service_identity_label": "Datapan Independent Public Data Layer"
       },
-      "privacy_and_scope_boundary": {
-        "pii_risk": "requires_pii_redaction",
-        "reidentification_guard_required": true,
-        "non_government_disclaimer_required": true,
-        "evidence_note": "Enforce PII redaction checks on public official/committee records and non-government disclosure."
-      }
+      "allowed_data_granularity": "public_aggregate_only"
     },
     {
       "source_id": "seoul_open_data",
-      "review_status": "pending_review",
-      "default_zone": "zone_a_byo_only",
-      "zone_b_requires_dataset_whitelist": true,
-      "tos_and_proxy_boundary": {
+      "clearance_status": "unreviewed",
+      "allowed_delivery_modes": ["byo_local"],
+      "tos_evidence": {
         "tos_url": "https://data.seoul.go.kr/etc/accessTerms.do",
-        "tos_reviewed_at": null,
-        "key_sharing_prohibited": true,
-        "pass_through_proxy_allowed": false,
-        "hosted_derived_layer_allowed": false,
-        "evidence_note": "Seoul Open Data Plaza terms review pending (notably private/partner feeds such as BC Card remain commercial-prohibited); quarantine fail-closed to Zone A BYO."
+        "reviewed_at": null,
+        "evidence_summary": "Cleared strictly for user-key local BYO execution until Seoul Open Data Plaza terms review and dataset whitelist clearance."
       },
-      "third_party_rights_boundary": {
-        "policy": "mixed_per_dataset_fail_closed",
-        "requires_dataset_level_whitelist": true,
-        "evidence_note": "Contains third-party commercial-restricted datasets; strict dataset-level whitelist required prior to Zone B promotion."
+      "allowed_rights_scope": {
+        "mode": "dataset_whitelist_only",
+        "allowed_licenses": [],
+        "require_third_party_rights_clear": true
       },
-      "attribution_and_modification_boundary": {
-        "attribution_required": true,
-        "attribution_fields": [
+      "required_attribution": {
+        "fields": [
           "source_provider",
           "dataset_title",
           "observed_at",
           "license_code"
         ],
-        "non_modification_datasets_present": false,
-        "evidence_note": "Preserve Seoul Open Data Plaza attribution and observed_at metadata."
+        "service_identity_label": "Datapan Independent Public Data Layer"
       },
-      "privacy_and_scope_boundary": {
-        "pii_risk": "requires_pii_redaction",
-        "reidentification_guard_required": true,
-        "non_government_disclaimer_required": true,
-        "evidence_note": "Enforce re-identification guard and explicit non-government disclosure."
-      }
+      "allowed_data_granularity": "public_aggregate_only"
     }
   ]
 }

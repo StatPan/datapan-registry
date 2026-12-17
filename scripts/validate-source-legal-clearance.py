@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate fail-closed legal and ToS onboarding clearance for all checked-in sources."""
+"""Validate positive whitelist clearance for all checked-in source profiles."""
 
 from __future__ import annotations
 
@@ -18,8 +18,13 @@ except ImportError as exc:  # pragma: no cover - environment guard
 
 
 DEFAULT_POLICY_PATH = pathlib.Path("policy/source-legal-clearance.v1.json")
-DEFAULT_SCHEMA_PATH = pathlib.Path("schemas/datapan.source-legal-clearance.v1.schema.json")
+DEFAULT_SCHEMA_PATH = pathlib.Path(
+    "schemas/datapan.source-legal-clearance.v1.schema.json"
+)
 DEFAULT_SOURCES_DIR = pathlib.Path("sources")
+REQUIRED_ATTRIBUTION_FIELDS = frozenset(
+    {"source_provider", "dataset_title", "observed_at", "license_code"}
+)
 
 
 def _load_json(path: pathlib.Path) -> object:
@@ -32,7 +37,7 @@ def validate_clearance(
     schema_path: pathlib.Path = DEFAULT_SCHEMA_PATH,
     sources_dir: pathlib.Path = DEFAULT_SOURCES_DIR,
 ) -> list[str]:
-    """Return validation error messages (empty list means all 4 legal gates pass)."""
+    """Return validation error messages (empty list means positive whitelist gates pass)."""
     errors: list[str] = []
 
     try:
@@ -58,6 +63,8 @@ def validate_clearance(
         return errors
 
     assert isinstance(policy, dict)
+    allowed_hosted_licenses = set(policy["allowed_hosted_licenses"])
+
     expected_source_ids: set[str] = set()
     profile_paths = sorted(sources_dir.glob("*.json"))
     if not profile_paths:
@@ -80,85 +87,73 @@ def validate_clearance(
     for entry in entries:
         source_id = entry["source_id"]
         if source_id in seen_ids:
-            errors.append(f"duplicate source_id in legal clearance policy: {source_id}")
+            errors.append(f"duplicate source_id in whitelist policy: {source_id}")
             continue
         seen_ids.add(source_id)
 
-        review_status = entry["review_status"]
-        default_zone = entry["default_zone"]
-        tos = entry["tos_and_proxy_boundary"]
-        third_party = entry["third_party_rights_boundary"]
-        attribution = entry["attribution_and_modification_boundary"]
-        privacy = entry["privacy_and_scope_boundary"]
+        clearance_status = entry["clearance_status"]
+        delivery_modes = entry["allowed_delivery_modes"]
+        tos = entry["tos_evidence"]
+        rights = entry["allowed_rights_scope"]
+        attribution = entry["required_attribution"]
 
-        if review_status == "verified":
+        if "byo_local" not in delivery_modes:
+            errors.append(f"{source_id}: allowed_delivery_modes must include 'byo_local'")
+
+        if clearance_status == "unreviewed":
+            if delivery_modes != ["byo_local"]:
+                errors.append(
+                    f"{source_id}: unreviewed sources must restrict allowed_delivery_modes to ['byo_local']"
+                )
+            if rights["allowed_licenses"] != []:
+                errors.append(
+                    f"{source_id}: unreviewed sources must restrict allowed_licenses to []"
+                )
+
+        if "hosted_derived_layer" in delivery_modes:
+            if clearance_status != "cleared":
+                errors.append(
+                    f"{source_id}: 'hosted_derived_layer' requires clearance_status='cleared'"
+                )
             tos_url = tos["tos_url"]
-            if not isinstance(tos_url, str) or not tos_url.startswith(("http://", "https://")):
+            if not isinstance(tos_url, str) or not tos_url.startswith("https://"):
                 errors.append(
-                    f"{source_id}: verified status requires non-null http(s) tos_url"
+                    f"{source_id}: 'hosted_derived_layer' requires https:// tos_evidence.tos_url"
                 )
-            if not isinstance(tos["tos_reviewed_at"], str) or not tos["tos_reviewed_at"]:
+            if not isinstance(tos["reviewed_at"], str) or not tos["reviewed_at"]:
                 errors.append(
-                    f"{source_id}: verified status requires non-null tos_reviewed_at"
+                    f"{source_id}: 'hosted_derived_layer' requires non-empty tos_evidence.reviewed_at"
+                )
+            if not rights["allowed_licenses"]:
+                errors.append(
+                    f"{source_id}: 'hosted_derived_layer' requires non-empty allowed_licenses"
+                )
+            if not set(rights["allowed_licenses"]).issubset(allowed_hosted_licenses):
+                errors.append(
+                    f"{source_id}: allowed_licenses must stay within policy allowed_hosted_licenses"
+                )
+            if rights["require_third_party_rights_clear"] is not True:
+                errors.append(
+                    f"{source_id}: 'hosted_derived_layer' requires require_third_party_rights_clear=true"
                 )
 
-        if review_status == "pending_review" and default_zone != "zone_a_byo_only":
+        missing_attr_fields = sorted(
+            REQUIRED_ATTRIBUTION_FIELDS - set(attribution["fields"])
+        )
+        if missing_attr_fields:
             errors.append(
-                f"{source_id}: pending_review must fail closed to default_zone=zone_a_byo_only"
-            )
-
-        if review_status == "blocked" and default_zone != "blocked":
-            errors.append(
-                f"{source_id}: blocked review_status requires default_zone=blocked"
-            )
-
-        if default_zone == "zone_b_hosted_eligible":
-            if review_status != "verified":
-                errors.append(
-                    f"{source_id}: zone_b_hosted_eligible requires review_status=verified"
-                )
-            if tos["hosted_derived_layer_allowed"] is not True:
-                errors.append(
-                    f"{source_id}: zone_b_hosted_eligible requires hosted_derived_layer_allowed=true"
-                )
-            if third_party["policy"] == "prohibited":
-                errors.append(
-                    f"{source_id}: zone_b_hosted_eligible forbidden when third_party_rights_boundary.policy=prohibited"
-                )
-            if privacy["pii_risk"] == "personal_data_blocked":
-                errors.append(
-                    f"{source_id}: zone_b_hosted_eligible forbidden when pii_risk=personal_data_blocked"
-                )
-
-        if third_party["policy"] == "mixed_per_dataset_fail_closed":
-            if third_party["requires_dataset_level_whitelist"] is not True:
-                errors.append(
-                    f"{source_id}: mixed_per_dataset_fail_closed requires requires_dataset_level_whitelist=true"
-                )
-            if entry["zone_b_requires_dataset_whitelist"] is not True:
-                errors.append(
-                    f"{source_id}: mixed_per_dataset_fail_closed requires zone_b_requires_dataset_whitelist=true"
-                )
-
-        if attribution["attribution_required"] is True and not attribution["attribution_fields"]:
-            errors.append(
-                f"{source_id}: attribution_required=true requires non-empty attribution_fields"
-            )
-
-        if privacy["non_government_disclaimer_required"] is not True:
-            errors.append(
-                f"{source_id}: non_government_disclaimer_required must be true"
+                f"{source_id}: required_attribution.fields missing {', '.join(missing_attr_fields)}"
             )
 
     missing_ids = sorted(expected_source_ids - seen_ids)
     if missing_ids:
         errors.append(
-            "sources/*.json missing legal clearance entries: " + ", ".join(missing_ids)
+            "sources/*.json missing whitelist entries: " + ", ".join(missing_ids)
         )
     unknown_ids = sorted(seen_ids - expected_source_ids)
     if unknown_ids:
         errors.append(
-            "legal clearance policy contains unknown source_ids without sources/*.json: "
+            "whitelist policy contains unknown source_ids without sources/*.json: "
             + ", ".join(unknown_ids)
         )
 
@@ -185,8 +180,9 @@ def main() -> int:
     policy = _load_json(args.policy)
     assert isinstance(policy, dict)
     for entry in policy["sources"]:
+        modes = ",".join(entry["allowed_delivery_modes"])
         print(
-            f"ok {entry['source_id']}: status={entry['review_status']} zone={entry['default_zone']}"
+            f"ok {entry['source_id']}: status={entry['clearance_status']} modes=[{modes}]"
         )
     return 0
 

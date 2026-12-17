@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Unit tests for fail-closed institutional legal onboarding clearance gate."""
+"""Unit tests for pure positive whitelist source legal clearance gate."""
 
 from __future__ import annotations
 
@@ -15,7 +15,9 @@ import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 VALIDATOR_PATH = ROOT / "scripts/validate-source-legal-clearance.py"
-SPEC = importlib.util.spec_from_file_location("validate_source_legal_clearance", VALIDATOR_PATH)
+SPEC = importlib.util.spec_from_file_location(
+    "validate_source_legal_clearance", VALIDATOR_PATH
+)
 assert SPEC and SPEC.loader
 MOD = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(MOD)
@@ -30,7 +32,9 @@ def _load_repo_policy() -> dict:
 def _copy_sources(target_dir: pathlib.Path) -> None:
     target_dir.mkdir(parents=True, exist_ok=True)
     for path in (ROOT / "sources").glob("*.json"):
-        (target_dir / path.name).write_text(path.read_text(encoding="utf-8"), encoding="utf-8")
+        (target_dir / path.name).write_text(
+            path.read_text(encoding="utf-8"), encoding="utf-8"
+        )
 
 
 class SourceLegalClearanceTests(unittest.TestCase):
@@ -51,7 +55,7 @@ class SourceLegalClearanceTests(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, msg=proc.stderr)
         self.assertIn("legal clearance ok", proc.stdout)
 
-    def test_new_institution_profile_without_clearance_fails(self) -> None:
+    def test_new_institution_profile_without_whitelist_entry_fails(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = pathlib.Path(tmp)
             sources_dir = tmp_path / "sources"
@@ -71,7 +75,9 @@ class SourceLegalClearanceTests(unittest.TestCase):
                 msg=errors,
             )
 
-    def test_zone_b_requires_verified_tos_hosted_layer_non_prohibited_and_pii_safe(self) -> None:
+    def test_positive_whitelist_rejects_unlisted_modes_licenses_and_missing_evidence(
+        self,
+    ) -> None:
         base_policy = _load_repo_policy()
         schema_path = ROOT / "schemas/datapan.source-legal-clearance.v1.schema.json"
 
@@ -94,53 +100,58 @@ class SourceLegalClearanceTests(unittest.TestCase):
                     msg=f"expected {expected_substr!r} in {errors}",
                 )
 
-        # 1. pending_review cannot claim zone_b_hosted_eligible
-        def _mut_pending_zone_b(p: dict) -> None:
-            p["sources"][1]["default_zone"] = "zone_b_hosted_eligible"
+        # 1. unreviewed source cannot include hosted_derived_layer
+        def _mut_unreviewed_hosted(p: dict) -> None:
+            p["sources"][1]["allowed_delivery_modes"] = [
+                "byo_local",
+                "hosted_derived_layer",
+            ]
 
-        _check(_mut_pending_zone_b, "fail closed")
+        _check(_mut_unreviewed_hosted, "byo_local")
 
-        # 2. verified but hosted_derived_layer_allowed=False cannot claim zone_b_hosted_eligible
-        def _mut_no_hosted(p: dict) -> None:
-            p["sources"][0]["tos_and_proxy_boundary"]["hosted_derived_layer_allowed"] = False
+        # 2. unlisted delivery mode fails schema enum
+        def _mut_unlisted_mode(p: dict) -> None:
+            p["sources"][0]["allowed_delivery_modes"] = [
+                "byo_local",
+                "pass_through_proxy",
+            ]
 
-        _check(_mut_no_hosted, "hosted_derived_layer_allowed=true")
+        _check(_mut_unlisted_mode, "is not one of")
 
-        # 3. third-party prohibited cannot claim zone_b_hosted_eligible
-        def _mut_third_party_prohibited(p: dict) -> None:
-            p["sources"][0]["third_party_rights_boundary"]["policy"] = "prohibited"
+        # 3. unlisted license fails schema enum
+        def _mut_unlisted_license(p: dict) -> None:
+            p["sources"][0]["allowed_rights_scope"]["allowed_licenses"] = ["kogl_2"]
 
-        _check(_mut_third_party_prohibited, "policy=prohibited")
+        _check(_mut_unlisted_license, "is not one of")
 
-        # 4. personal_data_blocked cannot claim zone_b_hosted_eligible
-        def _mut_pii_blocked(p: dict) -> None:
-            p["sources"][0]["privacy_and_scope_boundary"]["pii_risk"] = "personal_data_blocked"
+        # 4. hosted_derived_layer requires non-empty allowed_licenses
+        def _mut_empty_licenses(p: dict) -> None:
+            p["sources"][0]["allowed_rights_scope"]["allowed_licenses"] = []
 
-        _check(_mut_pii_blocked, "personal_data_blocked")
+        _check(_mut_empty_licenses, "non-empty allowed_licenses")
 
-        # 5. mixed_per_dataset_fail_closed must keep dataset whitelist required
-        def _mut_no_whitelist(p: dict) -> None:
-            p["sources"][0]["third_party_rights_boundary"]["requires_dataset_level_whitelist"] = False
+        # 5. hosted_derived_layer requires https:// tos_url and reviewed_at
+        def _mut_missing_reviewed_at(p: dict) -> None:
+            p["sources"][0]["tos_evidence"]["reviewed_at"] = None
 
-        _check(_mut_no_whitelist, "requires_dataset_level_whitelist=true")
+        _check(_mut_missing_reviewed_at, "reviewed_at")
 
-        # 6. verified requires tos_reviewed_at
-        def _mut_missing_date(p: dict) -> None:
-            p["sources"][0]["tos_and_proxy_boundary"]["tos_reviewed_at"] = None
+        # 6. missing required attribution field fails
+        def _mut_missing_attr_field(p: dict) -> None:
+            p["sources"][0]["required_attribution"]["fields"] = [
+                "source_provider",
+                "dataset_title",
+                "observed_at",
+                "extra_field",
+            ]
 
-        _check(_mut_missing_date, "tos_reviewed_at")
+        _check(_mut_missing_attr_field, "license_code")
 
-        # 7. empty attribution_fields when attribution_required=True fails
-        def _mut_empty_attr(p: dict) -> None:
-            p["sources"][0]["attribution_and_modification_boundary"]["attribution_fields"] = []
+        # 7. negative/extra fields fail strict additionalProperties=false schema
+        def _mut_extra_negative_field(p: dict) -> None:
+            p["sources"][0]["key_sharing_prohibited"] = True
 
-        _check(_mut_empty_attr, "attribution_fields")
-
-        # 8. non_government_disclaimer_required=False fails
-        def _mut_no_disclaimer(p: dict) -> None:
-            p["sources"][0]["privacy_and_scope_boundary"]["non_government_disclaimer_required"] = False
-
-        _check(_mut_no_disclaimer, "non_government_disclaimer_required")
+        _check(_mut_extra_negative_field, "Additional properties are not allowed")
 
 
 if __name__ == "__main__":
