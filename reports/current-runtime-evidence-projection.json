@@ -3,9 +3,9 @@
   "generated_at": "2026-12-17T01:50:54.138011Z",
   "inputs": {
     "registry": "data/data-go-kr.registry.json",
-    "registry_source_sha256": "9b02726cf9e1797e6eefa94abcc93be007d29e58af06dc9ad368efdb768d3264",
+    "registry_source_sha256": "8d2236967b36c140e790da2707de477dd743989c854bcc9672fc425f100f1aa0",
     "operation_manifest": "reports/data-go-kr/operation-manifest.json",
-    "operation_manifest_sha256": "a83381ee5e15a18ea2c1405e6674666b01ad2f493ad6ad8b14e6770e39f5d1e7",
+    "operation_manifest_sha256": "de92fd13fdb7ea36818d2f01308feb3558d4c46f2434a772239e3bf98a77e7bb",
     "latest_verification": "reports/latest-verification.json",
     "latest_verification_sha256": "0e2c670f2cb92dc3e5c9aa96ed36c9f367f1df8551936fc18779d14f48f07526"
   },
@@ -15,9 +15,9 @@
     "expire_days": 90
   },
   "current_contracts": {
-    "operation_count": 21475,
-    "complete_operation_count": 12770,
-    "contract_set_sha256": "f39941a47daba6e9853a57a8e98d4f8be7273d205c715dc4d372ca8af5c17ea8"
+    "operation_count": 21477,
+    "complete_operation_count": 12772,
+    "contract_set_sha256": "022d9c9fdb60e842bd8e13430c772b40b8a7994952d938c0d6469e80e7534fb6"
   },
   "provenance": {
     "admitted_runs": 20,
@@ -463604,6 +463604,50 @@
       "method_action_sha256": "ea5924f3fbf4b45a25a502610e5cdea53514eb232b608ea9ca65e8c2f1bde7b2",
       "parameter_contract_sha256": "267f5100c4ae21196eaa2bae9e5de571ece1dd089cdd59b27c71fb2dc7799ccf",
       "contract_sha256": "94c7f1f5838ddc4c654421a5a152f773e37cd81e7861d1968a26f44ae88d556b",
+      "contract_complete": true,
+      "incomplete_reasons": []
+    },
+    {
+      "source_id": "data_go_kr",
+      "identity_key": "data_go_kr:15178394:73183",
+      "dataset_id": "15178394",
+      "operation": "청년 카드 소비 현황 행정동별 성별·연령별 조회",
+      "operation_seq": "73183",
+      "upstream_api_id": "uddi:cf328f29-87b6-4627-a6f3-94b8d8d434b6",
+      "operation_manifest_id": "e17a4b47a2a618151fd2c4f40c57c77b87062a0f0304d1c810507dc54e23f4b9",
+      "upstream_operation_key": "73183",
+      "source_identity_sha256": "69d4c082bd2dc8fa055f0d3ca72e4c67667662a91d95137d784bd7fd62cc967f",
+      "endpoint": {
+        "scheme": "https",
+        "host": "apis.data.go.kr",
+        "path": "/6260000/DongYgmnAgeCardCnsmpMmAmtService/getDongYgmnAgeCardCnsmpMmAmt",
+        "query_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "method_action_sha256": "0001bbcd48ce1fd1fb178beab2c0718486c823b9bb1371edc7d3db28ca7603af",
+      "parameter_contract_sha256": "ebe037c4039c89eb26b97b67407a4c395b4fbd176ec5d637884787cd94a6e395",
+      "contract_sha256": "cd3cc82e6f6fd81c85a20886d6897a0ab10275880183dd769d2e08a53594aad5",
+      "contract_complete": true,
+      "incomplete_reasons": []
+    },
+    {
+      "source_id": "data_go_kr",
+      "identity_key": "data_go_kr:15178398:73187",
+      "dataset_id": "15178398",
+      "operation": "행정동별 업종별 카드 소비 현황 조회",
+      "operation_seq": "73187",
+      "upstream_api_id": "uddi:f9da607c-3507-49a3-ae01-9f3e999d39da",
+      "operation_manifest_id": "e59832456eeb92d41f3b49b72053d279cceb320202d0a3ebb8466268ba274514",
+      "upstream_operation_key": "73187",
+      "source_identity_sha256": "472cc798fb201d3763a9388a801c06715b1720ca3557a8c11d7d6e6a8f1229b5",
+      "endpoint": {
+        "scheme": "https",
+        "host": "apis.data.go.kr",
+        "path": "/6260000/DongYgmnTpbizCardCnsmpMmAmtService/getDongYgmnTpbizCardCnsmpMmAmt",
+        "query_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "method_action_sha256": "34b4134c2b24f467a7933c2f4ad56626d491489dc450418d3df25e910ac5b0cd",
+      "parameter_contract_sha256": "a9b08e410cd28a0480a6273046573ee11b8beafad38150a256bc5d9c65d90147",
+      "contract_sha256": "29397bb12d7631b217f31b2e1faaa9ff955d3c28647d674a2c93a3729203b669",
       "contract_complete": true,
       "incomplete_reasons": []
     }
