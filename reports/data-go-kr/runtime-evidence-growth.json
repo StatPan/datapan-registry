@@ -1,6 +1,6 @@
 {
   "schema_version": "datapan.runtime-evidence-growth.v1",
-  "generated_at": "2026-12-16T09:38:31.465340Z",
+  "generated_at": "2026-12-17T01:50:54.138011Z",
   "datapan_version": "0.1.0-dev",
   "provider": "data.go.kr",
   "source_id": "data_go_kr",
@@ -417,15 +417,15 @@
     }
   ],
   "historical_evidence": {
-    "total": 19981,
+    "total": 20781,
     "verified": 4337,
     "failed": 1638,
-    "skipped": 14006,
+    "skipped": 14806,
     "unknown": 0,
     "by_kind": [
       {
         "key": "data_go_kr_gateway",
-        "count": 13895
+        "count": 14695
       },
       {
         "key": "external_endpoint",
