@@ -5,8 +5,10 @@ import hashlib
 import http.client
 import json
 import math
+import socket
+import ssl
 import time
-from collections import deque
+from collections import Counter, deque
 import datetime as dt
 import re
 import signal
@@ -87,6 +89,26 @@ class Transient(Unverified):
     """A retryable transport or upstream availability failure."""
 
 
+def classify_transport_error(exc):
+    """Map socket/HTTP transport exceptions into a closed observability vocabulary."""
+    current = exc
+    while isinstance(current, urllib.error.URLError) and current.reason is not None:
+        current = current.reason
+    if isinstance(current, (TimeoutError, socket.timeout)):
+        return "detail_transport_timeout"
+    if isinstance(current, http.client.RemoteDisconnected):
+        return "detail_transport_remote_disconnected"
+    if isinstance(current, ssl.SSLError):
+        return "detail_transport_tls_error"
+    if isinstance(current, socket.gaierror):
+        return "detail_transport_dns_error"
+    if isinstance(current, (ConnectionResetError, ConnectionRefusedError, BrokenPipeError, ConnectionAbortedError)):
+        return "detail_transport_connection_error"
+    if isinstance(current, http.client.HTTPException):
+        return "detail_transport_http_protocol_error"
+    return "detail_transport_failed"
+
+
 class Throttled(OutOfBudget):
     """Stop this invocation without spending the remaining request budget."""
 
@@ -101,9 +123,16 @@ OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect
 
 
 def read_once(url, limit):
-    request = urllib.request.Request(url, headers={"User-Agent": "CatalogueReconcile/1.0", "Accept-Encoding": "identity"})
+    request = urllib.request.Request(
+        url,
+        headers={
+            "User-Agent": "CatalogueReconcile/1.0",
+            "Accept-Encoding": "identity",
+            "Connection": "close",
+        },
+    )
     try:
-        response = OPENER.open(request, timeout=8)
+        response = OPENER.open(request, timeout=12)
     except urllib.error.HTTPError as exc:
         response = exc
     with response:
@@ -143,6 +172,8 @@ class Budget:
         self.throttles = 0
         self.stop_reason = None
         self.failures = deque(maxlen=20)
+        self.transport_error_counts = Counter()
+        self.last_transport_error = None
 
     def remaining_portal_slots(self):
         """Optimistic paced request starts, not a request-count limiter."""
@@ -196,7 +227,10 @@ class Budget:
             self.next_request[host] = self.clock() + 1
             try:
                 code, body, retry_after = self.send(url, limit)
-            except (OSError, http.client.HTTPException):
+            except (OSError, http.client.HTTPException) as exc:
+                err_class = classify_transport_error(exc)
+                self.last_transport_error = err_class
+                self.transport_error_counts[err_class] += 1
                 code, retry_after = 0, None
             failed = not code or code in {408, 425, 429} or code >= 500
             self.failures.append(failed)
@@ -212,7 +246,11 @@ class Budget:
             if not failed:
                 return code, body
             if attempt:
-                raise Transient(f"detail_http_{code}" if code else "detail_transport_failed")
+                raise Transient(
+                    f"detail_http_{code}"
+                    if code
+                    else (self.last_transport_error or "detail_transport_failed")
+                )
             self.next_request[host] = max(self.next_request[host], self.clock() + wait)
         raise AssertionError("unreachable")
 
