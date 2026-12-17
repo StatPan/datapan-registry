@@ -13,7 +13,7 @@ on:
       workers:
         description: "Concurrent JSON-LD observation workers"
         required: false
-        default: "16"
+        default: "6"
 
 permissions:
   contents: read
@@ -53,7 +53,7 @@ jobs:
         id: observe
         env:
           INPUT_LIMIT: ${{ github.event.inputs.limit }}
-          INPUT_WORKERS: ${{ github.event.inputs.workers || '16' }}
+          INPUT_WORKERS: ${{ github.event.inputs.workers || '6' }}
         run: |
           . .datapan/ci/source-rights-venv/bin/activate
           mkdir -p .datapan/ci/source-rights-refresh
