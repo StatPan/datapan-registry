@@ -1,22 +1,22 @@
 {
-  "generated_at": "2026-12-17T01:50:54.138011Z",
+  "generated_at": "2026-12-18T00:34:35.536497Z",
   "source": "reports/latest-verification.json",
   "provider": "data.go.kr",
   "registry": "data/data-go-kr.registry.json",
   "limit": 0,
   "truncated": false,
   "summary": {
-    "total": 20781,
+    "total": 21581,
     "verified": 4337,
     "failed": 1638,
-    "skipped": 14806,
+    "skipped": 15606,
     "unknown": 0
   },
   "groups": {
     "by_status": [
       {
         "key": "skipped",
-        "count": 14806,
+        "count": 15606,
         "status": "skipped"
       },
       {
@@ -33,12 +33,12 @@
     "by_reason": [
       {
         "key": "missing_required_params",
-        "count": 8839,
+        "count": 9154,
         "reason": "missing_required_params"
       },
       {
         "key": "approval_required",
-        "count": 4554,
+        "count": 5039,
         "reason": "approval_required"
       },
       {
@@ -1370,7 +1370,7 @@
     "by_provider": [
       {
         "key": "data.go.kr",
-        "count": 14862,
+        "count": 15662,
         "provider": "data.go.kr"
       },
       {
@@ -2037,7 +2037,7 @@
     "by_endpoint_host": [
       {
         "key": "apis.data.go.kr",
-        "count": 14689,
+        "count": 15489,
         "host": "apis.data.go.kr"
       },
       {
@@ -2909,7 +2909,7 @@
     "by_kind": [
       {
         "key": "data_go_kr_gateway",
-        "count": 14695,
+        "count": 15495,
         "kind": "data_go_kr_gateway"
       },
       {
