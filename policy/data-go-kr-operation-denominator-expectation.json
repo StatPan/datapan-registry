@@ -2,21 +2,21 @@
   "schema_version": "datapan.data-go-kr-operation-denominator-expectation.v1",
   "source_snapshot": {
     "path": "data/data-go-kr.registry.json",
-    "bytes": 141519581,
-    "sha256": "e1eb181c7c10846cce6db52581a8521ea8225864e017cb2d7c1224c4acee88b8"
+    "bytes": 141779722,
+    "sha256": "a61e88946957341da81bfb1a7337d85f023913987c5de57b2b9751fba6823079"
   },
   "expected_summary": {
-    "api_operations": 12961,
+    "api_operations": 13012,
     "protocols": {
-      "REST": 12926,
+      "REST": 12977,
       "SOAP": 35
     },
     "eligibility": {
-      "approval_required": 12819,
+      "approval_required": 12870,
       "excluded": 142
     },
     "exclusions": {
-      "link_operations": 8520,
+      "link_operations": 8464,
       "operationless_catalog_entries": 473,
       "filedata_catalog_entries": 0
     },
