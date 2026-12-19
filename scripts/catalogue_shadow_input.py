@@ -22,7 +22,10 @@ sha256 = hashlib.sha256
 def latest_observation(repository, branch, collector_run=None):
     now = dt.datetime.now(dt.timezone.utc)
     budget = handoff.GitHubReadBudget(handoff.gh_api_json)
-    workflow_id, runs = handoff._run_rows(budget, repository=repository, default_branch=branch, now=now)
+    # Only ten-day observations are admissible below. Leave room for queue
+    # delay and exact verification within the unchanged 40-read budget.
+    workflow_id, runs = handoff._run_rows(budget, repository=repository, default_branch=branch,
+                                           now=now, lookback_days=12)
     eligible = [row for row in runs if handoff._trusted_completed_summary(
         row, workflow_id=workflow_id, repository=repository, default_branch=branch,
     )]
@@ -39,6 +42,10 @@ def latest_observation(repository, branch, collector_run=None):
     exact = handoff._exact_observation(
         budget, latest, workflow_id=workflow_id, repository=repository, default_branch=branch, now=now,
     )
+    return authenticated_archive(repository, budget, latest, exact, now)
+
+
+def authenticated_archive(repository, budget, latest, exact, now):
     if now - handoff.parse_time(exact["run_started_at"]) > dt.timedelta(days=10):
         raise handoff.HandoffError("shadow_collector_observation_overdue")
     if exact["artifact_size_bytes"] > MAX_ARCHIVE:
