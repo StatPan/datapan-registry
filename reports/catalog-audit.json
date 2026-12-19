@@ -1,36 +1,36 @@
 {
-  "generated_at": "2026-12-17T13:59:00Z",
+  "generated_at": "2026-12-19T05:56:06Z",
   "provider": "data.go.kr",
   "registry": "/home/runner/work/datapan-registry/datapan-registry/data/data-go-kr.registry.json",
   "sample_limit": 5,
   "audit": {
-    "specs_total": 12471,
-    "operations_total": 21481,
-    "callable_operations": 21339,
+    "specs_total": 12491,
+    "operations_total": 21455,
+    "callable_operations": 21313,
     "specs_without_operations": 473,
     "specs_without_callable_operation": 548,
     "operations_without_endpoint": 142,
-    "operations_without_request_params": 8563,
-    "operations_without_response_params": 9693,
+    "operations_without_request_params": 8509,
+    "operations_without_response_params": 9631,
     "specs_missing_organization": 0,
     "specs_missing_source_url": 0,
     "specs_missing_updated_at": 0,
     "dependency": {
-      "data_go_kr_gateway_operations": 12002,
+      "data_go_kr_gateway_operations": 12030,
       "gateway_with_external_guide_specs": 968,
       "external_endpoint_specs": 4716,
-      "external_endpoint_operations": 9295,
+      "external_endpoint_operations": 9241,
       "service_root_only_operations": 19,
       "soap_operations": 35,
       "wms_operations": 123,
       "dev_approval_required_operations": 224,
-      "prod_approval_required_operations": 8052,
+      "prod_approval_required_operations": 8011,
       "malformed_endpoint_url_count": 42,
-      "malformed_guide_url_count": 683,
+      "malformed_guide_url_count": 661,
       "top_endpoint_hosts": [
         {
           "host": "apis.data.go.kr",
-          "count": 11999
+          "count": 12027
         },
         {
           "host": "data.gg.go.kr",
@@ -78,7 +78,7 @@
         },
         {
           "host": "opendart.fss.or.kr",
-          "count": 245
+          "count": 193
         },
         {
           "host": "www.calspia.go.kr",
@@ -156,7 +156,7 @@
         },
         {
           "host": "opendart.fss.or.kr",
-          "count": 245
+          "count": 193
         },
         {
           "host": "www.calspia.go.kr",

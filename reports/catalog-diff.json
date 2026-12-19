@@ -1,24 +1,24 @@
 {
-  "generated_at": "2026-12-17T13:59:00Z",
+  "generated_at": "2026-12-19T05:56:06Z",
   "provider": "data.go.kr",
   "old": "/home/runner/work/datapan-registry/datapan-registry/.datapan/catalogue-release-baseline.json",
   "new": "/home/runner/work/datapan-registry/datapan-registry/data/data-go-kr.registry.json",
   "limit": 0,
   "truncated": false,
   "counts": {
-    "old": 12469,
-    "new": 12471
+    "old": 12471,
+    "new": 12491
   },
   "summary": {
-    "added": 2,
+    "added": 20,
     "removed": 0,
-    "changed": 1,
-    "stable": 12468
+    "changed": 52,
+    "stable": 12419
   },
   "added": [
     {
-      "id": "15178362",
-      "title": "부산광역시_카드 소비 월 합계(행정동, 유입지, 카드사)",
+      "id": "15178388",
+      "title": "부산광역시_카드 소비 월 합계(행정동, 업종, 카드사)",
       "provider": "data.go.kr",
       "organization": "부산광역시",
       "source_category": "공공행정",
@@ -28,41 +28,968 @@
         "부산",
         "소비매출",
         "카드사",
-        "유입지"
+        "업종"
       ],
-      "description": "부산광역시 행정동별 카드 소비 정보를 기준으로 유입 행정동 및 업종별 이용금액과 이용건수를 월별로 집계한 데이터로, 지역 간 소비 이동 특성과 업종별 소비 규모 및 지역경제 활동 현황을 파악할 수 있는 자료"
+      "description": "부산광역시 행정동별 카드 소비 정보를 업종대분류 기준으로 구분하여 월별 이용금액과 이용건수를 집계한 데이터로, 지역별 업종별 소비 규모와 소비 특성 및 지역경제 활동 현황을 파악할 수 있는 자료."
     },
     {
-      "id": "15179376",
-      "title": "한국중부발전(주)_발전소·유닛·설비 목록 조회 서비스",
+      "id": "15178392",
+      "title": "부산광역시_카드 소비 월 합계(행정동, 업종, 창폐업, 카드사)",
+      "provider": "data.go.kr",
+      "organization": "부산광역시",
+      "source_category": "공공행정",
+      "priority": "P2",
+      "operations_count": 1,
+      "source_keywords": [
+        "부산",
+        "소비매출",
+        "카드사",
+        "창업",
+        "폐업"
+      ],
+      "description": "부산광역시 행정동별 업종대분류 기준으로 월별 카드 이용금액과 이용건수 및 신규·가동·폐업 점포 수를 집계한 데이터로, 지역별 업종별 소비 규모와 점포 운영 현황 및 상권 변화 특성을 파악할 수 있는 자료"
+    },
+    {
+      "id": "15178396",
+      "title": "부산광역시_카드 소비 월 합계(행정동, 청년, 시간, 카드사)",
+      "provider": "data.go.kr",
+      "organization": "부산광역시",
+      "source_category": "공공행정",
+      "priority": "P2",
+      "operations_count": 1,
+      "source_keywords": [
+        "부산",
+        "청년소비",
+        "카드사",
+        "시간"
+      ],
+      "description": "부산광역시 행정동별 카드 소비 정보를 시간대별로 구분하여 월별 이용금액과 이용건수를 집계한 데이터로, 지역별 시간대에 따른 소비 규모와 소비 집중 시간 및 시간대별 소비 특성을 파악할 수 있는 자료"
+    },
+    {
+      "id": "15179310",
+      "title": "농촌진흥청_농작물 병해충 이미지 및 AI 학습데이터",
+      "provider": "data.go.kr",
+      "organization": "농촌진흥청",
+      "source_category": "농축수산",
+      "priority": "P2",
+      "operations_count": 6,
+      "source_keywords": [
+        "농작물",
+        "병해충",
+        "AI",
+        "인공지능",
+        "학습데이터",
+        "국가중점데이터",
+        "병 코드",
+        "해충 코드"
+      ],
+      "description": "농작물 병해충 진단데이터 조회 서비스는 농촌진흥청이 제공하는 국가중점 데이터로, 국내 주요 농작물에 발생하는 병·해충 정보를 통합·표준화하여 한눈에 확인할 수 있게 만든 서비스입니다. 데이터는 병·해충 발생 시점, 발생 지역, 피해 정도, 대응 방안 등을 포함하고, 각각에 부여된 병 코드와 해충 코드를 통해 체계적인 검색이 가능합니다.  \r\n\r\n데이터셋은 2020년부터 누적된 진단 기록을 기반으로 하며, 질병·해충별 사진·영상 자료와 함께 AI·인공지능 학습에 활용할 수 있는 라벨링 정보가 제공됩니다. 연간 업데이트가 이루어져 최신 발생 현황을 반영하고, CSV·JSON 형식으로 제공돼 다양한 분석 환경에 바로 적용할 수 있습니다.  \r\n\r\n이 서비스를 활용하면 농업 현장에서는 조기 진단·예방 관리에, 연구기관에서는 병·해충 모델 학습·예측 알고리즘 개발에, 정책기관에서는 지역별 위험도 평가·지원 정책 수립에 유용합니다. 누구나 무료로 다운로드·API 호출이 가능해 농업 빅데이터 생태계 조성에 기여하고, 스마트 농업 구현을 촉진합니다."
+    },
+    {
+      "id": "15179380",
+      "title": "한국중부발전(주)_신재생 태양광 발전정보 조회 서비스",
       "provider": "data.go.kr",
       "organization": "한국중부발전(주)",
       "source_category": "산업고용",
       "priority": "P2",
+      "operations_count": 1,
+      "source_keywords": [
+        "태양광발전",
+        "신재생에너지",
+        "인버터",
+        "발전량",
+        "상전류",
+        "운전데이터"
+      ],
+      "description": "한국중부발전이 운영하는 발전본부·재생에너지 운영센터 태양광 발전설비(인버터)의 운전 데이터를 제공하는 오픈API입니다. 데이터는 1분 단위로 수집해 매일 공개용 데이터 저장소에 반영하며 2025년 1월부터의 데이터를 제공합니다. 응답 항목은 수집일시와 입력 전압·전류·전력, 출력 전압·전류, 계통 R·S·T상 전류·전압, 현재 출력, 누적 발전량입니다. 측정값이 없는 항목은 빈 값으로 표시되며, 측정값 0과 구분됩니다. 이용자는 발전소명(plantNm), 장비명(equip), 조회 시작일자(searchFromDt)를 필수로 지정하고 발전소 안의 호기 또는 설비 묶음인 유닛명(unitNm), 조회 종료일자(searchToDt), 조회 시각(시·분을 붙인 네 자리 숫자)을 선택하여 원하는 설비와 기간의 데이터를 조회합니다. 조회 기간은 시작일과 종료일을 포함해 최대 31일입니다. 결과는 수집일시 순으로 정렬되며 페이지 번호(pageNo)와 한 페이지 결과 수(numOfRows, 최대 1000건)로 나누어 받을 수 있고 응답 형식은 dataType 요청 항목으로 XML 또는 JSON을 선택합니다. 태양광 발전량 추이 분석, 인버터 입출력 비교를 통한 효율 분석, 상별 전류 불평형 감시 등에 활용할 수 있습니다. R·S·T는 3상 전력의 각 상을 구분하는 이름이며, 선간전압은 두 상 사이의 전압입니다. 인버터는 태양광에서 생산한 직류 전기를 전력망에서 사용하는 교류 전기로 바꾸는 장치입니다."
+    },
+    {
+      "id": "15179388",
+      "title": "한국중부발전(주)_태양광설비 접속반 운전정보 조회 서비스",
+      "provider": "data.go.kr",
+      "organization": "한국중부발전(주)",
+      "source_category": "산업고용",
+      "priority": "P2",
+      "operations_count": 1,
+      "source_keywords": [
+        "접속반",
+        "수상태양광",
+        "채널전류",
+        "태양광설비",
+        "접속반온도",
+        "운전데이터"
+      ],
+      "description": "보령 수상태양광 발전설비 접속반(태양광 패널에서 나오는 여러 전기 회로를 한곳에 연결하는 함)의 운전 데이터를 제공하는 오픈API입니다. 보령 수상태양광 감시시스템에서 1분 단위로 수집해 매일 공개용 데이터 저장소에 반영하며 2026년 3월부터의 데이터를 제공합니다. 응답 항목은 수집일시와 접속반 전체 전압·전류, 1~28번 채널별 전류, 접속반 내부 온도입니다. 측정값이 없는 항목은 빈 값으로 표시되며, 측정값 0과 구분됩니다. 이용자는 발전소명(plantNm), 장비명(equip), 조회 시작일자(searchFromDt)를 필수로 지정하고 발전소 안의 호기 또는 설비 묶음인 유닛명(unitNm), 조회 종료일자(searchToDt), 조회 시각(시·분을 붙인 네 자리 숫자)을 선택하여 원하는 설비와 기간의 데이터를 조회합니다. 조회 기간은 시작·종료 분을 포함해 최대 24시간입니다. 결과는 수집일시 순으로 정렬되며 페이지 번호(pageNo)와 한 페이지 결과 수(numOfRows, 최대 1000건)로 나누어 받을 수 있고 응답 형식은 dataType 요청 항목으로 XML 또는 JSON을 선택합니다. 전기 회로(채널)별 전류 편차로 모듈 이상 탐지, 접속반 과열 감시, 발전 손실 구간 분석 등에 활용할 수 있습니다."
+    },
+    {
+      "id": "15179398",
+      "title": "한국중부발전(주)_태양광설비 기상정보 조회 서비스",
+      "provider": "data.go.kr",
+      "organization": "한국중부발전(주)",
+      "source_category": "산업고용",
+      "priority": "P2",
+      "operations_count": 1,
+      "source_keywords": [
+        "일사량",
+        "기상관측",
+        "수상태양광",
+        "모듈온도",
+        "외기온도",
+        "풍속"
+      ],
+      "description": "보령 수상태양광 발전소에 설치된 기상반의 기상 관측 데이터를 제공하는 오픈API입니다. 보령 수상태양광 감시시스템에서 1분 단위로 수집해 매일 공개용 데이터 저장소에 반영하며 2026년 3월부터의 데이터를 제공합니다. 응답 항목은 수집일시와 경사 일사량, 수평 일사량, 모듈 온도, 외기 온도, 풍속입니다. 측정값이 없는 항목은 빈 값으로 표시되며, 측정값 0과 구분됩니다. 이용자는 발전소명(plantNm), 장비명(equip), 조회 시작일자(searchFromDt)를 필수로 지정하고 발전소 안의 호기 또는 설비 묶음인 유닛명(unitNm), 조회 종료일자(searchToDt), 조회 시각(시·분을 붙인 네 자리 숫자)을 선택하여 원하는 설비와 기간의 데이터를 조회합니다. 조회 기간은 시작·종료 분을 포함해 최대 24시간입니다. 결과는 수집일시 순으로 정렬되며 페이지 번호(pageNo)와 한 페이지 결과 수(numOfRows, 최대 1000건)로 나누어 받을 수 있고 응답 형식은 dataType 요청 항목으로 XML 또는 JSON을 선택합니다. 일사량 대비 발전량 분석, 모듈 온도에 따른 효율 분석, 발전량 예측 모델의 입력 자료 등에 활용할 수 있습니다."
+    },
+    {
+      "id": "15179400",
+      "title": "한국중부발전(주)_접속반 화재 건전지수 AI 학습데이터 조회 서비스",
+      "provider": "data.go.kr",
+      "organization": "한국중부발전(주)",
+      "source_category": "산업고용",
+      "priority": "P2",
+      "operations_count": 1,
+      "source_keywords": [
+        "접속반화재",
+        "건성지수",
+        "인공지능학습데이터",
+        "접속반온도",
+        "수상태양광",
+        "화재예측"
+      ],
+      "description": "보령 수상태양광 접속반 내부 온도와 발전 전류에 같은 시각의 외기 온도·수평 일사량, 15·30·45분 전 값을 연결한 접속반 화재 건전지수 인공지능 학습용 데이터를 제공하는 오픈API입니다. 보령 수상태양광 감시시스템에서 1분 단위로 수집해 매일 공개용 데이터 저장소에 반영하며 2026년 3월부터의 데이터를 제공합니다. 응답 항목은 수집일시와 접속반 내부 온도, 발전 전류, 외기 온도, 수평 일사량과 각각의 15분·30분·45분 전 값, 온도 편차, 15분 온도 상승폭, 무발전 채널 수, 채널 전류 변동계수, 건전지수(0~100점)와 등급입니다. 측정값이 없는 항목은 빈 값으로 표시되며, 측정값 0과 구분됩니다. 측정값을 가공한 값과 상태 점수인 건전지수는 측정값만으로 계산하며 경보·이벤트는 사용하지 않습니다. 이용자는 발전소명(plantNm), 장비명(equip), 조회 시작일자(searchFromDt)를 필수로 지정하고 발전소 안의 호기 또는 설비 묶음인 유닛명(unitNm), 조회 종료일자(searchToDt), 조회 시각(시·분을 붙인 네 자리 숫자)을 선택하여 원하는 설비와 기간의 데이터를 조회합니다. 조회 기간은 시작·종료 분을 포함해 최대 24시간입니다. 결과는 수집일시 순으로 정렬되며 페이지 번호(pageNo)와 한 페이지 결과 수(numOfRows, 최대 1000건)로 나누어 받을 수 있고 응답 형식은 dataType 요청 항목으로 XML 또는 JSON을 선택합니다. 접속반 화재 위험 예측 모델 학습, 시간에 따른 내부 온도 상승 추이 분석 등에 활용할 수 있습니다. 접속반은 여러 태양광 전기 회로를 한곳에 연결하는 함이며, 온도 항목에는 접속반 내부 온도 측정값을 사용합니다. 건전지수는 측정값으로 계산한 상태 지표이며 실제 화재 발생 여부를 나타내는 값은 아닙니다."
+    },
+    {
+      "id": "15179402",
+      "title": "한국중부발전(주)_복합발전 출력정보 조회 서비스",
+      "provider": "data.go.kr",
+      "organization": "한국중부발전(주)",
+      "source_category": "산업고용",
+      "priority": "P2",
+      "operations_count": 1,
+      "source_keywords": [
+        "복합화력",
+        "가스터비",
+        "스팀터비",
+        "발전량",
+        "압축기",
+        "외기조건"
+      ],
+      "description": "보령복합의 조회 가능한 호기와 1번 가스터빈(GT1)·2번 가스터빈(GT2)·증기터빈(ST)의 1분 평균 운전 데이터를 수집 시각과 설비별로 제공하는 오픈API입니다. 수집한 데이터는 매일 공개용 데이터 저장소에 반영하며 2026년 1월부터의 데이터를 제공합니다. 응답은 수집일시 1개와 측정 항목 25개로 구성됩니다. 측정 항목은 발전 출력과 전력 계측값, 배기·압축기 후단·외기·공기를 나누어 보내는 흡기 통로의 온도, 외기 습도·기압, 기동정지단계와 주파수연동운전 상태, 연료가스 온도·유량·압력·모드, 압축기 후단압력·수세정 여부, 입구공기밸브 개방각도, 흡기필터 차압, 화염감지, 증기터빈 유효전력·호기 총출력·증기터빈발전기 유효전력, KPX 운영제어모드입니다. 가스터빈 전용 측정 항목은 증기터빈을 조회할 때 값이 없고, 증기터빈 전용 항목은 가스터빈을 조회할 때 값이 없습니다. 전력거래소(KPX) 제어 관련 운전 모드는 1호기 1번 가스터빈(GT1)에서만 제공합니다. 해당 설비에 적용되지 않거나 수집된 값이 없는 항목은 빈 값으로 표시됩니다. 이용자는 발전소명(plantNm), 장비명(equip), 조회 시작일자(searchFromDt)를 필수로 지정하고 발전소 안의 호기 또는 설비 묶음인 유닛명(unitNm), 조회 종료일자(searchToDt), 조회 시각(시·분을 붙인 네 자리 숫자)을 선택하여 원하는 설비와 기간의 데이터를 조회합니다. 조회 기간은 시작일과 종료일을 포함해 최대 31일입니다. 결과는 수집일시 순으로 정렬되며 페이지 번호(pageNo)와 한 페이지 결과 수(numOfRows, 최대 1000건)로 나누어 받을 수 있고 응답 형식은 dataType 요청 항목으로 XML 또는 JSON을 선택합니다. 외기 조건에 따른 가스터빈 출력 변화 분석, 압축기 성능 저하와 세정 시점 판단 등에 활용할 수 있습니다."
+    },
+    {
+      "id": "15179630",
+      "title": "국립공원공단_국립공원 개요 조회서비스",
+      "provider": "data.go.kr",
+      "organization": "국립공원공단",
+      "source_category": "공공행정",
+      "priority": "P2",
+      "operations_count": 1,
+      "source_keywords": [
+        "국립공원",
+        "공원현황",
+        "탐방객",
+        "편의시설"
+      ],
+      "description": "전국 23개 국립공원의 기본 현황을 한 번에 조회할 수 있는 서비스입니다. 공원별 지정 순서와 지정일, 소재 지역, 면적, 산악·해양·문화 경관자원 수를 제공합니다. 2025년 연간 탐방객 수, 탐방객이 가장 많았던 달과 가장 적었던 달, 두 달 각각의 일평균 탐방객 수를 제공합니다. 탐방로 구간 수와 총 거리, 자연관찰로·주차장·탐방안내소·화장실 등 편의시설 현황과 탐방로 통제 자료 건수도 함께 제공합니다. 공원 식별자(parkId)를 입력하면 원하는 공원만 조회할 수 있어 여행 계획 수립, 공원 간 비교, 탐방 안내 서비스 개발 등에 활용할 수 있습니다."
+    },
+    {
+      "id": "15179632",
+      "title": "창원레포츠파크_경주 정보 목록 조회",
+      "provider": "data.go.kr",
+      "organization": "창원레포츠파크",
+      "source_category": "문화관광",
+      "priority": "P2",
+      "operations_count": 1,
+      "source_keywords": [
+        "창원레포츠파크",
+        "경륜",
+        "경정",
+        "경주정보",
+        "출주표",
+        "경주목록"
+      ],
+      "description": "창원레포츠파크에서 개최 및 중계하는 경륜·경정 경주의 일자별 경주 기본 정보와 출전 선수 명단 목록을 제공하는 오픈API입니다. 경주일자, 경주장 정보, 경주등급, 경주거리, 출발예정 및 실제 출발시각, 기상 상태(기온·습도), 구간 기록(마지막주회·200m), 본장·인터넷 발매여부, 발매 승식 및 경주 상태·결과 코드와 함께 각 경주에 출전하는 선수별 성명, 결장 여부, 신인 여부 등의 출주 정보 데이터를 JSON 형식으로 조회할 수 있습니다. 경주 일정 안내 서비스, 경기 예측 서비스 개발, 스포츠 데이터 연구 등 다양한 분야에서 활용할 수 있습니다."
+    },
+    {
+      "id": "15179642",
+      "title": "국립공원공단_국립공원 월별 탐방객 조회서비스",
+      "provider": "data.go.kr",
+      "organization": "국립공원공단",
+      "source_category": "환경기상",
+      "priority": "P2",
+      "operations_count": 1,
+      "source_keywords": [
+        "국립공원",
+        "탐방객",
+        "월별통계",
+        "성수기"
+      ],
+      "description": "국립공원별 2025년 월별 탐방객 통계를 조회하는 서비스입니다. 공원마다 1월부터 12월까지의 탐방객 수, 해당 월의 일수, 하루 평균 탐방객,\r\n연간 탐방객 중 해당 월이 차지하는 비중을 제공합니다. 또한 연간 하루 평균을 100으로 한 지수를 함께 제공해 어느 달에 \r\n방문이 몰리는지 쉽게 비교할 수 있습니다. 공원 식별자(parkId)와 월(month)로 검색할 수 있습니다.\r\n현재 제공 기간은 2025년 1월부터 12월까지이며, 갱신 주기는 연간입니다. 응답의 연도(year)로 통계 기준연도를 확인할 수 있습니다. 혼잡한 시기를 피한 여행 일정 추천, 계절별 수요 분석, 현장 인력과 편의시설 운영 계획 수립 등에 활용할 수 있습니다."
+    },
+    {
+      "id": "15179646",
+      "title": "국립공원공단_국립공원 탐방로 구간 조회서비스",
+      "provider": "data.go.kr",
+      "organization": "국립공원공단",
+      "source_category": "환경기상",
+      "priority": "P2",
+      "operations_count": 1,
+      "source_keywords": [
+        "국립공원",
+        "탐방로",
+        "등산로",
+        "거리"
+      ],
+      "description": "국립공원 탐방로를 구간 단위로 조회하는 서비스입니다. 전국 국립공원 714개 구간의 구간명, 출발 지점과 도착 지점, 거리, 최소 폭과 최대 폭을 제공합니다. \r\n구간별 전체 및 봄철·가을철 통제이력은 2014년, 2016년, 2018~2020년, 2022년 수록분을 집계합니다. 계절별 통제계획은 2025~2026년 공고 자료의 건수입니다. \r\n공원 식별자(parkId)로 원하는 공원의 구간만 검색할 수 있으며, 등산 코스 설계, 소요 거리 안내, 탐방 안전 정보 서비스 개발에 활용할 수 있습니다."
+    },
+    {
+      "id": "15179670",
+      "title": "국립공원공단_국립공원 주차장 조회서비스",
+      "provider": "data.go.kr",
+      "organization": "국립공원공단",
+      "source_category": "문화관광",
+      "priority": "P2",
+      "operations_count": 1,
+      "source_keywords": [
+        "국립공원",
+        "주차장",
+        "주차대수",
+        "편의시설"
+      ],
+      "description": "국립공원 주차장 정보를 조회하는 서비스입니다. \r\n전국 국립공원 135개 주차장의 이름과 주소, 전체 주차 가능 대수, 대형 차량과 소형 차량별 주차 대수, 면적, 관리 사무소를 제공합니다. \r\n공원 식별자(parkId)로 원하는 공원의 주차장만 검색할 수 있습니다. 방문 전에 전체 주차 가능 대수와 대형 차량 주차면 수를 확인할 수 있으며, 길 안내와 여행 계획 서비스, 교통 혼잡 분석, 편의시설 안내 서비스 개발 등에 활용할 수 있습니다. \r\n위치는 주소 항목으로 확인합니다."
+    },
+    {
+      "id": "15179680",
+      "title": "국립공원공단_국립공원 탐방안내소 조회서비스",
+      "provider": "data.go.kr",
+      "organization": "국립공원공단",
+      "source_category": "문화관광",
+      "priority": "P2",
+      "operations_count": 1,
+      "source_keywords": [
+        "국립공원",
+        "탐방안내소",
+        "탐방지원센터",
+        "위치"
+      ],
+      "description": "국립공원의 탐방안내소와 탐방지원센터 정보를 조회하는 서비스입니다. \r\n전국 137개 시설의 종류, 이름, 주소, 관리 사무소를 제공합니다. \r\n탐방안내소와 탐방지원센터는 탐방 정보 안내와 현장 지원을 받을 수 있는 시설로, \r\n방문 전에 가까운 시설의 위치를 확인하는 데 도움이 됩니다. 공원 식별자(parkId)와 \r\n시설 종류(facilityType)로 원하는 자료만 검색할 수 있습니다. 여행 안내 서비스, \r\n지도 기반 편의시설 안내, 안전 산행 정보 제공 서비스 개발 등에 활용할 수 있으며 위치는 주소 항목으로 확인합니다."
+    },
+    {
+      "id": "15179682",
+      "title": "국립공원공단_국립공원 탐방코스 조회서비스",
+      "provider": "data.go.kr",
+      "organization": "국립공원공단",
+      "source_category": "환경기상",
+      "priority": "P2",
+      "operations_count": 1,
+      "source_keywords": [
+        "국립공원",
+        "탐방코스",
+        "난이도",
+        "소요시간"
+      ],
+      "description": "국립공원 탐방코스 정보를 조회하는 서비스입니다. 전국 국립공원 213개 코스의 이름과 코스 유형, 난이도, 거리, 소요시간, 이동 수단을 제공합니다. \r\n코스 유형은 계곡형, 폭포형, 능선·정상형, 걷기길형, 일반탐방형으로 구분되며 거리 단위는 km, 소요시간 단위는 분입니다. \r\n거리 구분(distanceType)은 탐방로, 탐방로(자연관찰로), 차량으로 나뉩니다. 공원 식별자(parkId)와 난이도(difficulty)로 원하는 코스를 검색할 수 있습니다. \r\n체력과 일정에 맞는 코스 추천, 초보자용 산행 안내, 여행 계획 서비스와 건강 걷기 서비스 개발 등에 활용할 수 있습니다."
+    },
+    {
+      "id": "15179686",
+      "title": "국립공원공단_국립공원 탐방로 통제 이력 조회서비스",
+      "provider": "data.go.kr",
+      "organization": "국립공원공단",
+      "source_category": "환경기상",
+      "priority": "P2",
+      "operations_count": 1,
+      "source_keywords": [
+        "국립공원",
+        "탐방로통제",
+        "입산통제",
+        "산불예방"
+      ],
+      "description": "국립공원 탐방로 통제 자료를 조회하는 서비스입니다.\r\n과거 통제이력 998건, 통제·개방 공지 18건, 계절별 통제계획 559건을 제공합니다.\r\n자료 유형, 통제 대상 구간, 통제 사유, 세부 종류, 기간 기준과 통제 기간을 확인할 수 있습니다.\r\n기간은 기간 기준과 함께 해석해야 하며 이력은 통제월과 일수, 공지는 게시일과 적용일, 계획은 공고 당시 예정기간입니다.\r\n공원, 자료 유형, 세부 종류, 기준 연도로 검색할 수 있습니다. \r\n실시간 통제 현황이 아니므로 산행 전에는 공단의 최신 공지를 확인해야 합니다."
+    },
+    {
+      "id": "15179904",
+      "title": "국토안전관리원_특수교량 통행 차량 탐지 AI 학습데이터 서비스",
+      "provider": "data.go.kr",
+      "organization": "국토안전관리원",
+      "source_category": "재난안전",
+      "priority": "P2",
+      "operations_count": 1,
+      "source_keywords": [
+        "차량탐지",
+        "cctv",
+        "통헹",
+        "특수교량",
+        "객체",
+        "메타"
+      ],
+      "description": "국토안전관리원이 관리하는 특수교량에 설치된 CCTV 영상과 프레임 캡처 이미지를 기반으로 구축한 통행 차량 탐지 AI 학습데이터를 제공하는 오픈API입니다.\r\n교량명과 조회 기간(시작일~종료일)을 조건으로 CCTV 원천 영상 정보(파일명, 파일 경로, 촬영 시작·종료일시, 총 프레임 수), 교량 기본정보(교량코드, 교량명), 차종별 탐지 객체 수(승용, 버스, 소형화물, 대형화물, 기타), 캡처 이미지 정보, 탐지 객체별 클래스·신뢰도·바운딩박스 좌표를 조회할 수 있습니다.\r\n교량 하중-거동 상관관계 분석, 중차량 통행 모니터링, 차량 객체 탐지 AI 모델 학습 및 교통·재난 대응 연구 등에 활용할 수 있으며, 응답 형식은 JSON과 XML을 지원합니다.옵션 항목은 값이 없는 경우 null로 반환되며, 페이지 번호와 목록 건수를 지정하여 대량의 데이터를 나누어 조회할 수 있습니다."
+    },
+    {
+      "id": "15179908",
+      "title": "국토안전관리원_특수교량 손상 원인 분석 AI 학습데이터 서비스",
+      "provider": "data.go.kr",
+      "organization": "국토안전관리원",
+      "source_category": "재난안전",
+      "priority": "P2",
+      "operations_count": 2,
+      "source_keywords": [
+        "교량손상",
+        "손상원인분석",
+        "손상이미지",
+        "VQA",
+        "부식",
+        "안전점검"
+      ],
+      "description": "국토안전관리원이 관리하는 특수교량의 안전점검 과정에서 촬영한 손상 이미지를 기반으로 구축한 손상 원인 분석 AI 학습데이터를 제공하는 오픈API입니다.\r\n손상 원인 분석 데이터 조회 기능은 손상유형명과 주요부재를 조건으로 손상 이미지 정보(이미지명, 이미지 경로)와 손상 상세정보(주요부재, 하위부재, 손상유형, 손상위치, 손상내용, 손상원인, 조치방안)를 제공합니다.\r\nVQA 학습데이터 조회 기능은 VQA 유형별로 손상 이미지에 대한 질의문, 문맥, 응답, 근거설명으로 구성된 이미지 기반 질의응답(VQA) 학습데이터를 제공합니다.\r\n교량 손상 자동 탐지(Vision AI) 및 손상 원인 분석 모델 학습, 시설물 노후화 상태 분석, 유지관리 의사결정 지원 연구 등에 활용할 수 있으며, 응답 형식은 JSON과 XML을 지원합니다."
+    },
+    {
+      "id": "15179912",
+      "title": "국토안전관리원_특수교량 안전 및 유지관리 LLM 학습데이터 서비스",
+      "provider": "data.go.kr",
+      "organization": "국토안전관리원",
+      "source_category": "재난안전",
+      "priority": "P2",
       "operations_count": 3,
       "source_keywords": [
-        "조회조건",
-        "발전소목록",
-        "유닛목록",
-        "설비목록",
-        "신재생에너지",
-        "복합발전"
+        "LLM",
+        "질의응답",
+        "유지관리매뉴얼",
+        "정밀진단",
+        "챗봇",
+        "지식베이스"
       ],
-      "description": "한국중부발전의 발전 데이터 13종을 조회할 때 사용할 발전소·사업소명, 유닛명, 설비명을 제공합니다. 서비스 종류를 선택한 뒤 발전소를 조회하고, 필요에 따라 유닛을 선택해 설비 목록을 좁힐 수 있습니다. 유닛은 발전소 안의 호기 또는 설비 묶음입니다. 목록에 이름이 있어도 지정한 기간에 측정값이 없을 수 있습니다. 기본 응답 형식은 XML이며 dataType에 JSON을 입력하면 JSON으로 받습니다. 응답에서 처리 결과와 목록, 전체 건수를 확인할 수 있습니다."
+      "description": "국토안전관리원의 특수교량 안전점검·진단 보고서, 유지관리 매뉴얼, 지침서 등 전문 문서를 질의응답(Q&A) 형태로 구조화하여 구축한 LLM(거대언어모델) 학습데이터를 제공하는 오픈API입니다.\r\n질의응답 유형에 따라 기준판단(점검·진단 기준, 관리기준치 등에 근거한 판단), 정의설명(교량 구조·손상·유지관리 용어의 정의), 절차안내(안전점검, 정밀진단, 보수·보강 등의 업무 절차) 데이터를 각각 조회할 수 있습니다.\r\n주제분류명을 조건으로 원천 문서 정보(문서명, 문서 경로, 문서설명)와 주제분류, 질의응답 유형, 출처, 질의문, 문맥, 응답, 추론과정으로 구성된 학습데이터를 제공합니다.\r\n시설물 안전·유지관리 특화 AI 챗봇 개발, 전문가 지식베이스 구축, 도메인 특화 언어모델 학습 및 교육 콘텐츠 개발 등에 활용할 수 있으며, 응답 형식은 JSON과 XML을 지원합니다."
     }
   ],
   "removed": [],
   "changed": [
     {
-      "id": "15098849",
-      "old_title": "보건복지부_보건·복지현황_장애인연금 수급자",
-      "new_title": "보건복지부_보건·복지현황_장애인연금 수급자",
+      "id": "15000467",
+      "old_title": "대전광역시 공연행사정보",
+      "new_title": "대전광역시 공연행사정보",
+      "fields": [
+        "source_keywords",
+        "source",
+        "description"
+      ],
+      "old_digest": "1e0bdf89a99f11c37ba51139fdc86140df8f2be4473169bf398668ae75680208",
+      "new_digest": "9e010204f4e632a8da78988c92e9086258c31c8ee00a9c2a52c5f75faf138260"
+    },
+    {
+      "id": "15058453",
+      "old_title": "국토교통부_공동주택 기본 정보제공 서비스",
+      "new_title": "국토교통부_공동주택 기본 정보제공 서비스",
+      "fields": [
+        "operations"
+      ],
+      "old_digest": "5fcc1202bf8897b7866d80ad9b0313743799d3babdfc3d55d0b9ef525d1b4f7a",
+      "new_digest": "5665bb04a5d8f5cd0274d815d3ed204ea79790c348473f24938fc12f6fbe8116"
+    },
+    {
+      "id": "15060607",
+      "old_title": "금융감독원_사업보고서 주요정보_배당에관한사항",
+      "new_title": "금융감독원_정기보고서 주요정보_배당에관한사항",
+      "fields": [
+        "title",
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "7704dd758d05b022ffeb487a2e9a9efc6908b036f4369a588fadc44b9a1d402f",
+      "new_digest": "cb8ea77a7a4c21044deda4b16b43461ffe53a399fdebcb2737001d4cfd144a03"
+    },
+    {
+      "id": "15060608",
+      "old_title": "금융감독원_사업보고서 주요정보_자기주식취득및처분현황",
+      "new_title": "금융감독원_정기보고서 주요정보_자기주식취득및처분현황",
+      "fields": [
+        "title",
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "7030e8b412f6eef5acef42a79a9169f6456d5abce8811ed8fc357f870a76ae02",
+      "new_digest": "71858cfd2b365481454cfd016e7423628430747e7de7c86ab70ff3e121efe044"
+    },
+    {
+      "id": "15060609",
+      "old_title": "금융감독원_사업보고서 주요정보_최대주주현황",
+      "new_title": "금융감독원_정기보고서 주요정보_최대주주현황",
+      "fields": [
+        "title",
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "49a49af23fd530b98c94b424e117187c198ae4f439c88bcd0c807b35cd424350",
+      "new_digest": "943b76a0f0159e2362b1cb962b5be8db12048fecacec214f768287eee3b3e614"
+    },
+    {
+      "id": "15060610",
+      "old_title": "금융감독원_사업보고서 주요정보_최대주주변동현황",
+      "new_title": "금융감독원_정기보고서 주요정보_최대주주변동현황",
+      "fields": [
+        "title",
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "45b3e5f7159af8cfd279fda80ef6a1f3ef65b9d0806fd0ab2a4e4e961003938c",
+      "new_digest": "df89ab83e01f55bf6eccefe6c1b5ad87a77563dd82b13740e4d431538b4f1bcc"
+    },
+    {
+      "id": "15060611",
+      "old_title": "금융감독원_사업보고서 주요정보_소액주주현황",
+      "new_title": "금융감독원_정기보고서 주요정보_소액주주현황",
+      "fields": [
+        "title",
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "5127849021cc200d8c9a921c3da6e556cca5600de7ecf83bcb00844730b9a618",
+      "new_digest": "3d89e63b68cc3b07689c3e83e85f148c29ac54f0621db24a5264a51f61170834"
+    },
+    {
+      "id": "15060612",
+      "old_title": "금융감독원_사업보고서 주요정보_임원현황",
+      "new_title": "금융감독원_정기보고서 주요정보_임원현황",
+      "fields": [
+        "title",
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "0a2a58d354c8f13c69ca5d02eeed3ff12bc908a88c8c4029a36207fa1be2d6f2",
+      "new_digest": "d8699c82cf789fa71d54bc2543eb089ff631f1cfbbd517aa4037db12dfc18ec5"
+    },
+    {
+      "id": "15060615",
+      "old_title": "금융감독원_사업보고서 주요정보_직원현황",
+      "new_title": "금융감독원_정기보고서 주요정보_직원현황",
+      "fields": [
+        "title",
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "048ca0482ca31f4f91609b059ed1515adbe524ce767a558ce59fb45b9789f69d",
+      "new_digest": "889d655026ccee1b19ab5a9f01e6711a2e8707a04f86f5df1d03a60a712ac186"
+    },
+    {
+      "id": "15060616",
+      "old_title": "금융감독원_사업보고서 주요정보_이사,감사의개인별보수현황",
+      "new_title": "금융감독원_정기보고서 주요정보_이사,감사의개인별보수현황",
+      "fields": [
+        "title",
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "e6e0dac4cfc1280f9f4040eb2460c392905d82d4b30a7ae8573e2d33ad05577a",
+      "new_digest": "7ca9fc4f67066456718329d207afee4854c7e09edc53c69e2c31ac5c5fb1224e"
+    },
+    {
+      "id": "15060617",
+      "old_title": "금융감독원_사업보고서 주요정보_이사,감사전체의보수현황",
+      "new_title": "금융감독원_정기보고서 주요정보_이사,감사전체의보수현황",
+      "fields": [
+        "title",
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "33cb5dfa146b7375f423025e52fafe6b17ed9b3b79fa154bfe999d52bba35342",
+      "new_digest": "9875c8046b9843e76bb332ad47296e416b790e2eedda2fc49fcdf57184d53a93"
+    },
+    {
+      "id": "15060618",
+      "old_title": "금융감독원_사업보고서 주요정보_개인별보수지급금액(5억이상상위5인)",
+      "new_title": "금융감독원_정기보고서 주요정보_개인별보수지급금액(5억이상상위5인)",
+      "fields": [
+        "title",
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "df0b10e86b7b94ad5ff69c3df6248b1b0c1d82a9f897badde46c0f6a177c49ce",
+      "new_digest": "5cc4d212e9974d48d48cf42e66a94aafc539a83487a902197d8bbf21c5490a02"
+    },
+    {
+      "id": "15060619",
+      "old_title": "금융감독원_사업보고서 주요정보_타법인출자현황",
+      "new_title": "금융감독원_정기보고서 주요정보_타법인출자현황",
+      "fields": [
+        "title",
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "52c3074f1916433afdb328848b80ebf10f3ff64a0b2790c54814801b4dcc02a8",
+      "new_digest": "e88bf02efc9f4df1bb3370b2d5a595a1395ad222e6df68b0f47862afde1e480f"
+    },
+    {
+      "id": "15076240",
+      "old_title": "한국국제협력단_파견국 안전이슈 월력표",
+      "new_title": "한국국제협력단_파견국 안전이슈 월력표",
       "fields": [
         "source",
         "description"
       ],
-      "old_digest": "6118b156f0136293289e487eee691588dbe900fdc778fb8bbd7613dd8a076720",
-      "new_digest": "324d81dd6d936b0531462402c4289693e00f13c1f99b52d2aca79cb3671fbb36"
+      "old_digest": "d4f93aa4fcd8596ee9700b8318fde6acbe628ddca4a9a63402755bdc99547dba",
+      "new_digest": "9d95493bdaf12e5df6d040fedaaa3574ef21b79d98741237d5c62ca0f55bde91"
+    },
+    {
+      "id": "15076248",
+      "old_title": "한국국제협력단_해외봉사단 파견기관 정보",
+      "new_title": "한국국제협력단_해외봉사단 파견기관 정보",
+      "fields": [
+        "source",
+        "description"
+      ],
+      "old_digest": "8ba20f3b0514355f61be286e282267f73cc049f23c7693a0e77671484d5d7987",
+      "new_digest": "961ed160f4356b51a02f90758212fbce33ed645541e34d6346bdf48751cabd17"
+    },
+    {
+      "id": "15082011",
+      "old_title": "산업통상부 국가기술표준원_법정계량기 품질 관리 현황",
+      "new_title": "산업통상부 국가기술표준원_법정계량기 품질 관리 현황",
+      "fields": [
+        "source",
+        "description"
+      ],
+      "old_digest": "d3f4c39c27adc1629bf534297e09d6aa073c04dc46d8d31df62c530a6c3156f2",
+      "new_digest": "fb0d52fb8606f97169b42a6b940a56d812462b28fe73ef5b9978b427f255d2f1"
+    },
+    {
+      "id": "15087392",
+      "old_title": "금융감독원_사업보고서 주요정보_주식의 총수 현황",
+      "new_title": "금융감독원_금융감독원_정기보고서 주요정보_주식의 총수 현황",
+      "fields": [
+        "title",
+        "operations",
+        "source"
+      ],
+      "old_digest": "68f4020cbcba6b24d9c5ffa434067b27e3fbf81fc97ea256c0e136c2a36f4dd5",
+      "new_digest": "b45df43f343c6ec73b9d14d75a83191341cc68b74ae1f044e77cee119b964e6d"
+    },
+    {
+      "id": "15087396",
+      "old_title": "금융감독원_사업보고서 주요정보_채무증권 발행실적",
+      "new_title": "금융감독원_금융감독원_정기보고서 주요정보_채무증권 발행실적",
+      "fields": [
+        "title",
+        "operations",
+        "source"
+      ],
+      "old_digest": "96663ad96c9cc57ea316d08dd96fbebecddf6db68aad2328386c9aa9b3518ad0",
+      "new_digest": "de584d83982d9c31dce130b0a86cfe82757797608b0c0f22493dbbf4ebc9cb1b"
+    },
+    {
+      "id": "15087411",
+      "old_title": "금융감독원_사업보고서 주요정보_단기사채 미상환 잔액",
+      "new_title": "금융감독원_정기보고서 주요정보_단기사채 미상환 잔액",
+      "fields": [
+        "title",
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "4b97cfc06b7a9ddcc6ff325bcb455d1299230ad4e6f82b150486d79d79b0e06c",
+      "new_digest": "7215cace81a26bbf564469af36657d442d815d9bf6a67fcecf763787e882f53b"
+    },
+    {
+      "id": "15087414",
+      "old_title": "금융감독원_사업보고서 주요정보_회사채 미상환 잔액",
+      "new_title": "금융감독원_정기보고서 주요정보_회사채 미상환 잔액",
+      "fields": [
+        "title",
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "b0cd0cd912b4f891ccf3a51ced27167b0742651cc3d1efe72cf597253144a293",
+      "new_digest": "df960d2c8e1a202b1485ff267f32a0e37eae1c72cc2af778c61a2b711ca0c309"
+    },
+    {
+      "id": "15087415",
+      "old_title": "금융감독원_사업보고서 주요정보_신종자본증권 미상환 잔액",
+      "new_title": "금융감독원_정기보고서 주요정보_신종자본증권 미상환 잔액",
+      "fields": [
+        "title",
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "a0dd38b6c7db26702e2ff42521d0b01b88d973dbe65465b8aa470ee9418df424",
+      "new_digest": "e4a3003f8c63fa96c1040a296c50abafa300f2abfb49cdc58e119dd14aee0df9"
+    },
+    {
+      "id": "15087417",
+      "old_title": "금융감독원_사업보고서 주요정보_조건부 자본증권 미상환 잔액",
+      "new_title": "금융감독원_정기보고서 주요정보_조건부 자본증권 미상환 잔액",
+      "fields": [
+        "title",
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "83855151c83debbc68bafd15c6ee38b1e77eb65d1ffaad68a7f203f0ab1da302",
+      "new_digest": "2ddc1d7fd07d2c41a145735dd5a1f34cb9dfe058a6712660fb29e2e963827cbb"
+    },
+    {
+      "id": "15087418",
+      "old_title": "금융감독원_사업보고서 주요정보_회계감사인의 명칭 및 감사의견",
+      "new_title": "금융감독원_정기보고서 주요정보_회계감사인의 명칭 및 감사의견",
+      "fields": [
+        "title",
+        "operations",
+        "source"
+      ],
+      "old_digest": "95f9410fee52be844e384eb8741c4f60c3f1b5ddae02b2195b51e48739ebcfdb",
+      "new_digest": "1bd8b09fdae7744587fdb6db71fd3fd93ab25f8ff858f174f090823dbf2b8a55"
+    },
+    {
+      "id": "15087419",
+      "old_title": "금융감독원_사업보고서 주요정보_감사용역 체결현황",
+      "new_title": "금융감독원_정기보고서 주요정보_감사용역 체결현황",
+      "fields": [
+        "title",
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "acedd3781ca4316ba92119d8681ad9fe3a727457edf2f19ff401888050f3f60c",
+      "new_digest": "28344f37eff2ccb2457c758fa52ebf45766362e427d510496d0e4f530b7ff06b"
+    },
+    {
+      "id": "15087422",
+      "old_title": "금융감독원_사업보고서 주요정보_회계감사인과의 비감사용역 계약체결 현황",
+      "new_title": "금융감독원_정기보고서 주요정보_회계감사인과의 비감사용역 계약체결 현황",
+      "fields": [
+        "title",
+        "operations",
+        "source"
+      ],
+      "old_digest": "6f9097f40ac9c4a0cc1efeb65a1754fb8cd6a7672aa50bbd1a0cf864374960dd",
+      "new_digest": "06c7339a490b0eb5ba41ccd3e2a5802600a66cf3749b9ce2db74a80c2fbc3e03"
+    },
+    {
+      "id": "15087423",
+      "old_title": "금융감독원_사업보고서 주요정보_사외이사 및 그 변동현황",
+      "new_title": "금융감독원_정기보고서 주요정보_독립(사외)이사 및 그 변동현황",
+      "fields": [
+        "title",
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "04532c44d786ab244454312827d5b177a3dc4f935f7a34c7a7711022d83eac74",
+      "new_digest": "30c7e0692ea37704026a5b6b9e8938ed6f7e8d2a4407232fd4c78d61a5531e53"
+    },
+    {
+      "id": "15087424",
+      "old_title": "금융감독원_사업보고서 주요정보_미등기임원 보수현황",
+      "new_title": "금융감독원_정기보고서 주요정보_미등기임원 보수현황",
+      "fields": [
+        "title",
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "eb426040fa8d8b8c0f3d0e5c5b05be4f767931297fa31a80bdcdbab335342127",
+      "new_digest": "06d745471d769265bba310f72ff08b9390c1a32f972596a967f7ce41b51d465a"
+    },
+    {
+      "id": "15087426",
+      "old_title": "금융감독원_사업보고서 주요정보_이사ㆍ감사 전체의 보수현황(주주총회 승인금액)",
+      "new_title": "금융감독원_정기보고서 주요정보_이사ㆍ감사 전체의 보수현황(주주총회 승인금액)",
+      "fields": [
+        "title",
+        "operations",
+        "source"
+      ],
+      "old_digest": "3b7bb4565b487d52fdbb0ae6c3a8b2c8dc00552ad0414795966599ef2f07d359",
+      "new_digest": "3a83986c8326982c324f1a7f8afd4c71f43aed8a6fbb39dba971ec9a6ee6869c"
+    },
+    {
+      "id": "15087433",
+      "old_title": "금융감독원_사업보고서 주요정보_이사ㆍ감사 전체의 보수현황(보수지급금액-유형별)",
+      "new_title": "금융감독원_정기보고서 주요정보_이사ㆍ감사 전체의 보수현황(보수지급금액-유형별)",
+      "fields": [
+        "title",
+        "operations",
+        "source"
+      ],
+      "old_digest": "5785d837f36e16c26718adcf0bec85cb41b904fb447ba5abf8b856269dbb78ff",
+      "new_digest": "c6faf9aa5f03eb010dd6197e653e9e50362fd08c6aa21abf469fd62edb4ae5fc"
+    },
+    {
+      "id": "15087435",
+      "old_title": "금융감독원_사업보고서 주요정보_공모자금의 사용내역",
+      "new_title": "금융감독원_정기보고서 주요정보_공모자금의 사용내역",
+      "fields": [
+        "title",
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "069ca19328d63a745b68c4946e2c2459dc1269b37a692cba3979320d22fad421",
+      "new_digest": "40bea20b9b5941e40c7860adc5b4b978202934f31c2686c25ea5549bbdd2dc8a"
+    },
+    {
+      "id": "15087437",
+      "old_title": "금융감독원_사업보고서 주요정보_사모자금의 사용내역",
+      "new_title": "금융감독원_정기보고서 주요정보_사모자금의 사용내역",
+      "fields": [
+        "title",
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "7eadfab9c2e9d63cbdd9120228a029c1bd5deffe4c687993b01a75e2a33a5018",
+      "new_digest": "3a9a118fd1ab6287b6417d11f5cda00a414fec6d6db52e68eb4c25541f252562"
+    },
+    {
+      "id": "15094784",
+      "old_title": "금융위원회_채권시세정보",
+      "new_title": "금융위원회_채권시세정보",
+      "fields": [
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "87fd9a7c1cae596fd99278a5d86f5bdf531f41211536375f48f645018f569ded",
+      "new_digest": "01566fdb2bebd380ecaf9f87295f8068b064bf01d92afc0a80134087a232bfbb"
+    },
+    {
+      "id": "15094802",
+      "old_title": "금융위원회_파생상품시세정보",
+      "new_title": "금융위원회_파생상품시세정보",
+      "fields": [
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "a53271ab5ea8fe9119de198e1be0c2f8c828f095e863aed6779ee6a5b765eb38",
+      "new_digest": "c1e60e5b8817e3aef8ca86478263bae4ba6ad57e1b5e23d83e0dcd8598374043"
+    },
+    {
+      "id": "15094806",
+      "old_title": "금융위원회_증권상품시세정보",
+      "new_title": "금융위원회_증권상품시세정보",
+      "fields": [
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "89342310333e698c560c8c75b571d94d7d558b33a816ef0094696d53d56cf314",
+      "new_digest": "ea3aeddb239064017f6222713c49b341e8deae79ffd581eab5262e3034d24f3f"
+    },
+    {
+      "id": "15094808",
+      "old_title": "금융위원회_주식시세정보",
+      "new_title": "금융위원회_주식시세정보",
+      "fields": [
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "d1429a706e465588ca76d541467d172e132acb0e5b36f3908f2a90d3264b603d",
+      "new_digest": "780dc45159620b5b6cbd85ab53a67449e4bc000383d6a3cbc4c25a8892606fee"
+    },
+    {
+      "id": "15096635",
+      "old_title": "국가유산청 국립문화유산연구원_『문화재 窓』 소식지 목록",
+      "new_title": "국가유산청 국립문화유산연구원_소식지(구. 『문화재 窓』) 목록",
+      "fields": [
+        "title",
+        "operations",
+        "source"
+      ],
+      "old_digest": "e9732a3c36d5447bab42ce21b873609d937a0ea1faa0e40b7d261bb84505c07a",
+      "new_digest": "0fce14f3b8b8372b46dd0020ecf9dc3ff21aa214110e4a43776872e5325123f2"
+    },
+    {
+      "id": "15098433",
+      "old_title": "한국국제협력단_코로나19 지원 실적",
+      "new_title": "한국국제협력단_코로나19 지원 실적",
+      "fields": [
+        "source",
+        "description"
+      ],
+      "old_digest": "2109304eec79e0b3d20b151e84624f59882213fd4ddea97b267aa30e17ce0aa6",
+      "new_digest": "b9f049ee4872ba6530a9f915b46f37c65f54b3b18c9da638b6ec65b2d90cff44"
+    },
+    {
+      "id": "15099198",
+      "old_title": "한국국제협력단_국가별 협력사업",
+      "new_title": "한국국제협력단_국가별 협력사업",
+      "fields": [
+        "source",
+        "description"
+      ],
+      "old_digest": "9d09206fe9ddb8882aa0fbf0e18d38ac0e98c95853c3b992a59e566f015e28f5",
+      "new_digest": "09777e924b4aaeccbbdb738943017f47d36f468752549c0ad591e9bb86760ad0"
+    },
+    {
+      "id": "15124847",
+      "old_title": "금융위원회_사회적채권정보",
+      "new_title": "금융위원회_사회적채권정보",
+      "fields": [
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "150f6a8839cdf502c86515565aff7545daa578dc06b3a5e06a530227f0b85fb7",
+      "new_digest": "fa1544d94344f95fe13fd77ee59a8b508cb76c6337cadc20a4bfba2d5bbdf2a4"
+    },
+    {
+      "id": "15151180",
+      "old_title": "금융위원회_ESG지수정보",
+      "new_title": "금융위원회_ESG지수정보",
+      "fields": [
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "1b93986533f0a10dfaedac63ea3c780da7bc1a7cbfa649d708498f1a3123d6a1",
+      "new_digest": "69dcb658d9f3828ac7fec79e43be0d639e4b69edf8d82cc6739692f639d14eea"
+    },
+    {
+      "id": "15151192",
+      "old_title": "금융위원회_ESG증권상품 정보",
+      "new_title": "금융위원회_ESG증권상품 정보",
+      "fields": [
+        "operations",
+        "source",
+        "description"
+      ],
+      "old_digest": "e2a43bc595880389d446f0b52a30b1c9c406b9c2d687ba5d736c0e5632bfd826",
+      "new_digest": "cff6d0a5ea99d9f69a10415adf956924c4c0f878ac8b3a3c190c9fb59e189f25"
+    },
+    {
+      "id": "15158380",
+      "old_title": "한국국제협력단_KOICA ODA 조달 정보조회",
+      "new_title": "한국국제협력단_KOICA ODA 조달 정보조회",
+      "fields": [
+        "source",
+        "description"
+      ],
+      "old_digest": "b27e60111647442304486b20dfffc4d839f17fb53902e3e8f2e846d81a6a23e3",
+      "new_digest": "2589f17017104e50cfcdc327b10d634df41d6ced176d47fd53989ef73bbe8fad"
+    },
+    {
+      "id": "15159861",
+      "old_title": "인천광역시 제물포구_실내외 공기질 측정정보",
+      "new_title": "인천광역시 제물포구_실내외 공기질 측정정보",
+      "fields": [
+        "source",
+        "description"
+      ],
+      "old_digest": "70052c187a5f8bace5c1b2813b66a1e2ab13a688d518b757167b0fa84763f056",
+      "new_digest": "07e757618c0b43dab458f7de723f1ca55aea572dcc97535e52946bfd39e8d051"
+    },
+    {
+      "id": "15164160",
+      "old_title": "법무부_법무법인 현황 조회 서비스",
+      "new_title": "법무부_법무법인 현황 조회 서비스",
+      "fields": [
+        "source_keywords",
+        "source",
+        "description"
+      ],
+      "old_digest": "1efbd27bc0031eb56f9ceb4db54d1abda8ef1e5a038de64a47482dc67fcba279",
+      "new_digest": "ba3766c024f04f369f625e5a6700d42d9b58f665404012fbf7365ac8cd0308c8"
+    },
+    {
+      "id": "15165340",
+      "old_title": "의료기관평가인증원_의료기관 인증현황 (정신)",
+      "new_title": "의료기관평가인증원_의료기관 인증현황 (정신)",
+      "fields": [
+        "source"
+      ],
+      "old_digest": "abf618fa1a6956375ba2542164601627d64a15761be52daa1c4f06e502fcdf4e",
+      "new_digest": "486724e5245947456bfbd301efffecd8d27db6f1ef04e72a2320deb5101b9b84"
+    },
+    {
+      "id": "15179042",
+      "old_title": "문화체육관광부 국립중앙도서관_국립세종도서관_국내외 정책정보 데이터",
+      "new_title": "문화체육관광부 국립중앙도서관_국립세종도서관_국내외 정책정보 데이터",
+      "fields": [
+        "source_keywords",
+        "source",
+        "description"
+      ],
+      "old_digest": "1021e98e1e83a8b0970edd2386b5d292135f07c18788f7ed0f7abbe8f2c43ae4",
+      "new_digest": "7ff54b2a9ba44fde7d9b3d76121b5af8507a1f0f551dd991feb44061b6e06a57"
+    },
+    {
+      "id": "15179060",
+      "old_title": "문화체육관광부 국립중앙도서관_국립세종도서관_국내외 정책정보 기반 질의응답 데이터셋",
+      "new_title": "문화체육관광부 국립중앙도서관_국립세종도서관_국내외 정책정보 기반 질의응답 데이터셋",
+      "fields": [
+        "source",
+        "description"
+      ],
+      "old_digest": "092efc83ea8de94cad6acd170899b0525b23d26eab628d8f957776bb5c0cb27f",
+      "new_digest": "06edb0597ba82c27d442c85a84899be3765b9773bb3138f930ca52820b832821"
+    },
+    {
+      "id": "15179524",
+      "old_title": "성평등가족부_인공지능 다문화가족 복합추론 지시·선호 데이터 서비스",
+      "new_title": "성평등가족부_인공지능 다문화가족 복합추론 지시·선호 데이터 서비스",
+      "fields": [
+        "source",
+        "description"
+      ],
+      "old_digest": "5451fc577096a8093e3936a281b77844534120fcc6c4e77e03826ab7164e5a85",
+      "new_digest": "ea35096328cc124c4990aa6b0087eec1d364c79dd0048ee6fc6fabc16748267e"
+    },
+    {
+      "id": "15179526",
+      "old_title": "성평등가족부_인공지능 다문화가족 복합추론 합성 데이터 서비스",
+      "new_title": "성평등가족부_인공지능 다문화가족 복합추론 합성 데이터 서비스",
+      "fields": [
+        "source",
+        "description"
+      ],
+      "old_digest": "971345376c7dc1fb4c4fa349b35eace9cc45c2511b8b720033c1d8094bc73073",
+      "new_digest": "eb8accdce93e2f4a40e5751856f600a84dd9042cfa13c0399f3148e910bcd4ad"
+    },
+    {
+      "id": "15179548",
+      "old_title": "성평등가족부_인공지능 위기청소년 복합추론 지시·선호 데이터 서비스",
+      "new_title": "성평등가족부_인공지능 위기청소년 복합추론 지시·선호 데이터 서비스",
+      "fields": [
+        "source",
+        "description"
+      ],
+      "old_digest": "0bab6300c340ebb9acfb22e2b45141b930fd69ff128c186b474b4d0ffdb129fd",
+      "new_digest": "c714c89ad6cd569a35e44111ac2a985c1c78b4b7ea28ce752d9944a26cd6e0b0"
+    },
+    {
+      "id": "15179558",
+      "old_title": "성평등가족부_인공지능 Responsible AI 품질지표 평가 데이터 서비스",
+      "new_title": "성평등가족부_인공지능 Responsible AI 품질지표 평가 데이터 서비스",
+      "fields": [
+        "source",
+        "description"
+      ],
+      "old_digest": "8a7ea06ce20ca980245df1087eec5e15ac7b4e967947237aae76673f98e220ee",
+      "new_digest": "e4f83a60b604172dd9f908481c68daeb0f415f74358364af9d4c72a139728997"
+    },
+    {
+      "id": "3036279",
+      "old_title": "예금보험공사 발간도서 목록",
+      "new_title": "예금보험공사 발간도서 목록",
+      "fields": [
+        "source_category",
+        "source_keywords",
+        "source",
+        "description"
+      ],
+      "old_digest": "f8ab9522ba57d461a76f31ecb17a95d26ec25088f0013b0a20bb1acbc6127429",
+      "new_digest": "f9ec6d242a5e66ec0892c80ef004c26c317db539c616bdb4b823879178f5724d"
     }
   ]
 }
