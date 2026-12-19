@@ -5,6 +5,7 @@ import importlib
 import io
 import json
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -59,6 +60,203 @@ class CataloguePromotionTests(unittest.TestCase):
             self.assertTrue(land(rebuilt, exact))
             self.assertEqual(promotion.remote_tip(), exact)
 
+    @contextlib.contextmanager
+    def landing_repo(self):
+        with tempfile.TemporaryDirectory() as directory, contextlib.chdir(directory):
+            git("init", "--bare", "--initial-branch=main", "remote.git")
+            git("init", "--initial-branch=main")
+            git("config", "user.name", "test")
+            git("config", "user.email", "test@example.test")
+            git("remote", "add", "origin", "./remote.git")
+            Path("catalogue").write_text("base")
+            git("add", "catalogue")
+            git("commit", "-m", "base")
+            base = git("rev-parse", "HEAD").strip()
+            git("push", "origin", f"{base}:refs/heads/main")
+            Path("catalogue").write_text("verified")
+            git("commit", "-am", "candidate")
+            head = git("rev-parse", "HEAD").strip()
+            yield base, head
+
+    def test_lost_push_response_recovers_exact_head_even_after_main_advances(self):
+        for advance in (False, True):
+            with self.subTest(advance=advance), self.landing_repo() as (base, head):
+                candidate_tree = git("rev-parse", f"{head}^{{tree}}").strip()
+                tip = head
+                push = ("push", "origin", f"{head}:refs/heads/main")
+
+                def lose_response(*args, **kwargs):
+                    nonlocal tip
+                    if args[0] != "push":
+                        return git(*args, **kwargs)
+                    self.assertEqual(args[-1], push[-1])
+                    git(*args, **kwargs)
+                    if advance:
+                        git("clone", "--no-local", "./remote.git", "writer")
+                        git("-C", "writer", "config", "user.name", "writer")
+                        git("-C", "writer", "config", "user.email", "writer@example.test")
+                        Path("writer/other").write_text("unrelated update")
+                        git("-C", "writer", "add", "other")
+                        git("-C", "writer", "commit", "-m", "advance main")
+                        tip = git("-C", "writer", "rev-parse", "HEAD").strip()
+                        git("-C", "writer", "push", "origin", "HEAD:refs/heads/main")
+                        with self.assertRaises(subprocess.CalledProcessError):
+                            git("cat-file", "-e", tip)
+                        raise subprocess.TimeoutExpired(args, 120)
+                    raise subprocess.CalledProcessError(1, args)
+
+                with mock.patch.object(promotion, "git", side_effect=lose_response) as called:
+                    self.assertTrue(land(base, head))
+                self.assertEqual(sum(call.args[0] == "push" for call in called.call_args_list), 1)
+                self.assertEqual(promotion.remote_tip(), tip)
+                self.assertEqual(git("show", "-s", "--format=%H %T %P", head).split(), [head, candidate_tree, base])
+                if advance:
+                    self.assertNotEqual(git("rev-parse", f"{tip}^{{tree}}").strip(), candidate_tree)
+                    # A replay cannot push an ancestor back over the advanced tip.
+                    self.assertTrue(land(base, head))
+                    self.assertEqual(promotion.remote_tip(), tip)
+
+    def test_interleaved_audit_fetch_cannot_substitute_for_main(self):
+        for landed in (False, True):
+            with self.subTest(landed=landed), self.landing_repo() as (base, head):
+                tree = git("rev-parse", f"{head}^{{tree}}").strip()
+                sibling = git("commit-tree", tree, "-p", base, "-m", "sibling").strip()
+                main, audit = (head, sibling) if landed else (sibling, head)
+                git("push", "origin", f"{audit}:refs/heads/audit")
+                if not landed:
+                    git("push", "origin", f"{main}:refs/heads/main")
+
+                def interleave(*args, **kwargs):
+                    result = git(*args, **kwargs)
+                    if args[0] == "push":
+                        self.assertTrue(landed)
+                        raise subprocess.TimeoutExpired(args, 120)
+                    if args[0] == "fetch":
+                        git("fetch", "--no-tags", "origin", "refs/heads/audit")
+                    return result
+
+                with mock.patch.object(promotion, "git", side_effect=interleave):
+                    self.assertIs(land(base, head), landed)
+                self.assertEqual(git("rev-parse", "FETCH_HEAD").strip(), audit)
+                self.assertEqual(promotion.remote_tip(), main)
+                self.assertEqual(git("for-each-ref", "refs/catalogue-landing/"), "")
+
+    def test_interrupted_observation_cleans_private_ref_and_preserves_fetch_head(self):
+        with self.landing_repo() as (base, head):
+            git("fetch", "--no-tags", "origin", "refs/heads/main")
+            observed = []
+
+            def interrupt(*args, **kwargs):
+                result = git(*args, **kwargs)
+                if args[0] == "push":
+                    raise subprocess.TimeoutExpired(args, 120)
+                if args[0] == "fetch":
+                    observed.append(git("for-each-ref", "--format=%(refname)", "refs/catalogue-landing/").strip())
+                    raise subprocess.TimeoutExpired(args, 120)
+                return result
+
+            with mock.patch.object(promotion, "git", side_effect=interrupt):
+                for _ in range(2):
+                    with self.assertRaisesRegex(GateError, "canonical_fast_forward_ambiguous"):
+                        land(base, head)
+                    self.assertEqual(git("for-each-ref", "refs/catalogue-landing/"), "")
+                    self.assertEqual(git("rev-parse", "FETCH_HEAD").strip(), base)
+            self.assertEqual(len(set(observed)), 2)
+            for ref in observed:
+                self.assertRegex(ref, r"^refs/catalogue-landing/[0-9a-f]{32}/observed-main$")
+
+    def test_local_history_overrides_cannot_forge_a_landing(self):
+        for override in ("replace", "graft"):
+            with self.subTest(override=override), self.landing_repo() as (base, head):
+                tree = git("rev-parse", f"{head}^{{tree}}").strip()
+                sibling = git("commit-tree", tree, "-p", base, "-m", "sibling").strip()
+                git("push", "origin", f"{sibling}:refs/heads/main")
+                if override == "replace":
+                    git("replace", "--graft", sibling, head)
+                else:
+                    Path(".git/info/grafts").write_text(f"{sibling} {head}\n")
+                self.assertEqual(git("rev-parse", f"{sibling}^1").strip(), head)
+                self.assertFalse(land(base, head))
+                self.assertEqual(promotion.remote_tip(), sibling)
+
+    def test_same_parent_and_tree_with_different_head_is_not_landing(self):
+        with self.landing_repo() as (base, head):
+            tree = git("rev-parse", f"{head}^{{tree}}").strip()
+            sibling = git("commit-tree", tree, "-p", base, "-m", "not the verified head").strip()
+            # A depth-1 fixture fetch during release preparation can coexist
+            # with a complete, independent main history.
+            fixture_root = git("commit-tree", tree, "-m", "fixture root").strip()
+            fixture = git("commit-tree", tree, "-p", fixture_root, "-m", "fixture").strip()
+            git("push", "origin", f"{fixture}:refs/heads/fixture")
+            git("fetch", "--depth=1", "--no-tags", "origin", fixture)
+            self.assertEqual(git("rev-parse", "--is-shallow-repository").strip(), "true")
+            git("push", "origin", f"{sibling}:refs/heads/main")
+            self.assertFalse(land(base, head))
+            self.assertEqual(promotion.remote_tip(), sibling)
+
+    def test_shallow_boundary_on_main_history_is_ambiguous(self):
+        with self.landing_repo() as (base, head):
+            tree = git("rev-parse", f"{base}^{{tree}}").strip()
+            tip = git("commit-tree", tree, "-p", base, "-m", "advance main").strip()
+            git("fetch", "--depth=1", "--no-tags", "origin", base)
+            self.assertEqual(git("rev-parse", "--is-shallow-repository").strip(), "true")
+            git("push", "origin", f"{tip}:refs/heads/main")
+            with self.assertRaisesRegex(GateError, "canonical_fast_forward_ambiguous"):
+                land(base, head)
+            self.assertEqual(promotion.remote_tip(), tip)
+
+    def test_candidate_reachable_only_through_merge_side_parent_is_ambiguous(self):
+        with self.landing_repo() as (base, head):
+            tree = git("rev-parse", f"{head}^{{tree}}").strip()
+            other = git("commit-tree", tree, "-p", base, "-m", "first-parent successor").strip()
+            tip = git("commit-tree", tree, "-p", other, "-p", head, "-m", "side-parent merge").strip()
+            git("push", "origin", f"{tip}:refs/heads/main")
+            with self.assertRaisesRegex(GateError, "canonical_fast_forward_ambiguous"):
+                land(base, head)
+            self.assertEqual(promotion.remote_tip(), tip)
+
+    def test_missing_remote_main_after_failed_push_is_ambiguous(self):
+        with self.landing_repo() as (base, head):
+            def lose_remote(*args, **kwargs):
+                if args[0] == "push":
+                    git("--git-dir=remote.git", "update-ref", "-d", "refs/heads/main", base)
+                    raise subprocess.CalledProcessError(1, args)
+                return git(*args, **kwargs)
+
+            with mock.patch.object(promotion, "git", side_effect=lose_remote) as called:
+                with self.assertRaisesRegex(GateError, "canonical_fast_forward_ambiguous"):
+                    land(base, head)
+            self.assertEqual(sum(call.args[0] == "push" for call in called.call_args_list), 1)
+            self.assertIsNone(promotion.remote_tip())
+
+    def test_invalid_candidate_and_inconsistent_landed_identity_fail_closed(self):
+        with self.landing_repo() as (base, head):
+            with mock.patch.object(promotion, "git", wraps=git) as called:
+                with self.assertRaisesRegex(GateError, "candidate_landing_identity_invalid"):
+                    land(base, "HEAD")
+                called.assert_not_called()
+            push = ("push", "origin", f"{head}:refs/heads/main")
+            show = ("show", "-s", "--format=%H %T %P", head)
+            metadata = git(*show)
+            alternate_tree = git("rev-parse", f"{base}^{{tree}}").strip()
+            for drift in (f"{head} {alternate_tree} {base}", f"{head} {metadata.split()[1]} {base} {head}"):
+                with self.subTest(drift=drift):
+                    responses = iter((metadata, drift))
+
+                    def inconsistent(*args, **kwargs):
+                        if args[-len(show):] == show:
+                            return next(responses)
+                        if args[0] == "push":
+                            self.assertEqual(args[-1], push[-1])
+                            git(*args, **kwargs)
+                            raise subprocess.CalledProcessError(1, args)
+                        return git(*args, **kwargs)
+
+                    with mock.patch.object(promotion, "git", side_effect=inconsistent):
+                        with self.assertRaisesRegex(GateError, "canonical_fast_forward_ambiguous"):
+                            land(base, head)
+            self.assertEqual(promotion.remote_tip(), head)
+
     def archive(self, now):
         base = [{"id": "1", "value": "old"}, {"id": "2", "value": "held"}]
         replacement = {"id": "1", "value": "new"}
@@ -69,6 +267,7 @@ class CataloguePromotionTests(unittest.TestCase):
         candidate = shadow.encode([replacement, base[1]])
         identity = "a" * 64
         report = {"key": {"observation_id": identity, "policy": shadow.POLICY, "canonical_sha256": digest(shadow.encode(base))},
+                  "pending": 0, "dispositions": {"needs_review": 1},
                   "list_integrity": "count_matched", "list_completeness": "unknown", "promotion_rows": 1,
                   "candidate_sha256": digest(candidate), "per_id": {
                       "1": {"disposition": "verified_update", "detail_kind": "rest", "detail_sha256": address,
@@ -77,7 +276,8 @@ class CataloguePromotionTests(unittest.TestCase):
         payload = io.BytesIO()
         with zipfile.ZipFile(payload, "w") as output:
             for name, data in (("evidence.json", shadow.encode(report)), ("promotion-diff.json", shadow.encode(delta)),
-                               ("candidate.registry.json", candidate), (f"details/{address}.json", detail)):
+                               ("candidate.registry.json", candidate), (f"details/{address}.json", detail),
+                               ("holds.md", b"One row needs review")):
                 output.writestr(name, data)
         self.addCleanup(payload.close)
         archive = zipfile.ZipFile(payload)
@@ -226,6 +426,48 @@ class CataloguePromotionTests(unittest.TestCase):
         self.assertEqual(running[prefix + "recovery"], "ack recovery")
 
     def test_landing_immediately_dispatches_publication_lane(self):
+        self.assertEqual(self.promotion_handoff(), ["fast-forward", "landed rows", (promotion.PROMOTE, "main", {})])
+
+    def test_ambiguous_landing_neither_retries_nor_dispatches_publication(self):
+        self.assertEqual(self.promotion_handoff(ambiguous=True), ["fast-forward"])
+
+    def test_landed_slice_replay_only_wakes_serialized_recovery(self):
+        self.assertEqual(self.promotion_handoff(seen="b" * 40), [(promotion.PROMOTE, "main", {})])
+
+    def test_competing_equal_rows_do_not_count_as_exact_landing(self):
+        self.assertEqual(self.promotion_handoff(race="equal_rows"), ["fast-forward", "close losing audit PR"])
+
+    def test_retry_does_not_cross_a_new_catalogue_source(self):
+        self.assertEqual(self.promotion_handoff(race="new_source"), ["fast-forward", "close losing audit PR"])
+
+    def test_restarted_slice_cannot_report_competing_equal_rows_as_landed(self):
+        from contextlib import ExitStack
+
+        self.assertEqual(self.promotion_handoff(race="equal_rows"), ["fast-forward", "close losing audit PR"])
+        archive, base, replacement, _ = self.archive(dt.datetime.now(dt.timezone.utc))
+        producer_manifest = json.dumps({"artifacts": [{"path": promotion.REGISTRY,
+                                                     "sha256": digest(shadow.encode(base))}]})
+        with tempfile.TemporaryDirectory() as directory, contextlib.chdir(directory), ExitStack() as stack:
+            registry = Path(promotion.REGISTRY)
+            registry.parent.mkdir()
+            registry.write_bytes(shadow.encode([replacement, base[1]]))
+            stack.enter_context(mock.patch.object(promotion, "read_shadow", return_value=(archive, "c" * 40)))
+            stack.enter_context(mock.patch.object(promotion, "git", side_effect=lambda *args: {
+                "show": producer_manifest, "rev-parse": "a" * 40,
+            }.get(args[0], "")))
+            stack.enter_context(mock.patch.object(promotion.subprocess, "run", return_value=mock.Mock(returncode=0)))
+            stack.enter_context(mock.patch.object(promotion, "command"))
+            forbidden = [stack.enter_context(mock.patch.object(promotion, name)) for name in
+                         ("prepare_release", "land", "report_landed", "continue_reconcile", "dispatch")]
+            with self.assertRaisesRegex(GateError, "canonical_landing_unproven_after_recompose"):
+                promotion.promote(100, 1, Path.cwd())
+            for effect in forbidden:
+                effect.assert_not_called()
+
+    def test_originally_empty_diff_still_continues_reconciliation(self):
+        self.assertEqual(self.promotion_handoff(empty=True), ["landed rows", "continue"])
+
+    def promotion_handoff(self, *, ambiguous=False, seen="", race=None, empty=False):
         from contextlib import ExitStack
 
         base, head, producer = "a" * 40, "b" * 40, "c" * 40
@@ -236,6 +478,7 @@ class CataloguePromotionTests(unittest.TestCase):
                                              "bytes": len(candidate)}]}).encode()
         report = {"key": {"observation_id": identity, "canonical_sha256": digest(candidate)},
                   "observation": {"observed_at": now}, "pending": 0, "dispositions": {},
+                  "promotion_rows": 0 if empty else 1,
                   "per_id": {"1": {"list_diff": "added"}}}
         payload = io.BytesIO()
         with zipfile.ZipFile(payload, "w") as bundle:
@@ -246,13 +489,31 @@ class CataloguePromotionTests(unittest.TestCase):
             registry = Path(promotion.REGISTRY)
             registry.parent.mkdir()
             registry.write_bytes(b"prior catalogue")
+            def landing(*_):
+                action_order.append("fast-forward")
+                if ambiguous:
+                    raise GateError("canonical_fast_forward_ambiguous")
+                return race is None
+
+            def api_stub(_path, *args):
+                if args:
+                    self.assertEqual(args, ("-X", "PATCH", "-f", "state=closed"))
+                    action_order.append("close losing audit PR")
+                return {"state": "open", "head": {"sha": head}, "base": {"ref": "main"}}
+
+            source = ["", "", "e" * 40 if race == "new_source" else ""]
+            composed = [(identity, None, {})]
+            if not empty:
+                composed.insert(0, (identity, candidate, {"1": {"verified_at": now}}))
             methods = {"read_shadow": {"return_value": (zipfile.ZipFile(payload), producer)},
-                       "current_catalogue_source": {"return_value": ""},
-                       "compose": {"return_value": (identity, candidate, {"1": {"verified_at": now}})},
+                       "current_catalogue_source": {"side_effect": source},
+                       "compose": {"side_effect": composed},
                        "prepare_release": {"return_value": (head, manifest)}, "command": {},
                        "audit_pr": {"return_value": 1}, "exact_release_check": {},
-                       "api": {"return_value": {"state": "open", "head": {"sha": head}, "base": {"ref": "main"}}},
-                       "land": {"side_effect": lambda *_: action_order.append("fast-forward") or True},
+                       "api": {"side_effect": api_stub},
+                       "land": {"side_effect": landing},
+                       "report_landed": {"side_effect": lambda *_: action_order.append("landed rows")},
+                       "continue_reconcile": {"side_effect": lambda *_: action_order.append("continue")},
                        "dispatch": {"side_effect": lambda *args: action_order.append(args)}}
             for name, args in methods.items():
                 stack.enter_context(mock.patch.object(promotion, name, **args))
@@ -262,10 +523,24 @@ class CataloguePromotionTests(unittest.TestCase):
                     return manifest
                 if args[0] == "show" and args[-1].endswith(":" + promotion.REGISTRY):
                     return f"version https://git-lfs.github.com/spec/v1\noid sha256:{digest(candidate)}\nsize {len(candidate)}\n".encode()
+                if args[0] == "log":
+                    return seen
                 return base if args[0] == "rev-parse" else ""
             stack.enter_context(mock.patch.object(promotion, "git", side_effect=git_stub))
-            promotion.promote(100, 1, Path.cwd())
-        self.assertEqual(action_order, ["fast-forward", (promotion.PROMOTE, "main", {})])
+            if ambiguous:
+                expected_error = "canonical_fast_forward_ambiguous"
+            elif race == "equal_rows":
+                expected_error = "canonical_landing_unproven_after_recompose"
+            elif race == "new_source":
+                expected_error = "canonical_catalogue_source_changed"
+            else:
+                expected_error = None
+            if expected_error:
+                with self.assertRaisesRegex(GateError, expected_error):
+                    promotion.promote(100, 1, Path.cwd())
+            else:
+                promotion.promote(100, 1, Path.cwd())
+        return action_order
 
     def test_ack_dispatch_failure_never_republishes_completed_readback(self):
         sha = "a" * 40
