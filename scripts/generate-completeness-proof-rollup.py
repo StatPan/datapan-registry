@@ -32,6 +32,14 @@ POLICY_PATH = "policy/completeness-proof.json"
 ROLLUP_SCHEMA_PATH = "schemas/datapan.completeness-proof-rollup.v1.schema.json"
 ROLLUP_V2_SCHEMA_PATH = "schemas/datapan.completeness-proof-rollup.v2.schema.json"
 CURRENT_EVALUATION_SCHEMA_PATH = "schemas/datapan.completeness-current-release-evaluation.v1.schema.json"
+CURRENT_EVALUATION_SCHEMA_VERSION = "datapan.completeness-current-release-evaluation.v1"
+SCHEMA_BASE_URL = "https://schemas.datapan.dev/"
+RELEASE_MANIFEST_SCHEMA_VERSION = "datapan.release-manifest.v1"
+RELEASE_MANIFEST_SCHEMA_PATH = f"schemas/{RELEASE_MANIFEST_SCHEMA_VERSION}.schema.json"
+RELEASE_MANIFEST_SCHEMA_ID = SCHEMA_BASE_URL + pathlib.PurePosixPath(RELEASE_MANIFEST_SCHEMA_PATH).name
+EVALUATOR_PATH = "scripts/generate-completeness-proof-rollup.py"
+CANONICAL_REGISTRY_PATH = "data/data-go-kr.registry.json"
+CANONICAL_OPERATION_MANIFEST_PATH = "reports/data-go-kr/operation-manifest.json"
 SCOPE_SCHEMA_PATH = "schemas/datapan.completeness-proof-scopes.v1.schema.json"
 INPUT_SCHEMA_PATH = "schemas/datapan.completeness-proof-inputs.v1.schema.json"
 OUTPUT_JSON_PATH = "reports/completeness-proof-rollup.json"
@@ -1097,12 +1105,20 @@ def validate_import_receipt_arithmetic(
         raise ValueError("historical import receipt rows or summary differ from admitted selected arithmetic")
 
 
-def git_read_only(root: pathlib.Path, args: list[str], *, check: bool = True) -> bytes:
+def run_evidence_git(root: pathlib.Path, args: list[str]) -> subprocess.CompletedProcess[bytes]:
     if not args or args[0] not in {"show", "merge-base", "rev-parse"}:
         raise ValueError("completeness evidence may use only local read-only git show/merge-base/rev-parse")
-    result = subprocess.run(
-        ["git", *args], cwd=root, check=False, stdout=subprocess.PIPE, stderr=subprocess.PIPE
+    # Read the objects and parent edges named by the pinned revisions, not
+    # local overlays that can alter their contents or history without a new SHA.
+    return subprocess.run(
+        ["git", "--no-replace-objects", *args], cwd=root,
+        env={**os.environ, "GIT_GRAFT_FILE": os.devnull},
+        check=False, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
     )
+
+
+def git_read_only(root: pathlib.Path, args: list[str], *, check: bool = True) -> bytes:
+    result = run_evidence_git(root, args)
     if check and result.returncode != 0:
         raise ValueError(f"local git evidence check failed: git {' '.join(args)}")
     if not check and result.returncode != 0:
@@ -2208,10 +2224,7 @@ def assert_main_ancestor(root: pathlib.Path, revision: str, label: str) -> str:
     main_sha = git_read_only(root, ["rev-parse", "refs/remotes/origin/main"]).decode("ascii").strip()
     if not re.fullmatch(r"[a-f0-9]{40}", main_sha):
         raise ValueError("selected trusted origin/main ref is not a full Git commit SHA")
-    result = subprocess.run(
-        ["git", "merge-base", "--is-ancestor", revision, main_sha], cwd=root,
-        check=False, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-    )
+    result = run_evidence_git(root, ["merge-base", "--is-ancestor", revision, main_sha])
     if result.returncode != 0:
         raise ValueError(f"{label} is not reachable from the selected trusted origin/main history")
     return main_sha
@@ -6527,52 +6540,53 @@ def _without_snapshot_live_evidence(base_index: dict[str, Any]) -> dict[str, Any
 def _release_manifest_rows(
     *, root: pathlib.Path, source_sha: str,
 ) -> tuple[bytes, dict[str, dict[str, Any]]]:
+    def unique_members(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+        result: dict[str, Any] = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError(f"target release manifest contains duplicate JSON member: {key}")
+            result[key] = value
+        return result
+
     manifest_raw = git_read_only(root, ["show", f"{source_sha}:manifest.json"])
-    manifest = json.loads(manifest_raw)
-    validate_schema_value(
-        manifest, object_at(root / "schemas/datapan.release-manifest.v1.schema.json", "release manifest schema"),
-        "target release manifest",
-    )
-    rows = manifest.get("artifacts")
-    if not isinstance(rows, list) or manifest.get("artifact_count") != len(rows):
+    manifest = json.loads(manifest_raw, object_pairs_hook=unique_members)
+    if not isinstance(manifest, dict) or manifest.get("schema_version") != RELEASE_MANIFEST_SCHEMA_VERSION:
+        raise ValueError(f"target release manifest schema_version must be {RELEASE_MANIFEST_SCHEMA_VERSION}")
+    schema = json.loads(git_read_only(root, ["show", f"{source_sha}:{RELEASE_MANIFEST_SCHEMA_PATH}"]))
+    if not isinstance(schema, dict) or schema.get("$id") != RELEASE_MANIFEST_SCHEMA_ID:
+        raise ValueError(f"target release manifest schema ID must be {RELEASE_MANIFEST_SCHEMA_ID}")
+    properties = schema.get("properties")
+    version_rule = properties.get("schema_version") if isinstance(properties, dict) else None
+    if not isinstance(version_rule, dict) or version_rule.get("const") != RELEASE_MANIFEST_SCHEMA_VERSION:
+        raise ValueError(f"target release manifest schema must declare version {RELEASE_MANIFEST_SCHEMA_VERSION}")
+    validate_schema_value(manifest, schema, "target release manifest")
+    if manifest["source_registry"] != CANONICAL_REGISTRY_PATH or manifest["provider"] != "data.go.kr":
+        raise ValueError("target release manifest does not name the canonical data.go.kr registry")
+    rows = manifest["artifacts"]
+    if manifest["artifact_count"] != len(rows):
         raise ValueError("target release manifest artifact count is inconsistent")
     by_path: dict[str, dict[str, Any]] = {}
     for row in rows:
-        path = normalize_relative_path(row.get("path"), "target release artifact path").as_posix()
-        size = row.get("bytes")
-        digest = row.get("sha256")
-        if (
-            path != row.get("path") or path in by_path
-            or isinstance(size, bool) or not isinstance(size, int) or size < 0
-            or not isinstance(digest, str) or not SHA256_RE.fullmatch(digest)
-            or not isinstance(row.get("kind"), str) or not row["kind"]
-        ):
+        path = normalize_relative_path(row["path"], "target release artifact path").as_posix()
+        if path in by_path or type(row["bytes"]) is not int or not SHA256_RE.fullmatch(row["sha256"]):
             raise ValueError("target release manifest contains a duplicate or malformed artifact identity")
+        if path.startswith(".datapan/ci/"):
+            raise ValueError("target release manifest includes a manifest-outside CI artifact")
         by_path[path] = row
     return manifest_raw, by_path
 
 
-def _verify_target_artifact(
-    *, root: pathlib.Path, source_sha: str, rows: dict[str, dict[str, Any]],
-    expected: dict[str, Any], label: str,
-) -> dict[str, Any]:
-    path = normalize_relative_path(expected.get("path"), f"{label} path").as_posix()
-    row = rows.get(path)
-    if row is None or (row.get("bytes"), row.get("sha256")) != (expected.get("bytes"), expected.get("sha256")):
+def _require_manifest_artifact(
+    rows: dict[str, dict[str, Any]], expected: dict[str, Any], *, kind: str, schema_path: str | None, label: str,
+) -> None:
+    row = rows.get(expected["path"], {})
+    if row.get("kind") != kind or any(row.get(key) != value for key, value in expected.items()):
         raise ValueError(f"target release manifest does not bind the exact {label} identity")
-    committed = git_read_only(root, ["show", f"{source_sha}:{path}"])
-    if committed.startswith(b"version https://git-lfs.github.com/spec/v1\n"):
-        match = re.fullmatch(
-            rb"version https://git-lfs.github.com/spec/v1\n"
-            rb"oid sha256:([a-f0-9]{64})\nsize ([0-9]+)\n?", committed,
-        )
-        if match is None or (match.group(1).decode("ascii"), int(match.group(2))) != (
-            expected["sha256"], expected["bytes"],
-        ):
-            raise ValueError(f"target commit LFS pointer differs from the {label} identity")
-    elif (len(committed), sha256_bytes(committed)) != (expected["bytes"], expected["sha256"]):
-        raise ValueError(f"target commit bytes differ from the {label} identity")
-    return {"path": path, "bytes": expected["bytes"], "sha256": expected["sha256"]}
+    if schema_path is None:
+        return
+    schema_id = SCHEMA_BASE_URL + pathlib.PurePosixPath(schema_path).name
+    if row.get("schema") != schema_id:
+        raise ValueError(f"target release manifest does not bind the exact {label} schema: {schema_id}")
 
 
 def _merge_live_evidence_inputs(
@@ -6616,39 +6630,129 @@ def _merge_live_evidence_inputs(
     return merged
 
 
-CURRENT_TARGET_EVIDENCE_MODULE_PATH = "scripts/canonical_current_target_evidence.py"
 CURRENT_TARGET_APPLICABILITY_SCHEMA_VERSION = "datapan.completeness-current-target-applicability.v1"
-_CURRENT_TARGET_EVIDENCE_MODULES: dict[str, Any] = {}
-
 
 
 def evaluate_current_release(
     *, root: pathlib.Path, input_root: pathlib.Path, input_index_path: pathlib.Path,
     release_source_sha: str, trusted_main_sha: str, evaluation_as_of: str,
 ) -> dict[str, Any]:
-    """Authenticate a manifest-outside current-release evaluation."""
-    root = root.resolve(); as_of = parse_time(evaluation_as_of, "current-release evaluation as-of")
-    head = git_read_only(root, ["rev-parse", "HEAD"]).decode().strip()
-    main = git_read_only(root, ["rev-parse", "refs/remotes/origin/main"]).decode().strip()
+    """Bind an offline evaluation to exact release subjects, not live claims."""
+    root = root.resolve()
+    as_of = parse_time(evaluation_as_of, "current-release evaluation as-of").isoformat().replace("+00:00", "Z")
+    head = git_read_only(root, ["rev-parse", "HEAD"]).decode("ascii").strip()
+    main = git_read_only(root, ["rev-parse", "refs/remotes/origin/main"]).decode("ascii").strip()
     if head != release_source_sha or main != trusted_main_sha:
         raise ValueError("evaluation target or trusted main differs from checked-out identities")
-    ancestry = subprocess.run(["git", "merge-base", "--is-ancestor", release_source_sha, trusted_main_sha], cwd=root, check=False)
-    target_kind = "current_main" if release_source_sha == trusted_main_sha else ("historical" if ancestry.returncode == 0 else "candidate")
-    script_bytes = git_read_only(root, ["show", f"{release_source_sha}:scripts/generate-completeness-proof-rollup.py"])
-    snapshot_raw = git_read_only(root, ["show", f"{release_source_sha}:{OUTPUT_JSON_PATH}"])
-    snapshot = json.loads(snapshot_raw); validate_schema(snapshot, root / ROLLUP_V2_SCHEMA_PATH, "stored completeness evidence snapshot")
-    if render_json(snapshot) != snapshot_raw: raise ValueError("snapshot is not canonical")
+    if head == main:
+        target_kind = "current_main"
+    else:
+        ancestry = run_evidence_git(root, ["merge-base", "--is-ancestor", head, main])
+        if ancestry.returncode not in {0, 1}:
+            raise ValueError("could not establish current-release target ancestry")
+        target_kind = "historical" if ancestry.returncode == 0 else "candidate"
+
+    script_raw = git_read_only(root, ["show", f"{head}:{EVALUATOR_PATH}"])
+    if script_raw != read_bytes(pathlib.Path(__file__).resolve()):
+        raise ValueError("running evaluator bytes differ from the target commit")
+    manifest_raw, rows = _release_manifest_rows(root=root, source_sha=head)
+    snapshot_raw = git_read_only(root, ["show", f"{head}:{OUTPUT_JSON_PATH}"])
+    snapshot_identity = artifact(OUTPUT_JSON_PATH, snapshot_raw)
+    _require_manifest_artifact(
+        rows, snapshot_identity, kind="completeness_proof_rollup", schema_path=ROLLUP_V2_SCHEMA_PATH, label="snapshot",
+    )
+    markdown_raw = git_read_only(root, ["show", f"{head}:{OUTPUT_MARKDOWN_PATH}"])
+    _require_manifest_artifact(
+        rows, artifact(OUTPUT_MARKDOWN_PATH, markdown_raw), kind="completeness_proof_rollup_markdown",
+        schema_path=None, label="snapshot Markdown",
+    )
+    snapshot = json.loads(snapshot_raw)
+    validate_schema_at_revision(
+        root=root, revision=head, relative_path=ROLLUP_V2_SCHEMA_PATH,
+        value=snapshot, label="stored completeness evidence snapshot",
+    )
+    if render_json(snapshot) != snapshot_raw:
+        raise ValueError("snapshot is not canonical")
+
+    # The LFS tree entry identifies the payload; it is not the payload itself.
+    # The independently rebuilt snapshot below verifies the local materialized bytes.
+    registry_row, _ = source_lfs_binding(root, head)
+    registry = {key: registry_row[key] for key in ("path", "bytes", "sha256")}
+    _require_manifest_artifact(
+        rows, registry, kind="registry", schema_path="datapan.specs.v1.schema.json", label="canonical Registry payload",
+    )
+    operation_raw = git_read_only(root, ["show", f"{head}:{CANONICAL_OPERATION_MANIFEST_PATH}"])
+    operation = artifact(CANONICAL_OPERATION_MANIFEST_PATH, operation_raw)
+    _require_manifest_artifact(
+        rows, operation, kind="data_go_kr_operation_manifest", schema_path="datapan.data-go-kr-operation-manifest.v1.schema.json",
+        label="operation manifest",
+    )
+    if snapshot["evaluation_context"]["inventory_subject"] != {"catalog": registry, "operation_manifest": operation}:
+        raise ValueError("snapshot inventory subjects differ from the target release subjects")
     rebuilt = build_report(root=root, input_root=input_root, input_index_path=input_index_path, as_of=snapshot["evaluation_epoch"])
-    if render_json(rebuilt) != snapshot_raw: raise ValueError("snapshot does not rebuild from named inputs")
-    tree = git_read_only(root, ["rev-parse", f"{release_source_sha}^{{tree}}"]).decode().strip()
-    manifest_raw = git_read_only(root, ["show", f"{release_source_sha}:manifest.json"]); manifest=json.loads(manifest_raw)
-    rows={r["path"]:r for r in manifest.get("artifacts",[])}; snaprow=rows.get(OUTPUT_JSON_PATH)
-    if snaprow is None or (snaprow.get("bytes"),snaprow.get("sha256")) != (len(snapshot_raw),sha256_bytes(snapshot_raw)): raise ValueError("manifest does not bind snapshot")
-    claims={"complete":False,"current":False,"updated":False}; results=[]
-    for row in snapshot["scopes"]:
-        complete=bool(row["evaluated_claims"]["complete"]); results.append({"scope_id":row["scope_id"],"relation":target_kind,"status":"historical" if target_kind != "current_main" else "unavailable","claims":{**claims,"complete":complete},"missing_evidence":[missing_entry("current_release_evaluation_evidence_unavailable","StatPan/datapan-registry","#754")]})
-    evaluation={"schema_version":"datapan.completeness-current-release-evaluation.v1","evaluation_as_of":as_of.isoformat().replace("+00:00","Z"),"evaluator_source":{"revision":release_source_sha,"path":"scripts/generate-completeness-proof-rollup.py","bytes":len(script_bytes),"sha256":sha256_bytes(script_bytes)},"trusted_main_sha":trusted_main_sha,"target_kind":target_kind,"target":{"source_sha":release_source_sha,"tree_sha":tree,"release_manifest":artifact("manifest.json",manifest_raw),"canonical_registry":artifact("manifest.json",manifest_raw),"operation_manifest":artifact("manifest.json",manifest_raw)},"snapshot":artifact(OUTPUT_JSON_PATH,snapshot_raw),"target_applicability":{"schema_version":"datapan.completeness-current-target-applicability.v1","status":"unavailable" if target_kind=="current_main" else "not_applicable","reason_code":"current_release_evaluation_evidence_unavailable","disposition":None,"context":{"repository":"StatPan/datapan-registry","release_source_sha":release_source_sha,"trusted_main_sha":trusted_main_sha,"evaluation_as_of":as_of.isoformat().replace("+00:00","Z")},"source_target":None,"target_contract":None,"evidence_index":None},"summary":{"registered_scopes":len(results),"statuses":{"applicable":0,"historical":sum(r["status"]=="historical" for r in results),"missing":0,"unavailable":sum(r["status"]=="unavailable" for r in results),"rejected":0},"claims":{"complete":sum(r["claims"]["complete"] for r in results),"current":0,"updated":0}},"scopes":results}
-    validate_schema(evaluation, root/CURRENT_EVALUATION_SCHEMA_PATH, "current release evaluation"); return evaluation
+    if render_json(rebuilt) != snapshot_raw:
+        raise ValueError("snapshot does not rebuild from named inputs")
+    if render_markdown(rebuilt) != markdown_raw:
+        raise ValueError("verified release snapshot Markdown differs from the committed Markdown")
+
+    # Target identity and retained evidence do not establish applicability.
+    # This offline caller has no admitted current-target operational evidence.
+    current_main = target_kind == "current_main"
+    reason = "current_release_evaluation_evidence_unavailable" if current_main else "target_is_not_current_main"
+    status = "unavailable" if current_main else "historical"
+    claims = dict.fromkeys(("complete", "current", "updated"), False)
+    scopes = [
+        {
+            "scope_id": row["scope_id"],
+            "relation": target_kind,
+            "status": status,
+            "claims": claims.copy(),
+            "missing_evidence": [missing_entry(reason, "StatPan/datapan-registry", "#754")],
+        }
+        for row in snapshot["scopes"]
+    ]
+    evaluation = {
+        "schema_version": CURRENT_EVALUATION_SCHEMA_VERSION,
+        "evaluation_as_of": as_of,
+        "evaluator_source": {"revision": head, **artifact(EVALUATOR_PATH, script_raw)},
+        "trusted_main_sha": main,
+        "target_kind": target_kind,
+        "target": {
+            "source_sha": head,
+            "tree_sha": git_read_only(root, ["rev-parse", f"{head}^{{tree}}"]).decode("ascii").strip(),
+            "release_manifest": artifact("manifest.json", manifest_raw),
+            "canonical_registry": registry,
+            "operation_manifest": operation,
+        },
+        "snapshot": snapshot_identity,
+        "target_applicability": {
+            "schema_version": CURRENT_TARGET_APPLICABILITY_SCHEMA_VERSION,
+            "status": "unavailable" if current_main else "not_applicable",
+            "reason_code": reason,
+            "disposition": None,
+            "context": {
+                "repository": "StatPan/datapan-registry", "release_source_sha": head,
+                "trusted_main_sha": main, "evaluation_as_of": as_of,
+            },
+            "source_target": None,
+            "target_contract": None,
+            "evidence_index": None,
+        },
+        "summary": {
+            "registered_scopes": len(scopes),
+            "statuses": {
+                state: len(scopes) if state == status else 0
+                for state in ("applicable", "historical", "missing", "unavailable", "rejected")
+            },
+            "claims": dict.fromkeys(claims, 0),
+        },
+        "scopes": scopes,
+    }
+    validate_schema_at_revision(
+        root=root, revision=head, relative_path=CURRENT_EVALUATION_SCHEMA_PATH,
+        value=evaluation, label="current release evaluation",
+    )
+    return evaluation
 
 
 def markdown_escape(value: Any) -> str:
@@ -6751,12 +6855,12 @@ def atomic_write(path: pathlib.Path, data: bytes) -> None:
         temporary.unlink(missing_ok=True)
 
 
-def require_claims(report: dict[str, Any], requirements: list[str]) -> None:
-    if report.get("schema_version") != "datapan.completeness-current-release-evaluation.v1":
+def require_claims(evaluation: dict[str, Any], requirements: list[str]) -> None:
+    if not requirements:
+        return
+    if evaluation.get("schema_version") != CURRENT_EVALUATION_SCHEMA_VERSION:
         raise ValueError("--require-claim requires authenticated current-release evaluation; snapshot claims are not current claims")
-    rows = {row["scope_id"]: row for row in report["scopes"]}
-    if any(row.get("relation") != "current_main" for row in rows.values()):
-        raise ValueError("current claims require a current_main evaluator target")
+    rows = {row["scope_id"]: row for row in evaluation["scopes"]}
     failures: list[str] = []
     for requirement in requirements:
         if ":" not in requirement:
@@ -6767,9 +6871,15 @@ def require_claims(report: dict[str, Any], requirements: list[str]) -> None:
         row = rows.get(scope_id)
         if row is None:
             failures.append(f"{scope_id}:unregistered_scope")
-        elif row.get("claims", {}).get(claim) is not True:
+        elif (
+            evaluation.get("target_kind") != "current_main"
+            or evaluation.get("target_applicability", {}).get("status") != "current"
+            or row.get("relation") != "current_main"
+            or row.get("status") != "applicable"
+            or row.get("claims", {}).get(claim) is not True
+        ):
             reasons = ",".join(item["code"] for item in row["missing_evidence"])
-            failures.append(f"{scope_id}:{claim}:blocked:{reasons or row['proof_state']}")
+            failures.append(f"{scope_id}:{claim}:blocked:{reasons or row['status']}")
     if failures:
         raise ValueError("required claim is not supported: " + "; ".join(failures))
 
@@ -6807,16 +6917,26 @@ def main(argv: list[str] | None = None) -> int:
     root = args.repo_root.resolve()
     input_root = (args.input_root or root).resolve()
     input_index = args.input_index or (root / INPUT_INDEX_PATH)
-    json_output = output_path(root, args.output_json, "JSON output path")
-    markdown_output = output_path(root, args.output_markdown, "Markdown output path")
-    evaluation_output = output_path(root, args.evaluation_output, "evaluation output path") if args.evaluation_output else None
-    if args.evaluate_current_release and (not args.release_source_sha or not args.evaluation_as_of or evaluation_output is None):
-        raise ValueError("current evaluation requires --release-source-sha, --evaluation-as-of, and --evaluation-output")
-    if evaluation_output is not None:
-        try: evaluation_output.relative_to(root / ".datapan/ci")
-        except ValueError as exc: raise ValueError("evaluation output must be outside the release manifest under .datapan/ci") from exc
     try:
+        json_output = output_path(root, args.output_json, "JSON output path")
+        markdown_output = output_path(root, args.output_markdown, "Markdown output path")
+        evaluation_output = output_path(root, args.evaluation_output, "evaluation output path") if args.evaluation_output else None
         candidate_requested = args.candidate_registry is not None or args.candidate_operation_manifest is not None
+        if args.evaluate_current_release:
+            if not args.release_source_sha or not args.evaluation_as_of or evaluation_output is None:
+                raise ValueError("current evaluation requires --release-source-sha, --evaluation-as-of, and --evaluation-output")
+            ci_dir = root / ".datapan/ci"
+            if (
+                not evaluation_output.is_relative_to(ci_dir)
+                or evaluation_output in {ci_dir, input_index.resolve()}
+            ):
+                raise ValueError("evaluation output must be outside the release manifest under .datapan/ci")
+            if (json_output, markdown_output) != (root / OUTPUT_JSON_PATH, root / OUTPUT_MARKDOWN_PATH):
+                raise ValueError("current evaluation requires the canonical release snapshot report paths")
+            if candidate_requested or args.candidate_baseline_registry is not None:
+                raise ValueError("current evaluation cannot regenerate candidate inputs")
+        elif args.require_claim:
+            raise ValueError("--require-claim requires authenticated current-release evaluation; snapshot claims are not current claims")
         if (args.candidate_registry is None) != (args.candidate_operation_manifest is None):
             raise ValueError("candidate mode requires both --candidate-registry and --candidate-operation-manifest")
         candidate_index = None
@@ -6850,26 +6970,9 @@ def main(argv: list[str] | None = None) -> int:
             input_index_override=candidate_index,
             candidate_baseline_registry_bytes=candidate_baseline_registry_bytes,
         )
-        evaluation = None
-        if args.evaluate_current_release:
-            trusted_main_sha = git_read_only(root, ["rev-parse", "refs/remotes/origin/main"]).decode().strip()
-            evaluation = evaluate_current_release(root=root, input_root=input_root, input_index_path=input_index, release_source_sha=args.release_source_sha, trusted_main_sha=trusted_main_sha, evaluation_as_of=args.evaluation_as_of)
-            require_claims(evaluation, args.require_claim)
-        elif args.require_claim:
-            require_claims(report, args.require_claim)
-        if args.require_claim:
-            require_claims(report, args.require_claim)
         json_bytes = render_json(report)
         markdown_bytes = render_markdown(report)
-        if args.write:
-            if candidate_index is not None:
-                atomic_write(input_index, canonical_json_bytes(candidate_index))
-            if evaluation is not None:
-                atomic_write(evaluation_output, render_json(evaluation))
-            atomic_write(json_output, json_bytes)
-            atomic_write(markdown_output, markdown_bytes)
-            print(f"ok completeness proof rollup ({report['summary']['registered_scopes']} scopes)")
-        else:
+        if args.check or args.evaluate_current_release:
             mismatches = [
                 path.as_posix()
                 for path, expected in ((json_output, json_bytes), (markdown_output, markdown_bytes))
@@ -6877,6 +6980,26 @@ def main(argv: list[str] | None = None) -> int:
             ]
             if mismatches:
                 raise ValueError("generated output drift: " + ", ".join(mismatches))
+        if args.evaluate_current_release:
+            trusted_main_sha = git_read_only(root, ["rev-parse", "refs/remotes/origin/main"]).decode("ascii").strip()
+            evaluation = evaluate_current_release(
+                root=root, input_root=input_root, input_index_path=input_index,
+                release_source_sha=args.release_source_sha, trusted_main_sha=trusted_main_sha,
+                evaluation_as_of=args.evaluation_as_of,
+            )
+            if evaluation["snapshot"] != artifact(OUTPUT_JSON_PATH, json_bytes):
+                raise ValueError("verified release snapshot JSON differs from the evaluated committed snapshot")
+            require_claims(evaluation, args.require_claim)
+            if args.write:
+                atomic_write(evaluation_output, render_json(evaluation))
+            print(f"ok completeness proof rollup check and current release evaluation ({report['summary']['registered_scopes']} scopes)")
+        elif args.write:
+            if candidate_index is not None:
+                atomic_write(input_index, canonical_json_bytes(candidate_index))
+            atomic_write(json_output, json_bytes)
+            atomic_write(markdown_output, markdown_bytes)
+            print(f"ok completeness proof rollup ({report['summary']['registered_scopes']} scopes)")
+        else:
             print(f"ok completeness proof rollup check ({report['summary']['registered_scopes']} scopes)")
     except Exception as exc:  # noqa: BLE001
         print(f"FAIL completeness proof rollup: {exc}", file=sys.stderr)
