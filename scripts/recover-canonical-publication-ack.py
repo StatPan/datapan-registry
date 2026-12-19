@@ -65,6 +65,10 @@ CANONICAL_AUTOMATION_BRANCH_PREFIX = "automation/canonical-update/"
 CANONICAL_OWNER_MARKER_PREFIX = "datapan-canonical-update:v1:"
 SHA1 = re.compile(r"^[a-f0-9]{40}$")
 SHA256 = re.compile(r"^[a-f0-9]{64}$")
+CATALOGUE_PUBLISHER_TITLE = re.compile(r"Catalogue publication ([a-f0-9]{40})")
+CATALOGUE_ACK_MEMBER = "publication-ack.json"
+CATALOGUE_ACK_SUBJECT = "Acknowledge anonymous catalogue publication read-back"
+MAX_CATALOGUE_ACK_BYTES = 4096
 
 
 class SafeRedirectHandler(urllib.request.HTTPRedirectHandler):
@@ -93,6 +97,10 @@ class SafeRedirectHandler(urllib.request.HTTPRedirectHandler):
 
 class RecoveryError(RuntimeError):
     """A bounded, fail-closed recovery admission or API error."""
+
+
+class StaleCatalogueAck(RecoveryError):
+    """An exact ACK is durable, but main moved across the create-only operation."""
 
 
 @dataclass(frozen=True)
@@ -388,6 +396,7 @@ def verify_receipt(
     repository: str,
     workflow_head_sha: str,
     root: pathlib.Path,
+    catalogue_source: str | None = None,
 ) -> dict[str, Any]:
     receipt = parse_json(receipt_raw, label="publication_receipt")
     source_binding_file = parse_json(source_binding_raw, label="publication_source_binding")
@@ -421,14 +430,17 @@ def verify_receipt(
     pointer_revision = exact_sha(publication.get("pointer_revision"), SHA1, "publication_pointer_revision")
     if verification.get("revision") != payload_revision:
         raise RecoveryError("publication_anonymous_revision_mismatch")
+    # The successor must use real Git topology, not local replacement refs/grafts.
+    git = ("git", "--no-replace-objects") if catalogue_source is not None else ("git",)
+    git_env = {**os.environ, "GIT_GRAFT_FILE": os.devnull} if catalogue_source is not None else None
     try:
         source_manifest = subprocess.run(
-            ("git", "show", f"{source_sha}:manifest.json"),
-            cwd=root, capture_output=True, check=False, timeout=30,
+            (*git, "show", f"{source_sha}:manifest.json"),
+            cwd=root, env=git_env, capture_output=True, check=False, timeout=30,
         )
         workflow_ancestor = subprocess.run(
-            ("git", "merge-base", "--is-ancestor", source_sha, workflow_head_sha),
-            cwd=root, capture_output=True, check=False, timeout=30,
+            (*git, "merge-base", "--is-ancestor", source_sha, workflow_head_sha),
+            cwd=root, env=git_env, capture_output=True, check=False, timeout=30,
         )
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise RecoveryError("publication_source_history_unavailable") from exc
@@ -437,11 +449,26 @@ def verify_receipt(
     if workflow_ancestor.returncode != 0:
         raise RecoveryError("publication_source_not_ancestor_of_publisher")
     source_tree = source.get("source_tree_sha")
+    if catalogue_source is not None:
+        if source_sha != catalogue_source:
+            raise RecoveryError("catalogue_ack_source_mismatch")
+        count = exact_positive_int(publication.get("artifacts"), "catalogue_publication_artifacts")
+        if (
+            source_tree is None
+            or verification.get("release_manifest") != "verified"
+            or exact_positive_int(verification.get("artifacts"), "catalogue_read_back_artifacts") != count
+        ):
+            raise RecoveryError("catalogue_publication_read_back_mismatch")
+        manifest = parse_json(source_manifest.stdout, label="catalogue_source_manifest")
+        artifacts = manifest.get("artifacts") if isinstance(manifest, dict) else None
+        # Distribution can include extra assets but must cover the full source inventory.
+        if not isinstance(artifacts, list) or not artifacts or len(artifacts) > count:
+            raise RecoveryError("catalogue_publication_read_back_inventory_mismatch")
     if source_tree is not None:
         exact_sha(source_tree, SHA1, "publication_source_tree_sha")
         tree = subprocess.run(
-            ("git", "rev-parse", f"{source_sha}^{{tree}}"),
-            cwd=root, capture_output=True, text=True, check=False, timeout=30,
+            (*git, "rev-parse", f"{source_sha}^{{tree}}"),
+            cwd=root, env=git_env, capture_output=True, text=True, check=False, timeout=30,
         )
         if tree.returncode != 0 or tree.stdout.strip() != source_tree:
             raise RecoveryError("publication_source_tree_mismatch")
@@ -516,6 +543,125 @@ def parse_recovery_reference(reference: Any) -> dict[str, Any] | None:
     return value
 
 
+def _catalogue_git(root: pathlib.Path, *args: str, data: bytes | None = None) -> bytes:
+    try:
+        return subprocess.check_output(
+            ["git", "--no-replace-objects", *args], input=data, cwd=root,
+            stderr=subprocess.PIPE, timeout=60, env={**os.environ, "GIT_GRAFT_FILE": os.devnull},
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise RecoveryError("catalogue_ack_git_unavailable") from exc
+
+
+def current_catalogue_source_on_main(root: pathlib.Path, main_sha: str) -> str | None:
+    """Locate the latest catalogue candidate on an already pinned main commit."""
+    exact_sha(main_sha, SHA1, "catalogue_ack_main_sha")
+    source = _catalogue_git(
+        root, "log", "--first-parent", "-1", "--format=%H", "--grep=^Catalogue-observation: ", main_sha,
+    ).decode().strip()
+    return exact_sha(source, SHA1, "catalogue_ack_source_sha") if source else None
+
+
+def _catalogue_ack_ref(source: str) -> str:
+    from catalogue_verified_promotion import ACK_PREFIX
+
+    return ACK_PREFIX + exact_sha(source, SHA1, "catalogue_ack_source_sha")
+
+
+def _catalogue_remote_tip(root: pathlib.Path, ref: str) -> str | None:
+    result = _catalogue_git(root, "ls-remote", "--refs", "origin", ref)
+    if not result:
+        return None
+    match = re.fullmatch(rb"([a-f0-9]{40})\t" + re.escape(ref.encode()) + rb"\n", result)
+    if match is None:
+        raise RecoveryError("catalogue_ack_ref_identity_mismatch")
+    return exact_sha(match[1].decode(), SHA1, "catalogue_ack_commit_sha")
+
+
+def _validate_catalogue_ack_document(
+    ack: Any, source: str, manifest_sha256: str,
+) -> dict[str, Any]:
+    if (
+        not isinstance(ack, dict)
+        or set(ack) != {"schema_version", "status", "publication", "receipt_sha256", "publisher_run_id", "publisher_attempt"}
+        or ack["schema_version"] != "datapan.catalogue-publication-ack.v1"
+        or ack["status"] != "read-back-confirmed"
+    ):
+        raise RecoveryError("catalogue_ack_document_invalid")
+    publication = ack["publication"]
+    if (
+        not isinstance(publication, dict)
+        or set(publication) != {"source_sha", "manifest_sha256", "payload_revision", "pointer_revision"}
+        or publication["source_sha"] != source
+        or publication["manifest_sha256"] != manifest_sha256
+    ):
+        raise RecoveryError("catalogue_ack_publication_identity_mismatch")
+    exact_sha(publication["payload_revision"], SHA1, "catalogue_ack_payload_revision")
+    exact_sha(publication["pointer_revision"], SHA1, "catalogue_ack_pointer_revision")
+    exact_sha(ack["receipt_sha256"], SHA256, "catalogue_ack_receipt_sha256")
+    exact_positive_int(ack["publisher_run_id"], "catalogue_ack_publisher_run_id")
+    exact_positive_int(ack["publisher_attempt"], "catalogue_ack_publisher_attempt")
+    return ack
+
+
+def catalogue_ack_document(verified: Mapping[str, Any]) -> dict[str, Any]:
+    """Project an already authenticated publisher attempt into the v1 ACK wire format."""
+    publication = verified["publication"]
+    receipt_sha = hashlib.sha256(verified["receipt_raw"]).hexdigest()
+    if receipt_sha != verified["receipt_sha256"]:
+        raise RecoveryError("catalogue_ack_receipt_digest_mismatch")
+    return _validate_catalogue_ack_document({
+        "schema_version": "datapan.catalogue-publication-ack.v1",
+        "status": "read-back-confirmed",
+        "publication": publication,
+        "receipt_sha256": receipt_sha,
+        "publisher_run_id": verified["run_id"],
+        "publisher_attempt": verified["attempt"],
+    }, exact_sha(publication["source_sha"], SHA1, "catalogue_ack_source_sha"),
+       exact_sha(publication["manifest_sha256"], SHA256, "catalogue_ack_manifest_sha256"))
+
+
+def read_catalogue_ack(
+    root: pathlib.Path, source: str, manifest_sha256: str, *, expected_oid: str | None = None,
+) -> dict[str, Any] | None:
+    """Read structurally bound evidence, not proof of the claimed publisher attempt.
+
+    None means the exact remote ref was absent. To accept an ACK, the caller
+    must compare the result with catalogue_ack_document for its authenticated
+    publisher attempt. Malformed or uncertain state raises, never means absent.
+    """
+    ref = _catalogue_ack_ref(source)
+    exact_sha(manifest_sha256, SHA256, "catalogue_ack_manifest_sha256")
+    tip = _catalogue_remote_tip(root, ref)
+    if expected_oid is not None and tip != exact_sha(expected_oid, SHA1, "catalogue_ack_expected_oid"):
+        raise RecoveryError("catalogue_ack_ref_moved")
+    if tip is None:
+        return None
+    _catalogue_git(root, "fetch", "--no-tags", "origin", ref)
+    if _catalogue_git(root, "rev-parse", "--verify", "FETCH_HEAD").strip() != tip.encode():
+        raise RecoveryError("catalogue_ack_ref_moved")
+    if _catalogue_git(root, "cat-file", "-t", tip) != b"commit\n":
+        raise RecoveryError("catalogue_ack_not_commit")
+    if _catalogue_git(root, "show", "-s", "--format=%P", tip).split() != [source.encode()]:
+        raise RecoveryError("catalogue_ack_parent_mismatch")
+    if _catalogue_git(root, "show", "-s", "--format=%s", tip) != (CATALOGUE_ACK_SUBJECT + "\n").encode():
+        raise RecoveryError("catalogue_ack_subject_mismatch")
+    entry = _catalogue_git(root, "ls-tree", "-z", tip)
+    match = re.fullmatch(rb"100644 blob ([a-f0-9]{40})\t" + re.escape(CATALOGUE_ACK_MEMBER.encode()) + rb"\x00", entry)
+    if match is None:
+        raise RecoveryError("catalogue_ack_tree_invalid")
+    blob = match[1].decode()
+    if int(_catalogue_git(root, "cat-file", "-s", blob)) > MAX_CATALOGUE_ACK_BYTES:
+        raise RecoveryError("catalogue_ack_too_large")
+    document = parse_json(
+        _catalogue_git(root, "cat-file", "blob", blob), label="catalogue_ack", maximum=MAX_CATALOGUE_ACK_BYTES,
+    )
+    ack = _validate_catalogue_ack_document(document, source, manifest_sha256)
+    if _catalogue_remote_tip(root, ref) != tip:
+        raise RecoveryError("catalogue_ack_ref_moved")
+    return ack
+
+
 class PublicationAckRecovery:
     def __init__(
         self,
@@ -562,13 +708,18 @@ class PublicationAckRecovery:
     def _api_json(self, endpoint: str) -> tuple[dict[str, Any], Mapping[str, str]]:
         return self.api.json(f"repos/{self.repository}/{endpoint}")
 
-    def initialize(self) -> None:
+    def initialize_publisher_identity(self) -> None:
+        """Initialize read-only publisher authentication independently of the local HEAD."""
         payload, _ = self.api.json(f"repos/{self.repository}")
         self.repository_id = exact_positive_int(payload.get("id"), "repository_id")
         branch = payload.get("default_branch")
         if not isinstance(branch, str) or branch != "main":
             raise RecoveryError("default_branch_not_main")
         self.default_branch = branch
+        self.publisher_workflow_id = workflow_id_for(self.api, self.repository, PUBLISHER_WORKFLOW_PATH)
+
+    def initialize(self) -> None:
+        self.initialize_publisher_identity()
         head = subprocess.run(
             ("git", "rev-parse", "HEAD"), cwd=self.root, capture_output=True,
             text=True, check=False, timeout=30,
@@ -577,7 +728,6 @@ class PublicationAckRecovery:
             raise RecoveryError("controller_head_unavailable")
         self.controller_sha = exact_sha(head.stdout.strip(), SHA1, "controller_head_sha")
         self.summary["controller_sha"] = self.controller_sha
-        self.publisher_workflow_id = workflow_id_for(self.api, self.repository, PUBLISHER_WORKFLOW_PATH)
         self.promotion_workflow_id = workflow_id_for(self.api, self.repository, PROMOTION_WORKFLOW_PATH)
         self.ack_workflow_id = workflow_id_for(self.api, self.repository, ACK_WORKFLOW_PATH)
         self.verify_current_main()
@@ -819,7 +969,9 @@ class PublicationAckRecovery:
             return None
         # The catalogue publisher can fail *after* its successful validate job
         # and receipt upload (e.g. the downstream acknowledgement dispatch).
-        allow_failed = bool(re.fullmatch(r"Catalogue publication [a-f0-9]{40}", str(initial.get("display_title", ""))))
+        title = initial.get("display_title")
+        catalogue = CATALOGUE_PUBLISHER_TITLE.fullmatch(title) if isinstance(title, str) else None
+        allow_failed = catalogue is not None
         if initial.get("status") != "completed":
             raise RecoveryError("publisher_dispatch_not_successful")
         run_id, attempt, head_sha = validate_workflow_run(
@@ -837,6 +989,8 @@ class PublicationAckRecovery:
         )
         if exact_identity != (run_id, attempt, head_sha):
             raise RecoveryError("publisher_attempt_identity_mismatch")
+        if catalogue is not None and exact.get("display_title") != title:
+            raise RecoveryError("catalogue_publisher_title_mismatch")
         jobs = self._list_jobs(run_id, attempt)
         disposition, job_start, job_end = validate_job_and_steps(jobs, run_id=run_id, attempt=attempt, head_sha=head_sha)
         if disposition == "non_publishing_validation":
@@ -888,6 +1042,8 @@ class PublicationAckRecovery:
         if declared_length is not None and (not declared_length.isdigit() or int(declared_length) != len(raw_archive)):
             raise RecoveryError("publication_archive_content_length_mismatch")
         digest_value = artifact.get("digest")
+        if catalogue is not None and digest_value is None:
+            raise RecoveryError("catalogue_publication_archive_digest_missing")
         if digest_value is not None:
             expected_digest = str(digest_value)
             if expected_digest.startswith("sha256:"):
@@ -898,6 +1054,7 @@ class PublicationAckRecovery:
         publication = verify_receipt(
             receipt_raw, binding_raw, repository=self.repository,
             workflow_head_sha=head_sha, root=self.root,
+            catalogue_source=catalogue[1] if catalogue is not None else None,
         )
         after = self._api_payload(f"actions/runs/{run_id}")
         after_identity = validate_workflow_run(
@@ -907,6 +1064,8 @@ class PublicationAckRecovery:
         )
         if after_identity != (run_id, attempt, head_sha):
             raise RecoveryError("publisher_attempt_changed")
+        if catalogue is not None and after.get("display_title") != title:
+            raise RecoveryError("catalogue_publisher_title_mismatch")
         return {
             "run_id": run_id,
             "attempt": attempt,
@@ -1380,46 +1539,82 @@ class PublicationAckRecovery:
             raise RecoveryError("already_acknowledged_publication_ambiguous")
         return len(matches) == 1
 
-    def acknowledge_verified_catalogue(self, verified: Mapping[str, Any], expected_source: str) -> None:
-        """Acknowledge a fast-forwarded deterministic promotion outside the legacy C journal."""
-        from catalogue_verified_promotion import ACK_PREFIX
-
-        publication = verified["publication"]
+    def acknowledge_verified_catalogue(self, verified: Mapping[str, Any], expected_source: str) -> bool:
+        """Validate or create the ACK, returning whether it covers the current catalogue source."""
+        ack = catalogue_ack_document(verified)
+        publication = ack["publication"]
         source = publication["source_sha"]
         if source != expected_source:
             raise RecoveryError("catalogue_ack_source_mismatch")
-
-        def git_write(*args, data=None):
-            return subprocess.check_output(["git", *args], input=data, cwd=self.root, timeout=60)
-
-        git_write("fetch", "--no-tags", "origin", "+refs/heads/main:refs/remotes/origin/main")
-        # The source must be a landed release, not merely a reachable input pin.
-        if source.encode() not in git_write("rev-list", "--first-parent", "origin/main").splitlines():
+        manifest_sha = publication["manifest_sha256"]
+        root = self.root
+        main_ref = "refs/heads/main"
+        _catalogue_git(root, "fetch", "--no-tags", "origin", f"+{main_ref}:refs/remotes/origin/main")
+        main_sha = exact_sha(
+            _catalogue_git(root, "rev-parse", "--verify", "refs/remotes/origin/main").decode().strip(),
+            SHA1, "catalogue_ack_main_sha",
+        )
+        if main_sha != self.controller_sha:
+            raise RecoveryError("current_main_moved")
+        # A merge's side parent is not a landed deterministic promotion.
+        if source.encode() not in _catalogue_git(root, "rev-list", "--first-parent", main_sha).splitlines():
             raise RecoveryError("catalogue_ack_source_not_landed")
-        manifest = git_write("show", f"{source}:manifest.json")
-        manifest_sha = hashlib.sha256(manifest).hexdigest()
-        message = git_write("show", "-s", "--format=%B", source).decode()
-        if (publication["manifest_sha256"] != manifest_sha
-                or f"Catalogue-manifest: {manifest_sha}" not in message.splitlines()
-                or not re.search(r"^Catalogue-observation: [0-9a-f]{64}$", message, re.M)):
+        parents = _catalogue_git(root, "show", "-s", "--format=%P", source).split()
+        manifest = _catalogue_git(root, "show", f"{source}:manifest.json")
+        message = _catalogue_git(root, "show", "-s", "--format=%B", source)
+        observations = [line for line in message.splitlines() if line.startswith(b"Catalogue-observation:")]
+        manifests = [line for line in message.splitlines() if line.startswith(b"Catalogue-manifest:")]
+        if (
+            len(parents) != 1
+            or hashlib.sha256(manifest).hexdigest() != manifest_sha
+            or manifests != [f"Catalogue-manifest: {manifest_sha}".encode()]
+            or len(observations) != 1
+            or re.fullmatch(rb"Catalogue-observation: [a-f0-9]{64}", observations[0]) is None
+        ):
             raise RecoveryError("catalogue_ack_commit_binding_mismatch")
-        ref = ACK_PREFIX + source
-        if git_write("ls-remote", "--refs", "origin", ref).strip():
-            return
-        receipt = json.dumps({"schema_version": "datapan.catalogue-publication-ack.v1",
-                              "status": "read-back-confirmed", "publication": publication,
-                              "receipt_sha256": verified["receipt_sha256"], "publisher_run_id": verified["run_id"],
-                              "publisher_attempt": verified["attempt"]},
-                             sort_keys=True).encode() + b"\n"
-        blob = git_write("hash-object", "-w", "--stdin", data=receipt).decode().strip()
-        tree = git_write("mktree", data=f"100644 blob {blob}\tpublication-ack.json\n".encode()).decode().strip()
-        commit = git_write("-c", "user.name=github-actions[bot]", "-c",
-                           "user.email=41898282+github-actions[bot]@users.noreply.github.com", "commit-tree",
-                           tree, "-p", source, "-m", "Acknowledge anonymous catalogue publication read-back").decode().strip()
-        git_write("push", "origin", f"{commit}:{ref}")
+
+        current_source = current_catalogue_source_on_main(root, main_sha) == source
+        prior = read_catalogue_ack(root, source, manifest_sha)
+        if prior is not None:
+            if prior != ack:
+                raise RecoveryError("catalogue_ack_authenticated_identity_conflict")
+            if _catalogue_remote_tip(root, main_ref) != main_sha:
+                raise RecoveryError("current_main_moved")
+            return current_source
+        if not current_source:
+            raise RecoveryError("catalogue_ack_source_not_current")
+
+        ref = _catalogue_ack_ref(source)
+        receipt = canonical_json(ack) + b"\n"
+        blob = _catalogue_git(root, "hash-object", "-w", "--stdin", data=receipt).decode().strip()
+        tree = _catalogue_git(root, "mktree", data=f"100644 blob {blob}\t{CATALOGUE_ACK_MEMBER}\n".encode()).decode().strip()
+        commit = _catalogue_git(
+            root, "-c", "user.name=github-actions[bot]",
+            "-c", "user.email=41898282+github-actions[bot]@users.noreply.github.com",
+            "commit-tree", tree, "-p", source, "-m", CATALOGUE_ACK_SUBJECT,
+        ).decode().strip()
+        if _catalogue_remote_tip(root, main_ref) != main_sha:
+            raise RecoveryError("current_main_moved")
+        try:
+            # Empty lease means create only, including if a concurrent ACK is
+            # a descendant of this commit. No observed history may be changed.
+            _catalogue_git(root, "push", f"--force-with-lease={ref}:", "origin", f"{commit}:{ref}")
+        except RecoveryError:
+            # A rejected or lost push response is not authority to retry. Only
+            # an exact durable read-back can settle the original attempt.
+            pass
+        persisted = read_catalogue_ack(root, source, manifest_sha)
+        if persisted is None:
+            raise RecoveryError("catalogue_ack_persistence_uncertain")
+        if persisted != ack:
+            raise RecoveryError("catalogue_ack_authenticated_identity_conflict")
+        if _catalogue_remote_tip(root, main_ref) != main_sha:
+            raise StaleCatalogueAck("current_main_moved_after_catalogue_ack_write")
+        return True
 
     def handle_verified_catalogue_publisher(self, initial: Mapping[str, Any], attempt: int | None) -> bool:
-        match = re.fullmatch(r"Catalogue publication ([a-f0-9]{40})", str(initial.get("display_title", "")))
+        title = initial.get("display_title")
+        match = CATALOGUE_PUBLISHER_TITLE.fullmatch(title) if isinstance(title, str) else None
         if match is None:
             return False
         from catalogue_verified_promotion import alert
@@ -1428,11 +1623,22 @@ class PublicationAckRecovery:
             verified = self.authenticate_publisher(initial, expected_attempt=attempt)
             if verified is None:
                 raise RecoveryError("catalogue_publisher_did_not_publish")
-            self.acknowledge_verified_catalogue(verified, match[1])
+            current = self.acknowledge_verified_catalogue(verified, match[1])
+        except StaleCatalogueAck as exc:
+            # Do not remove the durable ref. It proves only its original source,
+            # and must never unlock promotion on the now-current source.
+            self.summary.update(
+                outcome="stale_ack_minted", reason=str(exc), stale_ack_source_sha=match[1],
+                github_requests=self.api.request_count,
+            )
+            return True
         except (RecoveryError, subprocess.SubprocessError, OSError) as exc:
             alert(str(exc) if isinstance(exc, RecoveryError) else "catalogue_ack_persistence_failed")
             raise
-        self.summary["outcome"] = "catalogue_read_back_confirmed"
+        if current:
+            self.summary["outcome"] = "catalogue_read_back_confirmed"
+        elif self.summary["outcome"] != "catalogue_read_back_confirmed":
+            self.summary["outcome"] = "catalogue_historical_read_back_confirmed"
         self.summary["github_requests"] = self.api.request_count
         return True
 
@@ -1460,6 +1666,8 @@ class PublicationAckRecovery:
         for initial, event_attempt in candidates:
             if not self.handle_verified_catalogue_publisher(initial, event_attempt):
                 legacy.append((initial, event_attempt))
+            if self.summary["outcome"] == "stale_ack_minted":
+                return self.summary
         if candidates and not legacy:
             return self.summary
         candidates = legacy
@@ -1634,7 +1842,7 @@ def main() -> int:
         )
         write_summary(args.summary if args.summary.is_absolute() else root / args.summary, summary)
         print(json.dumps(summary, ensure_ascii=False, sort_keys=True))
-        return 1 if summary.get("outcome") == "recovery_blocked" else 0
+        return 1 if summary.get("outcome") in {"recovery_blocked", "stale_ack_minted"} else 0
     except Exception as exc:  # noqa: BLE001 - never expose arbitrary API bodies or signed URLs
         summary = recovery.summary if recovery is not None else {
             "schema_version": "datapan.canonical-publication-ack-recovery.v1",
