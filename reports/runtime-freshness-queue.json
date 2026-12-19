@@ -1,6 +1,6 @@
 {
   "schema_version": "datapan.runtime-freshness-queue.v1",
-  "generated_at": "2026-12-18T00:34:35.536497Z",
+  "generated_at": "2026-12-19T00:30:36.869657Z",
   "inputs": {
     "canonical_registry": "data/data-go-kr.registry.json",
     "operation_denominator_rollup": "reports/operation-denominator-rollup.json",
@@ -9,21 +9,21 @@
     "coverage_policy": "policy/sustainable-coverage.json"
   },
   "freshness": {
-    "as_of": "2026-12-18T00:34:35.536497Z",
+    "as_of": "2026-12-19T00:30:36.869657Z",
     "fresh_days": 30,
     "expire_days": 90
   },
   "summary": {
     "supported_operations": 21485,
-    "fresh_verified": 303,
-    "queued": 21182,
+    "fresh_verified": 279,
+    "queued": 21206,
     "ambiguous_evidence_records": 3,
     "historical_evidence_records": 173,
     "never_evidenced": 3824,
     "unknown_timestamp": 6881,
-    "stale": 554,
+    "stale": 608,
     "expired": 0,
-    "recent_non_verified": 516,
+    "recent_non_verified": 486,
     "unbound": 152,
     "contract_changed": 546,
     "unsupported_current_binding": 8709
@@ -37507,6 +37507,42 @@
     },
     {
       "source_id": "data_go_kr",
+      "dataset_id": "15087049",
+      "operation": "getRadiRadiationStorsStatsDataList",
+      "operation_seq": "35127",
+      "identity_key": "data_go_kr:15087049:35127",
+      "classification": "stale",
+      "priority": 1,
+      "action": "reverify_stale_operation",
+      "last_status": "skipped",
+      "last_verified_at": "2026-11-18T02:53:12Z"
+    },
+    {
+      "source_id": "data_go_kr",
+      "dataset_id": "15087069",
+      "operation": "변경 법령 및 자격 관련 정보",
+      "operation_seq": "35079",
+      "identity_key": "data_go_kr:15087069:35079",
+      "classification": "stale",
+      "priority": 1,
+      "action": "reverify_stale_operation",
+      "last_status": "verified",
+      "last_verified_at": "2026-11-18T02:53:12Z"
+    },
+    {
+      "source_id": "data_go_kr",
+      "dataset_id": "15087082",
+      "operation": "전문자격 면제과목 정보",
+      "operation_seq": "35080",
+      "identity_key": "data_go_kr:15087082:35080",
+      "classification": "stale",
+      "priority": 1,
+      "action": "reverify_stale_operation",
+      "last_status": "skipped",
+      "last_verified_at": "2026-11-18T02:53:12Z"
+    },
+    {
+      "source_id": "data_go_kr",
       "dataset_id": "15087085",
       "operation": "테이블 상세정보(컬럼ID, 데이터타입, 보여주기 여부 등) 정보 확인",
       "operation_seq": "34202",
@@ -37855,6 +37891,138 @@
     },
     {
       "source_id": "data_go_kr",
+      "dataset_id": "15088904",
+      "operation": "고객만족조사 관련 정보 조회",
+      "operation_seq": "35128",
+      "identity_key": "data_go_kr:15088904:35128",
+      "classification": "stale",
+      "priority": 1,
+      "action": "reverify_stale_operation",
+      "last_status": "skipped",
+      "last_verified_at": "2026-11-18T02:53:12Z"
+    },
+    {
+      "source_id": "data_go_kr",
+      "dataset_id": "15088942",
+      "operation": "국가기술자격 발급관련 정보 조회",
+      "operation_seq": "35129",
+      "identity_key": "data_go_kr:15088942:35129",
+      "classification": "stale",
+      "priority": 1,
+      "action": "reverify_stale_operation",
+      "last_status": "skipped",
+      "last_verified_at": "2026-11-18T02:53:12Z"
+    },
+    {
+      "source_id": "data_go_kr",
+      "dataset_id": "15088943",
+      "operation": "국가기술자격 상시시험 관련 정보 조회",
+      "operation_seq": "35130",
+      "identity_key": "data_go_kr:15088943:35130",
+      "classification": "stale",
+      "priority": 1,
+      "action": "reverify_stale_operation",
+      "last_status": "skipped",
+      "last_verified_at": "2026-11-18T02:53:12Z"
+    },
+    {
+      "source_id": "data_go_kr",
+      "dataset_id": "15088949",
+      "operation": "국가기술자격 시험장 정보",
+      "operation_seq": "35086",
+      "identity_key": "data_go_kr:15088949:35086",
+      "classification": "stale",
+      "priority": 1,
+      "action": "reverify_stale_operation",
+      "last_status": "skipped",
+      "last_verified_at": "2026-11-18T02:53:12Z"
+    },
+    {
+      "source_id": "data_go_kr",
+      "dataset_id": "15088950",
+      "operation": "국가기술자격 자격취소 관련 정보",
+      "operation_seq": "35087",
+      "identity_key": "data_go_kr:15088950:35087",
+      "classification": "stale",
+      "priority": 1,
+      "action": "reverify_stale_operation",
+      "last_status": "skipped",
+      "last_verified_at": "2026-11-18T02:53:12Z"
+    },
+    {
+      "source_id": "data_go_kr",
+      "dataset_id": "15088954",
+      "operation": "국가자격시험 과제관련 정보 조회",
+      "operation_seq": "35117",
+      "identity_key": "data_go_kr:15088954:35117",
+      "classification": "stale",
+      "priority": 1,
+      "action": "reverify_stale_operation",
+      "last_status": "skipped",
+      "last_verified_at": "2026-11-18T02:53:12Z"
+    },
+    {
+      "source_id": "data_go_kr",
+      "dataset_id": "15088955",
+      "operation": "자격시험중 분실물 정보 조회",
+      "operation_seq": "35116",
+      "identity_key": "data_go_kr:15088955:35116",
+      "classification": "stale",
+      "priority": 1,
+      "action": "reverify_stale_operation",
+      "last_status": "skipped",
+      "last_verified_at": "2026-11-18T02:53:12Z"
+    },
+    {
+      "source_id": "data_go_kr",
+      "dataset_id": "15088957",
+      "operation": "큐넷 단체회원 정보 조회",
+      "operation_seq": "35106",
+      "identity_key": "data_go_kr:15088957:35106",
+      "classification": "stale",
+      "priority": 1,
+      "action": "reverify_stale_operation",
+      "last_status": "skipped",
+      "last_verified_at": "2026-11-18T02:53:12Z"
+    },
+    {
+      "source_id": "data_go_kr",
+      "dataset_id": "15088972",
+      "operation": "타기관 교환자료 정보",
+      "operation_seq": "35105",
+      "identity_key": "data_go_kr:15088972:35105",
+      "classification": "stale",
+      "priority": 1,
+      "action": "reverify_stale_operation",
+      "last_status": "skipped",
+      "last_verified_at": "2026-11-18T02:53:12Z"
+    },
+    {
+      "source_id": "data_go_kr",
+      "dataset_id": "15088979",
+      "operation": "과정평가형일학습병행 외부평가 관련 정보",
+      "operation_seq": "36187",
+      "identity_key": "data_go_kr:15088979:36187",
+      "classification": "stale",
+      "priority": 1,
+      "action": "reverify_stale_operation",
+      "last_status": "skipped",
+      "last_verified_at": "2026-11-18T02:53:12Z"
+    },
+    {
+      "source_id": "data_go_kr",
+      "dataset_id": "15089015",
+      "operation": "HRDNET 연계 정보",
+      "operation_seq": "34851",
+      "identity_key": "data_go_kr:15089015:34851",
+      "classification": "stale",
+      "priority": 1,
+      "action": "reverify_stale_operation",
+      "last_status": "skipped",
+      "last_verified_at": "2026-11-18T02:53:12Z"
+    },
+    {
+      "source_id": "data_go_kr",
       "dataset_id": "15089040",
       "operation": "3기신도시 사전청약 공지사항 목록 및 내용 조회",
       "operation_seq": "35076",
@@ -37864,6 +38032,30 @@
       "action": "repair_evidence_timestamp",
       "last_status": "skipped",
       "last_verified_at": null
+    },
+    {
+      "source_id": "data_go_kr",
+      "dataset_id": "15089051",
+      "operation": "과정평가형일학습병행 외부평가 시험장 정보",
+      "operation_seq": "34959",
+      "identity_key": "data_go_kr:15089051:34959",
+      "classification": "stale",
+      "priority": 1,
+      "action": "reverify_stale_operation",
+      "last_status": "skipped",
+      "last_verified_at": "2026-11-18T02:53:12Z"
+    },
+    {
+      "source_id": "data_go_kr",
+      "dataset_id": "15089062",
+      "operation": "과정평가 일학습 병행 자격 외부시험 접수 접수 수수로 관련 자격구분코드, 종목정보 , 수수",
+      "operation_seq": "34970",
+      "identity_key": "data_go_kr:15089062:34970",
+      "classification": "stale",
+      "priority": 1,
+      "action": "reverify_stale_operation",
+      "last_status": "skipped",
+      "last_verified_at": "2026-11-18T02:53:12Z"
     },
     {
       "source_id": "data_go_kr",
@@ -37888,6 +38080,78 @@
       "action": "repair_evidence_timestamp",
       "last_status": "skipped",
       "last_verified_at": null
+    },
+    {
+      "source_id": "data_go_kr",
+      "dataset_id": "15089330",
+      "operation": "등급별 원서접수 상위 종목 현황",
+      "operation_seq": "35088",
+      "identity_key": "data_go_kr:15089330:35088",
+      "classification": "stale",
+      "priority": 1,
+      "action": "reverify_stale_operation",
+      "last_status": "skipped",
+      "last_verified_at": "2026-11-18T02:53:12Z"
+    },
+    {
+      "source_id": "data_go_kr",
+      "dataset_id": "15089332",
+      "operation": "연도별 회별 국가기술자격시험 원서 점수 분포 정보 조회",
+      "operation_seq": "35131",
+      "identity_key": "data_go_kr:15089332:35131",
+      "classification": "stale",
+      "priority": 1,
+      "action": "reverify_stale_operation",
+      "last_status": "skipped",
+      "last_verified_at": "2026-11-18T02:53:12Z"
+    },
+    {
+      "source_id": "data_go_kr",
+      "dataset_id": "15089356",
+      "operation": "등급별 자격취득 상위종목 현황 조회",
+      "operation_seq": "35103",
+      "identity_key": "data_go_kr:15089356:35103",
+      "classification": "stale",
+      "priority": 1,
+      "action": "reverify_stale_operation",
+      "last_status": "skipped",
+      "last_verified_at": "2026-11-18T02:53:12Z"
+    },
+    {
+      "source_id": "data_go_kr",
+      "dataset_id": "15089357",
+      "operation": "전공별 국가기술자격 취득현황 조회",
+      "operation_seq": "35098",
+      "identity_key": "data_go_kr:15089357:35098",
+      "classification": "stale",
+      "priority": 1,
+      "action": "reverify_stale_operation",
+      "last_status": "skipped",
+      "last_verified_at": "2026-11-18T02:53:12Z"
+    },
+    {
+      "source_id": "data_go_kr",
+      "dataset_id": "15089380",
+      "operation": "연도별 회별 국가기술자격 합격률 조회",
+      "operation_seq": "35093",
+      "identity_key": "data_go_kr:15089380:35093",
+      "classification": "stale",
+      "priority": 1,
+      "action": "reverify_stale_operation",
+      "last_status": "skipped",
+      "last_verified_at": "2026-11-18T02:53:12Z"
+    },
+    {
+      "source_id": "data_go_kr",
+      "dataset_id": "15089434",
+      "operation": "응시자격별 국가기술자격 원서접수 및 합격 현황 조회",
+      "operation_seq": "35092",
+      "identity_key": "data_go_kr:15089434:35092",
+      "classification": "stale",
+      "priority": 1,
+      "action": "reverify_stale_operation",
+      "last_status": "skipped",
+      "last_verified_at": "2026-11-18T02:53:12Z"
     },
     {
       "source_id": "data_go_kr",
@@ -38164,6 +38428,18 @@
       "action": "repair_evidence_timestamp",
       "last_status": "skipped",
       "last_verified_at": null
+    },
+    {
+      "source_id": "data_go_kr",
+      "dataset_id": "15089768",
+      "operation": "지역 관련 코드정보 조회",
+      "operation_seq": "35082",
+      "identity_key": "data_go_kr:15089768:35082",
+      "classification": "stale",
+      "priority": 1,
+      "action": "reverify_stale_operation",
+      "last_status": "skipped",
+      "last_verified_at": "2026-11-18T02:53:12Z"
     },
     {
       "source_id": "data_go_kr",
@@ -45679,6 +45955,18 @@
     },
     {
       "source_id": "data_go_kr",
+      "dataset_id": "15096655",
+      "operation": "공원(조성) 목록",
+      "operation_seq": "39772",
+      "identity_key": "data_go_kr:15096655:39772",
+      "classification": "stale",
+      "priority": 1,
+      "action": "reverify_stale_operation",
+      "last_status": "failed",
+      "last_verified_at": "2026-11-18T02:54:45Z"
+    },
+    {
+      "source_id": "data_go_kr",
       "dataset_id": "15096663",
       "operation": "교육영상추천조회",
       "operation_seq": "70861",
@@ -46180,6 +46468,42 @@
       "action": "repair_evidence_timestamp",
       "last_status": "skipped",
       "last_verified_at": null
+    },
+    {
+      "source_id": "data_go_kr",
+      "dataset_id": "15097223",
+      "operation": "식단 및 메뉴 데이터 조회",
+      "operation_seq": "39337",
+      "identity_key": "data_go_kr:15097223:39337",
+      "classification": "stale",
+      "priority": 1,
+      "action": "reverify_stale_operation",
+      "last_status": "verified",
+      "last_verified_at": "2026-11-18T02:54:45Z"
+    },
+    {
+      "source_id": "data_go_kr",
+      "dataset_id": "15097223",
+      "operation": "농산물 면역력 등급화 조회",
+      "operation_seq": "39338",
+      "identity_key": "data_go_kr:15097223:39338",
+      "classification": "stale",
+      "priority": 1,
+      "action": "reverify_stale_operation",
+      "last_status": "verified",
+      "last_verified_at": "2026-11-18T02:54:45Z"
+    },
+    {
+      "source_id": "data_go_kr",
+      "dataset_id": "15097223",
+      "operation": "수산물 면역력 등급화 조회",
+      "operation_seq": "39339",
+      "identity_key": "data_go_kr:15097223:39339",
+      "classification": "stale",
+      "priority": 1,
+      "action": "reverify_stale_operation",
+      "last_status": "verified",
+      "last_verified_at": "2026-11-18T02:54:45Z"
     },
     {
       "source_id": "data_go_kr",
@@ -47504,6 +47828,18 @@
     {
       "source_id": "data_go_kr",
       "dataset_id": "15097943",
+      "operation": "울산광역시 대기질 지역 목록",
+      "operation_seq": "40521",
+      "identity_key": "data_go_kr:15097943:40521",
+      "classification": "stale",
+      "priority": 1,
+      "action": "reverify_stale_operation",
+      "last_status": "verified",
+      "last_verified_at": "2026-11-18T02:56:09Z"
+    },
+    {
+      "source_id": "data_go_kr",
+      "dataset_id": "15097943",
       "operation": "울산광역시 대기질 지역 상세",
       "operation_seq": "40522",
       "identity_key": "data_go_kr:15097943:40522",
@@ -47548,6 +47884,18 @@
       "action": "repair_evidence_timestamp",
       "last_status": "skipped",
       "last_verified_at": null
+    },
+    {
+      "source_id": "data_go_kr",
+      "dataset_id": "15097950",
+      "operation": "울산광역시 도로목록 조회",
+      "operation_seq": "41404",
+      "identity_key": "data_go_kr:15097950:41404",
+      "classification": "stale",
+      "priority": 1,
+      "action": "reverify_stale_operation",
+      "last_status": "failed",
+      "last_verified_at": "2026-11-18T02:56:09Z"
     },
     {
       "source_id": "data_go_kr",
@@ -47776,6 +48124,18 @@
       "action": "repair_evidence_timestamp",
       "last_status": "skipped",
       "last_verified_at": null
+    },
+    {
+      "source_id": "data_go_kr",
+      "dataset_id": "15098003",
+      "operation": "인천 도로 위험 조회",
+      "operation_seq": "39229",
+      "identity_key": "data_go_kr:15098003:39229",
+      "classification": "stale",
+      "priority": 1,
+      "action": "reverify_stale_operation",
+      "last_status": "verified",
+      "last_verified_at": "2026-11-18T02:56:09Z"
     },
     {
       "source_id": "data_go_kr",
@@ -48148,6 +48508,18 @@
       "action": "repair_evidence_timestamp",
       "last_status": "skipped",
       "last_verified_at": null
+    },
+    {
+      "source_id": "data_go_kr",
+      "dataset_id": "15098227",
+      "operation": "운항마감정보",
+      "operation_seq": "66071",
+      "identity_key": "data_go_kr:15098227:66071",
+      "classification": "stale",
+      "priority": 1,
+      "action": "reverify_stale_operation",
+      "last_status": "verified",
+      "last_verified_at": "2026-11-18T02:56:09Z"
     },
     {
       "source_id": "data_go_kr",
@@ -49615,6 +49987,30 @@
     },
     {
       "source_id": "data_go_kr",
+      "dataset_id": "15098522",
+      "operation": "고속버스등급 목록 조회",
+      "operation_seq": "66294",
+      "identity_key": "data_go_kr:15098522:66294",
+      "classification": "stale",
+      "priority": 1,
+      "action": "reverify_stale_operation",
+      "last_status": "verified",
+      "last_verified_at": "2026-11-18T02:56:20Z"
+    },
+    {
+      "source_id": "data_go_kr",
+      "dataset_id": "15098522",
+      "operation": "도시코드 목록 조회",
+      "operation_seq": "66295",
+      "identity_key": "data_go_kr:15098522:66295",
+      "classification": "stale",
+      "priority": 1,
+      "action": "reverify_stale_operation",
+      "last_status": "verified",
+      "last_verified_at": "2026-11-18T02:56:20Z"
+    },
+    {
+      "source_id": "data_go_kr",
       "dataset_id": "15098523",
       "operation": "항구 목록 조회",
       "operation_seq": "66474",
@@ -49639,6 +50035,30 @@
     },
     {
       "source_id": "data_go_kr",
+      "dataset_id": "15098523",
+      "operation": "여객선터미널 목록 조회",
+      "operation_seq": "66476",
+      "identity_key": "data_go_kr:15098523:66476",
+      "classification": "stale",
+      "priority": 1,
+      "action": "reverify_stale_operation",
+      "last_status": "verified",
+      "last_verified_at": "2026-11-18T02:56:20Z"
+    },
+    {
+      "source_id": "data_go_kr",
+      "dataset_id": "15098523",
+      "operation": "선박종류 목록 조회",
+      "operation_seq": "66477",
+      "identity_key": "data_go_kr:15098523:66477",
+      "classification": "stale",
+      "priority": 1,
+      "action": "reverify_stale_operation",
+      "last_status": "verified",
+      "last_verified_at": "2026-11-18T02:56:20Z"
+    },
+    {
+      "source_id": "data_go_kr",
       "dataset_id": "15098526",
       "operation": "항공운항정보 목록 조회",
       "operation_seq": "66322",
@@ -49648,6 +50068,30 @@
       "action": "repair_evidence_timestamp",
       "last_status": "skipped",
       "last_verified_at": null
+    },
+    {
+      "source_id": "data_go_kr",
+      "dataset_id": "15098526",
+      "operation": "공항 목록 조회",
+      "operation_seq": "66323",
+      "identity_key": "data_go_kr:15098526:66323",
+      "classification": "stale",
+      "priority": 1,
+      "action": "reverify_stale_operation",
+      "last_status": "verified",
+      "last_verified_at": "2026-11-18T02:56:20Z"
+    },
+    {
+      "source_id": "data_go_kr",
+      "dataset_id": "15098526",
+      "operation": "항공사 목록 조회",
+      "operation_seq": "66324",
+      "identity_key": "data_go_kr:15098526:66324",
+      "classification": "stale",
+      "priority": 1,
+      "action": "reverify_stale_operation",
+      "last_status": "verified",
+      "last_verified_at": "2026-11-18T02:56:20Z"
     },
     {
       "source_id": "data_go_kr",
@@ -49687,6 +50131,18 @@
     },
     {
       "source_id": "data_go_kr",
+      "dataset_id": "15098529",
+      "operation": "도시코드 목록 조회",
+      "operation_seq": "40226",
+      "identity_key": "data_go_kr:15098529:40226",
+      "classification": "stale",
+      "priority": 1,
+      "action": "reverify_stale_operation",
+      "last_status": "verified",
+      "last_verified_at": "2026-11-18T02:56:20Z"
+    },
+    {
+      "source_id": "data_go_kr",
       "dataset_id": "15098530",
       "operation": "정류소별도착예정정보 목록 조회",
       "operation_seq": "40187",
@@ -49711,6 +50167,18 @@
     },
     {
       "source_id": "data_go_kr",
+      "dataset_id": "15098530",
+      "operation": "도시코드 목록 조회",
+      "operation_seq": "40189",
+      "identity_key": "data_go_kr:15098530:40189",
+      "classification": "stale",
+      "priority": 1,
+      "action": "reverify_stale_operation",
+      "last_status": "verified",
+      "last_verified_at": "2026-11-18T02:56:20Z"
+    },
+    {
+      "source_id": "data_go_kr",
       "dataset_id": "15098533",
       "operation": "노선별버스위치 목록조회",
       "operation_seq": "40190",
@@ -49732,6 +50200,18 @@
       "action": "repair_evidence_timestamp",
       "last_status": "skipped",
       "last_verified_at": null
+    },
+    {
+      "source_id": "data_go_kr",
+      "dataset_id": "15098533",
+      "operation": "도시코드 목록 조회",
+      "operation_seq": "40192",
+      "identity_key": "data_go_kr:15098533:40192",
+      "classification": "stale",
+      "priority": 1,
+      "action": "reverify_stale_operation",
+      "last_status": "verified",
+      "last_verified_at": "2026-11-18T02:56:20Z"
     },
     {
       "source_id": "data_go_kr",
@@ -49771,6 +50251,18 @@
     },
     {
       "source_id": "data_go_kr",
+      "dataset_id": "15098534",
+      "operation": "도시코드 목록 조회",
+      "operation_seq": "40369",
+      "identity_key": "data_go_kr:15098534:40369",
+      "classification": "stale",
+      "priority": 1,
+      "action": "reverify_stale_operation",
+      "last_status": "verified",
+      "last_verified_at": "2026-11-18T02:57:21Z"
+    },
+    {
+      "source_id": "data_go_kr",
       "dataset_id": "15098541",
       "operation": "시외버스 터미널 목록 조회",
       "operation_seq": "66318",
@@ -49795,6 +50287,42 @@
     },
     {
       "source_id": "data_go_kr",
+      "dataset_id": "15098541",
+      "operation": "도시코드 목록 조회",
+      "operation_seq": "66320",
+      "identity_key": "data_go_kr:15098541:66320",
+      "classification": "stale",
+      "priority": 1,
+      "action": "reverify_stale_operation",
+      "last_status": "verified",
+      "last_verified_at": "2026-11-18T02:57:21Z"
+    },
+    {
+      "source_id": "data_go_kr",
+      "dataset_id": "15098541",
+      "operation": "시외버스등급 목록 조회",
+      "operation_seq": "66321",
+      "identity_key": "data_go_kr:15098541:66321",
+      "classification": "stale",
+      "priority": 1,
+      "action": "reverify_stale_operation",
+      "last_status": "verified",
+      "last_verified_at": "2026-11-18T02:57:21Z"
+    },
+    {
+      "source_id": "data_go_kr",
+      "dataset_id": "15098552",
+      "operation": "도시코드 목록 조회",
+      "operation_seq": "66500",
+      "identity_key": "data_go_kr:15098552:66500",
+      "classification": "stale",
+      "priority": 1,
+      "action": "reverify_stale_operation",
+      "last_status": "verified",
+      "last_verified_at": "2026-11-18T02:57:21Z"
+    },
+    {
+      "source_id": "data_go_kr",
       "dataset_id": "15098552",
       "operation": "출/도착지기반열차정보 조회",
       "operation_seq": "66501",
@@ -49816,6 +50344,18 @@
       "action": "repair_evidence_timestamp",
       "last_status": "skipped",
       "last_verified_at": null
+    },
+    {
+      "source_id": "data_go_kr",
+      "dataset_id": "15098552",
+      "operation": "차량종류 목록 조회",
+      "operation_seq": "66503",
+      "identity_key": "data_go_kr:15098552:66503",
+      "classification": "stale",
+      "priority": 1,
+      "action": "reverify_stale_operation",
+      "last_status": "verified",
+      "last_verified_at": "2026-11-18T02:57:21Z"
     },
     {
       "source_id": "data_go_kr",
@@ -49940,6 +50480,18 @@
     {
       "source_id": "data_go_kr",
       "dataset_id": "15098622",
+      "operation": "주정차 단속구간 조회",
+      "operation_seq": "40738",
+      "identity_key": "data_go_kr:15098622:40738",
+      "classification": "stale",
+      "priority": 1,
+      "action": "reverify_stale_operation",
+      "last_status": "verified",
+      "last_verified_at": "2026-11-18T02:57:21Z"
+    },
+    {
+      "source_id": "data_go_kr",
+      "dataset_id": "15098622",
       "operation": "스쿨존 정보 조회",
       "operation_seq": "40739",
       "identity_key": "data_go_kr:15098622:40739",
@@ -49948,6 +50500,18 @@
       "action": "repair_evidence_timestamp",
       "last_status": "skipped",
       "last_verified_at": null
+    },
+    {
+      "source_id": "data_go_kr",
+      "dataset_id": "15098622",
+      "operation": "통합주차 정보 조회",
+      "operation_seq": "40740",
+      "identity_key": "data_go_kr:15098622:40740",
+      "classification": "stale",
+      "priority": 1,
+      "action": "reverify_stale_operation",
+      "last_status": "verified",
+      "last_verified_at": "2026-11-18T02:57:21Z"
     },
     {
       "source_id": "data_go_kr",
@@ -50728,6 +51292,18 @@
       "action": "repair_evidence_timestamp",
       "last_status": "skipped",
       "last_verified_at": null
+    },
+    {
+      "source_id": "data_go_kr",
+      "dataset_id": "15098898",
+      "operation": "전자도서 목록",
+      "operation_seq": "41236",
+      "identity_key": "data_go_kr:15098898:41236",
+      "classification": "stale",
+      "priority": 1,
+      "action": "reverify_stale_operation",
+      "last_status": "verified",
+      "last_verified_at": "2026-11-18T02:57:21Z"
     },
     {
       "source_id": "data_go_kr",
@@ -56251,6 +56827,18 @@
     },
     {
       "source_id": "data_go_kr",
+      "dataset_id": "15105035",
+      "operation": "불용선원 재활용 현황",
+      "operation_seq": "43576",
+      "identity_key": "data_go_kr:15105035:43576",
+      "classification": "stale",
+      "priority": 1,
+      "action": "reverify_stale_operation",
+      "last_status": "skipped",
+      "last_verified_at": "2026-11-18T02:57:21Z"
+    },
+    {
+      "source_id": "data_go_kr",
       "dataset_id": "15105081",
       "operation": "말진료정보_1",
       "operation_seq": "43578",
@@ -56764,6 +57352,18 @@
       "action": "repair_evidence_timestamp",
       "last_status": "skipped",
       "last_verified_at": null
+    },
+    {
+      "source_id": "data_go_kr",
+      "dataset_id": "15106233",
+      "operation": "농장식별번호 정보",
+      "operation_seq": "43915",
+      "identity_key": "data_go_kr:15106233:43915",
+      "classification": "stale",
+      "priority": 1,
+      "action": "reverify_stale_operation",
+      "last_status": "skipped",
+      "last_verified_at": "2026-11-18T02:57:21Z"
     },
     {
       "source_id": "data_go_kr",
@@ -60523,6 +61123,30 @@
     },
     {
       "source_id": "data_go_kr",
+      "dataset_id": "15108793",
+      "operation": "과정평가형일학습병행 HRDNET 연계 편성기준 시설기준 정보 조회",
+      "operation_seq": "49518",
+      "identity_key": "data_go_kr:15108793:49518",
+      "classification": "stale",
+      "priority": 1,
+      "action": "reverify_stale_operation",
+      "last_status": "skipped",
+      "last_verified_at": "2026-11-18T02:57:21Z"
+    },
+    {
+      "source_id": "data_go_kr",
+      "dataset_id": "15108794",
+      "operation": "과정펑가형. 일학습병행 자격시험 연도별 응시자 및 합격자 정보 조회",
+      "operation_seq": "49372",
+      "identity_key": "data_go_kr:15108794:49372",
+      "classification": "stale",
+      "priority": 1,
+      "action": "reverify_stale_operation",
+      "last_status": "skipped",
+      "last_verified_at": "2026-11-18T02:57:21Z"
+    },
+    {
+      "source_id": "data_go_kr",
       "dataset_id": "15108845",
       "operation": "에너지 정보 제공 임대주택단지 조회",
       "operation_seq": "49820",
@@ -60688,6 +61312,18 @@
       "action": "repair_evidence_timestamp",
       "last_status": "skipped",
       "last_verified_at": null
+    },
+    {
+      "source_id": "data_go_kr",
+      "dataset_id": "15108882",
+      "operation": "연도별 복수자격 취득현황 조회",
+      "operation_seq": "48638",
+      "identity_key": "data_go_kr:15108882:48638",
+      "classification": "stale",
+      "priority": 1,
+      "action": "reverify_stale_operation",
+      "last_status": "skipped",
+      "last_verified_at": "2026-11-18T02:57:21Z"
     },
     {
       "source_id": "data_go_kr",
@@ -61060,6 +61696,18 @@
       "action": "repair_evidence_timestamp",
       "last_status": "skipped",
       "last_verified_at": null
+    },
+    {
+      "source_id": "data_go_kr",
+      "dataset_id": "15109030",
+      "operation": "버스 차고지 현황 정보",
+      "operation_seq": "47278",
+      "identity_key": "data_go_kr:15109030:47278",
+      "classification": "stale",
+      "priority": 1,
+      "action": "reverify_stale_operation",
+      "last_status": "failed",
+      "last_verified_at": "2026-11-18T02:57:21Z"
     },
     {
       "source_id": "data_go_kr",
@@ -186436,30 +187084,6 @@
     },
     {
       "source_id": "data_go_kr",
-      "dataset_id": "15087049",
-      "operation": "getRadiRadiationStorsStatsDataList",
-      "operation_seq": "35127",
-      "identity_key": "data_go_kr:15087049:35127",
-      "classification": "recent_non_verified",
-      "priority": 2,
-      "action": "retry_or_route_failure",
-      "last_status": "skipped",
-      "last_verified_at": "2026-11-18T02:53:12Z"
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15087082",
-      "operation": "전문자격 면제과목 정보",
-      "operation_seq": "35080",
-      "identity_key": "data_go_kr:15087082:35080",
-      "classification": "recent_non_verified",
-      "priority": 2,
-      "action": "retry_or_route_failure",
-      "last_status": "skipped",
-      "last_verified_at": "2026-11-18T02:53:12Z"
-    },
-    {
-      "source_id": "data_go_kr",
       "dataset_id": "15087120",
       "operation": "경찰청_교통소통정보 서비스_20210902 외부 링크 1",
       "operation_seq": null,
@@ -187903,162 +188527,6 @@
     },
     {
       "source_id": "data_go_kr",
-      "dataset_id": "15088904",
-      "operation": "고객만족조사 관련 정보 조회",
-      "operation_seq": "35128",
-      "identity_key": "data_go_kr:15088904:35128",
-      "classification": "recent_non_verified",
-      "priority": 2,
-      "action": "retry_or_route_failure",
-      "last_status": "skipped",
-      "last_verified_at": "2026-11-18T02:53:12Z"
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15088942",
-      "operation": "국가기술자격 발급관련 정보 조회",
-      "operation_seq": "35129",
-      "identity_key": "data_go_kr:15088942:35129",
-      "classification": "recent_non_verified",
-      "priority": 2,
-      "action": "retry_or_route_failure",
-      "last_status": "skipped",
-      "last_verified_at": "2026-11-18T02:53:12Z"
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15088943",
-      "operation": "국가기술자격 상시시험 관련 정보 조회",
-      "operation_seq": "35130",
-      "identity_key": "data_go_kr:15088943:35130",
-      "classification": "recent_non_verified",
-      "priority": 2,
-      "action": "retry_or_route_failure",
-      "last_status": "skipped",
-      "last_verified_at": "2026-11-18T02:53:12Z"
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15088949",
-      "operation": "국가기술자격 시험장 정보",
-      "operation_seq": "35086",
-      "identity_key": "data_go_kr:15088949:35086",
-      "classification": "recent_non_verified",
-      "priority": 2,
-      "action": "retry_or_route_failure",
-      "last_status": "skipped",
-      "last_verified_at": "2026-11-18T02:53:12Z"
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15088950",
-      "operation": "국가기술자격 자격취소 관련 정보",
-      "operation_seq": "35087",
-      "identity_key": "data_go_kr:15088950:35087",
-      "classification": "recent_non_verified",
-      "priority": 2,
-      "action": "retry_or_route_failure",
-      "last_status": "skipped",
-      "last_verified_at": "2026-11-18T02:53:12Z"
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15088954",
-      "operation": "국가자격시험 과제관련 정보 조회",
-      "operation_seq": "35117",
-      "identity_key": "data_go_kr:15088954:35117",
-      "classification": "recent_non_verified",
-      "priority": 2,
-      "action": "retry_or_route_failure",
-      "last_status": "skipped",
-      "last_verified_at": "2026-11-18T02:53:12Z"
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15088955",
-      "operation": "자격시험중 분실물 정보 조회",
-      "operation_seq": "35116",
-      "identity_key": "data_go_kr:15088955:35116",
-      "classification": "recent_non_verified",
-      "priority": 2,
-      "action": "retry_or_route_failure",
-      "last_status": "skipped",
-      "last_verified_at": "2026-11-18T02:53:12Z"
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15088957",
-      "operation": "큐넷 단체회원 정보 조회",
-      "operation_seq": "35106",
-      "identity_key": "data_go_kr:15088957:35106",
-      "classification": "recent_non_verified",
-      "priority": 2,
-      "action": "retry_or_route_failure",
-      "last_status": "skipped",
-      "last_verified_at": "2026-11-18T02:53:12Z"
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15088972",
-      "operation": "타기관 교환자료 정보",
-      "operation_seq": "35105",
-      "identity_key": "data_go_kr:15088972:35105",
-      "classification": "recent_non_verified",
-      "priority": 2,
-      "action": "retry_or_route_failure",
-      "last_status": "skipped",
-      "last_verified_at": "2026-11-18T02:53:12Z"
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15088979",
-      "operation": "과정평가형일학습병행 외부평가 관련 정보",
-      "operation_seq": "36187",
-      "identity_key": "data_go_kr:15088979:36187",
-      "classification": "recent_non_verified",
-      "priority": 2,
-      "action": "retry_or_route_failure",
-      "last_status": "skipped",
-      "last_verified_at": "2026-11-18T02:53:12Z"
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15089015",
-      "operation": "HRDNET 연계 정보",
-      "operation_seq": "34851",
-      "identity_key": "data_go_kr:15089015:34851",
-      "classification": "recent_non_verified",
-      "priority": 2,
-      "action": "retry_or_route_failure",
-      "last_status": "skipped",
-      "last_verified_at": "2026-11-18T02:53:12Z"
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15089051",
-      "operation": "과정평가형일학습병행 외부평가 시험장 정보",
-      "operation_seq": "34959",
-      "identity_key": "data_go_kr:15089051:34959",
-      "classification": "recent_non_verified",
-      "priority": 2,
-      "action": "retry_or_route_failure",
-      "last_status": "skipped",
-      "last_verified_at": "2026-11-18T02:53:12Z"
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15089062",
-      "operation": "과정평가 일학습 병행 자격 외부시험 접수 접수 수수로 관련 자격구분코드, 종목정보 , 수수",
-      "operation_seq": "34970",
-      "identity_key": "data_go_kr:15089062:34970",
-      "classification": "recent_non_verified",
-      "priority": 2,
-      "action": "retry_or_route_failure",
-      "last_status": "skipped",
-      "last_verified_at": "2026-11-18T02:53:12Z"
-    },
-    {
-      "source_id": "data_go_kr",
       "dataset_id": "15089289",
       "operation": "식품의약품안전처_식품제조가공업 폐업정보_20210923 외부 링크 1",
       "operation_seq": null,
@@ -188095,78 +188563,6 @@
       "reason": "incomplete_current_operation_contract: missing_upstream_operation_key, missing_exact_endpoint, missing_operation_manifest_identity",
       "last_status": null,
       "last_verified_at": null
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15089330",
-      "operation": "등급별 원서접수 상위 종목 현황",
-      "operation_seq": "35088",
-      "identity_key": "data_go_kr:15089330:35088",
-      "classification": "recent_non_verified",
-      "priority": 2,
-      "action": "retry_or_route_failure",
-      "last_status": "skipped",
-      "last_verified_at": "2026-11-18T02:53:12Z"
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15089332",
-      "operation": "연도별 회별 국가기술자격시험 원서 점수 분포 정보 조회",
-      "operation_seq": "35131",
-      "identity_key": "data_go_kr:15089332:35131",
-      "classification": "recent_non_verified",
-      "priority": 2,
-      "action": "retry_or_route_failure",
-      "last_status": "skipped",
-      "last_verified_at": "2026-11-18T02:53:12Z"
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15089356",
-      "operation": "등급별 자격취득 상위종목 현황 조회",
-      "operation_seq": "35103",
-      "identity_key": "data_go_kr:15089356:35103",
-      "classification": "recent_non_verified",
-      "priority": 2,
-      "action": "retry_or_route_failure",
-      "last_status": "skipped",
-      "last_verified_at": "2026-11-18T02:53:12Z"
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15089357",
-      "operation": "전공별 국가기술자격 취득현황 조회",
-      "operation_seq": "35098",
-      "identity_key": "data_go_kr:15089357:35098",
-      "classification": "recent_non_verified",
-      "priority": 2,
-      "action": "retry_or_route_failure",
-      "last_status": "skipped",
-      "last_verified_at": "2026-11-18T02:53:12Z"
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15089380",
-      "operation": "연도별 회별 국가기술자격 합격률 조회",
-      "operation_seq": "35093",
-      "identity_key": "data_go_kr:15089380:35093",
-      "classification": "recent_non_verified",
-      "priority": 2,
-      "action": "retry_or_route_failure",
-      "last_status": "skipped",
-      "last_verified_at": "2026-11-18T02:53:12Z"
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15089434",
-      "operation": "응시자격별 국가기술자격 원서접수 및 합격 현황 조회",
-      "operation_seq": "35092",
-      "identity_key": "data_go_kr:15089434:35092",
-      "classification": "recent_non_verified",
-      "priority": 2,
-      "action": "retry_or_route_failure",
-      "last_status": "skipped",
-      "last_verified_at": "2026-11-18T02:53:12Z"
     },
     {
       "source_id": "data_go_kr",
@@ -188362,18 +188758,6 @@
       "reason": "incomplete_current_operation_contract: missing_upstream_operation_key, missing_exact_endpoint, missing_operation_manifest_identity",
       "last_status": null,
       "last_verified_at": null
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15089768",
-      "operation": "지역 관련 코드정보 조회",
-      "operation_seq": "35082",
-      "identity_key": "data_go_kr:15089768:35082",
-      "classification": "recent_non_verified",
-      "priority": 2,
-      "action": "retry_or_route_failure",
-      "last_status": "skipped",
-      "last_verified_at": "2026-11-18T02:53:12Z"
     },
     {
       "source_id": "data_go_kr",
@@ -192248,18 +192632,6 @@
     },
     {
       "source_id": "data_go_kr",
-      "dataset_id": "15096655",
-      "operation": "공원(조성) 목록",
-      "operation_seq": "39772",
-      "identity_key": "data_go_kr:15096655:39772",
-      "classification": "recent_non_verified",
-      "priority": 2,
-      "action": "retry_or_route_failure",
-      "last_status": "failed",
-      "last_verified_at": "2026-11-18T02:54:45Z"
-    },
-    {
-      "source_id": "data_go_kr",
       "dataset_id": "15096712",
       "operation": "행정안전부_행정안전부_실시간 상세주소정보 조회(검색API)_20211220 외부 링크 1",
       "operation_seq": null,
@@ -193154,18 +193526,6 @@
       "reason": "incomplete_current_operation_contract: missing_upstream_operation_key, missing_exact_endpoint, missing_operation_manifest_identity",
       "last_status": null,
       "last_verified_at": null
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15097950",
-      "operation": "울산광역시 도로목록 조회",
-      "operation_seq": "41404",
-      "identity_key": "data_go_kr:15097950:41404",
-      "classification": "recent_non_verified",
-      "priority": 2,
-      "action": "retry_or_route_failure",
-      "last_status": "failed",
-      "last_verified_at": "2026-11-18T02:56:09Z"
     },
     {
       "source_id": "data_go_kr",
@@ -198608,18 +198968,6 @@
     },
     {
       "source_id": "data_go_kr",
-      "dataset_id": "15105035",
-      "operation": "불용선원 재활용 현황",
-      "operation_seq": "43576",
-      "identity_key": "data_go_kr:15105035:43576",
-      "classification": "recent_non_verified",
-      "priority": 2,
-      "action": "retry_or_route_failure",
-      "last_status": "skipped",
-      "last_verified_at": "2026-11-18T02:57:21Z"
-    },
-    {
-      "source_id": "data_go_kr",
       "dataset_id": "15105037",
       "operation": "문화체육관광부_12개 기관 전시정보_20240710 외부 링크 1",
       "operation_seq": null,
@@ -199382,18 +199730,6 @@
       "reason": "incomplete_current_operation_contract: missing_upstream_operation_key, missing_exact_endpoint, missing_operation_manifest_identity",
       "last_status": null,
       "last_verified_at": null
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15106233",
-      "operation": "농장식별번호 정보",
-      "operation_seq": "43915",
-      "identity_key": "data_go_kr:15106233:43915",
-      "classification": "recent_non_verified",
-      "priority": 2,
-      "action": "retry_or_route_failure",
-      "last_status": "skipped",
-      "last_verified_at": "2026-11-18T02:57:21Z"
     },
     {
       "source_id": "data_go_kr",
@@ -203693,30 +204029,6 @@
     },
     {
       "source_id": "data_go_kr",
-      "dataset_id": "15108793",
-      "operation": "과정평가형일학습병행 HRDNET 연계 편성기준 시설기준 정보 조회",
-      "operation_seq": "49518",
-      "identity_key": "data_go_kr:15108793:49518",
-      "classification": "recent_non_verified",
-      "priority": 2,
-      "action": "retry_or_route_failure",
-      "last_status": "skipped",
-      "last_verified_at": "2026-11-18T02:57:21Z"
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15108794",
-      "operation": "과정펑가형. 일학습병행 자격시험 연도별 응시자 및 합격자 정보 조회",
-      "operation_seq": "49372",
-      "identity_key": "data_go_kr:15108794:49372",
-      "classification": "recent_non_verified",
-      "priority": 2,
-      "action": "retry_or_route_failure",
-      "last_status": "skipped",
-      "last_verified_at": "2026-11-18T02:57:21Z"
-    },
-    {
-      "source_id": "data_go_kr",
       "dataset_id": "15108837",
       "operation": "대전광역시 유성구_CCTV 설치현황_20220101",
       "operation_seq": null,
@@ -204016,18 +204328,6 @@
     },
     {
       "source_id": "data_go_kr",
-      "dataset_id": "15108882",
-      "operation": "연도별 복수자격 취득현황 조회",
-      "operation_seq": "48638",
-      "identity_key": "data_go_kr:15108882:48638",
-      "classification": "recent_non_verified",
-      "priority": 2,
-      "action": "retry_or_route_failure",
-      "last_status": "skipped",
-      "last_verified_at": "2026-11-18T02:57:21Z"
-    },
-    {
-      "source_id": "data_go_kr",
       "dataset_id": "15108883",
       "operation": "대전광역시 유성구_성연령별 교통사고 수_20211231",
       "operation_seq": null,
@@ -204246,18 +204546,6 @@
       "reason": "incomplete_current_operation_contract: missing_upstream_operation_key, missing_exact_endpoint, missing_operation_manifest_identity",
       "last_status": null,
       "last_verified_at": null
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15109030",
-      "operation": "버스 차고지 현황 정보",
-      "operation_seq": "47278",
-      "identity_key": "data_go_kr:15109030:47278",
-      "classification": "recent_non_verified",
-      "priority": 2,
-      "action": "retry_or_route_failure",
-      "last_status": "failed",
-      "last_verified_at": "2026-11-18T02:57:21Z"
     },
     {
       "source_id": "data_go_kr",

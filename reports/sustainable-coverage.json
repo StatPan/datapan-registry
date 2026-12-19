@@ -1,6 +1,6 @@
 {
   "schema_version": "datapan.sustainable-coverage.v1",
-  "generated_at": "2026-12-18T00:34:35.536497Z",
+  "generated_at": "2026-12-19T00:30:36.869657Z",
   "policy": {
     "path": "policy/sustainable-coverage.json",
     "policy_id": "datapan-registry-supported-sources",
@@ -25,7 +25,7 @@
     "layers_meeting_target": 7,
     "layers_below_target": 2,
     "unknown_timestamp_records": 6881,
-    "stale_records": 554,
+    "stale_records": 608,
     "expired_records": 0,
     "unbound_evidence_records": 8605,
     "contract_changed_evidence_records": 781,
@@ -106,9 +106,9 @@
     },
     {
       "id": "fresh_verified_operation",
-      "numerator": 303,
+      "numerator": 279,
       "denominator": 21485,
-      "percent": 1.4,
+      "percent": 1.3,
       "target_percent": 80.0,
       "meets_target": false,
       "scope": "operation_denominator_sources",
@@ -126,22 +126,22 @@
     }
   ],
   "freshness": {
-    "as_of": "2026-12-18T00:34:35.536497Z",
+    "as_of": "2026-12-19T00:30:36.869657Z",
     "fresh_days": 30,
     "expire_days": 90,
-    "fresh": 819,
-    "stale": 554,
+    "fresh": 765,
+    "stale": 608,
     "expired": 0,
     "unknown_timestamp": 6881,
-    "fresh_verified": 303
+    "fresh_verified": 279
   },
   "failure_recovery": {
     "active": 7861,
-    "persistent": 4715,
+    "persistent": 4732,
     "recovered": 6,
     "unowned": 0,
-    "overdue": 3123,
-    "durable_work_items": 2058
+    "overdue": 3140,
+    "durable_work_items": 2075
   },
   "source_status": [
     {

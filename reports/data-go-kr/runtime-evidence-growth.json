@@ -1,6 +1,6 @@
 {
   "schema_version": "datapan.runtime-evidence-growth.v1",
-  "generated_at": "2026-12-18T00:34:35.536497Z",
+  "generated_at": "2026-12-19T00:30:36.869657Z",
   "datapan_version": "0.1.0-dev",
   "provider": "data.go.kr",
   "source_id": "data_go_kr",
@@ -26,13 +26,13 @@
     "scope": "current_contract_bound_within_expiry",
     "total": 1373,
     "current_bound_observations": 1373,
-    "fresh_verified": 303,
+    "fresh_verified": 279,
     "verified": 548,
     "failed": 590,
     "skipped": 235,
     "unknown": 0,
     "coverage_percent": 6.4,
-    "success_coverage_percent": 1.4,
+    "success_coverage_percent": 1.3,
     "by_kind": [
       {
         "key": "data_go_kr_gateway",
@@ -48,8 +48,8 @@
     "target_percent": 10,
     "target_basis": "fresh_verified_current_contract",
     "target_evidence_total": 2149,
-    "fresh_verified_total": 303,
-    "remaining_to_target": 1846,
+    "fresh_verified_total": 279,
+    "remaining_to_target": 1870,
     "status": "below_target"
   },
   "verification_plan": {
@@ -413,19 +413,19 @@
     {
       "kind": "runtime_evidence_below_target",
       "severity": "warning",
-      "message": "1846 fresh verified current-contract runtime results remain before the success growth target."
+      "message": "1870 fresh verified current-contract runtime results remain before the success growth target."
     }
   ],
   "historical_evidence": {
-    "total": 21581,
+    "total": 22381,
     "verified": 4337,
     "failed": 1638,
-    "skipped": 15606,
+    "skipped": 16406,
     "unknown": 0,
     "by_kind": [
       {
         "key": "data_go_kr_gateway",
-        "count": 15495
+        "count": 16295
       },
       {
         "key": "external_endpoint",
