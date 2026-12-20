@@ -1,6 +1,6 @@
 {
   "schema_version": "datapan.runtime-freshness-queue.v1",
-  "generated_at": "2026-12-19T00:30:36.869657Z",
+  "generated_at": "2026-12-19T23:57:31.321726Z",
   "inputs": {
     "canonical_registry": "data/data-go-kr.registry.json",
     "operation_denominator_rollup": "reports/operation-denominator-rollup.json",
@@ -9,23 +9,23 @@
     "coverage_policy": "policy/sustainable-coverage.json"
   },
   "freshness": {
-    "as_of": "2026-12-19T00:30:36.869657Z",
+    "as_of": "2026-12-19T23:57:31.321726Z",
     "fresh_days": 30,
     "expire_days": 90
   },
   "summary": {
     "supported_operations": 21485,
-    "fresh_verified": 279,
-    "queued": 21206,
+    "fresh_verified": 283,
+    "queued": 21202,
     "ambiguous_evidence_records": 3,
     "historical_evidence_records": 173,
     "never_evidenced": 3824,
-    "unknown_timestamp": 6881,
-    "stale": 608,
+    "unknown_timestamp": 6885,
+    "stale": 600,
     "expired": 0,
-    "recent_non_verified": 486,
+    "recent_non_verified": 490,
     "unbound": 152,
-    "contract_changed": 546,
+    "contract_changed": 542,
     "unsupported_current_binding": 8709
   },
   "queue": [
@@ -45947,23 +45947,11 @@
       "operation": "교육영상추천조회",
       "operation_seq": "70661",
       "identity_key": "data_go_kr:15096645:70661",
-      "classification": "contract_changed",
+      "classification": "unknown_timestamp",
       "priority": 1,
-      "action": "collect_current_contract_evidence",
+      "action": "repair_evidence_timestamp",
       "last_status": "skipped",
       "last_verified_at": null
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15096655",
-      "operation": "공원(조성) 목록",
-      "operation_seq": "39772",
-      "identity_key": "data_go_kr:15096655:39772",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "failed",
-      "last_verified_at": "2026-11-18T02:54:45Z"
     },
     {
       "source_id": "data_go_kr",
@@ -45971,9 +45959,9 @@
       "operation": "교육영상추천조회",
       "operation_seq": "70861",
       "identity_key": "data_go_kr:15096663:70861",
-      "classification": "contract_changed",
+      "classification": "unknown_timestamp",
       "priority": 1,
-      "action": "collect_current_contract_evidence",
+      "action": "repair_evidence_timestamp",
       "last_status": "skipped",
       "last_verified_at": null
     },
@@ -46468,42 +46456,6 @@
       "action": "repair_evidence_timestamp",
       "last_status": "skipped",
       "last_verified_at": null
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15097223",
-      "operation": "식단 및 메뉴 데이터 조회",
-      "operation_seq": "39337",
-      "identity_key": "data_go_kr:15097223:39337",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "verified",
-      "last_verified_at": "2026-11-18T02:54:45Z"
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15097223",
-      "operation": "농산물 면역력 등급화 조회",
-      "operation_seq": "39338",
-      "identity_key": "data_go_kr:15097223:39338",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "verified",
-      "last_verified_at": "2026-11-18T02:54:45Z"
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15097223",
-      "operation": "수산물 면역력 등급화 조회",
-      "operation_seq": "39339",
-      "identity_key": "data_go_kr:15097223:39339",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "verified",
-      "last_verified_at": "2026-11-18T02:54:45Z"
     },
     {
       "source_id": "data_go_kr",
@@ -47363,9 +47315,9 @@
       "operation": "시도생태경관보전지역 WMS 조회",
       "operation_seq": "70012",
       "identity_key": "data_go_kr:15097729:70012",
-      "classification": "contract_changed",
+      "classification": "unknown_timestamp",
       "priority": 1,
-      "action": "collect_current_contract_evidence",
+      "action": "repair_evidence_timestamp",
       "last_status": "skipped",
       "last_verified_at": null
     },
@@ -47375,9 +47327,9 @@
       "operation": "시도생태경관보전지역 WFS 조회",
       "operation_seq": "70013",
       "identity_key": "data_go_kr:15097729:70013",
-      "classification": "contract_changed",
+      "classification": "unknown_timestamp",
       "priority": 1,
-      "action": "collect_current_contract_evidence",
+      "action": "repair_evidence_timestamp",
       "last_status": "skipped",
       "last_verified_at": null
     },
@@ -47828,18 +47780,6 @@
     {
       "source_id": "data_go_kr",
       "dataset_id": "15097943",
-      "operation": "울산광역시 대기질 지역 목록",
-      "operation_seq": "40521",
-      "identity_key": "data_go_kr:15097943:40521",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "verified",
-      "last_verified_at": "2026-11-18T02:56:09Z"
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15097943",
       "operation": "울산광역시 대기질 지역 상세",
       "operation_seq": "40522",
       "identity_key": "data_go_kr:15097943:40522",
@@ -47884,18 +47824,6 @@
       "action": "repair_evidence_timestamp",
       "last_status": "skipped",
       "last_verified_at": null
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15097950",
-      "operation": "울산광역시 도로목록 조회",
-      "operation_seq": "41404",
-      "identity_key": "data_go_kr:15097950:41404",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "failed",
-      "last_verified_at": "2026-11-18T02:56:09Z"
     },
     {
       "source_id": "data_go_kr",
@@ -48124,18 +48052,6 @@
       "action": "repair_evidence_timestamp",
       "last_status": "skipped",
       "last_verified_at": null
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15098003",
-      "operation": "인천 도로 위험 조회",
-      "operation_seq": "39229",
-      "identity_key": "data_go_kr:15098003:39229",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "verified",
-      "last_verified_at": "2026-11-18T02:56:09Z"
     },
     {
       "source_id": "data_go_kr",
@@ -48508,18 +48424,6 @@
       "action": "repair_evidence_timestamp",
       "last_status": "skipped",
       "last_verified_at": null
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15098227",
-      "operation": "운항마감정보",
-      "operation_seq": "66071",
-      "identity_key": "data_go_kr:15098227:66071",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "verified",
-      "last_verified_at": "2026-11-18T02:56:09Z"
     },
     {
       "source_id": "data_go_kr",
@@ -192632,6 +192536,18 @@
     },
     {
       "source_id": "data_go_kr",
+      "dataset_id": "15096655",
+      "operation": "공원(조성) 목록",
+      "operation_seq": "39772",
+      "identity_key": "data_go_kr:15096655:39772",
+      "classification": "recent_non_verified",
+      "priority": 2,
+      "action": "retry_or_route_failure",
+      "last_status": "failed",
+      "last_verified_at": "2026-12-19T23:54:16Z"
+    },
+    {
+      "source_id": "data_go_kr",
       "dataset_id": "15096712",
       "operation": "행정안전부_행정안전부_실시간 상세주소정보 조회(검색API)_20211220 외부 링크 1",
       "operation_seq": null,
@@ -193526,6 +193442,42 @@
       "reason": "incomplete_current_operation_contract: missing_upstream_operation_key, missing_exact_endpoint, missing_operation_manifest_identity",
       "last_status": null,
       "last_verified_at": null
+    },
+    {
+      "source_id": "data_go_kr",
+      "dataset_id": "15097943",
+      "operation": "울산광역시 대기질 지역 목록",
+      "operation_seq": "40521",
+      "identity_key": "data_go_kr:15097943:40521",
+      "classification": "recent_non_verified",
+      "priority": 2,
+      "action": "retry_or_route_failure",
+      "last_status": "failed",
+      "last_verified_at": "2026-12-19T23:55:46Z"
+    },
+    {
+      "source_id": "data_go_kr",
+      "dataset_id": "15097950",
+      "operation": "울산광역시 도로목록 조회",
+      "operation_seq": "41404",
+      "identity_key": "data_go_kr:15097950:41404",
+      "classification": "recent_non_verified",
+      "priority": 2,
+      "action": "retry_or_route_failure",
+      "last_status": "failed",
+      "last_verified_at": "2026-12-19T23:55:46Z"
+    },
+    {
+      "source_id": "data_go_kr",
+      "dataset_id": "15098003",
+      "operation": "인천 도로 위험 조회",
+      "operation_seq": "39229",
+      "identity_key": "data_go_kr:15098003:39229",
+      "classification": "recent_non_verified",
+      "priority": 2,
+      "action": "retry_or_route_failure",
+      "last_status": "failed",
+      "last_verified_at": "2026-12-19T23:55:46Z"
     },
     {
       "source_id": "data_go_kr",

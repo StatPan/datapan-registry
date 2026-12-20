@@ -1,44 +1,44 @@
 {
-  "generated_at": "2026-12-19T00:30:36.869657Z",
+  "generated_at": "2026-12-19T23:57:31.321726Z",
   "source": "reports/latest-verification.json",
   "provider": "data.go.kr",
   "registry": "data/data-go-kr.registry.json",
   "limit": 0,
   "truncated": false,
   "summary": {
-    "total": 22381,
-    "verified": 4337,
-    "failed": 1638,
-    "skipped": 16406,
+    "total": 23181,
+    "verified": 4341,
+    "failed": 1642,
+    "skipped": 17198,
     "unknown": 0
   },
   "groups": {
     "by_status": [
       {
         "key": "skipped",
-        "count": 16406,
+        "count": 17198,
         "status": "skipped"
       },
       {
         "key": "verified",
-        "count": 4337,
+        "count": 4341,
         "status": "verified"
       },
       {
         "key": "failed",
-        "count": 1638,
+        "count": 1642,
         "status": "failed"
       }
     ],
     "by_reason": [
       {
         "key": "missing_required_params",
-        "count": 9480,
+        "count": 9867,
         "reason": "missing_required_params"
       },
       {
         "key": "approval_required",
-        "count": 5513,
+        "count": 5914,
         "reason": "approval_required"
       },
       {
@@ -82,14 +82,14 @@
         "reason": "chungnam_http_404"
       },
       {
+        "key": "external_provider_adapter_missing",
+        "count": 70,
+        "reason": "external_provider_adapter_missing"
+      },
+      {
         "key": "qnet_separate_service_key_required",
         "count": 69,
         "reason": "qnet_separate_service_key_required"
-      },
-      {
-        "key": "external_provider_adapter_missing",
-        "count": 66,
-        "reason": "external_provider_adapter_missing"
       },
       {
         "key": "vworld_request_timeout",
@@ -452,6 +452,11 @@
         "reason": "ulsan_service_key_not_registered"
       },
       {
+        "key": "Get \"http://apis.data.go.kr/6280000/incheon-road-hazard/hazard-list?pageNo=1&[redacted credential assignment] context deadline exceeded",
+        "count": 2,
+        "reason": "Get \"http://apis.data.go.kr/6280000/incheon-road-hazard/hazard-list?pageNo=1&[redacted credential assignment] context deadline exceeded"
+      },
+      {
         "key": "Get \"http://data.uiryeong.go.kr/rest/uiryeongmotelinfo/getUiryeongmotelinfoList?[redacted credential assignment]&numOfRows=1&pageNo=1\": context deadline exceeded",
         "count": 2,
         "reason": "Get \"http://data.uiryeong.go.kr/rest/uiryeongmotelinfo/getUiryeongmotelinfoList?[redacted credential assignment]&numOfRows=1&pageNo=1\": context deadline exceeded"
@@ -485,6 +490,16 @@
         "key": "Get \"http://data.uiryeong.go.kr/rest/uiryeongsmokefree/getUiryeongsmokefreeList?[redacted credential assignment]&numOfRows=1&pageNo=1\": context deadline exceeded",
         "count": 2,
         "reason": "Get \"http://data.uiryeong.go.kr/rest/uiryeongsmokefree/getUiryeongsmokefreeList?[redacted credential assignment]&numOfRows=1&pageNo=1\": context deadline exceeded"
+      },
+      {
+        "key": "Get \"https://apis.data.go.kr/4840000/gyParkInfo/getPglAparkAsList?dataType=json&numOfRows=1&pageNo=1&[redacted credential assignment] context deadline exceeded",
+        "count": 2,
+        "reason": "Get \"https://apis.data.go.kr/4840000/gyParkInfo/getPglAparkAsList?dataType=json&numOfRows=1&pageNo=1&[redacted credential assignment] context deadline exceeded"
+      },
+      {
+        "key": "Get \"https://apis.data.go.kr/6310000/roadinformation/RoadInfo?numOfRows=1&pageNo=1&[redacted credential assignment] context deadline exceeded",
+        "count": 2,
+        "reason": "Get \"https://apis.data.go.kr/6310000/roadinformation/RoadInfo?numOfRows=1&pageNo=1&[redacted credential assignment] context deadline exceeded"
       },
       {
         "key": "INVALID_REQUEST_PARAMETER_ERROR - [crtrYm is required.]",
@@ -630,11 +645,6 @@
         "key": "Get \"http://apis.data.go.kr/1613000/TrainInfo/GetVhcleKndList?_type=json&[redacted credential assignment] context deadline exceeded",
         "count": 1,
         "reason": "Get \"http://apis.data.go.kr/1613000/TrainInfo/GetVhcleKndList?_type=json&[redacted credential assignment] context deadline exceeded"
-      },
-      {
-        "key": "Get \"http://apis.data.go.kr/6280000/incheon-road-hazard/hazard-list?pageNo=1&[redacted credential assignment] context deadline exceeded",
-        "count": 1,
-        "reason": "Get \"http://apis.data.go.kr/6280000/incheon-road-hazard/hazard-list?pageNo=1&[redacted credential assignment] context deadline exceeded"
       },
       {
         "key": "Get \"http://apis.data.go.kr/6300000/openapi/rest2/getParkingInfoList.do?numOfRows=1&pageNo=1&[redacted credential assignment] context deadline exceeded",
@@ -827,11 +837,6 @@
         "reason": "Get \"https://apis.data.go.kr/3190000/TrafficLightService/getTrafficLightList?numOfRows=1&pageNo=1&[redacted credential assignment] context deadline exceeded"
       },
       {
-        "key": "Get \"https://apis.data.go.kr/4840000/gyParkInfo/getPglAparkAsList?dataType=json&numOfRows=1&pageNo=1&[redacted credential assignment] context deadline exceeded",
-        "count": 1,
-        "reason": "Get \"https://apis.data.go.kr/4840000/gyParkInfo/getPglAparkAsList?dataType=json&numOfRows=1&pageNo=1&[redacted credential assignment] context deadline exceeded"
-      },
-      {
         "key": "Get \"https://apis.data.go.kr/6260000/BusanAcstcBcnInfoService/getAcstcBcnInfo?numOfRows=1&pageNo=1&resultType=json&[redacted credential assignment] context deadline exceeded",
         "count": 1,
         "reason": "Get \"https://apis.data.go.kr/6260000/BusanAcstcBcnInfoService/getAcstcBcnInfo?numOfRows=1&pageNo=1&resultType=json&[redacted credential assignment] context deadline exceeded"
@@ -962,9 +967,9 @@
         "reason": "Get \"https://apis.data.go.kr/6260000/TownWaterQualityService/getGugunDong?numOfRows=1&pageNo=1&resultType=json&[redacted credential assignment] context deadline exceeded"
       },
       {
-        "key": "Get \"https://apis.data.go.kr/6310000/roadinformation/RoadInfo?numOfRows=1&pageNo=1&[redacted credential assignment] context deadline exceeded",
+        "key": "Get \"https://apis.data.go.kr/6310000/ulsanair/getUlsanairList?numOfRows=1&pageNo=1&[redacted credential assignment] context deadline exceeded",
         "count": 1,
-        "reason": "Get \"https://apis.data.go.kr/6310000/roadinformation/RoadInfo?numOfRows=1&pageNo=1&[redacted credential assignment] context deadline exceeded"
+        "reason": "Get \"https://apis.data.go.kr/6310000/ulsanair/getUlsanairList?numOfRows=1&pageNo=1&[redacted credential assignment] context deadline exceeded"
       },
       {
         "key": "Get \"https://apis.data.go.kr/B490001/sjHptMcalPstateInfoService/getSjBoheomJhCftHptPstateList?numOfRows=1&pageNo=1&[redacted credential assignment] context deadline exceeded",
@@ -1370,7 +1375,7 @@
     "by_provider": [
       {
         "key": "data.go.kr",
-        "count": 16462,
+        "count": 17262,
         "provider": "data.go.kr"
       },
       {
@@ -2037,7 +2042,7 @@
     "by_endpoint_host": [
       {
         "key": "apis.data.go.kr",
-        "count": 16289,
+        "count": 17085,
         "host": "apis.data.go.kr"
       },
       {
@@ -2411,6 +2416,11 @@
         "host": "api.odcloud.kr"
       },
       {
+        "key": "car.daegu.go.kr",
+        "count": 12,
+        "host": "car.daegu.go.kr"
+      },
+      {
         "key": "ifac.or.kr",
         "count": 12,
         "host": "ifac.or.kr"
@@ -2479,11 +2489,6 @@
         "key": "cancer.go.kr",
         "count": 8,
         "host": "cancer.go.kr"
-      },
-      {
-        "key": "car.daegu.go.kr",
-        "count": 8,
-        "host": "car.daegu.go.kr"
       },
       {
         "key": "www.milipass.kr",
@@ -2909,12 +2914,12 @@
     "by_kind": [
       {
         "key": "data_go_kr_gateway",
-        "count": 16295,
+        "count": 17091,
         "kind": "data_go_kr_gateway"
       },
       {
         "key": "external_endpoint",
-        "count": 5966,
+        "count": 5970,
         "kind": "external_endpoint"
       },
       {
