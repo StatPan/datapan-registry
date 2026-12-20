@@ -1,21 +1,21 @@
 {
-  "generated_at": "2026-12-17T13:59:00Z",
+  "generated_at": "2026-12-20T00:06:06Z",
   "provider": "data.go.kr",
   "registry": "/home/runner/work/datapan-registry/datapan-registry/data/data-go-kr.registry.json",
   "source": "flag",
   "verification": "/home/runner/work/datapan-registry/datapan-registry/reports/latest-verification.json",
   "route_disposition": "/home/runner/work/datapan-registry/datapan-registry/reports/route-disposition.json",
   "summary": {
-    "specs": 12471,
-    "operations": 21481,
-    "callable_operations": 21339,
+    "specs": 12491,
+    "operations": 21452,
+    "callable_operations": 21310,
     "callable_operation_percent": 99.3,
-    "data_go_kr_gateway_operations": 11995,
-    "external_endpoint_operations": 9295,
-    "registered_adapter_operations": 9285,
+    "data_go_kr_gateway_operations": 12018,
+    "external_endpoint_operations": 9243,
+    "registered_adapter_operations": 9233,
     "missing_adapter_operations": 29,
     "external_adapter_coverage_percent": 99.7,
-    "approval_required_operations": 8159,
+    "approval_required_operations": 8114,
     "no_endpoint_operations": 123,
     "service_root_operations": 19,
     "unsupported_protocol_operations": 158,
@@ -41,14 +41,14 @@
   },
   "evidence": {
     "present": true,
-    "generated_at": "2026-12-17T01:50:54.138011Z",
-    "total": 20781,
-    "verified": 4337,
-    "failed": 1638,
-    "skipped": 14806,
+    "generated_at": "2026-12-19T23:57:31.321726Z",
+    "total": 23181,
+    "verified": 4341,
+    "failed": 1642,
+    "skipped": 17198,
     "unknown": 0,
-    "verified_percent": 20.9,
-    "evidence_operation_percent": 96.7
+    "verified_percent": 18.7,
+    "evidence_operation_percent": 108.1
   },
   "route_evidence": {
     "present": true,
@@ -417,9 +417,9 @@
         ],
         "adapter_status": "adapter",
         "specs": 83,
-        "operations": 245,
-        "external_endpoint_operations": 245,
-        "approval_required_operations": 239,
+        "operations": 195,
+        "external_endpoint_operations": 195,
+        "approval_required_operations": 189,
         "sample_ids": [
           "15034604",
           "15060602",
@@ -852,24 +852,6 @@
         ]
       },
       {
-        "host": "www.nrich.go.kr",
-        "kinds": [
-          "external_endpoint",
-          "external_guide"
-        ],
-        "adapter_status": "adapter",
-        "specs": 22,
-        "operations": 40,
-        "external_endpoint_operations": 40,
-        "external_guide_specs": 3,
-        "approval_required_operations": 18,
-        "sample_ids": [
-          "15015627",
-          "15015632",
-          "15015633"
-        ]
-      },
-      {
         "host": "www.nabis.go.kr",
         "kinds": [
           "external_endpoint",
@@ -954,6 +936,24 @@
           "15038873",
           "15056627",
           "15057092"
+        ]
+      },
+      {
+        "host": "www.nrich.go.kr",
+        "kinds": [
+          "external_endpoint",
+          "external_guide"
+        ],
+        "adapter_status": "adapter",
+        "specs": 22,
+        "operations": 38,
+        "external_endpoint_operations": 38,
+        "external_guide_specs": 3,
+        "approval_required_operations": 16,
+        "sample_ids": [
+          "15015627",
+          "15015632",
+          "15015633"
         ]
       },
       {
@@ -2992,7 +2992,7 @@
     ]
   },
   "adapters": {
-    "generated_at": "2026-12-17T14:13:14Z",
+    "generated_at": "2026-12-20T01:13:15Z",
     "datapan_version": "0.1.0-dev",
     "adapter_count": 138,
     "host_count": 173,
