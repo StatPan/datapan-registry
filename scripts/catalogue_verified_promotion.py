@@ -247,6 +247,24 @@ def current_catalogue_source():
     return git("log", "--first-parent", "-1", "--format=%H", f"--grep=^{TRAILER}: ", "origin/main").strip()
 
 
+def superseded_by_newer_publication(source, controller, runs):
+    if source == controller:
+        return False
+    newer = {line.strip() for line in git("rev-list", "--first-parent", f"{source}..{controller}").splitlines() if line.strip()}
+    if not newer:
+        return False
+    markers = {f"Catalogue publication {sha}" for sha in newer}
+    for item in runs:
+        if item.get("status") != "completed" or item.get("event") != "workflow_dispatch":
+            continue
+        if item.get("head_sha") not in newer and item.get("display_title") not in markers:
+            continue
+        run = exact_run(item["id"], PUBLISH, branch="main", event="workflow_dispatch", sha=item["head_sha"])
+        if run["status"] == "completed" and readback_completed(run):
+            return True
+    return False
+
+
 def publish_pending():
     git("fetch", "--no-tags", "origin", "+refs/heads/main:refs/remotes/origin/main")
     controller = git("rev-parse", "origin/main").strip()
@@ -256,6 +274,8 @@ def publish_pending():
     require(SHA.fullmatch(source) and "Catalogue-manifest" in commit_trailers(source), "pending_promotion_identity_invalid")
     marker = f"Catalogue publication {source}"
     runs = api(f"actions/workflows/{PUBLISH}/runs", "-X", "GET", "-f", "branch=main", "-F", "per_page=100")["workflow_runs"]
+    if source != controller and superseded_by_newer_publication(source, controller, runs):
+        return False
     prior = next((item for item in runs if item["display_title"] == marker), None)
     if prior:
         run = exact_run(prior["id"], PUBLISH, branch="main", event="workflow_dispatch", sha=prior["head_sha"])
