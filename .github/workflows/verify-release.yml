@@ -147,7 +147,7 @@ jobs:
           echo "docs-only PR: diagnostic candidate validation skipped (reports SUCCESS)"
 
       - name: Check dispatched candidate head
-        if: needs.scope.outputs.mode != 'docs' && github.event_name == 'workflow_dispatch' && inputs.expected_head_sha != ''
+        if: github.event_name == 'workflow_dispatch' && inputs.expected_head_sha != ''
         env:
           EXPECTED_HEAD_SHA: ${{ inputs.expected_head_sha }}
           ACTUAL_HEAD_SHA: ${{ github.sha }}
@@ -202,7 +202,7 @@ jobs:
           echo "docs-only PR: full release verification skipped"
 
       - name: Check dispatched candidate head
-        if: needs.scope.outputs.mode != 'docs' && github.event_name == 'workflow_dispatch' && inputs.expected_head_sha != ''
+        if: github.event_name == 'workflow_dispatch' && inputs.expected_head_sha != ''
         env:
           EXPECTED_HEAD_SHA: ${{ inputs.expected_head_sha }}
           ACTUAL_HEAD_SHA: ${{ github.sha }}
