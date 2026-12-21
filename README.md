@@ -366,3 +366,5 @@ A release is publishable when:
 - the scheduled release-health workflow continues passing between releases.
 
 See `docs/release-cadence.md` for the repeatable release loop.
+
+<!-- ci-probe: docs-only selective CI verification for #1075 -->
