@@ -565,6 +565,103 @@ class CataloguePromotionTests(unittest.TestCase):
             self.assertEqual([call.args[0] for call in dispatch.call_args_list], [promotion.PUBLISH, promotion.ACK])
             dispatch.assert_called_with(promotion.ACK, "main", {"publisher_run": "42", "publisher_attempt": "1"})
 
+    def test_publish_pending_skips_superseded_commit_after_newer_verified_publication(self):
+        source = "a" * 40
+        hotfix = "b" * 40
+        marker = f"Catalogue publication {source}"
+        old = dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=2)
+        runs = [
+            {"id": 99, "event": "workflow_dispatch", "status": "completed",
+             "head_sha": hotfix, "display_title": f"Catalogue publication {hotfix}"},
+            {"id": 42, "event": "workflow_dispatch", "status": "completed",
+             "head_sha": source, "display_title": marker},
+        ]
+
+        def fake_git(*args, **_):
+            if args[:2] == ("rev-parse", "origin/main"):
+                return hotfix
+            if args[:3] == ("rev-list", "--first-parent", f"{source}..{hotfix}"):
+                return f"{hotfix}\n"
+            return ""
+
+        def fake_exact(run_id, *_args, **_kwargs):
+            if run_id == 99:
+                return {"id": 99, "run_attempt": 1, "status": "completed", "conclusion": "success"}
+            return {"id": 42, "run_attempt": 1, "status": "completed", "conclusion": "failure",
+                    "updated_at": old.isoformat()}
+
+        with mock.patch.object(promotion, "git", side_effect=fake_git), \
+                mock.patch.object(promotion, "current_catalogue_source", return_value=source), \
+                mock.patch.object(promotion, "commit_trailers", return_value={"Catalogue-manifest": "c" * 64}), \
+                mock.patch.object(promotion, "remote_tip", return_value=None), \
+                mock.patch.object(promotion, "api", return_value={"workflow_runs": runs}), \
+                mock.patch.object(promotion, "exact_run", side_effect=fake_exact), \
+                mock.patch.object(promotion, "readback_completed", side_effect=lambda run: run["id"] == 99), \
+                mock.patch.object(promotion, "dispatch") as dispatch:
+            self.assertFalse(publish_pending())
+            dispatch.assert_not_called()
+
+    def test_publish_pending_does_not_treat_validation_or_push_runs_as_superseding(self):
+        source = "a" * 40
+        hotfix = "b" * 40
+        runs = [
+            {"id": 98, "event": "push", "status": "completed",
+             "head_sha": hotfix, "display_title": "Validate or publish Registry distribution"},
+            {"id": 99, "event": "workflow_dispatch", "status": "completed",
+             "head_sha": hotfix, "display_title": "Validate or publish Registry distribution"},
+        ]
+
+        def fake_git(*args, **_):
+            if args[:2] == ("rev-parse", "origin/main"):
+                return hotfix
+            if args[:3] == ("rev-list", "--first-parent", f"{source}..{hotfix}"):
+                return f"{hotfix}\n"
+            return ""
+
+        with mock.patch.object(promotion, "git", side_effect=fake_git), \
+                mock.patch.object(promotion, "current_catalogue_source", return_value=source), \
+                mock.patch.object(promotion, "commit_trailers", return_value={"Catalogue-manifest": "c" * 64}), \
+                mock.patch.object(promotion, "remote_tip", return_value=None), \
+                mock.patch.object(promotion, "api", return_value={"workflow_runs": runs}), \
+                mock.patch.object(promotion, "exact_run",
+                                  return_value={"id": 99, "run_attempt": 1, "status": "completed", "conclusion": "success"}) as exact, \
+                mock.patch.object(promotion, "readback_completed", return_value=False), \
+                mock.patch.object(promotion, "dispatch") as dispatch:
+            self.assertTrue(publish_pending())
+            exact.assert_called_once()
+            dispatch.assert_called_once_with(
+                promotion.PUBLISH, "main",
+                {"workflow_sha": hotfix, "source_sha": source, "publish": "true", "catalogue_promotion": "true"},
+            )
+
+    def test_publish_pending_stays_superseded_after_followup_script_commit_on_hotfix(self):
+        source = "a" * 40
+        hotfix = "b" * 40
+        controller = "d" * 40
+        runs = [
+            {"id": 99, "event": "workflow_dispatch", "status": "completed",
+             "head_sha": hotfix, "display_title": f"Catalogue publication {hotfix}"},
+        ]
+
+        def fake_git(*args, **_):
+            if args[:2] == ("rev-parse", "origin/main"):
+                return controller
+            if args[:3] == ("rev-list", "--first-parent", f"{source}..{controller}"):
+                return f"{controller}\n{hotfix}\n"
+            return ""
+
+        with mock.patch.object(promotion, "git", side_effect=fake_git), \
+                mock.patch.object(promotion, "current_catalogue_source", return_value=source), \
+                mock.patch.object(promotion, "commit_trailers", return_value={"Catalogue-manifest": "c" * 64}), \
+                mock.patch.object(promotion, "remote_tip", return_value=None), \
+                mock.patch.object(promotion, "api", return_value={"workflow_runs": runs}), \
+                mock.patch.object(promotion, "exact_run",
+                                  return_value={"id": 99, "run_attempt": 1, "status": "completed", "conclusion": "success"}), \
+                mock.patch.object(promotion, "readback_completed", return_value=True), \
+                mock.patch.object(promotion, "dispatch") as dispatch:
+            self.assertFalse(publish_pending())
+            dispatch.assert_not_called()
+
     def test_late_ack_recovers_exact_landed_slice_with_629_pending_once(self):
         sha = "a" * 40
         observed = dt.datetime.now(dt.timezone.utc) - dt.timedelta(minutes=41)
