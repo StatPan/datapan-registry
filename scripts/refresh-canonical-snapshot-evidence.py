@@ -121,6 +121,14 @@ def build_commands(
     completeness_rollup = py("generate-completeness-proof-rollup.py", *completeness_args)
 
     return tuple(commands) + (
+        # Reconcile evidence_operation_percent from the current registry
+        # intersection (capped at 100.0) before any consumer reads coverage.json.
+        py(
+            "reconcile-coverage-evidence-percent.py",
+            "--registry", str(registry_abs),
+            "--verification", str(verification_abs),
+            "--write",
+        ),
         # Project native CLI coverage into the existing source-denominator
         # contract before any consumer reads it.
         py("generate-data-go-kr-operation-denominator.py"),
