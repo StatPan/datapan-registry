@@ -130,10 +130,11 @@ class VerifyReleaseGateStructureTests(unittest.TestCase):
             self.assertFalse(step.get("continue-on-error", False))
         refresh_step = next(step for step in verify["steps"] if "scripts/refresh-release-ledger-evidence.py --check" in step.get("run", ""))
         if "if" in refresh_step:
-            self.assertEqual(refresh_step["if"], "steps.scope.outputs.mode == 'full'")
+            self.assertEqual(refresh_step["if"], "needs.scope.outputs.mode == 'full'")
+            scope_job = self.workflow["jobs"]["scope"]
             scope_steps = [
-                step for step in verify["steps"]
-                if step.get("id") == "scope"
+                step for step in scope_job["steps"]
+                if step.get("id") == "classify"
                 and "scripts/classify-verify-release-scope.py" in step.get("run", "")
             ]
             self.assertEqual(len(scope_steps), 1)
@@ -141,15 +142,18 @@ class VerifyReleaseGateStructureTests(unittest.TestCase):
 
     def test_fast_gate_blocks_both_proof_jobs_and_preserves_required_result(self) -> None:
         jobs = self.workflow["jobs"]
-        self.assertEqual(next(iter(jobs)), "verify-fast")
-        self.assertNotIn("if", jobs["verify-fast"])
+        self.assertEqual(next(iter(jobs)), "scope")
+        self.assertNotIn("if", jobs["scope"])
+        self.assertEqual(jobs["verify-fast"]["needs"], "scope")
+        self.assertEqual(jobs["verify-fast"]["if"], "${{ !cancelled() }}")
         self.assertTrue(any(step.get("run") == "make verify-fast" for step in jobs["verify-fast"]["steps"]))
         self.assertEqual(self.workflow["permissions"], {"contents": "read"})
         for job in ("diagnostic-candidate", "verify"):
-            self.assertEqual(jobs[job]["needs"], "verify-fast")
-        barrier = jobs["verify"]["steps"][0]
-        self.assertEqual(barrier["if"], "needs.verify-fast.result != 'success'")
-        self.assertIn("exit 1", barrier["run"])
+            self.assertEqual(jobs[job]["needs"], ["scope", "verify-fast"])
+            self.assertEqual(jobs[job]["if"], "${{ !cancelled() }}")
+            barrier = jobs[job]["steps"][0]
+            self.assertEqual(barrier["if"], "needs.verify-fast.result != 'success'")
+            self.assertIn("exit 1", barrier["run"])
 
     def test_committed_output_checks_have_fast_generators(self) -> None:
         self.assert_committed_output_checks_have_fast_generators(self.workflow)
@@ -157,7 +161,7 @@ class VerifyReleaseGateStructureTests(unittest.TestCase):
     def test_completeness_fixture_suite_runs_on_exact_release_checkout(self) -> None:
         draft = yaml.safe_load(DRAFT_WORKFLOW.read_text(encoding="utf-8"))
         for workflow, job, condition in (
-            (self.workflow, "verify", "steps.scope.outputs.mode == 'full'"),
+            (self.workflow, "verify", "needs.scope.outputs.mode == 'full'"),
             (draft, "draft", None),
         ):
             with self.subTest(job=job):
