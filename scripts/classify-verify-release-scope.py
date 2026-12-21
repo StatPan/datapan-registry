@@ -1,13 +1,17 @@
 #!/usr/bin/env python3
-"""Fail-closed scope classifier for .github/workflows/verify-release.yml.
+"""Fail-closed 3-tier scope classifier for .github/workflows/verify-release.yml.
 
-Determines whether a workflow run may execute the bounded PR fast lane (~1-2m)
-or must run full release verification (~40m+). Both lanes are downstream of
-the mandatory, unclassified `make verify-fast` drift gate:
-
-- Non-PR events (push to main, tags, schedule, workflow_dispatch) ALWAYS run full.
-- Empty changed-file sets or force_full (e.g. PR label `ci:full`) ALWAYS run full.
-- Any changed file outside the explicit standalone fast-lane allowlist forces full.
+Tiers:
+- `docs`: PR modifying only standalone Markdown docs (`*.md`). Heavy LFS, Go CLI,
+  and proof steps are skipped while required job checks still report SUCCESS.
+- `fast`: PR modifying only explicit allowlisted standalone scripts/tests/workflows
+  (plus docs). Runs `make verify-fast`, diagnostic checks, py_compile, and
+  auto-mapped affected unit tests (`selected_tests`).
+- `full`: Non-PR events (push to main, tags, schedule, workflow_dispatch),
+  `force_full` (`ci:full` label), empty changed-file sets (fail-closed), or any
+  path outside the explicit `docs` + `fast` allowlists (including canonical
+  `docs/*.json` artifacts, `manifest.json`, `data/**`, `reports/**`, `schemas/**`,
+  and `.github/workflows/verify-release.yml`).
 """
 
 from __future__ import annotations
@@ -19,16 +23,32 @@ import pathlib
 import sys
 from typing import Any
 
-# Explicit fail-closed allowlist for PR fast-lane runs.
-# Any file NOT matching one of these patterns triggers full release verification.
-FAST_LANE_EXACT_PATHS: frozenset[str] = frozenset(
+REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
+
+# Standalone Markdown documentation (explicitly excludes canonical docs/*.json).
+DOCS_EXACT_PATHS: frozenset[str] = frozenset(
     {
+        "README.md",
         "CONTRIBUTING.md",
         "SECURITY.md",
         "TRADEMARKS.md",
         "RELEASE_NOTES.md",
         "AGENTS.md",
+    }
+)
+
+DOCS_GLOBS: tuple[str, ...] = (
+    "docs/*.md",
+    "docs/**/*.md",
+)
+
+# Explicit fail-closed allowlist for PR fast-lane runs.
+# Any file NOT matching docs or this allowlist triggers full release verification.
+FAST_LANE_EXACT_PATHS: frozenset[str] = frozenset(
+    {
         "scripts/classify-verify-release-scope.py",
+        "scripts/catalogue_verified_promotion.py",
+        "scripts/reconcile-coverage-evidence-percent.py",
         "scripts/collect-data-go-kr-source-rights.py",
         "scripts/collect-koreaconnect-catalog.py",
         "scripts/build-public-catalog-index.py",
@@ -36,31 +56,59 @@ FAST_LANE_EXACT_PATHS: frozenset[str] = frozenset(
         "scripts/run-parallel-unittest.py",
         "scripts/verify-health-canary-specs.py",
         "tests/test_classify_verify_release_scope.py",
+        "tests/test_catalogue_verified_promotion.py",
+        "tests/test_reconcile_coverage_evidence_percent.py",
         "tests/test_koreaconnect_catalog.py",
         "tests/test_run_parallel_unittest.py",
         "tests/test_source_rights_catalog.py",
         "tests/test_source_rights_refresh.py",
         "tests/test_verify_health_canary_specs.py",
+        ".github/workflows/catalogue-verified-promotion.yml",
         ".github/workflows/health-canary-spec-gate.yml",
         ".github/workflows/source-rights-refresh.yml",
     }
 )
 
-FAST_LANE_GLOBS: tuple[str, ...] = (
-    "docs/*",
-    "docs/**",
-)
 
-
-def is_fast_lane_path(path: str) -> bool:
+def _normalize(path: str) -> str:
     normalized = path.strip()
     while normalized.startswith("./"):
         normalized = normalized[2:]
+    return normalized
+
+
+def is_docs_path(path: str) -> bool:
+    normalized = _normalize(path)
     if not normalized:
         return False
-    if normalized in FAST_LANE_EXACT_PATHS:
+    if normalized in DOCS_EXACT_PATHS:
         return True
-    return any(fnmatch.fnmatch(normalized, pattern) for pattern in FAST_LANE_GLOBS)
+    return any(fnmatch.fnmatch(normalized, pattern) for pattern in DOCS_GLOBS)
+
+
+def is_fast_lane_path(path: str) -> bool:
+    normalized = _normalize(path)
+    if not normalized:
+        return False
+    return is_docs_path(normalized) or normalized in FAST_LANE_EXACT_PATHS
+
+
+def map_selected_tests(changed_files: list[str], *, repo_root: pathlib.Path = REPO_ROOT) -> list[str]:
+    selected: set[str] = set()
+    for path in changed_files:
+        pure = pathlib.PurePosixPath(path)
+        if pure.parts and pure.parts[0] == "tests" and pure.name.startswith("test_") and pure.suffix == ".py":
+            selected.add(path)
+        elif len(pure.parts) == 2 and pure.parts[0] == "scripts" and pure.suffix == ".py":
+            candidate = f"tests/test_{pure.stem.replace('-', '_')}.py"
+            if (repo_root / candidate).is_file():
+                selected.add(candidate)
+        if path in {
+            "scripts/classify-verify-release-scope.py",
+            "tests/test_classify_verify_release_scope.py",
+        }:
+            selected.add("tests/test_classify_verify_release_scope.py")
+    return sorted(selected)
 
 
 def classify_scope(
@@ -68,21 +116,16 @@ def classify_scope(
     event_name: str,
     changed_files: list[str],
     force_full: bool = False,
+    repo_root: pathlib.Path = REPO_ROOT,
 ) -> dict[str, Any]:
-    cleaned_set: set[str] = set()
-    for raw_path in changed_files:
-        norm = raw_path.strip()
-        while norm.startswith("./"):
-            norm = norm[2:]
-        if norm:
-            cleaned_set.add(norm)
-    cleaned = sorted(cleaned_set)
+    cleaned = sorted({_normalize(raw) for raw in changed_files if _normalize(raw)})
     changed_py = [p for p in cleaned if p.endswith(".py")]
     changed_tests = [
         p
         for p in cleaned
         if p.startswith("tests/") and pathlib.PurePosixPath(p).name.startswith("test_") and p.endswith(".py")
     ]
+    selected_tests = map_selected_tests(cleaned, repo_root=repo_root)
 
     if force_full:
         return {
@@ -92,6 +135,7 @@ def classify_scope(
             "full_trigger_files": cleaned,
             "changed_py": changed_py,
             "changed_tests": changed_tests,
+            "selected_tests": selected_tests,
         }
 
     if event_name != "pull_request":
@@ -102,6 +146,7 @@ def classify_scope(
             "full_trigger_files": [],
             "changed_py": changed_py,
             "changed_tests": changed_tests,
+            "selected_tests": selected_tests,
         }
 
     if not cleaned:
@@ -112,6 +157,18 @@ def classify_scope(
             "full_trigger_files": [],
             "changed_py": [],
             "changed_tests": [],
+            "selected_tests": [],
+        }
+
+    if all(is_docs_path(p) for p in cleaned):
+        return {
+            "mode": "docs",
+            "reason": "docs_only_markdown_changes",
+            "changed_count": len(cleaned),
+            "full_trigger_files": [],
+            "changed_py": changed_py,
+            "changed_tests": changed_tests,
+            "selected_tests": selected_tests,
         }
 
     full_triggers = [p for p in cleaned if not is_fast_lane_path(p)]
@@ -123,6 +180,7 @@ def classify_scope(
             "full_trigger_files": full_triggers,
             "changed_py": changed_py,
             "changed_tests": changed_tests,
+            "selected_tests": selected_tests,
         }
 
     return {
@@ -132,12 +190,13 @@ def classify_scope(
         "full_trigger_files": [],
         "changed_py": changed_py,
         "changed_tests": changed_tests,
+        "selected_tests": selected_tests,
     }
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Classify verify-release.yml run scope as fast or full (fail-closed)."
+        description="Classify verify-release.yml run scope as docs, fast, or full (fail-closed)."
     )
     parser.add_argument("--event-name", required=True)
     parser.add_argument("--changed-files-file", type=pathlib.Path, default=None)
@@ -167,6 +226,7 @@ def main(argv: list[str] | None = None) -> int:
             fh.write(f"changed_count={result['changed_count']}\n")
             fh.write(f"changed_py={' '.join(result['changed_py'])}\n")
             fh.write(f"changed_tests={' '.join(result['changed_tests'])}\n")
+            fh.write(f"selected_tests={' '.join(result['selected_tests'])}\n")
 
     print(json.dumps(result, ensure_ascii=False))
     return 0
