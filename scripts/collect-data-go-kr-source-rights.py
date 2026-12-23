@@ -50,8 +50,17 @@ def load_registry_targets(
     *,
     spec_ids: set[str] | None = None,
     limit: int | None = None,
+    shard_index: int = 0,
+    shard_count: int = 1,
 ) -> list[dict[str, str]]:
     """Extract deduplicated (spec_id, jsonld_url) targets from data-go-kr.registry.json."""
+    if shard_count < 1:
+        raise ValueError(f"shard_count must be >= 1, got {shard_count}")
+    if shard_index < 0 or shard_index >= shard_count:
+        raise ValueError(
+            f"shard_index must satisfy 0 <= shard_index < shard_count ({shard_count}), got {shard_index}"
+        )
+
     raw = json.loads(registry_path.read_text(encoding="utf-8"))
     if isinstance(raw, dict):
         items = raw.get("specs") or raw.get("services") or raw.get("entries") or []
@@ -78,6 +87,8 @@ def load_registry_targets(
         targets.append({"spec_id": spec_id, "source_url": url})
 
     targets.sort(key=lambda row: row["spec_id"])
+    if shard_count > 1:
+        targets = [t for i, t in enumerate(targets) if i % shard_count == shard_index]
     if limit is not None and limit >= 0:
         targets = targets[:limit]
     return targets
@@ -418,6 +429,103 @@ def compute_source_rights_diff(
     }
 
 
+def merge_shard_outputs(
+    shard_root: pathlib.Path,
+    *,
+    baseline_path: pathlib.Path | None,
+    output_catalog: pathlib.Path,
+    output_diff: pathlib.Path,
+    provider: str = "data.go.kr",
+    schema_path: pathlib.Path | None = None,
+    validate: bool = False,
+    max_error_rate: float = 0.05,
+    generated_at: str | None = None,
+) -> tuple[int, dict[str, Any]]:
+    """Merge partial shard catalogs/diffs and enforce the global fail-closed error guard."""
+    gen = _load_generator_module()
+    now = generated_at or _utc_now_iso()
+
+    baseline_catalog: dict[str, Any] | None = None
+    if baseline_path is not None and baseline_path.is_file():
+        baseline_catalog = json.loads(baseline_path.read_text(encoding="utf-8"))
+
+    catalog_files = sorted(shard_root.rglob("data-go-kr.source-rights.v1.json"))
+    diff_files = sorted(shard_root.rglob("source-rights-diff.v1.json"))
+    if not catalog_files and not diff_files:
+        raise ValueError(f"No shard catalog or diff files found under {shard_root}")
+
+    merged_entries_by_key: dict[tuple[str, str], dict[str, Any]] = {}
+    for catalog_file in catalog_files:
+        payload = json.loads(catalog_file.read_text(encoding="utf-8"))
+        for entry in payload.get("entries", []):
+            merged_entries_by_key[_entry_key(entry)] = entry
+
+    entries = [merged_entries_by_key[k] for k in sorted(merged_entries_by_key)]
+
+    total_targets = 0
+    total_fetch_errors = 0
+    collected_errors: list[dict[str, Any]] = []
+    for diff_file in diff_files:
+        diff_payload = json.loads(diff_file.read_text(encoding="utf-8"))
+        stats = diff_payload.get("observation_stats") or {}
+        total_targets += int(stats.get("total_targets") or 0)
+        total_fetch_errors += int(stats.get("fetch_error_count") or 0)
+        collected_errors.extend(diff_payload.get("fetch_errors") or [])
+
+    if total_targets == 0:
+        total_targets = max(len(entries) + total_fetch_errors, 1)
+
+    catalog = gen.build_source_rights_catalog(
+        entries,
+        provider=provider,
+        generated_at=now,
+        observation_source=f"data.go.kr catalog json-ld sharded observation (shards={len(diff_files) or len(catalog_files)})",
+    )
+
+    error_rate = round(total_fetch_errors / max(total_targets, 1), 6)
+    threshold_exceeded = error_rate > max_error_rate
+    last_good_preserved = False
+
+    if threshold_exceeded:
+        if output_catalog.is_file() or baseline_catalog is not None:
+            last_good_preserved = True
+    else:
+        if validate:
+            resolved_schema = schema_path or (
+                pathlib.Path(__file__).resolve().parent.parent
+                / "schemas"
+                / "datapan.source-rights.v1.schema.json"
+            )
+            gen.validate_against_schema(catalog, resolved_schema)
+        output_catalog.parent.mkdir(parents=True, exist_ok=True)
+        output_catalog.write_text(
+            json.dumps(catalog, ensure_ascii=False, indent=2) + "\n",
+            encoding="utf-8",
+        )
+
+    diff = compute_source_rights_diff(
+        baseline_catalog,
+        catalog,
+        generated_at=now,
+        fetch_errors=collected_errors,
+        total_targets=total_targets,
+        max_error_rate=max_error_rate,
+        last_good_preserved=last_good_preserved,
+    )
+    if total_fetch_errors != len(collected_errors):
+        diff["observation_stats"]["fetch_error_count"] = total_fetch_errors
+        diff["observation_stats"]["error_rate"] = error_rate
+        diff["status"] = "failed_error_threshold" if threshold_exceeded else "ok"
+        diff["requires_review"] = bool(diff["requires_review"] or total_fetch_errors)
+
+    output_diff.parent.mkdir(parents=True, exist_ok=True)
+    output_diff.write_text(
+        json.dumps(diff, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    return (2 if threshold_exceeded else 0), diff
+
+
 def run_collection_pipeline(
     *,
     registry_path: pathlib.Path | None,
@@ -435,6 +543,9 @@ def run_collection_pipeline(
     max_error_rate: float = 0.05,
     limit: int | None = None,
     spec_ids: set[str] | None = None,
+    shard_index: int = 0,
+    shard_count: int = 1,
+    write_partial_catalog: bool = False,
     generated_at: str | None = None,
     fetcher: Callable[[str], tuple[int, str]] | None = None,
 ) -> tuple[int, dict[str, Any]]:
@@ -455,7 +566,13 @@ def run_collection_pipeline(
     else:
         if registry_path is None:
             raise ValueError("Either --registry or --observations must be provided")
-        targets = load_registry_targets(registry_path, spec_ids=spec_ids, limit=limit)
+        targets = load_registry_targets(
+            registry_path,
+            spec_ids=spec_ids,
+            limit=limit,
+            shard_index=shard_index,
+            shard_count=shard_count,
+        )
         total_targets = len(targets)
         http_fn = fetcher or (lambda url: default_http_fetch(url, timeout=timeout))
         entries, fetch_errors = collect_observations(
@@ -481,7 +598,7 @@ def run_collection_pipeline(
     threshold_exceeded = error_rate > max_error_rate
     last_good_preserved = False
 
-    if threshold_exceeded:
+    if threshold_exceeded and not write_partial_catalog:
         # Fail closed: preserve existing last-good catalog if present.
         if output_catalog.is_file() or baseline_catalog is not None:
             last_good_preserved = True
@@ -498,6 +615,8 @@ def run_collection_pipeline(
             json.dumps(catalog, ensure_ascii=False, indent=2) + "\n",
             encoding="utf-8",
         )
+        if threshold_exceeded and baseline_catalog is not None:
+            last_good_preserved = True
 
     diff = compute_source_rights_diff(
         baseline_catalog,
@@ -553,6 +672,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--timeout", type=float, default=15.0)
     parser.add_argument("--max-error-rate", type=float, default=0.05)
     parser.add_argument("--limit", type=int, default=None)
+    parser.add_argument("--shard-index", type=int, default=0)
+    parser.add_argument("--shard-count", type=int, default=1)
+    parser.add_argument("--write-partial-catalog", action="store_true")
+    parser.add_argument(
+        "--merge-shards",
+        type=pathlib.Path,
+        default=None,
+        help="Merge partial shard outputs from this directory instead of collecting live",
+    )
     parser.add_argument(
         "--spec-id",
         action="append",
@@ -563,24 +691,40 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--generated-at", default=None)
     args = parser.parse_args(argv)
 
-    exit_code, diff = run_collection_pipeline(
-        registry_path=args.registry if args.observations is None else None,
-        observations_input=args.observations,
-        baseline_path=args.baseline,
-        output_catalog=args.output_catalog,
-        output_diff=args.output_diff,
-        provider=args.provider,
-        schema_path=args.schema,
-        validate=args.validate,
-        workers=args.workers,
-        retries=args.retries,
-        retry_delay=args.retry_delay,
-        timeout=args.timeout,
-        max_error_rate=args.max_error_rate,
-        limit=args.limit,
-        spec_ids=set(args.spec_ids) if args.spec_ids else None,
-        generated_at=args.generated_at,
-    )
+    if args.merge_shards is not None:
+        exit_code, diff = merge_shard_outputs(
+            args.merge_shards,
+            baseline_path=args.baseline,
+            output_catalog=args.output_catalog,
+            output_diff=args.output_diff,
+            provider=args.provider,
+            schema_path=args.schema,
+            validate=args.validate,
+            max_error_rate=args.max_error_rate,
+            generated_at=args.generated_at,
+        )
+    else:
+        exit_code, diff = run_collection_pipeline(
+            registry_path=args.registry if args.observations is None else None,
+            observations_input=args.observations,
+            baseline_path=args.baseline,
+            output_catalog=args.output_catalog,
+            output_diff=args.output_diff,
+            provider=args.provider,
+            schema_path=args.schema,
+            validate=args.validate,
+            workers=args.workers,
+            retries=args.retries,
+            retry_delay=args.retry_delay,
+            timeout=args.timeout,
+            max_error_rate=args.max_error_rate,
+            limit=args.limit,
+            spec_ids=set(args.spec_ids) if args.spec_ids else None,
+            shard_index=args.shard_index,
+            shard_count=args.shard_count,
+            write_partial_catalog=args.write_partial_catalog,
+            generated_at=args.generated_at,
+        )
     print(
         json.dumps(
             {

@@ -39,7 +39,7 @@
       "uniqueItems": true,
       "minItems": 4,
       "items": {
-        "enum": ["kogl_1", "cc_by_4_0", "cc0_1_0", "public_domain"]
+        "enum": ["unrestricted", "kogl_1", "cc_by_4_0", "cc0_1_0", "public_domain"]
       }
     },
     "sources": {
@@ -128,7 +128,21 @@
           "type": "array",
           "uniqueItems": true,
           "items": {
-            "enum": ["kogl_1", "cc_by_4_0", "cc0_1_0", "public_domain"]
+            "enum": ["unrestricted", "kogl_1", "cc_by_4_0", "cc0_1_0", "public_domain"]
+          }
+        },
+        "attribution_required_licenses": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "enum": ["unrestricted", "kogl_1", "cc_by_4_0", "cc0_1_0", "public_domain"]
+          }
+        },
+        "license_exclusion_rationale": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1
           }
         },
         "require_third_party_rights_clear": {
