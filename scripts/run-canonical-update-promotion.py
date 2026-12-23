@@ -2332,11 +2332,11 @@ def manual_review_status(root: pathlib.Path) -> str:
 def finish_review_policy_status(root: pathlib.Path) -> str:
     """Return whether this repository explicitly configures a supported Gira policy.
 
-    Gira accepts only ``required`` and ``none``. ``none`` still means a policy
-    was configured: it explicitly waives GitHub APPROVED evidence while leaving
-    independent Astra review and CI requirements in force. Require one unique
-    top-level key so nested ``profiles.*.review_policy`` metadata, duplicate
-    YAML keys, malformed documents, and unsupported values fail closed.
+    Gira accepts ``required``, ``required_or_recorded_independent``, and ``none``.
+    ``none`` waives GitHub APPROVED evidence; ``required_or_recorded_independent``
+    requires a recorded independent review receipt (or GitHub APPROVED). Require
+    one unique top-level key so nested ``profiles.*.review_policy`` metadata,
+    duplicate YAML keys, malformed documents, and unsupported values fail closed.
     """
     try:
         text = (root / ".gira/config.yaml").read_text(encoding="utf-8")
@@ -2359,7 +2359,11 @@ def finish_review_policy_status(root: pathlib.Path) -> str:
     if not isinstance(config, dict):
         return "unconfigured"
     policy = config.get("finish_review_policy")
-    if not isinstance(policy, str) or policy.strip().casefold() not in {"none", "required"}:
+    if not isinstance(policy, str) or policy.strip().casefold() not in {
+        "none",
+        "required",
+        "required_or_recorded_independent",
+    }:
         return "unconfigured"
     return "configured"
 
