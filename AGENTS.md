@@ -73,3 +73,5 @@ Gira workflow:
 - R1/R2/R3 milestones and next actions are execution state, not durable contract; use the current GitHub issues and PRs as the source of truth (for example, #655/#659, #760, #768, #791, #592, and #593).
 - Operational caution: publication ACK recovery must preserve the guards and read-only-first behavior tracked in [#791](https://github.com/StatPan/datapan-registry/issues/791).
 - Before every push, run `make verify-fast` on the exact tree being pushed. On drift, run `make regen`, review and include the generated diff, then rerun `make verify-fast`. Do not push on failure. Record the command, exit code and elapsed time in the PR; targeted tests do not replace this gate.
+- 머지 전 `scripts/request-astra-review.sh`로 `product-main` 경유 Astra 리뷰를 요청한다.
+- Astra 리뷰 판정 어휘는 `확인됨` / `확인 안 됨` / `관측 불가` 셋만 사용하며, 판정이 `확인됨`(통과)이 아니면 머지하지 않는다.
