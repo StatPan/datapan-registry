@@ -123,6 +123,20 @@ jobs:
         if: needs.scope.outputs.mode != 'docs'
         run: make verify-fast
 
+      - name: Enforce registry URL ratchet and health inventory invariants
+        if: needs.scope.outputs.mode != 'docs'
+        run: |
+          python3 scripts/validate-registry-endpoint-urls.py \
+            --registry data/data-go-kr.registry.json \
+            --baseline policy/registry-url-defect-baseline.v1.json \
+            --check-ratchet
+          REGISTRY_RECORDED_AT="$(git log -1 --format=%cI -- data/data-go-kr.registry.json)"
+          test -n "${REGISTRY_RECORDED_AT}"
+          python3 scripts/generate-health-coverage-inventory.py \
+            --check \
+            --assert-gates \
+            --registry-recorded-at "${REGISTRY_RECORDED_AT}"
+
       - name: Test offline catalogue full-diff preflight and admission
         if: needs.scope.outputs.mode != 'docs'
         run: >-

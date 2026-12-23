@@ -1,0 +1,55 @@
+{
+  "schema_version": "datapan.registry-url-defect-baseline.v1",
+  "baseline_version": "2026.12.23-url-baseline-v1",
+  "description": "Ratchet baseline of pre-existing static URL defects in data/data-go-kr.registry.json. New offending dataset IDs or increased counts fail CI.",
+  "defect_types": {
+    "empty_host": {
+      "max_dataset_count": 0,
+      "max_operation_count": 0,
+      "allowed_dataset_ids": []
+    },
+    "missing_scheme": {
+      "max_dataset_count": 1,
+      "max_operation_count": 1,
+      "allowed_dataset_ids": [
+        "15056640"
+      ]
+    },
+    "portal_html_url_in_rest": {
+      "max_dataset_count": 0,
+      "max_operation_count": 0,
+      "allowed_dataset_ids": []
+    },
+    "relative_path_only": {
+      "max_dataset_count": 17,
+      "max_operation_count": 42,
+      "allowed_dataset_ids": [
+        "15098547",
+        "15098905",
+        "15099344",
+        "15099981",
+        "15106731",
+        "15106817",
+        "15108421",
+        "15110812",
+        "15112888",
+        "15113968",
+        "15114369",
+        "15121307",
+        "15125562",
+        "15125563",
+        "15125564",
+        "15125565",
+        "15125566"
+      ]
+    },
+    "whitespace_in_url": {
+      "max_dataset_count": 2,
+      "max_operation_count": 3,
+      "allowed_dataset_ids": [
+        "15001189",
+        "3069073"
+      ]
+    }
+  }
+}
