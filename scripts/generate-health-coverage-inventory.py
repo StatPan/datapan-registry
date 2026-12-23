@@ -33,6 +33,7 @@ assert _URL_SPEC and _URL_SPEC.loader
 _URL_MOD = importlib.util.module_from_spec(_URL_SPEC)
 _URL_SPEC.loader.exec_module(_URL_MOD)
 audit_endpoint_url = _URL_MOD.audit_endpoint_url
+extract_operation_endpoint = _URL_MOD.extract_operation_endpoint
 PLACEHOLDER_STRINGS = frozenset(
     {"", "unobserved", "unscheduled", "unknown", "none", "null", "source-dependent"}
 )
@@ -431,12 +432,19 @@ def assert_inventory_gates(
     if candidate_in_entries:
         failures.append(f"candidate rows present in entries[]: {candidate_in_entries}")
 
+    valid_replacement_statuses = {"replaced", "discontinued_no_direct_replacement"}
+    active_ids = {str(e.get("id")) for e in entries if e.get("status") == "active"}
     deleted_entries = [e for e in entries if e.get("status") == "deleted"]
     for entry in deleted_entries:
         if entry.get("sweep_eligibility") != "excluded_deleted":
             failures.append(f"deleted entry not excluded_deleted: {entry.get('id')}")
-        if not entry.get("replacement_status"):
-            failures.append(f"deleted entry missing replacement policy record: {entry.get('id')}")
+        rep_status = entry.get("replacement_status")
+        if rep_status not in valid_replacement_statuses:
+            failures.append(f"deleted entry invalid or missing replacement policy status: {entry.get('id')} ({rep_status})")
+        elif rep_status == "replaced":
+            rep_id = str(entry.get("replacement_dataset_id") or "").strip()
+            if not rep_id or rep_id not in active_ids:
+                failures.append(f"deleted entry replacement_dataset_id not active in entries[]: {entry.get('id')} -> {rep_id!r}")
 
     fill_rates = summary.get("field_fill_rates") or {}
     cadence_empty = int((fill_rates.get("update_cadence") or {}).get("empty", 0))
@@ -562,13 +570,12 @@ def build_inventory(
         callable_ops = sum(
             1
             for op in ops
-            if isinstance(op, dict) and str(op.get("endpoint") or op.get("url") or op.get("full_url") or "").strip()
+            if isinstance(op, dict) and extract_operation_endpoint(op).strip()
         )
         url_defects_set: set[str] = set()
         for op in ops:
             if isinstance(op, dict):
-                ep = str(op.get("endpoint") or op.get("url") or op.get("full_url") or "")
-                url_defects_set.update(audit_endpoint_url(api_type, ep))
+                url_defects_set.update(audit_endpoint_url(api_type, extract_operation_endpoint(op)))
         sweep_eligibility, exclusion_reason = _resolve_sweep_eligibility(status)
         replacement_info = deleted_replacements.get(spec_id) if status == "deleted" else None
 
@@ -691,6 +698,7 @@ def main(argv: list[str] | None = None) -> int:
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--write", action="store_true")
     mode.add_argument("--check", action="store_true")
+    mode.add_argument("--verify-gates", action="store_true")
     parser.add_argument("--sources-dir", type=pathlib.Path, default=pathlib.Path("sources"))
     parser.add_argument("--registry", type=pathlib.Path, default=pathlib.Path("data/data-go-kr.registry.json"))
     parser.add_argument("--clearance", type=pathlib.Path, default=pathlib.Path("policy/source-legal-clearance.v1.json"))
@@ -727,6 +735,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--generated-at", default=None)
     args = parser.parse_args(argv)
 
+    enforce_gates = bool(args.assert_gates or args.verify_gates)
+    if enforce_gates and (args.cadence_snapshot is None or not args.cadence_snapshot.is_file()):
+        print(
+            f"FAIL inventory-gate: cadence snapshot missing: {args.cadence_snapshot}",
+            file=sys.stderr,
+        )
+        return 1
+
     inventory = build_inventory(
         sources_dir=args.sources_dir,
         registry_path=args.registry,
@@ -738,10 +754,10 @@ def main(argv: list[str] | None = None) -> int:
         registry_recorded_at=args.registry_recorded_at,
         generated_at=args.generated_at,
     )
-    if args.assert_gates:
+    if enforce_gates:
         gate_failures = assert_inventory_gates(
             inventory,
-            require_cadence_snapshot=args.cadence_snapshot is not None and args.cadence_snapshot.is_file(),
+            require_cadence_snapshot=True,
         )
         if gate_failures:
             for msg in gate_failures:
@@ -749,7 +765,7 @@ def main(argv: list[str] | None = None) -> int:
             return 1
     rendered = json.dumps(inventory, ensure_ascii=False, separators=(",", ":")) + "\n"
 
-    if args.check:
+    if args.check or args.verify_gates:
         if not args.output.is_file():
             print(f"FAIL missing inventory file: {args.output}", file=sys.stderr)
             return 1

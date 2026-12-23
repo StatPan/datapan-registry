@@ -135,6 +135,26 @@ class RegistryEndpointUrlValidationTests(unittest.TestCase):
                 1,
             )
 
+            # Fallback fields `url` and `full_url` must also be audited by ratchet.
+            for field in ("url", "full_url"):
+                reg_fallback = root / f"reg-{field}.json"
+                reg_fallback.write_text(
+                    json.dumps(
+                        [
+                            {
+                                "id": f"8888-{field}",
+                                "source": {"raw": {"api_type": "REST"}},
+                                "operations": [{"name": "alt", field: "http://example.com/api/%20space"}],
+                            }
+                        ]
+                    ),
+                    encoding="utf-8",
+                )
+                self.assertEqual(
+                    MOD.main(["--registry", str(reg_fallback), "--baseline", str(baseline), "--check-ratchet"]),
+                    1,
+                )
+
 
 if __name__ == "__main__":
     unittest.main()

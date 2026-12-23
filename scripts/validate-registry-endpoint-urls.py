@@ -29,6 +29,11 @@ DEFECT_TYPES = (
 )
 
 
+def extract_operation_endpoint(op: dict[str, Any]) -> str:
+    """Extract the first non-empty operation URL across canonical and fallback fields."""
+    return str(op.get("endpoint") or op.get("url") or op.get("full_url") or "")
+
+
 def audit_endpoint_url(api_type: str, endpoint: str) -> list[str]:
     """Return sorted static defect codes for one operation endpoint URL."""
     ep = str(endpoint or "")
@@ -84,7 +89,7 @@ def audit_registry_urls(registry_entries: list[dict[str, Any]]) -> dict[str, Any
         for op in item.get("operations") or []:
             if not isinstance(op, dict):
                 continue
-            ep = str(op.get("endpoint") or "")
+            ep = extract_operation_endpoint(op)
             for code in audit_endpoint_url(api_type, ep):
                 by_type_ds[code].add(spec_id)
                 by_type_ops[code] += 1

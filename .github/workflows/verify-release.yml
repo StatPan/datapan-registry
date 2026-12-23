@@ -133,8 +133,7 @@ jobs:
           REGISTRY_RECORDED_AT="$(git log -1 --format=%cI -- data/data-go-kr.registry.json)"
           test -n "${REGISTRY_RECORDED_AT}"
           python3 scripts/generate-health-coverage-inventory.py \
-            --check \
-            --assert-gates \
+            --verify-gates \
             --registry-recorded-at "${REGISTRY_RECORDED_AT}"
 
       - name: Test offline catalogue full-diff preflight and admission
