@@ -14,6 +14,7 @@ on:
       - "reports/health-probe-catalog.json"
       - "scripts/generate-health-coverage-inventory.py"
       - "scripts/validate-registry-endpoint-urls.py"
+      - "scripts/publish-health-coverage-inventory.py"
   schedule:
     # Daily refresh at 22:05 UTC / 07:05 KST so datapan-health always reads current metadata.
     - cron: "05 22 * * *"
@@ -21,6 +22,8 @@ on:
 
 permissions:
   contents: write
+  issues: write
+  pull-requests: write
 
 concurrency:
   group: health-coverage-inventory-refresh
@@ -28,42 +31,158 @@ concurrency:
 
 jobs:
   refresh-inventory:
-    if: github.repository == 'StatPan/datapan-registry' && github.ref_name == 'main'
+    if: github.repository == 'StatPan/datapan-registry' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
     steps:
       - name: Checkout main (full history for registry timestamp, no LFS)
+        id: checkout
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
           lfs: false
 
+      - name: Set up Python 3.12
+        id: setup_python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Set up uv
+        id: setup_uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          version: "0.11.8"
+          enable-cache: false
+
+      - name: Create uv virtual environment
+        id: setup_venv
+        run: uv venv --python 3.12 .venv
+
       - name: Materialize manifest-bound canonical registry
-        run: python3 scripts/materialize-canonical-registry.py
+        id: materialize
+        run: .venv/bin/python scripts/materialize-canonical-registry.py
+
+      - name: Prepare observation staging and preserve baseline inventory
+        id: prepare
+        env:
+          OBSERVATION_DIR: ${{ runner.temp }}/health-coverage-inventory-observation
+        run: |
+          set -euo pipefail
+          mkdir -p "${OBSERVATION_DIR}"
+          # Non-hidden runner-temp staging keeps the validated single-file
+          # inventory artifact separate from receipt/diff evidence.
+          cp data/health-coverage-inventory.json "${OBSERVATION_DIR}/baseline.json"
 
       - name: Regenerate and verify health coverage inventory
+        id: regenerate
         run: |
-          python3 scripts/validate-registry-endpoint-urls.py \
+          set +e
+          set -uo pipefail
+          REGISTRY_RECORDED_AT="$(git log -1 --format=%cI -- data/data-go-kr.registry.json || true)"
+          url_rc=0
+          .venv/bin/python scripts/validate-registry-endpoint-urls.py \
             --registry data/data-go-kr.registry.json \
             --baseline policy/registry-url-defect-baseline.v1.json \
-            --check-ratchet
-          REGISTRY_RECORDED_AT="$(git log -1 --format=%cI -- data/data-go-kr.registry.json)"
-          test -n "${REGISTRY_RECORDED_AT}"
-          echo "registry_recorded_at=${REGISTRY_RECORDED_AT}"
-          python3 scripts/generate-health-coverage-inventory.py \
-            --write \
-            --assert-gates \
-            --registry-recorded-at "${REGISTRY_RECORDED_AT}"
-          python3 scripts/generate-health-coverage-inventory.py \
-            --check \
-            --assert-gates \
-            --registry-recorded-at "${REGISTRY_RECORDED_AT}"
+            --check-ratchet || url_rc=$?
+          generate_write_rc=125
+          generate_check_rc=125
+          if [ "${url_rc}" -eq 0 ] && [ -n "${REGISTRY_RECORDED_AT}" ]; then
+            generate_write_rc=0
+            .venv/bin/python scripts/generate-health-coverage-inventory.py \
+              --write \
+              --assert-gates \
+              --registry-recorded-at "${REGISTRY_RECORDED_AT}" || generate_write_rc=$?
+            if [ "${generate_write_rc}" -eq 0 ]; then
+              generate_check_rc=0
+              .venv/bin/python scripts/generate-health-coverage-inventory.py \
+                --check \
+                --assert-gates \
+                --registry-recorded-at "${REGISTRY_RECORDED_AT}" || generate_check_rc=$?
+            fi
+          fi
           # Restore LFS pointer before checking/committing repo state.
-          git checkout -- data/data-go-kr.registry.json
+          git checkout -- data/data-go-kr.registry.json || true
+          timestamp_rc=0
+          if [ -z "${REGISTRY_RECORDED_AT}" ]; then
+            timestamp_rc=1
+          fi
+          overall=0
+          for rc in "${timestamp_rc}" "${url_rc}" "${generate_write_rc}" "${generate_check_rc}"; do
+            if [ "${rc}" -ne 0 ]; then
+              overall=1
+            fi
+          done
+          validation_status=passed
+          validation_exit_code=0
+          if [ "${overall}" -ne 0 ]; then
+            validation_status=failed
+            for rc in "${timestamp_rc}" "${url_rc}" "${generate_write_rc}" "${generate_check_rc}"; do
+              if [ "${rc}" -ne 0 ] && [ "${validation_exit_code}" -eq 0 ]; then
+                validation_exit_code="${rc}"
+              fi
+            done
+            if [ "${validation_exit_code}" -eq 0 ]; then
+              validation_exit_code=1
+            fi
+          fi
+          {
+            echo "validation_status=${validation_status}"
+            echo "validation_exit_code=${validation_exit_code}"
+            echo "registry_recorded_at=${REGISTRY_RECORDED_AT}"
+            echo "url_ratchet_exit_code=${url_rc}"
+            echo "generate_write_exit_code=${generate_write_rc}"
+            echo "generate_check_exit_code=${generate_check_rc}"
+          } >> "${GITHUB_OUTPUT}"
+          echo "registry_recorded_at=${REGISTRY_RECORDED_AT}"
+          exit "${overall}"
+
+      - name: Record observation receipt and route changes through reviewed PR
+        if: always() && steps.checkout.outcome == 'success' && steps.setup_venv.outcome == 'success'
+        env:
+          OBSERVATION_DIR: ${{ runner.temp }}/health-coverage-inventory-observation
+          GH_TOKEN: ${{ github.token }}
+          VALIDATION_STATUS: ${{ steps.regenerate.outputs.validation_status || 'failed' }}
+          VALIDATION_EXIT_CODE: ${{ steps.regenerate.outputs.validation_exit_code || '1' }}
+          REGISTRY_RECORDED_AT: ${{ steps.regenerate.outputs.registry_recorded_at }}
+          URL_RATCHET_EXIT_CODE: ${{ steps.regenerate.outputs.url_ratchet_exit_code || 'not_run' }}
+          GENERATE_WRITE_EXIT_CODE: ${{ steps.regenerate.outputs.generate_write_exit_code || 'not_run' }}
+          GENERATE_CHECK_EXIT_CODE: ${{ steps.regenerate.outputs.generate_check_exit_code || 'not_run' }}
+        run: |
+          set -euo pipefail
+          .venv/bin/python scripts/publish-health-coverage-inventory.py \
+            --root . \
+            --repo "${GITHUB_REPOSITORY}" \
+            --inventory data/health-coverage-inventory.json \
+            --baseline "${OBSERVATION_DIR}/baseline.json" \
+            --receipt "${OBSERVATION_DIR}/observation-receipt.json" \
+            --diff "${OBSERVATION_DIR}/inventory.diff" \
+            --run-id "${GITHUB_RUN_ID}" \
+            --run-attempt "${GITHUB_RUN_ATTEMPT}" \
+            --event-name "${GITHUB_EVENT_NAME}" \
+            --source-ref "${GITHUB_REF}" \
+            --source-sha "${GITHUB_SHA}" \
+            --registry-recorded-at "${REGISTRY_RECORDED_AT}" \
+            --validation-status "${VALIDATION_STATUS}" \
+            --validation-exit-code "${VALIDATION_EXIT_CODE}" \
+            --validation-result "url_ratchet_exit_code=${URL_RATCHET_EXIT_CODE}" \
+            --validation-result "generate_write_exit_code=${GENERATE_WRITE_EXIT_CODE}" \
+            --validation-result "generate_check_exit_code=${GENERATE_CHECK_EXIT_CODE}" \
+            --validation-check ".venv/bin/python scripts/validate-registry-endpoint-urls.py --registry data/data-go-kr.registry.json --baseline policy/registry-url-defect-baseline.v1.json --check-ratchet" \
+            --validation-check ".venv/bin/python scripts/generate-health-coverage-inventory.py --write --assert-gates --registry-recorded-at ${REGISTRY_RECORDED_AT}" \
+            --validation-check ".venv/bin/python scripts/generate-health-coverage-inventory.py --check --assert-gates --registry-recorded-at ${REGISTRY_RECORDED_AT}" \
+            --branch "automation/health-coverage-inventory-refresh" \
+            --artifact-name "health-coverage-inventory-observation-${GITHUB_RUN_ID}"
 
       - name: Write step summary
+        if: always() && steps.setup_venv.outcome == 'success'
+        env:
+          OBSERVATION_DIR: ${{ runner.temp }}/health-coverage-inventory-observation
         run: |
-          python3 - <<'PY' >> "${GITHUB_STEP_SUMMARY}"
+          if [ -f data/health-coverage-inventory.json ]; then
+            .venv/bin/python - <<'PY' >> "${GITHUB_STEP_SUMMARY}"
           import json
           inv = json.load(open("data/health-coverage-inventory.json", encoding="utf-8"))
           s = inv["summary"]
@@ -80,22 +199,49 @@ jobs:
           for field, stats in s["field_fill_rates"].items():
               print(f"| `{field}` | {stats['filled']} | {stats['empty']} | {stats['fill_percent']}% | {stats['empty_percent']}% |")
           PY
+          fi
+          if [ -f "${OBSERVATION_DIR}/observation-receipt.json" ]; then
+            .venv/bin/python - <<'PY' >> "${GITHUB_STEP_SUMMARY}"
+          import json
+          import os
+          receipt_path = os.path.join(
+              os.environ["OBSERVATION_DIR"], "observation-receipt.json"
+          )
+          r = json.load(open(receipt_path, encoding="utf-8"))
+          p = r.get("publication", {})
+          source = r.get("source", {})
+          print()
+          print("### Observation receipt")
+          print()
+          print(f"- run_id: `{r.get('run_id')}` attempt `{r.get('run_attempt')}`")
+          print(f"- source: `{source.get('event')}` `{source.get('ref')}` @ `{source.get('sha')}`")
+          print(f"- observed_at: `{r.get('observed_at')}`")
+          print(f"- inventory_sha256: `{r.get('inventory', {}).get('sha256')}`")
+          print(f"- validation: `{r.get('validation', {}).get('status')}`")
+          print(f"- change: `{r.get('change', {}).get('status')}`")
+          print(f"- publication: `{p.get('action')}`")
+          if p.get("pr_url"):
+              print(f"- reviewable PR: {p['pr_url']}")
+          if p.get("issue_url"):
+              print(f"- Gira ticket: {p['issue_url']}")
+          if p.get("error"):
+              print(f"- failure: `{p['error']}`")
+          PY
+          fi
 
       - name: Upload inventory artifact
+        if: always() && steps.regenerate.outputs.validation_status == 'passed'
         uses: actions/upload-artifact@v7
         with:
           name: health-coverage-inventory-${{ github.run_id }}
           path: data/health-coverage-inventory.json
           retention-days: 14
 
-      - name: Commit updated inventory if changed
-        run: |
-          if git diff --quiet -- data/health-coverage-inventory.json; then
-            echo "No inventory changes to commit."
-            exit 0
-          fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/health-coverage-inventory.json
-          git commit -m "chore(inventory): refresh health coverage inventory [skip ci]"
-          git push origin main
+      - name: Upload observation receipt artifact
+        if: always() && steps.checkout.outcome == 'success' && steps.setup_venv.outcome == 'success'
+        uses: actions/upload-artifact@v7
+        with:
+          name: health-coverage-inventory-observation-${{ github.run_id }}
+          path: ${{ runner.temp }}/health-coverage-inventory-observation/
+          retention-days: 90
+          if-no-files-found: error
