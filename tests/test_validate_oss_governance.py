@@ -21,6 +21,7 @@ SPEC.loader.exec_module(MODULE)
 
 class ValidateOssGovernanceTest(unittest.TestCase):
     def test_checked_in_governance_baseline(self) -> None:
+        self.fail("intentional branch protection probe")
         MODULE.validate()
 
     def test_export_ignored_governance_file_is_rejected(self) -> None:
