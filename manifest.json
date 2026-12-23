@@ -772,8 +772,8 @@
     {
       "path": "schemas/datapan.source-legal-clearance.v1.schema.json",
       "kind": "schema",
-      "bytes": 4206,
-      "sha256": "24034929292d65b6ea98fc2786be310e7ab6cd7310f3a41f768083cf2fcebef7"
+      "bytes": 4656,
+      "sha256": "04b3b73433e21f5dfbd8cc21676cd3a54abb8e3a4df6d35cb3c32880946d2e87"
     },
     {
       "path": "reports/health-probe-catalog.json",
@@ -835,7 +835,7 @@
       "path": "reports/source-runtime-remediation-map.json",
       "kind": "source_runtime_remediation_map",
       "bytes": 8075,
-      "sha256": "b419569dc466e35c816ae8738825bdd8945c38cae84074816085cd600641156c",
+      "sha256": "f50199e6c4a165e8b2b4bcc972253b241c677e6306ef0a369f5414f20aa35f64",
       "schema": "https://schemas.datapan.dev/datapan.source-runtime-remediation-map.v1.schema.json"
     },
     {
@@ -974,7 +974,7 @@
       "path": "reports/registry-impact-plan.json",
       "kind": "registry_impact_plan",
       "bytes": 11519,
-      "sha256": "2612ef492559cb04917c3b06328de3b30097644c127dff453aabe333b2f299cf",
+      "sha256": "958d8e4d783fe5bf3c554b1f7816733cd7efcadc6bc2d3b75c2621b5b819f7bf",
       "schema": "https://schemas.datapan.dev/datapan.registry-impact-plan.v1.schema.json"
     },
     {
@@ -988,7 +988,7 @@
       "path": "reports/source-report-inventory.json",
       "kind": "source_report_inventory",
       "bytes": 59029,
-      "sha256": "8d24a0d34384f92515c1f444883cb546bf158c752e8b32d613be24eb1e7e3c69",
+      "sha256": "82cee6c5a8826942e11cf6252ae48b671c22e11e1e3f9f622498c4726f6ae491",
       "schema": "https://schemas.datapan.dev/datapan.source-report-inventory.v1.schema.json"
     },
     {
@@ -1065,21 +1065,21 @@
       "path": "reports/release-consumer-compatibility.json",
       "kind": "consumer_compatibility",
       "bytes": 26719,
-      "sha256": "eabd3d314759a7716f7d72e8a8d7d328f898bfcaddadf398f2aa04085565ab8b",
+      "sha256": "0f9dad67107b99cafef5608c97afb10bab048b5964ce82518f86d69fc0eefb19",
       "schema": "https://schemas.datapan.dev/datapan.release-consumer-compatibility.v1.schema.json"
     },
     {
       "path": "reports/release-version-decision.json",
       "kind": "release_version_decision",
       "bytes": 1811,
-      "sha256": "4ec3b1bb5ad152e2813291fb3625862e076e6852d2466fdd0b4e86e41d9cd6b8",
+      "sha256": "4769c3fb3920cc58d6317003b27e0ed1905aa8642e6220afd28eec5132772957",
       "schema": "https://schemas.datapan.dev/datapan.release-version-decision.v1.schema.json"
     },
     {
       "path": "reports/release-distribution-footprint.json",
       "kind": "release_distribution_footprint",
       "bytes": 2201,
-      "sha256": "4fdac8d0a78e2e21fe927d6ace207df589178d3db88dba10f1470636ea792082",
+      "sha256": "67ac71fcb0d9483db851c8d9cb7bac5e2504e1fc29c0b0fd3850ee8d5c77a747",
       "schema": "https://schemas.datapan.dev/datapan.release-distribution-footprint.v1.schema.json"
     },
     {
@@ -1128,7 +1128,7 @@
       "path": "reports/release-assembly-receipt.json",
       "kind": "release_assembly_receipt",
       "bytes": 37048,
-      "sha256": "610f14668b6b26860683bc1fcdaf2671a2ca17940f8c4a95240f0fd0d59e58e7",
+      "sha256": "dfdb344ba2789f9afd706d029988dfc1030253eda47f49e098fe7f9a9a0002ef",
       "schema": "https://schemas.datapan.dev/datapan.release-assembly-receipt.v1.schema.json"
     },
     {
@@ -1298,7 +1298,7 @@
       "path": "reports/health-runtime-observation-plan.v1.json",
       "kind": "verification_plan",
       "bytes": 11292,
-      "sha256": "59c56e99dc8e9e4ce40da517bcef2d3ae5e901bc7e4e2fe2bbed35d9d3587527",
+      "sha256": "156d318f2d29574ca696e62331e968c6a2ecab5cb6dfae1e3a02e9a2b42eeb85",
       "schema": "https://schemas.datapan.dev/datapan.health-runtime-observation-plan.v1.schema.json"
     },
     {
@@ -4345,7 +4345,7 @@
       "path": "schemas/index.json",
       "kind": "schema_index",
       "bytes": 53104,
-      "sha256": "201400443b09184fbf808cf88eb0932c55bf73144ae3444282e80b5068ceec5a",
+      "sha256": "5299e5c83d3551f246b4e1463dbb10ef4c9952db02ee1d5bbbbfd9b097be2b4b",
       "schema": "https://schemas.datapan.dev/datapan.schema-index.v1.schema.json"
     },
     {

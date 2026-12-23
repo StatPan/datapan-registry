@@ -447,6 +447,125 @@ class TestPublicCatalogIndexBuilder(unittest.TestCase):
         self.assertEqual(sig_collect.parameters["workers"].default, 6)
         self.assertEqual(sig_collect.parameters["retries"].default, 4)
 
+    def test_load_registry_targets_sharding_partitions_deterministically(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            reg_path = pathlib.Path(tmp) / "registry.json"
+            reg_path.write_text(
+                json.dumps([{"id": f"1500{i:04d}", "source": {}} for i in range(10)]),
+                encoding="utf-8",
+            )
+            full = [t["spec_id"] for t in COLLECTOR.load_registry_targets(reg_path)]
+            shards = [
+                [t["spec_id"] for t in COLLECTOR.load_registry_targets(reg_path, shard_index=idx, shard_count=4)]
+                for idx in range(4)
+            ]
+            combined = [sid for shard in shards for sid in shard]
+            self.assertEqual(sorted(combined), full)
+            self.assertEqual(len(combined), len(set(combined)))
+            self.assertEqual([len(s) for s in shards], [3, 3, 2, 2])
+            with self.assertRaises(ValueError):
+                COLLECTOR.load_registry_targets(reg_path, shard_index=4, shard_count=4)
+            with self.assertRaises(ValueError):
+                COLLECTOR.load_registry_targets(reg_path, shard_index=0, shard_count=0)
+
+    def test_merge_shard_outputs_combines_entries_and_enforces_error_threshold(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            reg_path = root / "registry.json"
+            reg_path.write_text(
+                json.dumps([{"id": f"1500{i:04d}", "source": {}} for i in range(4)]),
+                encoding="utf-8",
+            )
+
+            def ok_fetcher(url: str) -> tuple[int, str]:
+                return 200, json.dumps({"name": "테스트 API", "license": "공공누리 제1유형"})
+
+            def failing_fetcher(url: str) -> tuple[int, str]:
+                return 503, "unavailable"
+
+            # Passing merge (0% errors across 2 shards)
+            shards_ok = root / "shards_ok"
+            for idx in range(2):
+                sdir = shards_ok / f"shard-{idx}"
+                rc, _ = COLLECTOR.run_collection_pipeline(
+                    registry_path=reg_path,
+                    observations_input=None,
+                    baseline_path=None,
+                    output_catalog=sdir / "data-go-kr.source-rights.v1.json",
+                    output_diff=sdir / "source-rights-diff.v1.json",
+                    shard_index=idx,
+                    shard_count=2,
+                    write_partial_catalog=True,
+                    retries=0,
+                    retry_delay=0.0,
+                    generated_at="2026-12-23T00:00:00Z",
+                    fetcher=ok_fetcher,
+                )
+                self.assertEqual(rc, 0)
+
+            rc_merge_ok, diff_ok = COLLECTOR.merge_shard_outputs(
+                shards_ok,
+                baseline_path=None,
+                output_catalog=root / "merged_ok" / "data-go-kr.source-rights.v1.json",
+                output_diff=root / "merged_ok" / "source-rights-diff.v1.json",
+                schema_path=ROOT / "schemas" / "datapan.source-rights.v1.schema.json",
+                validate=True,
+                generated_at="2026-12-23T00:00:00Z",
+            )
+            self.assertEqual(rc_merge_ok, 0)
+            self.assertEqual(diff_ok["observation_stats"]["total_targets"], 4)
+            self.assertEqual(diff_ok["observation_stats"]["observed_entries"], 4)
+            self.assertEqual(diff_ok["observation_stats"]["fetch_error_count"], 0)
+
+            # Failing merge (50% errors > 5% guard across 2 shards)
+            shards_fail = root / "shards_fail"
+            rc0, _ = COLLECTOR.run_collection_pipeline(
+                registry_path=reg_path,
+                observations_input=None,
+                baseline_path=None,
+                output_catalog=shards_fail / "shard-0" / "data-go-kr.source-rights.v1.json",
+                output_diff=shards_fail / "shard-0" / "source-rights-diff.v1.json",
+                shard_index=0,
+                shard_count=2,
+                write_partial_catalog=True,
+                retries=0,
+                retry_delay=0.0,
+                generated_at="2026-12-23T00:00:00Z",
+                fetcher=ok_fetcher,
+            )
+            rc1, _ = COLLECTOR.run_collection_pipeline(
+                registry_path=reg_path,
+                observations_input=None,
+                baseline_path=None,
+                output_catalog=shards_fail / "shard-1" / "data-go-kr.source-rights.v1.json",
+                output_diff=shards_fail / "shard-1" / "source-rights-diff.v1.json",
+                shard_index=1,
+                shard_count=2,
+                write_partial_catalog=True,
+                retries=0,
+                retry_delay=0.0,
+                generated_at="2026-12-23T00:00:00Z",
+                fetcher=failing_fetcher,
+            )
+            self.assertEqual(rc0, 0)
+            self.assertEqual(rc1, 2)
+            self.assertTrue((shards_fail / "shard-1" / "data-go-kr.source-rights.v1.json").is_file())
+
+            rc_merge_fail, diff_fail = COLLECTOR.merge_shard_outputs(
+                shards_fail,
+                baseline_path=None,
+                output_catalog=root / "merged_fail" / "data-go-kr.source-rights.v1.json",
+                output_diff=root / "merged_fail" / "source-rights-diff.v1.json",
+                schema_path=ROOT / "schemas" / "datapan.source-rights.v1.schema.json",
+                validate=True,
+                generated_at="2026-12-23T00:00:00Z",
+            )
+            self.assertEqual(rc_merge_fail, 2)
+            self.assertEqual(diff_fail["status"], "failed_error_threshold")
+            self.assertEqual(diff_fail["observation_stats"]["total_targets"], 4)
+            self.assertEqual(diff_fail["observation_stats"]["fetch_error_count"], 2)
+            self.assertFalse((root / "merged_fail" / "data-go-kr.source-rights.v1.json").exists())
+
 
 if __name__ == "__main__":
     unittest.main()

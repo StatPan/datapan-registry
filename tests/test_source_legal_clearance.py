@@ -153,6 +153,18 @@ class SourceLegalClearanceTests(unittest.TestCase):
 
         _check(_mut_extra_negative_field, "Additional properties are not allowed")
 
+    def test_data_go_kr_includes_unrestricted_and_documents_exclusions(self) -> None:
+        policy = _load_repo_policy()
+        self.assertIn("unrestricted", policy["allowed_hosted_licenses"])
+        data_go_kr = next(s for s in policy["sources"] if s["source_id"] == "data_go_kr")
+        scope = data_go_kr["allowed_rights_scope"]
+        self.assertEqual(scope["allowed_licenses"], ["unrestricted", "kogl_1"])
+        self.assertEqual(scope["attribution_required_licenses"], ["kogl_1"])
+        rationale = scope["license_exclusion_rationale"]
+        for excluded in ("kogl_2", "kogl_3", "kogl_4", "cc_by_nc_sa", "other", "missing"):
+            self.assertIn(excluded, rationale)
+            self.assertTrue(rationale[excluded].strip())
+
 
 if __name__ == "__main__":
     unittest.main()
