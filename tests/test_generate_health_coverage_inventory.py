@@ -3,7 +3,9 @@
 
 from __future__ import annotations
 
+import contextlib
 import importlib.util
+import io
 import json
 import pathlib
 import tempfile
@@ -311,28 +313,32 @@ class HealthCoverageInventoryTests(unittest.TestCase):
             out_path = root / "inventory.json"
             out_path.write_text(json.dumps(inv, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
             missing_snap = root / "does-not-exist.json"
-            rc = MOD.main(
-                [
-                    "--verify-gates",
-                    "--sources-dir",
-                    str(sources_dir),
-                    "--registry",
-                    str(reg_path),
-                    "--clearance",
-                    str(clearance_path),
-                    "--probe-catalog",
-                    str(probe_path),
-                    "--cadence-snapshot",
-                    str(missing_snap),
-                    "--deleted-replacements",
-                    str(replacements_path),
-                    "--output",
-                    str(out_path),
-                    "--registry-recorded-at",
-                    "2026-12-21T01:54:52+09:00",
-                ]
-            )
+            stderr_buf = io.StringIO()
+            with contextlib.redirect_stderr(stderr_buf):
+                rc = MOD.main(
+                    [
+                        "--verify-gates",
+                        "--sources-dir",
+                        str(sources_dir),
+                        "--registry",
+                        str(reg_path),
+                        "--clearance",
+                        str(clearance_path),
+                        "--probe-catalog",
+                        str(probe_path),
+                        "--cadence-snapshot",
+                        str(missing_snap),
+                        "--deleted-replacements",
+                        str(replacements_path),
+                        "--output",
+                        str(out_path),
+                        "--registry-recorded-at",
+                        "2026-12-21T01:54:52+09:00",
+                    ]
+                )
             self.assertEqual(rc, 1)
+            self.assertIn("cadence snapshot missing", stderr_buf.getvalue())
+            self.assertNotIn("inventory drift", stderr_buf.getvalue())
 
 
 if __name__ == "__main__":
