@@ -3,7 +3,7 @@
 `.github/workflows/health-coverage-inventory-refresh.yml` keeps the daily and
 event-driven health coverage inventory observations on `main`, but it never
 pushes `main` and never requests auto-merge. Inventory changes are routed as
-immutable/fast-forward-only candidates through a reviewable PR.
+immutable candidate branches through a reviewable PR.
 
 ## Staging, Artifacts, And Receipt
 
@@ -56,39 +56,108 @@ baseline inventory is copied before regeneration so a failed refresh cannot
 replace the last known good inventory. The generated inventory bytes are never
 rewritten by the publisher.
 
-- **No change:** only the observation receipt (and artifact) is written. No
-  branch, issue, or PR is created.
-- **Changed:** the publisher creates a candidate commit without checking out or
-  rewriting the workflow checkout, then pushes it without force to
-  `automation/health-coverage-inventory-refresh`. If the branch exists, the
-  candidate must be a validated fast-forward of the exact fetched remote head;
-  unrelated remote changes or ambiguous history fail closed. The publisher
-  opens or reuses one tracking Gira ticket and one reviewable PR against
-  `main`. The PR body contains `Closes #N`, the inventory digest marker, the
-  validation checks, diff digest, and review handoff.
-- **Duplicate/recovery:** an existing open PR is reused only after verifying
-  its exact same-repository head, base branch `main`, changed files limited to
-  `data/health-coverage-inventory.json`, exact remote head SHA/inventory bytes,
-  and open tracking issue in this repository. The PR-body marker alone is never
-  trusted as proof. Partial failures recover idempotently: an already-pushed
-  branch with matching validated bytes is reused, an existing open issue is
-  reused, and a stale PR body is updated.
-- **Fail closed:** multiple open PRs, multiple open tracking issues, cross-repo
-  or wrong-base PRs, unexpected changed files, missing or closed tracking
-  issues, stale remote heads, mismatched head/inventory bytes, or denied
-  creation/update fail visibly with a sanitized failure receipt.
+The candidate branch is immutable and derived from the exact observed source
+and inventory digest:
+`automation/health-coverage-inventory-refresh-<main-sha12>-<inventory-sha12>`.
+The publisher never force-pushes, force-with-lease-updates, or rewrites an
+existing candidate branch.
 
-The workflow uses only the existing workflow `GITHUB_TOKEN` with
-`contents: write`, `issues: write`, and `pull-requests: write`. It does not add
-credentials, push `main`, merge, or enable auto-merge.
+- **No change:** only the observation receipt (and artifact) is written when no
+  open automation PR exists; `publication.action = none`. If one verified stale
+  open automation PR exists, the publisher closes it with a review-invalidated
+  comment and records `publication.action = superseded_pr`,
+  `review_invalidated = true`, and the superseded PR reference. It does not
+  create a branch, issue, or PR. Unrelated PRs are never closed. Unverifiable
+  ownership, multiple open automation PRs, or a current-`main` mismatch fail
+  closed with a failure receipt instead of closing anything.
+- **Changed:** the publisher requires the observed source SHA to equal the
+  local checked-out `main` HEAD and the remote `origin/main` head. It builds a
+  candidate commit whose parent is the current `main` HEAD without checking out
+  or rewriting the workflow checkout, and verifies
+  `git merge-base --is-ancestor <source-sha> <candidate-sha>`, the exact
+  inventory bytes, and only the inventory file changed. It pushes without force
+  only when the immutable candidate branch is absent; an existing candidate
+  branch is reused only after verifying its remote bytes, commit identity,
+  ancestry, and changed files. Partial failures therefore recover idempotently:
+  an already-pushed candidate commit with matching validated bytes is reused,
+  an existing open tracking issue is reused, and a new PR is created only after
+  exact read-back verification.
+- **Source or inventory change while a PR is open:** the existing automation PR
+  is first verified as owned by this automation, then closed with a
+  review-invalidated comment. A fresh immutable candidate branch for the latest
+  observed source and inventory is pushed and a replacement PR is opened. The
+  old branch is preserved unchanged, and the new candidate includes the exact
+  latest source at or below its merge base. Review of the old head is invalid.
+- **Verified ownership:** before reusing or superseding an open automation PR,
+  the publisher verifies it is in the same repository, targets `main`, has this
+  automation's exact branch prefix and PR title, is authored by GitHub's
+  Actions bot using the real `gh` JSON shape
+  `{"is_bot": true, "login": "app/github-actions"}` (also accepting qualified
+  `github-actions[bot]`, or unqualified `github-actions` only with positive
+  `is_bot: true`; arbitrary actors and ambiguous unqualified human logins are
+  rejected), changes only
+  `data/health-coverage-inventory.json`, matches its exact remote head SHA, has
+  a `github-actions[bot]` Git commit author and committer identity, has exactly
+  one PR-body digest marker matching the actual remote inventory bytes (never
+  trusting the marker alone), has a single `Closes #N` reference to an open
+  tracking issue in this repository, and has no ambiguous open automation PRs.
+  The tracking issue itself must also be authored by the Actions bot and carry
+  exactly one stable automation tracking marker in its body. A same-title issue
+  or PR controlled by another actor, or a same-title issue without the tracking
+  marker, is rejected without reuse or closure.
+- **Fail closed:** multiple open automation PRs, multiple open tracking issues,
+  cross-repo or wrong-base PRs, wrong PR or issue author, missing/ambiguous
+  tracking issue marker, wrong changed files, wrong Git commit identity,
+  missing/ambiguous/mismatched PR marker, closed tracking issues, stale remote
+  heads, current-`main` mismatch/races, unexpected branch contents, or denied
+  creation/update/close fail visibly with a sanitized failure receipt. An
+  unfiltered `gh pr list --limit 100` scan that returns a full page fails closed
+  instead of assuming no older open automation request exists.
+
+The Publisher PR body contains `Closes #N`, the inventory digest marker, the
+validation checks, diff digest, immutable candidate head, review commands, and
+the suppressed-check operator command. The workflow uses only the existing
+workflow `GITHUB_TOKEN` with `contents: write`, `issues: write`, and
+`pull-requests: write`. It does not add credentials, push `main`, merge, or
+enable auto-merge.
 
 ## Gira And Independent Review Handoff
 
 Reviewers must inspect the exact PR head, the observation receipt, and the
-inventory diff artifact before landing the change. Record an independent review
-receipt; it remains mandatory even when hosted checks are green or a repository
+inventory diff artifact before landing the change. The independent review
+receipt remains mandatory even when hosted checks are green or a repository
 Actions setting such as `can_approve_pull_request_reviews=true` is confirmed.
 That setting is not proof that live PR checks succeeded.
+
+Native GitHub approval alone is not sufficient. The required merge gate is
+`scripts/local-reviewer.py verify-merge` against the exact PR and exact head,
+with the exact independent review evidence. Use the concrete reviewed values,
+never a stale head:
+
+```bash
+scripts/local-reviewer.py verify-merge \
+  --repo StatPan/datapan-registry \
+  --pr <pr-number> \
+  --head-sha <exact-reviewed-head-sha> \
+  --evidence <independent-review-evidence.json>
+```
+
+Pin the exact Gira review, preview the finish, and only then apply after
+checking that the preview and independent evidence match that same head:
+
+```bash
+gira ticket review <issue-number> \
+  --repo StatPan/datapan-registry \
+  --pr <pr-number> \
+  --diff-summary
+gira ticket finish <issue-number> --repo StatPan/datapan-registry --dry-run
+gira ticket finish <issue-number> --repo StatPan/datapan-registry --apply
+```
+
+Do not substitute native GitHub approval for the independent review receipt,
+do not skip the `--dry-run` preview, and do not apply against a superseded head
+or candidate branch. After a source or inventory change supersedes a PR, review
+the replacement candidate from scratch.
 
 **Workflow token limitation:** GitHub suppresses new `push` and `pull_request`
 workflow runs created by `GITHUB_TOKEN` (only `workflow_dispatch` and
@@ -104,9 +173,9 @@ gh workflow run verify-release.yml \
 ```
 
 This workflow does not dispatch it and does not need extra permissions for it.
-After required checks and an independent review receipt are present, merge only
-through the Gira flow (`gira ticket review <issue>`, then
-`gira ticket finish <issue>`). Direct GitHub merge and auto-merge remain out of
+After required checks, the exact-head `scripts/local-reviewer.py verify-merge`
+result, and the independent review receipt are present, merge only through the
+pinned Gira flow above. Direct GitHub merge and auto-merge remain out of
 policy.
 
 ## Offline Verification

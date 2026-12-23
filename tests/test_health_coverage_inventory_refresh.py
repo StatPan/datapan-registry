@@ -88,6 +88,7 @@ class FakeGitHub:
             "baseRefName": pr.get("baseRefName", "main"),
             "isCrossRepository": pr.get("isCrossRepository", False),
             "headRepository": pr.get("headRepository", REPO),
+            "author": pr.get("author"),
             "body": pr.get("body", ""),
             "title": pr.get("title", ""),
             "files": pr.get("files", [{"path": INVENTORY_REL}]),
@@ -99,6 +100,7 @@ class FakeGitHub:
             "title": issue["title"],
             "state": issue.get("state", "OPEN"),
             "url": issue["url"],
+            "author": issue.get("author"),
             "body": issue.get("body", ""),
         }
 
@@ -118,9 +120,22 @@ class FakeGitHub:
             raise AssertionError(f"auto-merge must never be requested: {args}")
         if args[:2] == ["pr", "list"]:
             self._deny("pr:list")
-            branch = args[args.index("--head") + 1]
-            rows = [self._pr_row(pr) for pr in self.prs if pr.get("state", "open") == "open" and pr["branch"] == branch]
+            branch = args[args.index("--head") + 1] if "--head" in args else None
+            rows = [
+                self._pr_row(pr) for pr in self.prs
+                if pr.get("state", "open") == "open" and (branch is None or pr["branch"] == branch)
+            ]
             return json.dumps(rows)
+        if args[:2] == ["pr", "close"]:
+            self._deny("pr:close")
+            number = int(args[2])
+            for pr in self.prs:
+                if pr["number"] == number:
+                    pr["state"] = "closed"
+                    if "--comment" in args:
+                        pr["close_comment"] = args[args.index("--comment") + 1]
+                    return ""
+            raise AssertionError(f"unknown PR close target: {number}")
         if args[:2] == ["issue", "list"]:
             self._deny("issue:list")
             rows = [self._issue_row(issue) for issue in self.issues if str(issue.get("state", "OPEN")).lower() == "open"]
@@ -142,6 +157,7 @@ class FakeGitHub:
                 "number": number,
                 "title": title,
                 "url": url,
+                "author": {"is_bot": True, "login": "app/github-actions"},
                 "body": input_text or "",
                 "state": "OPEN",
             })
@@ -167,6 +183,7 @@ class FakeGitHub:
                 "baseRefName": "main",
                 "isCrossRepository": False,
                 "headRepository": REPO,
+                "author": {"is_bot": True, "login": "app/github-actions"},
                 "files": [{"path": INVENTORY_REL}],
             })
             return url
@@ -305,8 +322,49 @@ class HealthCoverageInventoryPublisherTests(unittest.TestCase):
             check=True,
         ).stdout
 
-    def remote_branch_sha(self, branch: str = BRANCH) -> str:
+    def remote_branch_sha(self, branch: str) -> str:
         return self.git(self.remote, "rev-parse", f"refs/heads/{branch}").strip()
+
+    def candidate_branch(self, generated: bytes, main_sha: str | None = None) -> str:
+        return MODULE.candidate_branch(
+            BRANCH,
+            main_sha or self.main_sha,
+            hashlib.sha256(generated).hexdigest(),
+        )
+
+    def push_main_commit(self, files: dict[str, str], message: str) -> str:
+        for rel, content in files.items():
+            target = self.root / rel
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(content, encoding="utf-8")
+        self.git(self.root, "add", *files)
+        self.git(
+            self.root,
+            "-c", "user.name=Test",
+            "-c", "user.email=test@example.invalid",
+            "commit", "-q", "-m", message,
+        )
+        new_sha = self.git(self.root, "rev-parse", "HEAD").strip()
+        self.git(self.root, "push", "-q", "origin", "main")
+        return new_sha
+
+    def push_remote_only_main_commit(self, files: dict[str, str], message: str, *, name: str) -> str:
+        clone = self.workspace / name
+        self.git(self.workspace, "clone", "-q", str(self.remote), str(clone))
+        self.git(clone, "checkout", "-q", "main")
+        for rel, content in files.items():
+            target = clone / rel
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(content, encoding="utf-8")
+        self.git(clone, "add", *files)
+        self.git(
+            clone,
+            "-c", "user.name=Test",
+            "-c", "user.email=test@example.invalid",
+            "commit", "-q", "-m", message,
+        )
+        self.git(clone, "push", "-q", "origin", "main")
+        return self.git(clone, "rev-parse", "HEAD").strip()
 
     def create_open_pr_via_first_run(self, fake: FakeGitHub) -> tuple[pathlib.Path, bytes]:
         generated = inventory_json(probed=2).encode("utf-8")
@@ -346,12 +404,13 @@ class HealthCoverageInventoryPublisherTests(unittest.TestCase):
         self.assertEqual(publication["action"], "created_pr")
         self.assertFalse(publication["auto_merge"])
         self.assertFalse(publication["push_main"])
-        self.assertEqual(publication["branch"], BRANCH)
+        candidate = self.candidate_branch(generated)
+        self.assertEqual(publication["branch"], candidate)
         self.assertEqual(publication["pr_number"], 1)
         self.assertEqual(publication["issue_number"], 1)
         self.assertRegex(str(publication["commit_sha"]), r"^[0-9a-f]{40}$")
 
-        self.assertEqual(self.remote_file(f"refs/heads/{BRANCH}", INVENTORY_REL), generated)
+        self.assertEqual(self.remote_file(f"refs/heads/{candidate}", INVENTORY_REL), generated)
         self.assertEqual(self.remote_branch_sha("main"), self.main_sha)
         self.assertEqual(len(fake.prs), 1)
         self.assertEqual(len(fake.issues), 1)
@@ -361,24 +420,49 @@ class HealthCoverageInventoryPublisherTests(unittest.TestCase):
         self.assertIn("Closes #1", pr_body)
         self.assertIn("gira ticket review 1", pr_body)
         self.assertIn("gira ticket finish 1", pr_body)
-        self.assertIn("Independent receipt is mandatory".lower(), pr_body.lower())
+        self.assertIn("independent review receipt (mandatory)".lower(), pr_body.lower())
         self.assertIn("GITHUB_TOKEN", pr_body)
         self.assertIn("Do not add or substitute credentials", pr_body)
         self.assertIn("auto-merge", pr_body)
         self.assertIn(
-            f"gh workflow run verify-release.yml --ref {BRANCH} -f expected_head_sha={commit_sha}",
+            f"gh workflow run verify-release.yml --ref {candidate} -f expected_head_sha={commit_sha}",
             pr_body,
         )
+        self.assertIn("scripts/local-reviewer.py verify-merge", pr_body)
+        self.assertIn(f"--head-sha {commit_sha}", pr_body)
+        self.assertIn("--evidence <independent-review-evidence.json>", pr_body)
+        self.assertIn("Native GitHub approval alone is not sufficient", pr_body)
+        self.assertIn("gira ticket review 1", pr_body)
+        self.assertIn("gira ticket finish 1", pr_body)
+        self.assertIn("--dry-run", pr_body)
+        self.assertIn("--apply", pr_body)
         issue_body = str(fake.issues[0]["body"])
+        self.assertIn(MODULE.ISSUE_MARKER, issue_body)
         self.assertIn(hashlib.sha256(generated).hexdigest(), issue_body)
         self.assertIn("independent Gira review", issue_body)
 
-    def test_unchanged_path_retains_receipt_without_github_or_branch(self) -> None:
+    def test_unchanged_path_retains_receipt_without_branch_and_leaves_unrelated_pr_open(self) -> None:
         fake = FakeGitHub(remote=self.remote)
+        fake.prs.append({
+            "number": 9,
+            "url": f"https://github.com/{REPO}/pull/9",
+            "title": "Unrelated open change",
+            "body": "Closes #99\n",
+            "branch": "feature/unrelated",
+            "state": "open",
+            "headRefOid": "9" * 40,
+            "baseRefName": "main",
+            "isCrossRepository": False,
+            "headRepository": REPO,
+            "author": {"is_bot": False, "login": "unrelated-user"},
+            "files": [{"path": "README.md"}],
+        })
         code, stdout, stderr = self.invoke(fake)
         self.assertEqual(code, 0, stderr)
         self.assertIn('"status": "no_change"', stdout)
-        self.assertEqual(fake.calls, [])
+        self.assertEqual(len(fake.calls), 1)
+        self.assertEqual(fake.calls[0][0][:2], ["pr", "list"])
+        self.assertEqual(fake.calls[0][0][-4:-2], ["--limit", "100"])
         receipt = self.read_receipt()
         self.assertEqual(receipt["change"]["status"], "no_change")
         self.assertFalse(receipt["change"]["changed"])
@@ -391,35 +475,41 @@ class HealthCoverageInventoryPublisherTests(unittest.TestCase):
         refs = self.git(self.remote, "for-each-ref", "--format=%(refname)").splitlines()
         self.assertEqual(refs, ["refs/heads/main"])
         self.assertEqual(self.git(self.root, "rev-parse", "--abbrev-ref", "HEAD").strip(), "main")
+        self.assertEqual(fake.prs[0]["state"], "open")
+        self.assertNotIn("close_comment", fake.prs[0])
+        self.assertFalse(any(call[0][:2] == ["pr", "close"] for call in fake.calls))
 
     def test_duplicate_path_reuses_verified_open_pr_without_new_commit_issue_or_pr(self) -> None:
         _, generated = self.create_open_pr_via_first_run(FakeGitHub(remote=self.remote))
         fake = FakeGitHub(remote=self.remote)
         # Rebuild the same verified fake state from the remote branch.
         first_receipt = self.read_receipt()
+        candidate = self.candidate_branch(generated)
         fake.prs.append({
             "number": 1,
             "url": f"https://github.com/{REPO}/pull/1",
             "title": MODULE.PR_TITLE,
             "body": f"{MODULE.PR_MARKER_TEMPLATE.format(digest=hashlib.sha256(generated).hexdigest())}\n\nCloses #1\n",
-            "branch": BRANCH,
+            "branch": candidate,
             "state": "open",
             "headRefOid": None,
             "baseRefName": "main",
             "isCrossRepository": False,
             "headRepository": REPO,
+            "author": {"is_bot": True, "login": "app/github-actions"},
             "files": [{"path": INVENTORY_REL}],
         })
         fake.issues.append({
             "number": 1,
             "title": MODULE.ISSUE_TITLE,
             "url": f"https://github.com/{REPO}/issues/1",
-            "body": "tracking",
+            "author": {"is_bot": True, "login": "app/github-actions"},
+            "body": f"{MODULE.ISSUE_MARKER}\n\ntracking",
             "state": "OPEN",
         })
         fake.next_pr = 2
         fake.next_issue = 2
-        remote_sha = self.remote_branch_sha()
+        remote_sha = self.remote_branch_sha(candidate)
         self.assertEqual(remote_sha, first_receipt["publication"]["commit_sha"])
 
         code, stdout, stderr = self.invoke(fake)
@@ -432,58 +522,58 @@ class HealthCoverageInventoryPublisherTests(unittest.TestCase):
         self.assertEqual(receipt["publication"]["commit_sha"], remote_sha)
         self.assertEqual(len(fake.prs), 1)
         self.assertEqual(len(fake.issues), 1)
-        self.assertEqual(self.remote_branch_sha(), remote_sha)
+        self.assertEqual(self.remote_branch_sha(candidate), remote_sha)
         self.assertEqual(len(fake.calls), 2)
         self.assertEqual(fake.calls[0][0][:2], ["pr", "list"])
         self.assertEqual(fake.calls[1][0][:2], ["issue", "view"])
 
-    def test_pr_body_marker_is_not_trusted_when_remote_head_bytes_differ(self) -> None:
+    def test_pr_body_marker_alone_is_not_trusted_when_remote_head_bytes_differ(self) -> None:
         fake = FakeGitHub(remote=self.remote)
         _, generated1 = self.create_open_pr_via_first_run(fake)
-        first_sha = self.remote_branch_sha()
-        first_receipt = self.read_receipt()
-        self.assertEqual(first_receipt["publication"]["commit_sha"], first_sha)
+        first_branch = self.candidate_branch(generated1)
+        first_sha = self.remote_branch_sha(first_branch)
         generated2 = inventory_json(probed=3, marker="newer").encode("utf-8")
         self.inventory.write_bytes(generated2)
-        # A marker alone must not make the publisher reuse the stale candidate.
+        # A marker alone must not make the publisher trust or close the old candidate.
         fake.prs[0]["body"] = (
             f"{MODULE.PR_MARKER_TEMPLATE.format(digest=hashlib.sha256(generated2).hexdigest())}\n\nCloses #1\n"
         )
 
         code, stdout, stderr = self.invoke(fake)
-        self.assertEqual(code, 0, stderr)
-        self.assertIn('"action": "reused_pr_updated"', stdout)
+        self.assertEqual(code, 1)
+        self.assertIn("automation_pr_marker_bytes_mismatch", stderr)
+        self.assertEqual(stdout, "")
         receipt = self.read_receipt()
-        self.assertEqual(receipt["publication"]["action"], "reused_pr_updated")
-        new_sha = self.remote_branch_sha()
-        self.assertNotEqual(new_sha, first_sha)
-        self.assertEqual(self.git(self.remote, "rev-parse", f"{new_sha}^").strip(), first_sha)
-        self.assertEqual(self.remote_file(f"refs/heads/{BRANCH}", INVENTORY_REL), generated2)
-        self.assertEqual(self.remote_branch_sha("main"), self.main_sha)
-        self.assertEqual(len(fake.prs), 1)
-        self.assertEqual(len(fake.issues), 1)
-        self.assertIn(MODULE.PR_MARKER_TEMPLATE.format(digest=hashlib.sha256(generated2).hexdigest()), str(fake.prs[0]["body"]))
-        self.assertEqual(self.git(self.root, "rev-parse", "HEAD").strip(), self.main_sha)
+        self.assertEqual(receipt["publication"]["action"], "failed")
+        self.assertIn("automation_pr_marker_bytes_mismatch", str(receipt["publication"]["error"]))
+        self.assertEqual(self.remote_branch_sha(first_branch), first_sha)
+        self.assertEqual(self.remote_file(f"refs/heads/{first_branch}", INVENTORY_REL), generated1)
+        self.assertEqual(fake.prs[0]["state"], "open")
+        self.assertNotIn("close_comment", fake.prs[0])
+        self.assertFalse(any(call[0][:2] == ["pr", "close"] for call in fake.calls))
 
-    def test_stale_pr_body_is_recovered_for_same_remote_candidate_without_new_commit(self) -> None:
+    def test_stale_pr_body_without_marker_fails_closed_without_closing_pr(self) -> None:
         fake = FakeGitHub(remote=self.remote)
         _, generated = self.create_open_pr_via_first_run(fake)
-        remote_sha = self.remote_branch_sha()
+        first_branch = self.candidate_branch(generated)
+        first_sha = self.remote_branch_sha(first_branch)
         fake.prs[0]["body"] = "Closes #1\n"
+        fake.calls.clear()
 
         code, stdout, stderr = self.invoke(fake)
-        self.assertEqual(code, 0, stderr)
-        self.assertIn('"action": "reused_pr_updated"', stdout)
+        self.assertEqual(code, 1)
+        self.assertIn("pr_ownership_marker_missing_or_ambiguous", stderr)
+        self.assertEqual(stdout, "")
         receipt = self.read_receipt()
-        self.assertEqual(receipt["publication"]["action"], "reused_pr_updated")
-        self.assertEqual(receipt["publication"]["commit_sha"], remote_sha)
-        self.assertEqual(self.remote_branch_sha(), remote_sha)
-        self.assertIn(MODULE.PR_MARKER_TEMPLATE.format(digest=hashlib.sha256(generated).hexdigest()), str(fake.prs[0]["body"]))
-        self.assertEqual(len(fake.prs), 1)
-        self.assertEqual(len(fake.issues), 1)
+        self.assertEqual(receipt["publication"]["action"], "failed")
+        self.assertEqual(fake.prs[0]["state"], "open")
+        self.assertNotIn("close_comment", fake.prs[0])
+        self.assertEqual(self.remote_branch_sha(first_branch), first_sha)
+        self.assertFalse(any(call[0][:2] == ["pr", "close"] for call in fake.calls))
 
     def test_partial_branch_push_recovers_idempotently_after_denied_issue_creation(self) -> None:
         generated = inventory_json(probed=2).encode("utf-8")
+        candidate = self.candidate_branch(generated)
         self.inventory.write_bytes(generated)
         fake = FakeGitHub(remote=self.remote, denied={"issue:create"})
         code, _, stderr = self.invoke(fake)
@@ -492,31 +582,34 @@ class HealthCoverageInventoryPublisherTests(unittest.TestCase):
         failed_receipt = self.read_receipt()
         self.assertEqual(failed_receipt["publication"]["action"], "failed")
         self.assertIn("gh issue create failed", str(failed_receipt["publication"]["error"]))
-        first_remote_sha = self.remote_branch_sha()
-        self.assertEqual(self.remote_file(f"refs/heads/{BRANCH}", INVENTORY_REL), generated)
+        first_remote_sha = self.remote_branch_sha(candidate)
+        self.assertEqual(self.remote_file(f"refs/heads/{candidate}", INVENTORY_REL), generated)
         self.assertEqual(fake.prs, [])
         self.assertEqual(fake.issues, [])
 
         fake.denied.clear()
+        fake.calls.clear()
         code, stdout, stderr = self.invoke(fake)
         self.assertEqual(code, 0, stderr)
         self.assertIn('"status": "changed"', stdout)
         receipt = self.read_receipt()
         self.assertEqual(receipt["publication"]["action"], "created_pr")
         self.assertEqual(receipt["publication"]["commit_sha"], first_remote_sha)
-        self.assertEqual(self.remote_branch_sha(), first_remote_sha)
+        self.assertEqual(self.remote_branch_sha(candidate), first_remote_sha)
+        self.assertEqual(receipt["publication"]["branch"], candidate)
         self.assertEqual(len(fake.prs), 1)
         self.assertEqual(len(fake.issues), 1)
         self.assertIn("Closes #1", str(fake.prs[0]["body"]))
 
     def test_partial_branch_and_issue_recover_idempotently_after_denied_pr_creation(self) -> None:
         generated = inventory_json(probed=2).encode("utf-8")
+        candidate = self.candidate_branch(generated)
         self.inventory.write_bytes(generated)
         fake = FakeGitHub(remote=self.remote, denied={"pr:create"})
         code, _, stderr = self.invoke(fake)
         self.assertEqual(code, 1)
         self.assertIn("gh pr create failed", stderr)
-        first_remote_sha = self.remote_branch_sha()
+        first_remote_sha = self.remote_branch_sha(candidate)
         self.assertEqual(len(fake.issues), 1)
         self.assertEqual(fake.prs, [])
         failed_receipt = self.read_receipt()
@@ -530,7 +623,7 @@ class HealthCoverageInventoryPublisherTests(unittest.TestCase):
         self.assertEqual(receipt["publication"]["action"], "created_pr")
         self.assertEqual(receipt["publication"]["issue_number"], 1)
         self.assertEqual(receipt["publication"]["commit_sha"], first_remote_sha)
-        self.assertEqual(self.remote_branch_sha(), first_remote_sha)
+        self.assertEqual(self.remote_branch_sha(candidate), first_remote_sha)
         self.assertEqual(len(fake.issues), 1)
         self.assertEqual(len(fake.prs), 1)
 
@@ -579,10 +672,12 @@ class HealthCoverageInventoryPublisherTests(unittest.TestCase):
         self.assertEqual(len(fake.issues), 1)
 
     def test_negative_remote_branch_with_unrelated_work_is_not_overwritten(self) -> None:
+        generated = inventory_json(probed=2).encode("utf-8")
+        candidate = self.candidate_branch(generated)
         clone = self.workspace / "clone"
         self.git(self.workspace, "clone", "-q", str(self.remote), str(clone))
         self.git(clone, "checkout", "-q", "main")
-        self.git(clone, "checkout", "-q", "-b", BRANCH)
+        self.git(clone, "checkout", "-q", "-b", candidate)
         (clone / "README.md").write_text("unrelated work\n", encoding="utf-8")
         self.git(clone, "add", "README.md")
         self.git(
@@ -591,10 +686,9 @@ class HealthCoverageInventoryPublisherTests(unittest.TestCase):
             "-c", "user.email=test@example.invalid",
             "commit", "-q", "-m", "unrelated work",
         )
-        self.git(clone, "push", "-q", "origin", BRANCH)
-        unrelated_sha = self.remote_branch_sha()
+        self.git(clone, "push", "-q", "origin", candidate)
+        unrelated_sha = self.remote_branch_sha(candidate)
 
-        generated = inventory_json(probed=2).encode("utf-8")
         self.inventory.write_bytes(generated)
         fake = FakeGitHub(remote=self.remote)
         code, _, stderr = self.invoke(fake)
@@ -602,10 +696,509 @@ class HealthCoverageInventoryPublisherTests(unittest.TestCase):
         self.assertIn("remote_branch_changed_files_mismatch", stderr)
         receipt = self.read_receipt()
         self.assertEqual(receipt["publication"]["action"], "failed")
-        self.assertEqual(self.remote_branch_sha(), unrelated_sha)
+        self.assertEqual(self.remote_branch_sha(candidate), unrelated_sha)
         self.assertEqual(self.remote_branch_sha("main"), self.main_sha)
         self.assertEqual(fake.prs, [])
         self.assertEqual(fake.issues, [])
+
+    def test_main_source_change_supersedes_open_pr_and_new_candidate_includes_latest_source(self) -> None:
+        fake = FakeGitHub(remote=self.remote)
+        _, generated1 = self.create_open_pr_via_first_run(fake)
+        old_branch = self.candidate_branch(generated1)
+        old_sha = self.remote_branch_sha(old_branch)
+        new_main = self.push_main_commit({"README.md": "source change B\n"}, "advance main to B")
+        self.assertNotEqual(new_main, self.main_sha)
+        generated2 = inventory_json(probed=3, marker="after-b").encode("utf-8")
+        self.inventory.write_bytes(generated2)
+        new_branch = self.candidate_branch(generated2, new_main)
+        fake.calls.clear()
+
+        code, stdout, stderr = self.invoke(fake, source_sha=new_main)
+        self.assertEqual(code, 0, stderr)
+        self.assertIn('"status": "changed"', stdout)
+        receipt = self.read_receipt()
+        publication = receipt["publication"]
+        self.assertEqual(publication["action"], "created_pr")
+        self.assertEqual(publication["branch"], new_branch)
+        self.assertEqual(publication["superseded_pr_number"], 1)
+        self.assertTrue(publication["review_invalidated"])
+        self.assertIn("source revision changed", str(publication["superseded_reason"]))
+        new_sha = str(publication["commit_sha"])
+        self.assertNotEqual(new_sha, old_sha)
+        self.assertEqual(self.remote_branch_sha(new_branch), new_sha)
+        self.assertEqual(self.remote_branch_sha(old_branch), old_sha)
+        self.assertEqual(self.remote_branch_sha("main"), new_main)
+        self.assertEqual(self.remote_file(f"refs/heads/{new_branch}", INVENTORY_REL), generated2)
+        self.assertEqual(self.remote_file(f"refs/heads/{old_branch}", INVENTORY_REL), generated1)
+        self.assertTrue(MODULE.is_ancestor(self.root, new_main, new_sha))
+        self.assertFalse(MODULE.is_ancestor(self.root, new_main, old_sha))
+        self.assertEqual(
+            self.git(self.root, "diff", "--name-only", new_main, new_sha).splitlines(),
+            [INVENTORY_REL],
+        )
+        self.assertEqual(len(fake.prs), 2)
+        self.assertEqual(len(fake.issues), 1)
+        old_pr, new_pr = fake.prs
+        self.assertEqual(old_pr["state"], "closed")
+        self.assertIn("review invalidated", str(old_pr.get("close_comment", "")))
+        self.assertEqual(new_pr["state"], "open")
+        self.assertEqual(new_pr["branch"], new_branch)
+        self.assertIn(MODULE.PR_MARKER_TEMPLATE.format(digest=hashlib.sha256(generated2).hexdigest()), str(new_pr["body"]))
+        self.assertIn(f"--head-sha {new_sha}", str(new_pr["body"]))
+        self.assertTrue(any(call[0][:2] == ["pr", "close"] for call in fake.calls))
+
+    def test_main_source_change_with_same_inventory_rebuilds_candidate_on_new_main(self) -> None:
+        fake = FakeGitHub(remote=self.remote)
+        _, generated = self.create_open_pr_via_first_run(fake)
+        old_branch = self.candidate_branch(generated)
+        old_sha = self.remote_branch_sha(old_branch)
+        new_main = self.push_main_commit(
+            {"README.md": "source change without inventory drift\n"}, "advance main to B"
+        )
+        self.assertNotEqual(new_main, self.main_sha)
+        new_branch = self.candidate_branch(generated, new_main)
+        self.assertNotEqual(new_branch, old_branch)
+        fake.calls.clear()
+
+        code, stdout, stderr = self.invoke(fake, source_sha=new_main)
+        self.assertEqual(code, 0, stderr)
+        self.assertIn('"status": "changed"', stdout)
+        receipt = self.read_receipt()
+        publication = receipt["publication"]
+        self.assertEqual(publication["action"], "created_pr")
+        self.assertEqual(publication["branch"], new_branch)
+        self.assertEqual(publication["superseded_pr_number"], 1)
+        self.assertTrue(publication["review_invalidated"])
+        self.assertIn("source revision changed", str(publication["superseded_reason"]))
+        new_sha = str(publication["commit_sha"])
+        self.assertNotEqual(new_sha, old_sha)
+        self.assertEqual(self.remote_branch_sha(old_branch), old_sha)
+        self.assertEqual(self.remote_branch_sha(new_branch), new_sha)
+        self.assertEqual(self.remote_file(f"refs/heads/{old_branch}", INVENTORY_REL), generated)
+        self.assertEqual(self.remote_file(f"refs/heads/{new_branch}", INVENTORY_REL), generated)
+        self.assertTrue(MODULE.is_ancestor(self.root, new_main, new_sha))
+        self.assertFalse(MODULE.is_ancestor(self.root, new_main, old_sha))
+        self.assertEqual(self.git(self.root, "rev-parse", f"{new_sha}^").strip(), new_main)
+        self.assertEqual(self.git(self.root, "diff", "--name-only", new_main, new_sha).splitlines(), [INVENTORY_REL])
+        self.assertEqual(self.remote_branch_sha("main"), new_main)
+        self.assertEqual(len(fake.prs), 2)
+        self.assertEqual(fake.prs[0]["state"], "closed")
+        self.assertEqual(fake.prs[1]["state"], "open")
+        self.assertEqual(fake.prs[1]["branch"], new_branch)
+        self.assertIn(f"--head-sha {new_sha}", str(fake.prs[1]["body"]))
+
+    def test_inventory_change_same_main_supersedes_stale_pr_with_new_immutable_candidate(self) -> None:
+        fake = FakeGitHub(remote=self.remote)
+        _, generated1 = self.create_open_pr_via_first_run(fake)
+        old_branch = self.candidate_branch(generated1)
+        old_sha = self.remote_branch_sha(old_branch)
+        generated2 = inventory_json(probed=4, marker="newer-than-pr").encode("utf-8")
+        self.inventory.write_bytes(generated2)
+        new_branch = self.candidate_branch(generated2)
+        fake.calls.clear()
+
+        code, stdout, stderr = self.invoke(fake)
+        self.assertEqual(code, 0, stderr)
+        self.assertIn('"status": "changed"', stdout)
+        receipt = self.read_receipt()
+        publication = receipt["publication"]
+        self.assertEqual(publication["action"], "created_pr")
+        self.assertEqual(publication["branch"], new_branch)
+        self.assertEqual(publication["superseded_pr_number"], 1)
+        self.assertTrue(publication["review_invalidated"])
+        self.assertIn("inventory observation changed", str(publication["superseded_reason"]))
+        self.assertEqual(self.remote_branch_sha(old_branch), old_sha)
+        self.assertEqual(self.remote_file(f"refs/heads/{old_branch}", INVENTORY_REL), generated1)
+        self.assertEqual(self.remote_file(f"refs/heads/{new_branch}", INVENTORY_REL), generated2)
+        self.assertEqual(self.remote_branch_sha("main"), self.main_sha)
+        self.assertEqual(len(fake.prs), 2)
+        old_pr, new_pr = fake.prs
+        self.assertEqual(old_pr["state"], "closed")
+        self.assertIn("inventory observation changed", str(old_pr.get("close_comment", "")))
+        self.assertEqual(new_pr["state"], "open")
+        self.assertEqual(new_pr["branch"], new_branch)
+
+    def test_no_change_supersedes_verified_stale_open_pr(self) -> None:
+        fake = FakeGitHub(remote=self.remote)
+        _, generated = self.create_open_pr_via_first_run(fake)
+        old_branch = self.candidate_branch(generated)
+        old_sha = self.remote_branch_sha(old_branch)
+        new_main = self.push_main_commit({"README.md": "main moved before revert\n"}, "advance main to B")
+        self.assertNotEqual(new_main, self.main_sha)
+        self.inventory.write_bytes(self.baseline_bytes)
+        fake.calls.clear()
+
+        code, stdout, stderr = self.invoke(fake, source_sha=new_main)
+        self.assertEqual(code, 0, stderr)
+        self.assertIn('"status": "no_change"', stdout)
+        self.assertIn('"action": "superseded_pr"', stdout)
+        receipt = self.read_receipt()
+        publication = receipt["publication"]
+        self.assertEqual(receipt["change"]["status"], "no_change")
+        self.assertEqual(publication["action"], "superseded_pr")
+        self.assertEqual(publication["superseded_pr_number"], 1)
+        self.assertEqual(publication["pr_number"], 1)
+        self.assertEqual(publication["branch"], old_branch)
+        self.assertTrue(publication["review_invalidated"])
+        self.assertIn("no-change", str(publication["reason"]))
+        self.assertEqual(self.remote_branch_sha(old_branch), old_sha)
+        self.assertEqual(self.remote_branch_sha("main"), new_main)
+        self.assertEqual(self.git(self.root, "rev-parse", "HEAD").strip(), new_main)
+        self.assertEqual(len(fake.prs), 1)
+        self.assertEqual(fake.prs[0]["state"], "closed")
+        self.assertIn("no-change", str(fake.prs[0].get("close_comment", "")))
+        self.assertEqual(len(fake.issues), 1)
+        self.assertFalse(any(call[0][:2] == ["pr", "create"] for call in fake.calls))
+        self.assertTrue(any(call[0][:2] == ["pr", "close"] for call in fake.calls))
+
+    def test_no_change_unverifiable_stale_pr_fails_closed_without_closing(self) -> None:
+        fake = FakeGitHub(remote=self.remote)
+        _, generated = self.create_open_pr_via_first_run(fake)
+        old_branch = self.candidate_branch(generated)
+        old_sha = self.remote_branch_sha(old_branch)
+        self.inventory.write_bytes(self.baseline_bytes)
+        fake.prs[0]["body"] = "Closes #1\n"
+        fake.calls.clear()
+
+        code, stdout, stderr = self.invoke(fake)
+        self.assertEqual(code, 1)
+        self.assertIn("pr_ownership_marker_missing_or_ambiguous", stderr)
+        self.assertEqual(stdout, "")
+        receipt = self.read_receipt()
+        self.assertEqual(receipt["publication"]["action"], "failed")
+        self.assertEqual(fake.prs[0]["state"], "open")
+        self.assertNotIn("close_comment", fake.prs[0])
+        self.assertEqual(self.remote_branch_sha(old_branch), old_sha)
+        self.assertEqual(self.remote_branch_sha("main"), self.main_sha)
+        self.assertFalse(any(call[0][:2] == ["pr", "close"] for call in fake.calls))
+
+    def test_current_main_mismatch_fails_closed_before_close_or_push(self) -> None:
+        fake = FakeGitHub(remote=self.remote)
+        _, generated1 = self.create_open_pr_via_first_run(fake)
+        old_branch = self.candidate_branch(generated1)
+        old_sha = self.remote_branch_sha(old_branch)
+        new_remote_main = self.push_remote_only_main_commit(
+            {"README.md": "remote main changed\n"}, "remote main race", name="race-clone"
+        )
+        self.assertNotEqual(new_remote_main, self.main_sha)
+        generated2 = inventory_json(probed=5, marker="race").encode("utf-8")
+        self.inventory.write_bytes(generated2)
+        new_branch = self.candidate_branch(generated2, self.main_sha)
+        fake.calls.clear()
+
+        code, stdout, stderr = self.invoke(fake)
+        self.assertEqual(code, 1)
+        self.assertIn("current_main_mismatch", stderr)
+        self.assertEqual(stdout, "")
+        receipt = self.read_receipt()
+        self.assertEqual(receipt["publication"]["action"], "failed")
+        self.assertEqual(fake.calls, [])
+        self.assertEqual(fake.prs[0]["state"], "open")
+        self.assertNotIn("close_comment", fake.prs[0])
+        self.assertEqual(self.remote_branch_sha(old_branch), old_sha)
+        self.assertIsNone(fake.remote_branch_sha(new_branch))
+        self.assertEqual(self.remote_branch_sha("main"), new_remote_main)
+
+    def test_no_change_current_main_mismatch_fails_closed(self) -> None:
+        fake = FakeGitHub(remote=self.remote)
+        _, generated = self.create_open_pr_via_first_run(fake)
+        old_branch = self.candidate_branch(generated)
+        old_sha = self.remote_branch_sha(old_branch)
+        new_remote_main = self.push_remote_only_main_commit(
+            {"README.md": "remote main changed\n"}, "remote main race", name="race-no-change-clone"
+        )
+        self.inventory.write_bytes(self.baseline_bytes)
+        fake.calls.clear()
+
+        code, stdout, stderr = self.invoke(fake)
+        self.assertEqual(code, 1)
+        self.assertIn("current_main_mismatch", stderr)
+        self.assertEqual(stdout, "")
+        receipt = self.read_receipt()
+        self.assertEqual(receipt["change"]["status"], "no_change")
+        self.assertEqual(receipt["publication"]["action"], "failed")
+        self.assertEqual(fake.calls, [])
+        self.assertEqual(fake.prs[0]["state"], "open")
+        self.assertNotIn("close_comment", fake.prs[0])
+        self.assertEqual(self.remote_branch_sha(old_branch), old_sha)
+        self.assertEqual(self.remote_branch_sha("main"), new_remote_main)
+
+    def test_negative_wrong_commit_author_fails_closed_without_closing(self) -> None:
+        fake = FakeGitHub(remote=self.remote)
+        _, generated1 = self.create_open_pr_via_first_run(fake)
+        old_branch = self.candidate_branch(generated1)
+        old_sha = self.remote_branch_sha(old_branch)
+        clone = self.workspace / "author-clone"
+        self.git(self.workspace, "clone", "-q", str(self.remote), str(clone))
+        self.git(clone, "checkout", "-q", "-b", old_branch, f"origin/{old_branch}")
+        tampered = inventory_json(probed=6, marker="wrong-author").encode("utf-8")
+        (clone / INVENTORY_REL).write_bytes(tampered)
+        self.git(clone, "add", INVENTORY_REL)
+        self.git(
+            clone,
+            "-c", "user.name=Not Bot",
+            "-c", "user.email=not-bot@example.invalid",
+            "commit", "-q", "-m", "not automation",
+        )
+        self.git(clone, "push", "-q", "origin", old_branch)
+        new_sha = self.remote_branch_sha(old_branch)
+        self.assertNotEqual(new_sha, old_sha)
+        fake.prs[0]["body"] = (
+            f"{MODULE.PR_MARKER_TEMPLATE.format(digest=hashlib.sha256(tampered).hexdigest())}\n\nCloses #1\n"
+        )
+        fake.prs[0]["headRefOid"] = None
+        self.inventory.write_bytes(tampered)
+        fake.calls.clear()
+
+        code, stdout, stderr = self.invoke(fake)
+        self.assertEqual(code, 1)
+        self.assertIn("automation_pr_commit_identity_mismatch", stderr)
+        self.assertEqual(stdout, "")
+        receipt = self.read_receipt()
+        self.assertEqual(receipt["publication"]["action"], "failed")
+        self.assertEqual(fake.prs[0]["state"], "open")
+        self.assertNotIn("close_comment", fake.prs[0])
+        self.assertEqual(self.remote_branch_sha(old_branch), new_sha)
+        self.assertFalse(any(call[0][:2] == ["pr", "close"] for call in fake.calls))
+
+    def test_denied_pr_close_fails_visible_without_replacement(self) -> None:
+        fake = FakeGitHub(remote=self.remote)
+        _, generated1 = self.create_open_pr_via_first_run(fake)
+        old_branch = self.candidate_branch(generated1)
+        old_sha = self.remote_branch_sha(old_branch)
+        generated2 = inventory_json(probed=7, marker="denied-close").encode("utf-8")
+        self.inventory.write_bytes(generated2)
+        new_branch = self.candidate_branch(generated2)
+        fake.denied.add("pr:close")
+        fake.calls.clear()
+
+        code, _, stderr = self.invoke(fake)
+        self.assertEqual(code, 1)
+        self.assertIn("gh pr close failed", stderr)
+        receipt = self.read_receipt()
+        self.assertEqual(receipt["publication"]["action"], "failed")
+        self.assertIn("gh pr close failed", str(receipt["publication"]["error"]))
+        self.assertEqual(fake.prs[0]["state"], "open")
+        self.assertNotIn("close_comment", fake.prs[0])
+        self.assertEqual(self.remote_branch_sha(old_branch), old_sha)
+        self.assertIsNone(fake.remote_branch_sha(new_branch))
+        self.assertEqual(self.remote_branch_sha("main"), self.main_sha)
+
+    def test_negative_multiple_open_automation_prs_fail_closed(self) -> None:
+        fake = FakeGitHub(remote=self.remote)
+        _, generated = self.create_open_pr_via_first_run(fake)
+        old_branch = self.candidate_branch(generated)
+        duplicate = dict(fake.prs[0])
+        duplicate.update({
+            "number": 2,
+            "url": f"https://github.com/{REPO}/pull/2",
+            "branch": MODULE.candidate_branch(BRANCH, "0" * 40, hashlib.sha256(generated).hexdigest()),
+            "headRefOid": None,
+        })
+        fake.prs.append(duplicate)
+        fake.next_pr = 3
+        fake.calls.clear()
+
+        code, stdout, stderr = self.invoke(fake)
+        self.assertEqual(code, 1)
+        self.assertIn("ambiguous_multiple_open_automation_prs", stderr)
+        self.assertEqual(stdout, "")
+        receipt = self.read_receipt()
+        self.assertEqual(receipt["publication"]["action"], "failed")
+        self.assertEqual([pr["state"] for pr in fake.prs], ["open", "open"])
+        self.assertFalse(any(call[0][:2] == ["pr", "close"] for call in fake.calls))
+        self.assertFalse(any(call[0][:2] == ["pr", "create"] for call in fake.calls))
+
+    def test_automation_branch_with_wrong_title_fails_closed_without_closing(self) -> None:
+        fake = FakeGitHub(remote=self.remote)
+        _, generated = self.create_open_pr_via_first_run(fake)
+        old_branch = self.candidate_branch(generated)
+        old_sha = self.remote_branch_sha(old_branch)
+        fake.prs[0]["title"] = "Manually retitled automation PR"
+        fake.calls.clear()
+
+        code, stdout, stderr = self.invoke(fake)
+        self.assertEqual(code, 1)
+        self.assertIn("automation_pr_title_mismatch", stderr)
+        self.assertEqual(stdout, "")
+        receipt = self.read_receipt()
+        self.assertEqual(receipt["publication"]["action"], "failed")
+        self.assertEqual(fake.prs[0]["state"], "open")
+        self.assertNotIn("close_comment", fake.prs[0])
+        self.assertEqual(self.remote_branch_sha(old_branch), old_sha)
+        self.assertFalse(any(call[0][:2] == ["pr", "close"] for call in fake.calls))
+
+    def test_unrelated_open_pr_is_not_closed_during_changed_publication(self) -> None:
+        fake = FakeGitHub(remote=self.remote)
+        unrelated = {
+            "number": 7,
+            "url": f"https://github.com/{REPO}/pull/7",
+            "title": "Unrelated open change",
+            "body": "Closes #70\n",
+            "branch": "feature/unrelated",
+            "state": "open",
+            "headRefOid": "7" * 40,
+            "baseRefName": "main",
+            "isCrossRepository": False,
+            "headRepository": REPO,
+            "author": {"is_bot": False, "login": "unrelated-user"},
+            "files": [{"path": "README.md"}],
+        }
+        fake.prs.append(unrelated)
+        fake.next_pr = 8
+        generated = inventory_json(probed=2).encode("utf-8")
+        self.inventory.write_bytes(generated)
+
+        code, stdout, stderr = self.invoke(fake)
+        self.assertEqual(code, 0, stderr)
+        self.assertIn('"status": "changed"', stdout)
+        receipt = self.read_receipt()
+        self.assertEqual(receipt["publication"]["action"], "created_pr")
+        self.assertEqual(receipt["publication"]["pr_number"], 8)
+        self.assertEqual(len(fake.prs), 2)
+        self.assertEqual(fake.prs[0]["state"], "open")
+        self.assertNotIn("close_comment", fake.prs[0])
+        self.assertEqual(fake.prs[0]["body"], "Closes #70\n")
+        self.assertEqual(fake.prs[1]["state"], "open")
+        self.assertEqual(fake.prs[1]["branch"], self.candidate_branch(generated))
+        self.assertFalse(any(call[0][:2] == ["pr", "close"] for call in fake.calls))
+
+    def test_automation_author_requires_known_bot_shape_or_positive_bot_signal(self) -> None:
+        accepted = (
+            ("app/github-actions", {"is_bot": True, "login": "app/github-actions"}),
+            ("github-actions[bot]", {"login": "github-actions[bot]"}),
+            ("github-actions[bot]", {"is_bot": True, "login": "github-actions[bot]"}),
+            ("github-actions", {"is_bot": True, "login": "github-actions"}),
+        )
+        for expected, value in accepted:
+            with self.subTest(value=value):
+                self.assertEqual(MODULE.author_login(value), expected)
+        rejected = (
+            None,
+            {},
+            {"login": None},
+            {"login": "attacker"},
+            {"login": "github-actions"},
+            {"is_bot": False, "login": "github-actions"},
+            {"is_bot": False, "login": "app/github-actions"},
+            {"is_bot": "true", "login": "github-actions"},
+            {"login": "github-actions[bot]x"},
+            {"login": "github-actions-spoof"},
+            {"login": "github-actions[bot]/../attacker"},
+        )
+        for value in rejected:
+            with self.subTest(value=value):
+                self.assertIsNone(MODULE.author_login(value))
+
+    def test_spoofed_same_title_tracking_issue_unrelated_author_fails_closed(self) -> None:
+        generated = inventory_json(probed=2).encode("utf-8")
+        self.inventory.write_bytes(generated)
+        fake = FakeGitHub(remote=self.remote)
+        fake.prs.clear()
+        fake.issues.append({
+            "number": 777,
+            "title": MODULE.ISSUE_TITLE,
+            "url": f"https://github.com/{REPO}/issues/777",
+            "author": {"is_bot": False, "login": "unrelated-author"},
+            "body": "Unrelated discussion",
+            "state": "OPEN",
+        })
+        fake.next_issue = 778
+
+        code, stdout, stderr = self.invoke(fake)
+        self.assertEqual(code, 1)
+        self.assertIn("tracking_issue_author_mismatch", stderr)
+        self.assertEqual(stdout, "")
+        receipt = self.read_receipt()
+        self.assertEqual(receipt["publication"]["action"], "failed")
+        self.assertEqual(len(fake.issues), 1)
+        self.assertEqual(fake.issues[0]["number"], 777)
+        self.assertEqual(fake.issues[0]["body"], "Unrelated discussion")
+        self.assertEqual(fake.issues[0]["state"], "OPEN")
+        self.assertEqual(fake.prs, [])
+        self.assertFalse(any(call[0][:2] == ["issue", "create"] for call in fake.calls))
+        self.assertFalse(any(call[0][:2] == ["pr", "close"] for call in fake.calls))
+
+    def test_tracking_issue_without_automation_marker_fails_closed(self) -> None:
+        generated = inventory_json(probed=2).encode("utf-8")
+        self.inventory.write_bytes(generated)
+        fake = FakeGitHub(remote=self.remote)
+        fake.issues.append({
+            "number": 777,
+            "title": MODULE.ISSUE_TITLE,
+            "url": f"https://github.com/{REPO}/issues/777",
+            "author": {"is_bot": True, "login": "app/github-actions"},
+            "body": "Unrelated discussion",
+            "state": "OPEN",
+        })
+        fake.next_issue = 778
+
+        code, stdout, stderr = self.invoke(fake)
+        self.assertEqual(code, 1)
+        self.assertIn("tracking_issue_marker_missing_or_ambiguous", stderr)
+        self.assertEqual(stdout, "")
+        receipt = self.read_receipt()
+        self.assertEqual(receipt["publication"]["action"], "failed")
+        self.assertEqual(len(fake.issues), 1)
+        self.assertEqual(fake.issues[0]["body"], "Unrelated discussion")
+        self.assertEqual(fake.prs, [])
+        self.assertFalse(any(call[0][:2] == ["issue", "create"] for call in fake.calls))
+
+    def test_spoofed_pr_author_fails_closed_without_closing(self) -> None:
+        fake = FakeGitHub(remote=self.remote)
+        _, generated = self.create_open_pr_via_first_run(fake)
+        old_branch = self.candidate_branch(generated)
+        old_sha = self.remote_branch_sha(old_branch)
+        fake.prs[0]["author"] = {"login": "unrelated-author"}
+        fake.calls.clear()
+
+        code, stdout, stderr = self.invoke(fake)
+        self.assertEqual(code, 1)
+        self.assertIn("pr_author_mismatch", stderr)
+        self.assertEqual(stdout, "")
+        receipt = self.read_receipt()
+        self.assertEqual(receipt["publication"]["action"], "failed")
+        self.assertEqual(fake.prs[0]["state"], "open")
+        self.assertNotIn("close_comment", fake.prs[0])
+        self.assertEqual(self.remote_branch_sha(old_branch), old_sha)
+        self.assertFalse(any(call[0][:2] == ["pr", "close"] for call in fake.calls))
+        self.assertFalse(any(call[0][:2] == ["pr", "create"] for call in fake.calls))
+
+    def test_open_pr_scan_full_page_fails_closed_on_no_change_revert(self) -> None:
+        fake = FakeGitHub(remote=self.remote)
+        _, generated = self.create_open_pr_via_first_run(fake)
+        old_branch = self.candidate_branch(generated)
+        old_sha = self.remote_branch_sha(old_branch)
+        for index in range(MODULE.OPEN_PR_SCAN_LIMIT - 1):
+            number = 1000 + index
+            fake.prs.append({
+                "number": number,
+                "url": f"https://github.com/{REPO}/pull/{number}",
+                "title": f"Unrelated open change {index}",
+                "body": "",
+                "branch": f"feature/unrelated-{index}",
+                "state": "open",
+                "headRefOid": "a" * 40,
+                "baseRefName": "main",
+                "isCrossRepository": False,
+                "headRepository": REPO,
+                "author": {"is_bot": False, "login": "unrelated-author"},
+                "files": [{"path": "README.md"}],
+            })
+        self.assertEqual(len(fake.prs), MODULE.OPEN_PR_SCAN_LIMIT)
+        self.inventory.write_bytes(self.baseline_bytes)
+        fake.calls.clear()
+
+        code, stdout, stderr = self.invoke(fake)
+        self.assertEqual(code, 1)
+        self.assertIn("open_pr_scan_full_page", stderr)
+        self.assertEqual(stdout, "")
+        receipt = self.read_receipt()
+        self.assertEqual(receipt["change"]["status"], "no_change")
+        self.assertEqual(receipt["publication"]["action"], "failed")
+        self.assertEqual(fake.prs[0]["state"], "open")
+        self.assertEqual(self.remote_branch_sha(old_branch), old_sha)
+        self.assertFalse(any(call[0][:2] == ["pr", "close"] for call in fake.calls))
 
     def test_validation_failure_writes_sanitized_failure_receipt_without_publishing(self) -> None:
         generated = inventory_json(probed=2).encode("utf-8")
@@ -905,6 +1498,16 @@ class HealthCoverageInventoryPublisherTests(unittest.TestCase):
         self.assertIn("can_approve_pull_request_reviews=true", docs)
         self.assertIn("independent review", docs)
         self.assertIn("mandatory", docs)
+        self.assertIn("scripts/local-reviewer.py verify-merge", docs)
+        self.assertIn("--head-sha <exact-reviewed-head-sha>", docs)
+        self.assertIn("--evidence <independent-review-evidence.json>", docs)
+        self.assertIn("Native GitHub approval alone is not sufficient", docs)
+        self.assertIn("gira ticket review <issue-number>", docs)
+        self.assertIn("gira ticket finish <issue-number> --repo StatPan/datapan-registry --dry-run", docs)
+        self.assertIn("gira ticket finish <issue-number> --repo StatPan/datapan-registry --apply", docs)
+        self.assertIn("candidate branch is immutable", docs)
+        self.assertIn("superseded_pr", docs)
+        self.assertIn("current-`main` mismatch", docs)
 
         verify_fast = (ROOT / "scripts" / "verify-fast.py").read_text(encoding="utf-8")
         self.assertIn('"tests/test_health_coverage_inventory_refresh.py",', verify_fast)

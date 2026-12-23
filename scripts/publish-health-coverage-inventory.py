@@ -30,16 +30,23 @@ DEFAULT_BRANCH = "automation/health-coverage-inventory-refresh"
 PR_TITLE = "[ops] Refresh health coverage inventory"
 ISSUE_TITLE = "[ops] Health coverage inventory refresh change request"
 PR_MARKER_TEMPLATE = "<!-- datapan-health-coverage-inventory:v1 sha256={digest} -->"
+PR_MARKER_RE = re.compile(r"<!-- datapan-health-coverage-inventory:v1 sha256=([0-9a-f]{64}) -->")
+ISSUE_MARKER = "<!-- datapan-health-coverage-inventory-issue:v1 -->"
+# Real gh CLI author JSON has the shape {"is_bot": true, "login": "app/github-actions"}.
+AUTOMATION_AUTHOR_LOGINS = frozenset({"github-actions", "app/github-actions", "github-actions[bot]"})
+AUTOMATION_QUALIFIED_AUTHOR_LOGINS = frozenset({"app/github-actions", "github-actions[bot]"})
+OPEN_PR_SCAN_LIMIT = 100
 CLOSE_REF_RE = re.compile(r"\b(?:Closes|Fixes|Resolves)\s+#([1-9][0-9]*)\b", re.IGNORECASE)
 SAFE_BRANCH_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]*$")
+AUTOMATION_BRANCH_SUFFIX_RE = re.compile(r"^[0-9a-f]{12}-[0-9a-f]{12}$")
 SHA40_RE = re.compile(r"^[0-9a-f]{40}$")
 DEFAULT_RECEIPT = pathlib.Path("observation-receipt.json")
 DEFAULT_DIFF = pathlib.Path("inventory.diff")
 PR_JSON_FIELDS = (
     "number,url,headRefOid,headRefName,baseRefName,isCrossRepository,"
-    "headRepository,body,title,files"
+    "headRepository,author,body,title,files"
 )
-ISSUE_JSON_FIELDS = "number,title,state,url,body"
+ISSUE_JSON_FIELDS = "number,title,state,url,author,body"
 SUMMARY_KEYS = (
     "total_registered_entries",
     "data_go_kr_datasets",
@@ -271,6 +278,9 @@ def receipt_identity(
             "issue_number": None,
             "issue_url": None,
             "commit_sha": None,
+            "superseded_pr_number": None,
+            "superseded_pr_url": None,
+            "review_invalidated": False,
             "error": None,
         },
     }
@@ -386,6 +396,9 @@ def build_receipt(
             "issue_number": None,
             "issue_url": None,
             "commit_sha": None,
+            "superseded_pr_number": None,
+            "superseded_pr_url": None,
+            "review_invalidated": False,
             "error": None,
         },
     })
@@ -405,6 +418,7 @@ def render_issue_body(receipt: Mapping[str, Any]) -> str:
     source = receipt.get("source") or {}
     publication = receipt.get("publication") or {}
     return (
+        f"{ISSUE_MARKER}\n\n"
         "## Health coverage inventory change request\n\n"
         "This bounded automation ticket tracks a changed health coverage inventory "
         "that needs independent Gira review before merge. It does not authorize a "
@@ -418,7 +432,13 @@ def render_issue_body(receipt: Mapping[str, Any]) -> str:
         f"- Validation: `{validation.get('status')}`\n\n"
         "## Review handoff\n\n"
         "- Inspect the exact pull request head, observation receipt, and inventory diff artifact.\n"
-        "- Record an independent review and merge only through the Gira finish flow after required checks.\n"
+        "- Run `scripts/local-reviewer.py verify-merge --repo StatPan/datapan-registry --pr <PR number> "
+        "--head-sha <exact head> --evidence <independent-review-evidence.json>` before merge. Native GitHub "
+        "approval alone is not sufficient; an independent review receipt is mandatory.\n"
+        "- Preview the Gira finish with `gira ticket finish <issue> --repo "
+        "StatPan/datapan-registry --dry-run`, then apply only after verifying the pinned evidence and "
+        "exact head with `gira ticket finish <issue> --repo "
+        "StatPan/datapan-registry --apply`.\n"
         "- The pull request is opened with the repository `GITHUB_TOKEN`; do not substitute a personal "
         "token or app credential to bypass workflow-trigger limitations.\n"
     )
@@ -458,9 +478,15 @@ def render_pr_body(receipt: Mapping[str, Any], *, issue_number: int, artifact_na
         "## Review handoff (Gira / independent review)\n\n"
         f"- Gira ticket: Closes #{issue_number}\n"
         f"- Reviewer action: inspect the exact head, receipt, and diff; record an independent "
-        f"review (independent receipt is mandatory), then merge only through "
-        f"`gira ticket review {issue_number}` / the Gira finish flow "
-        f"(`gira ticket finish {issue_number}`).\n"
+        f"review receipt (mandatory).\n"
+        f"- Required merge gate: `scripts/local-reviewer.py verify-merge --repo StatPan/datapan-registry "
+        f"--pr <PR number> --head-sha {commit_sha} --evidence <independent-review-evidence.json>` must "
+        "verify this exact head and evidence. Native GitHub approval alone is not sufficient.\n"
+        f"- Pinned Gira review: `gira ticket review {issue_number} --repo StatPan/datapan-registry "
+        f"--pr <PR number> --diff-summary`.\n"
+        f"- Pinned Gira finish: preview `gira ticket finish {issue_number} --repo "
+        f"StatPan/datapan-registry --dry-run`, then run `gira ticket finish {issue_number} --repo "
+        f"StatPan/datapan-registry --apply` only after verifying the exact head and evidence.\n"
         "- Do not merge directly, enable auto-merge, or push main. Preserve the generated inventory bytes.\n"
         f"- Suppressed-check operator command: `gh workflow run verify-release.yml --ref {branch} "
         f"-f expected_head_sha={commit_sha}`. This workflow does not dispatch it and does not need "
@@ -489,21 +515,64 @@ def repository_name(value: Any) -> str | None:
     return None
 
 
-def list_open_prs(repo: str, branch: str) -> list[dict[str, Any]]:
-    output = gh([
-        "pr",
-        "list",
-        "--repo",
-        repo,
-        "--head",
-        branch,
+def candidate_branch(branch_prefix: str, main_sha: str, inventory_digest: str) -> str:
+    ensure_safe_branch(branch_prefix)
+    if not SHA40_RE.fullmatch(main_sha):
+        raise PublishError("candidate_branch_main_sha_invalid")
+    if not re.fullmatch(r"[0-9a-f]{64}", inventory_digest):
+        raise PublishError("candidate_branch_inventory_digest_invalid")
+    return f"{branch_prefix}-{main_sha[:12]}-{inventory_digest[:12]}"
+
+
+def is_automation_branch(branch_prefix: str, branch: Any) -> bool:
+    if not isinstance(branch, str) or not branch:
+        return False
+    if branch == branch_prefix:
+        return True
+    prefix = f"{branch_prefix}-"
+    if not branch.startswith(prefix):
+        return False
+    return bool(AUTOMATION_BRANCH_SUFFIX_RE.fullmatch(branch[len(prefix):]))
+
+
+def author_login(value: Any) -> str | None:
+    if isinstance(value, Mapping):
+        login = value.get("login")
+        is_bot = value.get("is_bot")
+    elif isinstance(value, str):
+        login = value
+        is_bot = None
+    else:
+        return None
+    if not isinstance(login, str) or login not in AUTOMATION_AUTHOR_LOGINS:
+        return None
+    if is_bot is False:
+        return None
+    if login in AUTOMATION_QUALIFIED_AUTHOR_LOGINS:
+        return login
+    if is_bot is True:
+        return login
+    return None
+
+
+def verify_automation_author(value: Any, *, error: str) -> None:
+    if author_login(value) is None:
+        raise PublishError(error)
+
+
+def list_open_prs(repo: str, branch: str | None = None) -> list[dict[str, Any]]:
+    args = ["pr", "list", "--repo", repo]
+    if branch is not None:
+        args.extend(["--head", branch])
+    args.extend([
         "--state",
         "open",
         "--limit",
-        "100",
+        str(OPEN_PR_SCAN_LIMIT),
         "--json",
         PR_JSON_FIELDS,
     ])
+    output = gh(args)
     try:
         payload = json.loads(output or "[]")
     except json.JSONDecodeError as exc:
@@ -518,7 +587,17 @@ def list_open_prs(repo: str, branch: str) -> list[dict[str, Any]]:
         if isinstance(number, bool) or not isinstance(number, int) or number < 1:
             raise PublishError("gh pr list returned invalid number")
         rows.append(row)
+    if branch is None and len(rows) >= OPEN_PR_SCAN_LIMIT:
+        raise PublishError("open_pr_scan_full_page")
     return rows
+
+
+def open_automation_prs(repo: str, branch_prefix: str) -> list[dict[str, Any]]:
+    rows = list_open_prs(repo)
+    return [
+        row for row in rows
+        if is_automation_branch(branch_prefix, row.get("headRefName"))
+    ]
 
 
 def pr_file_paths(pr: Mapping[str, Any]) -> list[str]:
@@ -547,6 +626,7 @@ def verify_pr_exact(
     expected_head_sha: str,
     inventory_rel: str,
 ) -> dict[str, Any]:
+    verify_automation_author(pr.get("author"), error="pr_author_mismatch")
     if pr.get("headRefName") != branch:
         raise PublishError("pr_head_branch_mismatch")
     if pr.get("baseRefName") != "main":
@@ -600,12 +680,187 @@ def verify_tracking_issue(repo: str, issue_number: int) -> dict[str, Any]:
         raise PublishError("tracking_issue_number_mismatch")
     if issue.get("title") != ISSUE_TITLE:
         raise PublishError("tracking_issue_title_mismatch")
+    verify_automation_author(issue.get("author"), error="tracking_issue_author_mismatch")
+    if str(issue.get("body") or "").count(ISSUE_MARKER) != 1:
+        raise PublishError("tracking_issue_marker_missing_or_ambiguous")
     if str(issue.get("state") or "").lower() != "open":
         raise PublishError("tracking_issue_not_open")
     expected_url = f"https://github.com/{repo}/issues/{issue_number}"
     if str(issue.get("url") or "").rstrip("/") != expected_url:
         raise PublishError("tracking_issue_repository_mismatch")
     return issue
+
+
+def is_ancestor(root: pathlib.Path, ancestor_sha: str, descendant_sha: str) -> bool:
+    if not SHA40_RE.fullmatch(ancestor_sha) or not SHA40_RE.fullmatch(descendant_sha):
+        raise PublishError("ancestry_identity_invalid")
+    result = subprocess.run(
+        ["git", "merge-base", "--is-ancestor", ancestor_sha, descendant_sha],
+        cwd=root,
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        check=False,
+        env={**os.environ, "GIT_TERMINAL_PROMPT": "0"},
+    )
+    if result.returncode == 0:
+        return True
+    if result.returncode == 1:
+        return False
+    raise PublishError("git_ancestry_check_failed")
+
+
+def verify_remote_main(root: pathlib.Path, expected_sha: str) -> None:
+    if not SHA40_RE.fullmatch(expected_sha):
+        raise PublishError("source_sha_invalid")
+    output = run_git(root, ["ls-remote", "--heads", "origin", "refs/heads/main"]).strip()
+    lines = [line for line in output.splitlines() if line.strip()]
+    if len(lines) != 1:
+        raise PublishError("remote_main_lookup_ambiguous")
+    actual_sha = lines[0].split()[0]
+    if not SHA40_RE.fullmatch(actual_sha) or actual_sha != expected_sha:
+        raise PublishError("current_main_mismatch")
+
+
+def verify_commit_identity(root: pathlib.Path, commit_sha: str) -> None:
+    if not SHA40_RE.fullmatch(commit_sha):
+        raise PublishError("commit_identity_invalid")
+    output = run_git(root, ["show", "-s", "--format=%an%n%ae%n%cn%n%ce", commit_sha])
+    bot_identity = [
+        "github-actions[bot]",
+        "41898282+github-actions[bot]@users.noreply.github.com",
+    ]
+    if output.splitlines() != bot_identity + bot_identity:
+        raise PublishError("automation_pr_commit_identity_mismatch")
+
+
+def pr_ownership_marker_digest(body: str) -> str:
+    matches = PR_MARKER_RE.findall(body or "")
+    if len(matches) != 1:
+        raise PublishError("pr_ownership_marker_missing_or_ambiguous")
+    return matches[0]
+
+
+def verify_automation_pr_ownership(
+    *,
+    root: pathlib.Path,
+    repo: str,
+    pr: Mapping[str, Any],
+    main_sha: str,
+    branch_prefix: str,
+    inventory_rel: str,
+) -> dict[str, Any]:
+    branch = str(pr.get("headRefName") or "")
+    if not is_automation_branch(branch_prefix, branch):
+        raise PublishError("automation_pr_branch_not_owned")
+    if pr.get("title") != PR_TITLE:
+        raise PublishError("automation_pr_title_mismatch")
+    remote_sha = fetch_remote_branch(root, branch)
+    if remote_sha is None:
+        raise PublishError("automation_pr_branch_missing")
+    verify_branch_changes(root, main_sha, remote_sha, inventory_rel)
+    verified_pr = verify_pr_exact(
+        pr,
+        repo=repo,
+        branch=branch,
+        expected_head_sha=remote_sha,
+        inventory_rel=inventory_rel,
+    )
+    verify_commit_identity(root, remote_sha)
+    remote_bytes = git_blob_at(root, remote_sha, inventory_rel)
+    marker_digest = pr_ownership_marker_digest(str(verified_pr.get("body") or ""))
+    if marker_digest != sha256_bytes(remote_bytes):
+        raise PublishError("automation_pr_marker_bytes_mismatch")
+    issue_number = extract_close_ref(str(verified_pr.get("body") or ""))
+    if issue_number is None:
+        raise PublishError("tracking_issue_reference_missing")
+    issue = verify_tracking_issue(repo, issue_number)
+    return {
+        "pr": verified_pr,
+        "branch": branch,
+        "remote_sha": remote_sha,
+        "remote_bytes": remote_bytes,
+        "issue_number": issue_number,
+        "issue": issue,
+    }
+
+
+def close_superseded_pr(repo: str, pr_number: int, reason: str) -> None:
+    if isinstance(pr_number, bool) or not isinstance(pr_number, int) or pr_number < 1:
+        raise PublishError("supersede_pr_number_invalid")
+    safe_reason = sanitize_error(reason)
+    comment = (
+        "Superseded by health coverage inventory refresh: review invalidated "
+        f"({safe_reason}). Do not merge this stale candidate; use the latest "
+        "observation receipt and replacement change request."
+    )
+    gh([
+        "pr",
+        "close",
+        str(pr_number),
+        "--repo",
+        repo,
+        "--comment",
+        comment,
+    ])
+
+
+def supersede_stale_for_no_change(
+    *,
+    root: pathlib.Path,
+    repo: str,
+    receipt: dict[str, Any],
+    receipt_path: pathlib.Path,
+    branch_prefix: str,
+    inventory_rel: str,
+) -> None:
+    publication = receipt["publication"]
+    publication["repository"] = repo
+    ensure_safe_branch(branch_prefix)
+    source_sha = str(receipt.get("source", {}).get("sha") or "")
+    if not SHA40_RE.fullmatch(source_sha):
+        raise PublishError("base_head_mismatch")
+    main_sha = run_git(root, ["rev-parse", "HEAD"]).strip()
+    if main_sha != source_sha:
+        raise PublishError("base_head_mismatch")
+    if str(receipt.get("source", {}).get("ref") or "") != "refs/heads/main":
+        raise PublishError("base_ref_not_main")
+    verify_remote_main(root, source_sha)
+    candidates = open_automation_prs(repo, branch_prefix)
+    if len(candidates) > 1:
+        raise PublishError("ambiguous_multiple_open_automation_prs")
+    if not candidates:
+        publication.update({"action": "none", "reason": "inventory_unchanged"})
+        write_receipt(receipt_path, receipt)
+        return
+    ownership = verify_automation_pr_ownership(
+        root=root,
+        repo=repo,
+        pr=candidates[0],
+        main_sha=main_sha,
+        branch_prefix=branch_prefix,
+        inventory_rel=inventory_rel,
+    )
+    reason = "inventory observation is no-change; stale automation candidate review invalidated"
+    verify_remote_main(root, source_sha)
+    close_superseded_pr(repo, int(ownership["pr"]["number"]), reason)
+    publication.update({
+        "action": "superseded_pr",
+        "reason": reason,
+        "branch": ownership["branch"],
+        "issue_number": ownership["issue_number"],
+        "issue_url": str(ownership["issue"]["url"]),
+        "superseded_pr_number": int(ownership["pr"]["number"]),
+        "superseded_pr_url": str(ownership["pr"]["url"]),
+        "pr_number": int(ownership["pr"]["number"]),
+        "pr_url": str(ownership["pr"]["url"]),
+        "review_invalidated": True,
+    })
+    remaining = open_automation_prs(repo, branch_prefix)
+    if remaining:
+        raise PublishError("open_automation_pr_race_after_close")
+    verify_remote_main(root, source_sha)
+    write_receipt(receipt_path, receipt)
 
 
 def ensure_tracking_issue(repo: str, receipt: Mapping[str, Any]) -> dict[str, Any]:
@@ -788,11 +1043,14 @@ def verify_remote_candidate(
     *,
     root: pathlib.Path,
     main_sha: str,
+    source_sha: str,
     branch: str,
     commit_sha: str,
     inventory_rel: str,
     generated_bytes: bytes,
 ) -> None:
+    if not is_ancestor(root, source_sha, commit_sha):
+        raise PublishError("candidate_missing_observed_source")
     verify_branch_changes(root, main_sha, commit_sha, inventory_rel)
     if git_blob_at(root, commit_sha, inventory_rel) != generated_bytes:
         raise PublishError("remote_head_inventory_mismatch")
@@ -815,134 +1073,83 @@ def publish_change_request(
 ) -> None:
     publication = receipt["publication"]
     publication["repository"] = repo
+    branch_prefix = ensure_safe_branch(branch)
     main_sha = run_git(root, ["rev-parse", "HEAD"]).strip()
     if not SHA40_RE.fullmatch(main_sha):
         raise PublishError("base_head_invalid")
     source_sha = str(receipt.get("source", {}).get("sha") or "")
-    if source_sha and source_sha != main_sha:
+    if not SHA40_RE.fullmatch(source_sha) or source_sha != main_sha:
         raise PublishError("base_head_mismatch")
     source_ref = str(receipt.get("source", {}).get("ref") or "")
     if source_ref != "refs/heads/main":
         raise PublishError("base_ref_not_main")
+    verify_remote_main(root, source_sha)
     generated_bytes = inventory_path.read_bytes()
+    inventory_digest = str(receipt["inventory"]["sha256"])
+    candidate = candidate_branch(branch_prefix, main_sha, inventory_digest)
+    publication["branch"] = candidate
 
-    existing_prs = list_open_prs(repo, branch)
-    if len(existing_prs) > 1:
-        raise PublishError("multiple_open_reviewable_prs")
-    existing_pr = existing_prs[0] if existing_prs else None
-    remote_sha = fetch_remote_branch(root, branch)
-
-    if existing_pr is not None:
-        if remote_sha is None:
-            raise PublishError("open_pr_branch_missing")
-        verify_branch_changes(root, main_sha, remote_sha, inventory_rel)
-        pr = verify_pr_exact(
-            existing_pr,
+    candidates = open_automation_prs(repo, branch_prefix)
+    if len(candidates) > 1:
+        raise PublishError("ambiguous_multiple_open_automation_prs")
+    if len(candidates) == 1:
+        ownership = verify_automation_pr_ownership(
+            root=root,
             repo=repo,
-            branch=branch,
-            expected_head_sha=remote_sha,
+            pr=candidates[0],
+            main_sha=main_sha,
+            branch_prefix=branch_prefix,
             inventory_rel=inventory_rel,
         )
-        issue_number = extract_close_ref(str(pr.get("body") or ""))
-        if issue_number is None:
-            raise PublishError("tracking_issue_reference_missing")
-        issue = verify_tracking_issue(repo, issue_number)
-        publication["issue_number"] = issue_number
-        publication["issue_url"] = str(issue["url"])
-        remote_inventory = git_blob_at(root, remote_sha, inventory_rel)
-        marker = PR_MARKER_TEMPLATE.format(digest=receipt["inventory"]["sha256"])
-        body_has_marker = marker in str(pr.get("body") or "")
-        if remote_inventory == generated_bytes:
-            commit_sha = remote_sha
-            if body_has_marker:
-                publication.update({
-                    "action": "reused_pr",
-                    "reason": "verified exact PR, remote head bytes, and tracking issue already present",
-                    "pr_number": int(pr["number"]),
-                    "pr_url": str(pr["url"]),
-                    "commit_sha": commit_sha,
-                })
-                write_receipt(receipt_path, receipt)
-                return
-            action = "reused_pr_updated"
-            reason = "recovered stale reviewable PR body for the verified remote candidate"
+        old_pr = ownership["pr"]
+        old_branch = ownership["branch"]
+        old_sha = ownership["remote_sha"]
+        old_bytes = ownership["remote_bytes"]
+        includes_current_main = is_ancestor(root, main_sha, old_sha)
+        if old_branch == candidate and includes_current_main and old_bytes == generated_bytes:
+            publication.update({
+                "action": "reused_pr",
+                "reason": "verified exact candidate branch, remote bytes, marker, and tracking issue already present",
+                "branch": candidate,
+                "pr_number": int(old_pr["number"]),
+                "pr_url": str(old_pr["url"]),
+                "issue_number": ownership["issue_number"],
+                "issue_url": str(ownership["issue"]["url"]),
+                "commit_sha": old_sha,
+            })
+            write_receipt(receipt_path, receipt)
+            return
+        if not includes_current_main:
+            stale_reason = (
+                "source revision changed; candidate branch does not include current main "
+                f"{main_sha}"
+            )
+        elif old_bytes != generated_bytes:
+            stale_reason = "inventory observation changed; candidate bytes differ from latest observed inventory"
         else:
-            commit_sha = build_candidate_commit(
-                root=root,
-                parent_sha=remote_sha,
-                inventory_rel=inventory_rel,
-                generated_bytes=generated_bytes,
-                observed_at=observed_at,
-            )
-            push_fast_forward(root, branch, commit_sha)
-            verify_remote_candidate(
-                root=root,
-                main_sha=main_sha,
-                branch=branch,
-                commit_sha=commit_sha,
-                inventory_rel=inventory_rel,
-                generated_bytes=generated_bytes,
-            )
-            after_prs = list_open_prs(repo, branch)
-            if len(after_prs) != 1:
-                raise PublishError("open_pr_readback_ambiguous_after_push")
-            pr = verify_pr_exact(
-                after_prs[0],
-                repo=repo,
-                branch=branch,
-                expected_head_sha=commit_sha,
-                inventory_rel=inventory_rel,
-            )
-            action = "reused_pr_updated"
-            reason = "fast-forwarded the verified open reviewable PR candidate"
-
-        publication["commit_sha"] = commit_sha
-        body = render_pr_body(receipt, issue_number=issue_number, artifact_name=artifact_name)
-        gh([
-            "pr",
-            "edit",
-            str(pr["number"]),
-            "--repo",
-            repo,
-            "--body-file",
-            "-",
-        ], input_text=body)
-        readback_prs = list_open_prs(repo, branch)
-        if len(readback_prs) != 1:
-            raise PublishError("pr_readback_ambiguous_after_body_update")
-        verified = verify_pr_exact(
-            readback_prs[0],
-            repo=repo,
-            branch=branch,
-            expected_head_sha=commit_sha,
-            inventory_rel=inventory_rel,
-        )
-        if extract_close_ref(str(verified.get("body") or "")) != issue_number:
-            raise PublishError("pr_tracking_issue_reference_mismatch")
+            stale_reason = "candidate branch is not the current verified candidate"
+        verify_remote_main(root, source_sha)
+        close_superseded_pr(repo, int(old_pr["number"]), stale_reason)
         publication.update({
-            "action": action,
-            "reason": reason,
-            "pr_number": int(verified["number"]),
-            "pr_url": str(verified["url"]),
-            "commit_sha": commit_sha,
+            "superseded_pr_number": int(old_pr["number"]),
+            "superseded_pr_url": str(old_pr["url"]),
+            "superseded_reason": sanitize_error(stale_reason),
+            "review_invalidated": True,
         })
-        write_receipt(receipt_path, receipt)
-        return
+        remaining = open_automation_prs(repo, branch_prefix)
+        if remaining:
+            raise PublishError("open_automation_pr_race_after_close")
+        verify_remote_main(root, source_sha)
 
-    if remote_sha is not None:
-        verify_branch_changes(root, main_sha, remote_sha, inventory_rel)
-        remote_inventory = git_blob_at(root, remote_sha, inventory_rel)
-        if remote_inventory == generated_bytes:
-            commit_sha = remote_sha
-        else:
-            commit_sha = build_candidate_commit(
-                root=root,
-                parent_sha=remote_sha,
-                inventory_rel=inventory_rel,
-                generated_bytes=generated_bytes,
-                observed_at=observed_at,
-            )
-            push_fast_forward(root, branch, commit_sha)
+    remote_candidate = fetch_remote_branch(root, candidate)
+    if remote_candidate is not None:
+        verify_branch_changes(root, main_sha, remote_candidate, inventory_rel)
+        if not is_ancestor(root, source_sha, remote_candidate):
+            raise PublishError("candidate_missing_observed_source")
+        if git_blob_at(root, remote_candidate, inventory_rel) != generated_bytes:
+            raise PublishError("candidate_branch_inventory_mismatch")
+        verify_commit_identity(root, remote_candidate)
+        commit_sha = remote_candidate
     else:
         commit_sha = build_candidate_commit(
             root=root,
@@ -951,18 +1158,24 @@ def publish_change_request(
             generated_bytes=generated_bytes,
             observed_at=observed_at,
         )
-        push_fast_forward(root, branch, commit_sha)
+        if not is_ancestor(root, source_sha, commit_sha):
+            raise PublishError("candidate_missing_observed_source")
+        push_fast_forward(root, candidate, commit_sha)
+
     verify_remote_candidate(
         root=root,
         main_sha=main_sha,
-        branch=branch,
+        source_sha=source_sha,
+        branch=candidate,
         commit_sha=commit_sha,
         inventory_rel=inventory_rel,
         generated_bytes=generated_bytes,
     )
+    verify_remote_main(root, source_sha)
     issue = ensure_tracking_issue(repo, receipt)
     issue_number = int(issue["number"])
     issue_url = str(issue["url"])
+    verify_remote_main(root, source_sha)
     publication["issue_number"] = issue_number
     publication["issue_url"] = issue_url
     publication["commit_sha"] = commit_sha
@@ -975,30 +1188,32 @@ def publish_change_request(
         "--base",
         "main",
         "--head",
-        branch,
+        candidate,
         "--title",
         PR_TITLE,
         "--body-file",
         "-",
     ], input_text=body)
     pr_number = parse_url_number(url, "pull")
-    after = list_open_prs(repo, branch)
+    after = open_automation_prs(repo, branch_prefix)
     if len(after) != 1:
         raise PublishError("created_pr_readback_ambiguous")
     verified = verify_pr_exact(
         after[0],
         repo=repo,
-        branch=branch,
+        branch=candidate,
         expected_head_sha=commit_sha,
         inventory_rel=inventory_rel,
     )
     if int(verified["number"]) != pr_number:
         raise PublishError("created_pr_number_mismatch")
+    if pr_ownership_marker_digest(str(verified.get("body") or "")) != inventory_digest:
+        raise PublishError("created_pr_marker_mismatch")
     if extract_close_ref(str(verified.get("body") or "")) != issue_number:
         raise PublishError("created_pr_tracking_issue_reference_mismatch")
     publication.update({
         "action": "created_pr",
-        "reason": "inventory changed and a reviewable change request was opened",
+        "reason": "inventory changed and a reviewable change request was opened for the current source revision",
         "pr_number": pr_number,
         "pr_url": url.strip(),
         "commit_sha": commit_sha,
@@ -1135,13 +1350,30 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 1
 
     if not receipt["change"]["changed"]:
-        receipt["publication"].update({"action": "none", "reason": "inventory_unchanged"})
+        try:
+            supersede_stale_for_no_change(
+                root=root,
+                repo=args.repo,
+                receipt=receipt,
+                receipt_path=receipt_path,
+                branch_prefix=args.branch,
+                inventory_rel=inventory_rel,
+            )
+        except Exception as exc:  # noqa: BLE001 - preserve sanitized failure receipt
+            message = sanitize_error(exc)
+            receipt["publication"].update({"action": "failed", "error": message, "reason": message})
+            write_receipt(receipt_path, receipt)
+            print(f"FAIL publish health coverage inventory: {message}", file=sys.stderr)
+            return 1
         write_receipt(receipt_path, receipt)
         print(json.dumps({
             "status": "no_change",
+            "action": receipt["publication"]["action"],
             "receipt": str(receipt_path),
             "inventory_sha256": receipt["inventory"]["sha256"],
             "validation": receipt["validation"]["status"],
+            "superseded_pr_number": receipt["publication"].get("superseded_pr_number"),
+            "superseded_pr_url": receipt["publication"].get("superseded_pr_url"),
         }, ensure_ascii=False))
         return 0
 
