@@ -31,6 +31,8 @@ BOUNDED_UNITS = (
     "tests/test_catalogue_absence_snapshot.py",
     "tests/test_catalogue_verified_promotion.py",
     "tests/test_build_health_live_admission.py",
+    "tests/test_local_reviewer.py",
+    "tests/test_request_astra_review.py",
 )
 
 
