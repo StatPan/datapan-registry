@@ -1,13 +1,17 @@
 #!/usr/bin/env python3
 """Repo-local independent reviewer wrapper using `gira run` (Option 가).
 
-Enforces all four review invariants as code:
+Enforces observation-based GO receipt invariants as code:
 1. Reviewer executes in a separate `gira run` process (`implementer_run_id != reviewer_run_id`).
 2. Tracks six distinct lifecycle states:
    `request_sent`, `reviewing`, `result_received`, `changes_requested`, `unverifiable`, `approved`.
    `completed` is never treated as `approved`.
 3. Evidence is bound to the exact `head_sha` and re-verified right before merge (`verify-merge`).
 4. Missing, empty, or unparseable reviewer output maps to `unverifiable` (`관측 불가`), never pass.
+5. GO requires real observation evidence per acceptance criterion (`command`, `observed_output`,
+   `충족`/`미충족`, `real`/`substitute` + `scope_limit` when substitute) plus `falsification_check`.
+   Code notes (`code_notes`) are never accepted as pass evidence. Any missing or unmet criterion
+   fails `verify-merge` with exit code `3` (`확인 안 됨`).
 """
 
 from __future__ import annotations
@@ -22,6 +26,8 @@ from datetime import UTC, datetime
 from typing import Any
 
 SCHEMA_VERSION = "datapan.local-review-evidence.v1"
+EXIT_STRUCTURAL_FAIL = 1
+EXIT_UNMET_EVIDENCE = 3
 VALID_STATES = (
     "request_sent",
     "reviewing",
@@ -30,7 +36,10 @@ VALID_STATES = (
     "unverifiable",
     "approved",
 )
+VALID_CRITERION_RESULTS = ("충족", "미충족")
+VALID_ENVIRONMENTS = ("real", "substitute")
 VERDICT_PATTERN = re.compile(r"판정\s*[:：]\s*(확인됨|확인 안 됨|관측 불가)")
+JSON_BLOCK_PATTERN = re.compile(r"```json\s*(\{.*?\})\s*```", re.DOTALL)
 
 
 def _utc_now() -> str:
@@ -78,8 +87,70 @@ def parse_verdict(text: str | None) -> tuple[str, str]:
     return "unverifiable", "관측 불가"
 
 
+def extract_observation_payload(text: str | None) -> dict[str, Any]:
+    """Extract optional fenced JSON evidence block from reviewer text."""
+    body = str(text or "")
+    for match in JSON_BLOCK_PATTERN.finditer(body):
+        try:
+            parsed = json.loads(match.group(1))
+        except json.JSONDecodeError:
+            continue
+        if isinstance(parsed, dict) and (
+            "acceptance_criteria" in parsed or "falsification_check" in parsed or "code_notes" in parsed
+        ):
+            return parsed
+    return {}
+
+
+def validate_acceptance_evidence(evidence: dict[str, Any]) -> list[str]:
+    """Require complete observation evidence per criterion plus falsification check.
+
+    `code_notes` are intentionally ignored for pass/fail gating.
+    """
+    failures: list[str] = []
+    criteria = evidence.get("acceptance_criteria")
+    if not isinstance(criteria, list) or len(criteria) == 0:
+        failures.append("missing or empty acceptance_criteria evidence")
+    else:
+        for idx, item in enumerate(criteria, start=1):
+            if not isinstance(item, dict):
+                failures.append(f"acceptance_criteria[{idx}] must be an object")
+                continue
+            label = str(item.get("criterion") or "").strip()
+            command = str(item.get("command") or "").strip()
+            observed = str(item.get("observed_output") or "").strip()
+            result = str(item.get("result") or "").strip()
+            env = str(item.get("environment") or "").strip()
+            scope_limit = str(item.get("scope_limit") or "").strip()
+            if not label:
+                failures.append(f"acceptance_criteria[{idx}] missing criterion")
+            if not command:
+                failures.append(f"acceptance_criteria[{idx}] missing command")
+            if not observed:
+                failures.append(f"acceptance_criteria[{idx}] missing observed_output")
+            if result not in VALID_CRITERION_RESULTS:
+                failures.append(f"acceptance_criteria[{idx}] invalid result: {result!r}")
+            elif result == "미충족":
+                failures.append(f"acceptance_criteria[{idx}] not met (미충족): {label or idx}")
+            if env not in VALID_ENVIRONMENTS:
+                failures.append(f"acceptance_criteria[{idx}] invalid environment: {env!r}")
+            elif env == "substitute" and not scope_limit:
+                failures.append(f"acceptance_criteria[{idx}] substitute environment requires scope_limit")
+
+    falsification = evidence.get("falsification_check")
+    if not isinstance(falsification, dict):
+        failures.append("missing falsification_check")
+    else:
+        if not str(falsification.get("if_wrong_signal") or "").strip():
+            failures.append("falsification_check missing if_wrong_signal")
+        if not str(falsification.get("observed") or "").strip():
+            failures.append("falsification_check missing observed")
+
+    return failures
+
+
 def verify_merge_evidence(evidence: dict[str, Any], current_head_sha: str) -> list[str]:
-    """Return a list of blocking violations; empty list means merge gate passes."""
+    """Return structural/head/state blocking violations; empty list means structural checks pass."""
     failures: list[str] = []
     impl_id = str(evidence.get("implementer_run_id") or "").strip()
     rev_id = str(evidence.get("reviewer_run_id") or "").strip()
@@ -120,8 +191,12 @@ def cmd_start(args: argparse.Namespace) -> int:
         return 2
 
     context = (
-        f"PR #{args.pr} head={head_sha} independent review. "
-        "마지막 줄에 반드시 `판정: 확인됨`, `판정: 확인 안 됨`, 또는 `판정: 관측 불가` 중 하나만 기록하십시오."
+        f"PR #{args.pr} head={head_sha} independent observation-based review. "
+        "코드 리뷰 소견만으로는 통과시킬 수 없습니다. "
+        "반드시 ```json 블록으로 acceptance_criteria(각 항목: criterion, command, observed_output, "
+        "result='충족'|'미충족', environment='real'|'substitute', substitute인 경우 scope_limit), "
+        "falsification_check(if_wrong_signal, observed), 선택적 code_notes(통과 근거 아님)를 남기고 "
+        "마지막 줄에 `판정: 확인됨`, `판정: 확인 안 됨`, 또는 `판정: 관측 불가` 중 하나만 기록하십시오."
     )
     gira_cmd = [
         "gira",
@@ -169,6 +244,9 @@ def cmd_start(args: argparse.Namespace) -> int:
         "state": "request_sent",
         "verdict": None,
         "raw_runner_status": str(manifest.get("status") or ""),
+        "acceptance_criteria": [],
+        "falsification_check": None,
+        "code_notes": [],
         "dry_run": bool(args.dry_run),
         "requested_at": _utc_now(),
         "collected_at": None,
@@ -240,7 +318,24 @@ def cmd_collect(args: argparse.Namespace) -> int:
     except json.JSONDecodeError:
         result_text = raw_text
 
+    obs = extract_observation_payload(result_text)
+    if "acceptance_criteria" in obs:
+        evidence["acceptance_criteria"] = obs["acceptance_criteria"]
+    if "falsification_check" in obs:
+        evidence["falsification_check"] = obs["falsification_check"]
+    if "code_notes" in obs:
+        evidence["code_notes"] = obs["code_notes"]
+
     state, verdict = parse_verdict(result_text)
+    if verdict == "확인됨":
+        obs_failures = validate_acceptance_evidence(evidence)
+        if obs_failures:
+            state = "changes_requested"
+            verdict = "확인 안 됨"
+            evidence["evidence_failures"] = obs_failures
+        else:
+            evidence.pop("evidence_failures", None)
+
     evidence["state"] = state
     evidence["verdict"] = verdict
     evidence["collected_at"] = _utc_now()
@@ -252,28 +347,58 @@ def cmd_collect(args: argparse.Namespace) -> int:
 def cmd_verify_merge(args: argparse.Namespace) -> int:
     if not args.evidence.is_file():
         print(f"FAIL review-gate: missing evidence file: {args.evidence}", file=sys.stderr)
-        return 1
+        return EXIT_STRUCTURAL_FAIL
     try:
         evidence = _read_evidence(args.evidence)
     except Exception as exc:  # noqa: BLE001
         print(f"FAIL review-gate: unreadable evidence file: {exc}", file=sys.stderr)
-        return 1
-    failures = verify_merge_evidence(evidence, args.head_sha)
+        return EXIT_STRUCTURAL_FAIL
+
+    structural_failures = verify_merge_evidence(evidence, args.head_sha)
+    if structural_failures:
+        out = {
+            "status": "fail",
+            "state": evidence.get("state"),
+            "verdict": evidence.get("verdict"),
+            "head_sha": evidence.get("head_sha"),
+            "current_head_sha": args.head_sha,
+            "implementer_run_id": evidence.get("implementer_run_id"),
+            "reviewer_run_id": evidence.get("reviewer_run_id"),
+            "failures": structural_failures,
+        }
+        print(json.dumps(out, ensure_ascii=False))
+        for msg in structural_failures:
+            print(f"FAIL review-gate: {msg}", file=sys.stderr)
+        return EXIT_STRUCTURAL_FAIL
+
+    obs_failures = validate_acceptance_evidence(evidence)
+    if obs_failures:
+        out = {
+            "status": "fail",
+            "state": "changes_requested",
+            "verdict": "확인 안 됨",
+            "head_sha": evidence.get("head_sha"),
+            "current_head_sha": args.head_sha,
+            "implementer_run_id": evidence.get("implementer_run_id"),
+            "reviewer_run_id": evidence.get("reviewer_run_id"),
+            "failures": obs_failures,
+        }
+        print(json.dumps(out, ensure_ascii=False))
+        for msg in obs_failures:
+            print(f"FAIL observation-gate: {msg}", file=sys.stderr)
+        return EXIT_UNMET_EVIDENCE
+
     out = {
-        "status": "ok" if not failures else "fail",
+        "status": "ok",
         "state": evidence.get("state"),
         "verdict": evidence.get("verdict"),
         "head_sha": evidence.get("head_sha"),
         "current_head_sha": args.head_sha,
         "implementer_run_id": evidence.get("implementer_run_id"),
         "reviewer_run_id": evidence.get("reviewer_run_id"),
-        "failures": failures,
+        "failures": [],
     }
     print(json.dumps(out, ensure_ascii=False))
-    if failures:
-        for msg in failures:
-            print(f"FAIL review-gate: {msg}", file=sys.stderr)
-        return 1
     return 0
 
 
@@ -297,7 +422,7 @@ def main(argv: list[str] | None = None) -> int:
     p_collect.add_argument("--repo", default="StatPan/datapan-registry")
     p_collect.set_defaults(func=cmd_collect)
 
-    p_verify = sub.add_parser("verify-merge", help="Re-verify head-bound approval evidence before merging")
+    p_verify = sub.add_parser("verify-merge", help="Re-verify head-bound approval and observation evidence before merging")
     p_verify.add_argument("--evidence", type=pathlib.Path, required=True)
     p_verify.add_argument("--head-sha", required=True)
     p_verify.set_defaults(func=cmd_verify_merge)
