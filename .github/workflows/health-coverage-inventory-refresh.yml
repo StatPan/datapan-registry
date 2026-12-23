@@ -9,8 +9,11 @@ on:
       - "data/data-go-kr.cadence-snapshot.v1.json"
       - "sources/**"
       - "policy/source-legal-clearance.v1.json"
+      - "policy/deleted-dataset-replacements.v1.json"
+      - "policy/registry-url-defect-baseline.v1.json"
       - "reports/health-probe-catalog.json"
       - "scripts/generate-health-coverage-inventory.py"
+      - "scripts/validate-registry-endpoint-urls.py"
   schedule:
     # Daily refresh at 22:05 UTC / 07:05 KST so datapan-health always reads current metadata.
     - cron: "05 22 * * *"
@@ -40,14 +43,20 @@ jobs:
 
       - name: Regenerate and verify health coverage inventory
         run: |
+          python3 scripts/validate-registry-endpoint-urls.py \
+            --registry data/data-go-kr.registry.json \
+            --baseline policy/registry-url-defect-baseline.v1.json \
+            --check-ratchet
           REGISTRY_RECORDED_AT="$(git log -1 --format=%cI -- data/data-go-kr.registry.json)"
           test -n "${REGISTRY_RECORDED_AT}"
           echo "registry_recorded_at=${REGISTRY_RECORDED_AT}"
           python3 scripts/generate-health-coverage-inventory.py \
             --write \
+            --assert-gates \
             --registry-recorded-at "${REGISTRY_RECORDED_AT}"
           python3 scripts/generate-health-coverage-inventory.py \
             --check \
+            --assert-gates \
             --registry-recorded-at "${REGISTRY_RECORDED_AT}"
           # Restore LFS pointer before checking/committing repo state.
           git checkout -- data/data-go-kr.registry.json

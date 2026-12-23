@@ -33,6 +33,9 @@ BOUNDED_UNITS = (
     "tests/test_build_health_live_admission.py",
     "tests/test_local_reviewer.py",
     "tests/test_request_astra_review.py",
+    "tests/test_generate_health_coverage_inventory.py",
+    "tests/test_validate_registry_endpoint_urls.py",
+    "tests/test_check_scheduled_workflow_health.py",
 )
 
 

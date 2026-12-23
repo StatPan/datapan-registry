@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import importlib.util
 import json
 import pathlib
 import subprocess
@@ -24,6 +25,15 @@ from typing import Any
 SCHEMA_VERSION = "datapan.health-coverage-inventory.v1"
 DEFAULT_OUTPUT = pathlib.Path("data/health-coverage-inventory.json")
 DEFAULT_CADENCE_SNAPSHOT = pathlib.Path("data/data-go-kr.cadence-snapshot.v1.json")
+DEFAULT_DELETED_REPLACEMENTS = pathlib.Path("policy/deleted-dataset-replacements.v1.json")
+
+_URL_VALIDATOR_PATH = pathlib.Path(__file__).resolve().parent / "validate-registry-endpoint-urls.py"
+_URL_SPEC = importlib.util.spec_from_file_location("validate_registry_endpoint_urls", _URL_VALIDATOR_PATH)
+assert _URL_SPEC and _URL_SPEC.loader
+_URL_MOD = importlib.util.module_from_spec(_URL_SPEC)
+_URL_SPEC.loader.exec_module(_URL_MOD)
+audit_endpoint_url = _URL_MOD.audit_endpoint_url
+extract_operation_endpoint = _URL_MOD.extract_operation_endpoint
 PLACEHOLDER_STRINGS = frozenset(
     {"", "unobserved", "unscheduled", "unknown", "none", "null", "source-dependent"}
 )
@@ -379,6 +389,78 @@ def compute_spec_completeness(entries: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
+def _load_deleted_replacements(
+    policy_path: pathlib.Path | None,
+) -> dict[str, dict[str, Any]]:
+    if policy_path is None or not policy_path.is_file():
+        return {}
+    payload = json.loads(policy_path.read_text(encoding="utf-8"))
+    datasets = payload.get("datasets") if isinstance(payload.get("datasets"), dict) else {}
+    return {
+        str(spec_id): val
+        for spec_id, val in datasets.items()
+        if str(spec_id).strip() and isinstance(val, dict)
+    }
+
+
+def compute_url_defect_breakdown(entries: list[dict[str, Any]]) -> dict[str, Any]:
+    by_type: dict[str, list[str]] = defaultdict(list)
+    for entry in entries:
+        spec_id = str(entry.get("id") or "")
+        for defect in entry.get("url_defects") or []:
+            by_type[str(defect)].append(spec_id)
+    return {
+        code: {
+            "dataset_count": len(ids),
+            "dataset_ids": sorted(ids),
+        }
+        for code, ids in sorted(by_type.items())
+    }
+
+
+def assert_inventory_gates(
+    inventory: dict[str, Any],
+    *,
+    require_cadence_snapshot: bool = False,
+) -> list[str]:
+    """Enforce coded pass/fail invariants on the generated inventory."""
+    failures: list[str] = []
+    entries = inventory.get("entries") or []
+    summary = inventory.get("summary") or {}
+
+    candidate_in_entries = [e.get("id") for e in entries if e.get("status") == "candidate"]
+    if candidate_in_entries:
+        failures.append(f"candidate rows present in entries[]: {candidate_in_entries}")
+
+    valid_replacement_statuses = {"replaced", "discontinued_no_direct_replacement"}
+    active_ids = {str(e.get("id")) for e in entries if e.get("status") == "active"}
+    deleted_entries = [e for e in entries if e.get("status") == "deleted"]
+    for entry in deleted_entries:
+        if entry.get("sweep_eligibility") != "excluded_deleted":
+            failures.append(f"deleted entry not excluded_deleted: {entry.get('id')}")
+        rep_status = entry.get("replacement_status")
+        if rep_status not in valid_replacement_statuses:
+            failures.append(f"deleted entry invalid or missing replacement policy status: {entry.get('id')} ({rep_status})")
+        elif rep_status == "replaced":
+            rep_id = str(entry.get("replacement_dataset_id") or "").strip()
+            if not rep_id or rep_id not in active_ids:
+                failures.append(f"deleted entry replacement_dataset_id not active in entries[]: {entry.get('id')} -> {rep_id!r}")
+
+    fill_rates = summary.get("field_fill_rates") or {}
+    cadence_empty = int((fill_rates.get("update_cadence") or {}).get("empty", 0))
+    if cadence_empty != 0:
+        failures.append(f"update_cadence empty count {cadence_empty} != 0")
+
+    if require_cadence_snapshot:
+        if inventory.get("inventory_version") == "unversioned":
+            failures.append("inventory_version is unversioned despite cadence snapshot requirement")
+        declared_pct = float((summary.get("cadence_breakdown") or {}).get("declared_percent", 0.0))
+        if declared_pct < 90.0:
+            failures.append(f"cadence declared_percent {declared_pct}% < 90.0%")
+
+    return failures
+
+
 def build_inventory(
     *,
     sources_dir: pathlib.Path = pathlib.Path("sources"),
@@ -386,6 +468,7 @@ def build_inventory(
     clearance_path: pathlib.Path = pathlib.Path("policy/source-legal-clearance.v1.json"),
     probe_catalog_path: pathlib.Path = pathlib.Path("reports/health-probe-catalog.json"),
     cadence_snapshot_path: pathlib.Path | None = None,
+    deleted_replacements_path: pathlib.Path | None = None,
     source_rights_path: pathlib.Path | None = None,
     registry_recorded_at: str | None = None,
     generated_at: str | None = None,
@@ -393,6 +476,7 @@ def build_inventory(
     clearance_by_source = _load_clearance_by_source(clearance_path)
     probed_dataset_ids = _load_probed_dataset_ids(probe_catalog_path)
     snapshot_meta, snapshot_by_spec = _load_cadence_snapshot(cadence_snapshot_path)
+    deleted_replacements = _load_deleted_replacements(deleted_replacements_path)
     rights_by_spec = dict(snapshot_by_spec)
     for spec_id, override in _load_source_rights_by_spec_id(source_rights_path).items():
         merged = dict(rights_by_spec.get(spec_id) or {})
@@ -413,24 +497,20 @@ def build_inventory(
     )
 
     entries: list[dict[str, Any]] = []
+    candidate_sources: list[dict[str, Any]] = []
     source_profiles = sorted(sources_dir.glob("*.json"))
     data_go_kr_clearance = clearance_by_source.get("data_go_kr")
     data_go_kr_scope = _public_scope_for_source(data_go_kr_clearance)
 
-    # 1. Include every non-data_go_kr registered source profile explicitly.
-    other_sources_count = 0
+    # 1. Separate non-data_go_kr candidate source profiles from dataset entries[].
     for profile_path in source_profiles:
         profile = json.loads(profile_path.read_text(encoding="utf-8"))
         source_id = str(profile.get("source_id") or "").strip()
         if not source_id or source_id == "data_go_kr":
             continue
-        other_sources_count += 1
         clearance = clearance_by_source.get(source_id)
         refs = profile.get("references") if isinstance(profile.get("references"), dict) else {}
         metadata_reviewed_at = str(refs.get("last_reviewed_at") or "").strip()
-        declared_updated = str(
-            profile.get("source_updated_at") or profile.get("updated_at") or metadata_reviewed_at or ""
-        ).strip()
         recorded_at = _normalize_iso_utc(
             str(profile.get("reviewed_at") or "") or effective_registry_recorded_at
         )
@@ -440,37 +520,28 @@ def build_inventory(
             "candidate",
         )
         sweep_eligibility, exclusion_reason = _resolve_sweep_eligibility(status)
-        entry = {
-            "id": source_id,
-            "name": str(profile.get("provider") or profile.get("display_name") or source_id),
-            "source": source_id,
-            "api_type": "candidate",
-            "organization": str(profile.get("provider") or source_id),
-            "update_cadence": cadence,
-            "cadence_normalized": cadence_norm,
-            "cadence_days": cadence_days,
-            "cadence_source": cadence_source,
-            "cadence_is_inferred": cadence_inferred,
-            "public_scope": _public_scope_for_source(clearance),
-            "status": status,
-            "sweep_eligibility": sweep_eligibility,
-            "exclusion_reason": exclusion_reason,
-            "health_probed": source_id in probed_dataset_ids,
-            "operations_count": 0,
-            "callable_operations_count": 0,
-            "response_schema_status": "missing_no_spec",
-            "no_spec_classification": _resolve_no_spec_classification("candidate", status, 0),
-            "source_declared_updated_at": declared_updated,
-            "metadata_reviewed_at": metadata_reviewed_at,
-            "registry_recorded_at": recorded_at,
-            "source_rights_observed_at": "",
-            "last_updated_at": declared_updated,
-        }
-        spec_defects = _compute_spec_defects(entry)
-        entry["spec_defects"] = spec_defects
-        entry["spec_ready"] = len(spec_defects) == 0
-        entry["probe_spec_ready"] = not any(d != "missing_update_cadence" for d in spec_defects)
-        entries.append(entry)
+        candidate_sources.append(
+            {
+                "id": source_id,
+                "name": str(profile.get("provider") or profile.get("display_name") or source_id),
+                "source": source_id,
+                "organization": str(profile.get("provider") or source_id),
+                "status": status,
+                "public_scope": _public_scope_for_source(clearance),
+                "metadata_reviewed_at": metadata_reviewed_at,
+                "registry_recorded_at": recorded_at,
+                "update_cadence": cadence,
+                "cadence_normalized": cadence_norm,
+                "cadence_days": cadence_days,
+                "cadence_source": cadence_source,
+                "cadence_is_inferred": cadence_inferred,
+                "sweep_eligibility": sweep_eligibility,
+                "exclusion_reason": exclusion_reason,
+                "promotion": profile.get("promotion") if isinstance(profile.get("promotion"), dict) else {},
+                "catalogue": profile.get("catalogue") if isinstance(profile.get("catalogue"), dict) else {},
+            }
+        )
+    candidate_sources.sort(key=lambda row: row["id"])
 
     # 2. Include every dataset registered in data/data-go-kr.registry.json.
     data_go_kr_count = 0
@@ -499,9 +570,14 @@ def build_inventory(
         callable_ops = sum(
             1
             for op in ops
-            if isinstance(op, dict) and str(op.get("endpoint") or op.get("url") or op.get("full_url") or "").strip()
+            if isinstance(op, dict) and extract_operation_endpoint(op).strip()
         )
+        url_defects_set: set[str] = set()
+        for op in ops:
+            if isinstance(op, dict):
+                url_defects_set.update(audit_endpoint_url(api_type, extract_operation_endpoint(op)))
         sweep_eligibility, exclusion_reason = _resolve_sweep_eligibility(status)
+        replacement_info = deleted_replacements.get(spec_id) if status == "deleted" else None
 
         entry = {
             "id": f"data_go_kr:{spec_id}",
@@ -518,9 +594,12 @@ def build_inventory(
             "status": status,
             "sweep_eligibility": sweep_eligibility,
             "exclusion_reason": exclusion_reason,
+            "replacement_dataset_id": (replacement_info or {}).get("replacement_dataset_id"),
+            "replacement_status": (replacement_info or {}).get("status"),
             "health_probed": spec_id in probed_dataset_ids,
             "operations_count": len(ops),
             "callable_operations_count": callable_ops,
+            "url_defects": sorted(url_defects_set),
             "response_schema_status": _resolve_response_schema_status(api_type, ops),
             "no_spec_classification": _resolve_no_spec_classification(api_type, status, len(ops)),
             "source_declared_updated_at": declared_updated,
@@ -542,6 +621,7 @@ def build_inventory(
     by_status = dict(sorted(Counter(e["status"] for e in entries).items()))
     health_probed_count = sum(1 for e in entries if e["health_probed"])
     total_entries = len(entries)
+    other_sources_count = len(candidate_sources)
     unprobed_count = total_entries - health_probed_count
     coverage_pct = round((health_probed_count / max(total_entries, 1)) * 100.0, 4)
 
@@ -581,11 +661,17 @@ def build_inventory(
             if source_rights_path is not None and source_rights_path.is_file()
             else None
         ),
+        "deleted_replacements_sha256": (
+            _sha256_file(deleted_replacements_path)
+            if deleted_replacements_path is not None and deleted_replacements_path.is_file()
+            else None
+        ),
         "cadence_enrichment": cadence_enrichment,
         "summary": {
             "total_registered_sources": len(source_profiles),
             "total_registered_entries": total_entries,
             "data_go_kr_datasets": data_go_kr_count,
+            "candidate_sources_count": other_sources_count,
             "other_registered_sources": other_sources_count,
             "health_probed_entries": health_probed_count,
             "unprobed_entries": unprobed_count,
@@ -599,8 +685,10 @@ def build_inventory(
             "schema_completeness": compute_schema_completeness(entries),
             "no_spec_breakdown": compute_no_spec_breakdown(entries),
             "sweep_eligibility": compute_sweep_eligibility_breakdown(entries),
+            "url_defect_breakdown": compute_url_defect_breakdown(entries),
             "spec_completeness": compute_spec_completeness(entries),
         },
+        "candidate_sources": candidate_sources,
         "entries": entries,
     }
 
@@ -610,6 +698,7 @@ def main(argv: list[str] | None = None) -> int:
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--write", action="store_true")
     mode.add_argument("--check", action="store_true")
+    mode.add_argument("--verify-gates", action="store_true")
     parser.add_argument("--sources-dir", type=pathlib.Path, default=pathlib.Path("sources"))
     parser.add_argument("--registry", type=pathlib.Path, default=pathlib.Path("data/data-go-kr.registry.json"))
     parser.add_argument("--clearance", type=pathlib.Path, default=pathlib.Path("policy/source-legal-clearance.v1.json"))
@@ -619,6 +708,12 @@ def main(argv: list[str] | None = None) -> int:
         type=pathlib.Path,
         default=DEFAULT_CADENCE_SNAPSHOT,
         help="Versioned datapan.cadence-snapshot.v1 JSON to enrich update_cadence and modified_at",
+    )
+    parser.add_argument(
+        "--deleted-replacements",
+        type=pathlib.Path,
+        default=DEFAULT_DELETED_REPLACEMENTS,
+        help="Policy mapping deleted datasets to replacement status/IDs",
     )
     parser.add_argument(
         "--source-rights",
@@ -631,9 +726,22 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="UTC ISO timestamp when the registry snapshot was committed/recorded",
     )
+    parser.add_argument(
+        "--assert-gates",
+        action="store_true",
+        help="Fail loudly (exit 1) if any coded inventory invariant fails",
+    )
     parser.add_argument("--output", type=pathlib.Path, default=DEFAULT_OUTPUT)
     parser.add_argument("--generated-at", default=None)
     args = parser.parse_args(argv)
+
+    enforce_gates = bool(args.assert_gates or args.verify_gates)
+    if enforce_gates and (args.cadence_snapshot is None or not args.cadence_snapshot.is_file()):
+        print(
+            f"FAIL inventory-gate: cadence snapshot missing: {args.cadence_snapshot}",
+            file=sys.stderr,
+        )
+        return 1
 
     inventory = build_inventory(
         sources_dir=args.sources_dir,
@@ -641,13 +749,23 @@ def main(argv: list[str] | None = None) -> int:
         clearance_path=args.clearance,
         probe_catalog_path=args.probe_catalog,
         cadence_snapshot_path=args.cadence_snapshot,
+        deleted_replacements_path=args.deleted_replacements,
         source_rights_path=args.source_rights,
         registry_recorded_at=args.registry_recorded_at,
         generated_at=args.generated_at,
     )
+    if enforce_gates:
+        gate_failures = assert_inventory_gates(
+            inventory,
+            require_cadence_snapshot=True,
+        )
+        if gate_failures:
+            for msg in gate_failures:
+                print(f"FAIL inventory-gate: {msg}", file=sys.stderr)
+            return 1
     rendered = json.dumps(inventory, ensure_ascii=False, separators=(",", ":")) + "\n"
 
-    if args.check:
+    if args.check or args.verify_gates:
         if not args.output.is_file():
             print(f"FAIL missing inventory file: {args.output}", file=sys.stderr)
             return 1

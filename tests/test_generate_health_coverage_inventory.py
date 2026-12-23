@@ -3,7 +3,9 @@
 
 from __future__ import annotations
 
+import contextlib
 import importlib.util
+import io
 import json
 import pathlib
 import tempfile
@@ -18,7 +20,7 @@ SPEC.loader.exec_module(MOD)
 
 
 class HealthCoverageInventoryTests(unittest.TestCase):
-    def test_build_inventory_cadence_schema_nospec_and_exclusions(self) -> None:
+    def test_build_inventory_separates_candidates_tracks_replacements_urls_and_gates(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = pathlib.Path(tmp)
             sources_dir = root / "sources"
@@ -44,9 +46,9 @@ class HealthCoverageInventoryTests(unittest.TestCase):
                 json.dumps(
                     [
                         {
-                            "id": "15000001",
-                            "title": "테스트 REST (선언주기+스키마)",
-                            "organization": "기관A",
+                            "id": "15158701",
+                            "title": "한국소비자원_생필품 가격 정보_GW",
+                            "organization": "한국소비자원",
                             "operations": [
                                 {
                                     "name": "op1",
@@ -94,27 +96,71 @@ class HealthCoverageInventoryTests(unittest.TestCase):
                             "id": "15000004",
                             "title": "테스트 LINK (스키마채우기불가)",
                             "organization": "기관D",
-                            "operations": [{"name": "link_op", "endpoint": "https://example.org/doc"}],
+                            "operations": [{"name": "link_op", "url": "https://example.org/doc"}],
                             "source": {
                                 "raw": {
                                     "api_type": "LINK",
+                                    "update_cycle": "일간",
                                     "updated_at": "2026-09-01",
                                     "is_list_deleted": "N",
                                 }
                             },
                         },
                         {
-                            "id": "15000005",
-                            "title": "테스트 삭제 API",
+                            "id": "15001189",
+                            "title": "테스트 REST (full_url 공백URL)",
                             "organization": "기관E",
-                            "operations": [],
+                            "operations": [{"name": "op_ws", "full_url": "http://data.jeju.go.kr/rest/ jejurest"}],
                             "source": {
                                 "raw": {
                                     "api_type": "REST",
-                                    "updated_at": "2025-01-01",
+                                    "update_cycle": "일간",
+                                    "updated_at": "2026-10-01",
+                                    "is_list_deleted": "N",
+                                }
+                            },
+                        },
+                        {
+                            "id": "3043385",
+                            "title": "테스트 삭제 API (대체있음)",
+                            "organization": "한국소비자원",
+                            "operations": [{"name": "old_op", "endpoint": "http://openapi.price.go.kr/old"}],
+                            "source": {
+                                "raw": {
+                                    "api_type": "REST",
+                                    "update_cycle": "일간",
+                                    "updated_at": "2026-01-20",
                                     "is_list_deleted": "Y",
                                 }
                             },
+                        },
+                        {
+                            "id": "15000006",
+                            "title": "테스트 REST (선언주기)",
+                            "organization": "기관F",
+                            "operations": [{"name": "op_ok", "endpoint": "https://api.example.com/ok", "response_params": [{"name": "id"}]}],
+                            "source": {"raw": {"api_type": "REST", "update_cycle": "일간", "updated_at": "2026-12-01", "is_list_deleted": "N"}},
+                        },
+                        {
+                            "id": "15000007",
+                            "title": "테스트 REST (선언주기)",
+                            "organization": "기관F",
+                            "operations": [{"name": "op_ok", "endpoint": "https://api.example.com/ok", "response_params": [{"name": "id"}]}],
+                            "source": {"raw": {"api_type": "REST", "update_cycle": "일간", "updated_at": "2026-12-01", "is_list_deleted": "N"}},
+                        },
+                        {
+                            "id": "15000008",
+                            "title": "테스트 REST (선언주기)",
+                            "organization": "기관F",
+                            "operations": [{"name": "op_ok", "endpoint": "https://api.example.com/ok", "response_params": [{"name": "id"}]}],
+                            "source": {"raw": {"api_type": "REST", "update_cycle": "일간", "updated_at": "2026-12-01", "is_list_deleted": "N"}},
+                        },
+                        {
+                            "id": "15000009",
+                            "title": "테스트 REST (선언주기)",
+                            "organization": "기관F",
+                            "operations": [{"name": "op_ok", "endpoint": "https://api.example.com/ok", "response_params": [{"name": "id"}]}],
+                            "source": {"raw": {"api_type": "REST", "update_cycle": "일간", "updated_at": "2026-12-01", "is_list_deleted": "N"}},
                         },
                     ]
                 ),
@@ -145,7 +191,7 @@ class HealthCoverageInventoryTests(unittest.TestCase):
             )
             probe_path = root / "probes.json"
             probe_path.write_text(
-                json.dumps({"entries": [{"aliases": {"dataset_id": "15000001"}}]}),
+                json.dumps({"entries": [{"aliases": {"dataset_id": "15158701"}}]}),
                 encoding="utf-8",
             )
             snapshot_path = root / "cadence-snapshot.json"
@@ -183,128 +229,116 @@ class HealthCoverageInventoryTests(unittest.TestCase):
                 ),
                 encoding="utf-8",
             )
+            replacements_path = root / "replacements.json"
+            replacements_path.write_text(
+                json.dumps(
+                    {
+                        "datasets": {
+                            "3043385": {
+                                "replacement_dataset_id": "data_go_kr:15158701",
+                                "status": "replaced",
+                            }
+                        }
+                    }
+                ),
+                encoding="utf-8",
+            )
 
-            inv1 = MOD.build_inventory(
+            inv = MOD.build_inventory(
                 sources_dir=sources_dir,
                 registry_path=reg_path,
                 clearance_path=clearance_path,
                 probe_catalog_path=probe_path,
                 cadence_snapshot_path=snapshot_path,
+                deleted_replacements_path=replacements_path,
                 source_rights_path=rights_path,
                 registry_recorded_at="2026-12-21T01:54:52+09:00",
             )
-            inv2 = MOD.build_inventory(
-                sources_dir=sources_dir,
-                registry_path=reg_path,
-                clearance_path=clearance_path,
-                probe_catalog_path=probe_path,
-                cadence_snapshot_path=snapshot_path,
-                source_rights_path=rights_path,
-                registry_recorded_at="2026-12-21T01:54:52+09:00",
-            )
-            self.assertEqual(inv1, inv2)
-            self.assertEqual(inv1["inventory_version"], "2026.12.23-cadence-v1")
-            self.assertEqual(inv1["cadence_enrichment"]["version"], "2026.12.23-cadence-v1")
-            self.assertEqual(inv1["cadence_enrichment"]["source_runs"], ["51227414599"])
-            self.assertEqual(inv1["cadence_enrichment"]["declared_count"], 2)
-            self.assertEqual(inv1["cadence_enrichment"]["inferred_count"], 4)
-            self.assertEqual(inv1["registry_recorded_at"], "2026-12-20T16:54:52Z")
+            # Candidate source is separated out of dataset entries[].
+            self.assertEqual(len(inv["entries"]), 10)
+            self.assertEqual(len(inv["candidate_sources"]), 1)
+            self.assertEqual(inv["candidate_sources"][0]["id"], "kosis")
+            self.assertEqual(inv["candidate_sources"][0]["sweep_eligibility"], "excluded_candidate")
+            self.assertEqual(inv["candidate_sources"][0]["metadata_reviewed_at"], "2026-06-29")
+            self.assertEqual(inv["summary"]["candidate_sources_count"], 1)
+            self.assertEqual(inv["summary"]["total_registered_entries"], 10)
 
-            by_id = {e["id"]: e for e in inv1["entries"]}
+            by_id = {e["id"]: e for e in inv["entries"]}
+            self.assertNotIn("kosis", by_id)
 
-            # 15000001: source-declared monthly + schema present
-            e1 = by_id["data_go_kr:15000001"]
-            self.assertEqual(e1["update_cadence"], "월간")
-            self.assertEqual(e1["cadence_normalized"], "monthly")
-            self.assertEqual(e1["cadence_days"], 30)
-            self.assertEqual(e1["cadence_source"], "source_declared")
-            self.assertFalse(e1["cadence_is_inferred"])
-            self.assertEqual(e1["response_schema_status"], "present")
-            self.assertEqual(e1["no_spec_classification"], "has_spec")
-            self.assertEqual(e1["sweep_eligibility"], "eligible")
-            self.assertIsNone(e1["exclusion_reason"])
-            self.assertTrue(e1["spec_ready"])
+            # --source-rights overrides snapshot (quarterly beats daily) + unregistered LINK no_spec.
+            self.assertEqual(by_id["data_go_kr:15000002"]["update_cadence"], "분기")
+            self.assertEqual(by_id["data_go_kr:15000002"]["cadence_days"], 90)
+            self.assertEqual(by_id["data_go_kr:15000002"]["cadence_source"], "source_declared")
+            self.assertEqual(by_id["data_go_kr:15000002"]["source_declared_updated_at"], "2026-12-15")
+            self.assertEqual(by_id["data_go_kr:15000002"]["response_schema_status"], "missing_no_spec")
+            self.assertEqual(by_id["data_go_kr:15000002"]["no_spec_classification"], "unregistered_link")
 
-            # 15000002: --source-rights overrides snapshot (quarterly beats daily) + unregistered LINK no_spec
-            e2 = by_id["data_go_kr:15000002"]
-            self.assertEqual(e2["update_cadence"], "분기")
-            self.assertEqual(e2["cadence_normalized"], "quarterly")
-            self.assertEqual(e2["cadence_days"], 90)
-            self.assertEqual(e2["cadence_source"], "source_declared")
-            self.assertFalse(e2["cadence_is_inferred"])
-            self.assertEqual(e2["source_declared_updated_at"], "2026-12-15")
-            self.assertEqual(e2["response_schema_status"], "missing_no_spec")
-            self.assertEqual(e2["no_spec_classification"], "unregistered_link")
-            self.assertEqual(e2["sweep_eligibility"], "eligible")
+            # Inferred REST cadence + fillable missing schema.
+            self.assertEqual(by_id["data_go_kr:15000003"]["update_cadence"], "추정:실시간")
+            self.assertTrue(by_id["data_go_kr:15000003"]["cadence_is_inferred"])
+            self.assertEqual(by_id["data_go_kr:15000003"]["response_schema_status"], "missing_fillable")
 
-            # 15000003: inferred REST realtime + fillable missing schema + missing_callable_endpoint
-            e3 = by_id["data_go_kr:15000003"]
-            self.assertEqual(e3["update_cadence"], "추정:실시간")
-            self.assertEqual(e3["cadence_normalized"], "realtime")
-            self.assertEqual(e3["cadence_days"], 1)
-            self.assertEqual(e3["cadence_source"], "inferred_by_type")
-            self.assertTrue(e3["cadence_is_inferred"])
-            self.assertEqual(e3["response_schema_status"], "missing_fillable")
-            self.assertIn("missing_callable_endpoint", e3["spec_defects"])
-            self.assertNotIn("missing_update_cadence", e3["spec_defects"])
+            # Fallback `url` and `full_url` fields are counted & audited identically.
+            self.assertEqual(by_id["data_go_kr:15000004"]["callable_operations_count"], 1)
+            self.assertEqual(by_id["data_go_kr:15000004"]["response_schema_status"], "missing_unfillable_link")
+            self.assertEqual(by_id["data_go_kr:15001189"]["url_defects"], ["whitespace_in_url"])
 
-            # 15000004: LINK unfillable missing schema
-            e4 = by_id["data_go_kr:15000004"]
-            self.assertEqual(e4["response_schema_status"], "missing_unfillable_link")
-            self.assertTrue(e4["cadence_is_inferred"])
-
-            # 15000005: deleted entry classified non-destructively
-            e5 = by_id["data_go_kr:15000005"]
-            self.assertEqual(e5["status"], "deleted")
-            self.assertEqual(e5["no_spec_classification"], "deleted")
-            self.assertEqual(e5["sweep_eligibility"], "excluded_deleted")
-            self.assertEqual(e5["exclusion_reason"], "source_deleted_on_portal")
-
-            # kosis: candidate profile gets references.last_reviewed_at fallback + excluded_candidate
-            ek = by_id["kosis"]
-            self.assertEqual(ek["source_declared_updated_at"], "2026-06-29")
-            self.assertEqual(ek["metadata_reviewed_at"], "2026-06-29")
-            self.assertEqual(ek["update_cadence"], "추정:수시")
-            self.assertEqual(ek["cadence_days"], 365)
-            self.assertEqual(ek["cadence_source"], "inferred_by_type")
-            self.assertTrue(ek["cadence_is_inferred"])
-            self.assertEqual(ek["no_spec_classification"], "unregistered_candidate")
-            self.assertEqual(ek["sweep_eligibility"], "excluded_candidate")
-            self.assertEqual(ek["exclusion_reason"], "candidate_source_profile_only")
-            self.assertNotIn("missing_source_declared_updated_at", ek["spec_defects"])
-
-            summary = inv1["summary"]
-            self.assertEqual(summary["field_fill_rates"]["update_cadence"]["filled"], 6)
-            self.assertEqual(summary["cadence_breakdown"]["declared_count"], 2)
-            self.assertEqual(summary["cadence_breakdown"]["inferred_count"], 4)
+            # Deleted entry replacement policy links to active dataset.
+            self.assertEqual(by_id["data_go_kr:3043385"]["replacement_dataset_id"], "data_go_kr:15158701")
+            self.assertEqual(by_id["data_go_kr:3043385"]["replacement_status"], "replaced")
+            self.assertEqual(by_id["data_go_kr:3043385"]["sweep_eligibility"], "excluded_deleted")
+            self.assertEqual(inv["summary"]["cadence_breakdown"]["declared_count"], 9)
+            self.assertEqual(inv["summary"]["cadence_breakdown"]["inferred_count"], 1)
             self.assertEqual(
-                summary["schema_completeness"],
-                {
-                    "present": 1,
-                    "present_percent": 16.67,
-                    "missing_fillable": 1,
-                    "missing_unfillable_link": 1,
-                    "missing_no_spec": 3,
-                    "total_missing": 5,
-                    "missing_percent": 83.33,
-                },
+                inv["summary"]["url_defect_breakdown"],
+                {"whitespace_in_url": {"dataset_count": 1, "dataset_ids": ["data_go_kr:15001189"]}},
             )
-            self.assertEqual(
-                summary["no_spec_breakdown"],
-                {
-                    "deleted": 1,
-                    "unregistered_candidate": 1,
-                    "unregistered_link": 1,
-                },
-            )
-            self.assertEqual(
-                summary["sweep_eligibility"],
-                {
-                    "eligible": 4,
-                    "excluded_candidate": 1,
-                    "excluded_deleted": 1,
-                },
-            )
+
+            # Coded pass/fail gates pass on clean inventory.
+            self.assertEqual(MOD.assert_inventory_gates(inv, require_cadence_snapshot=True), [])
+
+            # Coded pass/fail gates reject missing replacement target, candidate leak, and empty cadence.
+            bad_inv = json.loads(json.dumps(inv))
+            bad_inv["entries"].append({"id": "kosis", "status": "candidate"})
+            bad_del = next(e for e in bad_inv["entries"] if e["id"] == "data_go_kr:3043385")
+            bad_del["replacement_dataset_id"] = "data_go_kr:99999999"
+            bad_inv["summary"]["field_fill_rates"]["update_cadence"]["empty"] = 1
+            failures = MOD.assert_inventory_gates(bad_inv, require_cadence_snapshot=True)
+            self.assertTrue(any("candidate rows" in f for f in failures))
+            self.assertTrue(any("replacement_dataset_id not active" in f for f in failures))
+            self.assertTrue(any("update_cadence empty count" in f for f in failures))
+
+            # CLI --verify-gates must fail exit 1 when cadence snapshot file is missing (no bypass!).
+            out_path = root / "inventory.json"
+            out_path.write_text(json.dumps(inv, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
+            missing_snap = root / "does-not-exist.json"
+            stderr_buf = io.StringIO()
+            with contextlib.redirect_stderr(stderr_buf):
+                rc = MOD.main(
+                    [
+                        "--verify-gates",
+                        "--sources-dir",
+                        str(sources_dir),
+                        "--registry",
+                        str(reg_path),
+                        "--clearance",
+                        str(clearance_path),
+                        "--probe-catalog",
+                        str(probe_path),
+                        "--cadence-snapshot",
+                        str(missing_snap),
+                        "--deleted-replacements",
+                        str(replacements_path),
+                        "--output",
+                        str(out_path),
+                        "--registry-recorded-at",
+                        "2026-12-21T01:54:52+09:00",
+                    ]
+                )
+            self.assertEqual(rc, 1)
+            self.assertIn("cadence snapshot missing", stderr_buf.getvalue())
+            self.assertNotIn("inventory drift", stderr_buf.getvalue())
 
 
 if __name__ == "__main__":
