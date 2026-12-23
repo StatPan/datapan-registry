@@ -174,7 +174,7 @@ jobs:
             --validation-check ".venv/bin/python scripts/generate-health-coverage-inventory.py --write --assert-gates --registry-recorded-at ${REGISTRY_RECORDED_AT}" \
             --validation-check ".venv/bin/python scripts/generate-health-coverage-inventory.py --check --assert-gates --registry-recorded-at ${REGISTRY_RECORDED_AT}" \
             --branch "automation/health-coverage-inventory-refresh" \
-            --artifact-name "health-coverage-inventory-observation-${GITHUB_RUN_ID}"
+            --artifact-name "health-coverage-inventory-observation-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
 
       - name: Write step summary
         if: always() && steps.setup_venv.outcome == 'success'
@@ -241,7 +241,7 @@ jobs:
         if: always() && steps.checkout.outcome == 'success' && steps.setup_venv.outcome == 'success'
         uses: actions/upload-artifact@v7
         with:
-          name: health-coverage-inventory-observation-${{ github.run_id }}
+          name: health-coverage-inventory-observation-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/health-coverage-inventory-observation/
           retention-days: 90
           if-no-files-found: error

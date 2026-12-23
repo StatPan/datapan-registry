@@ -32,6 +32,35 @@ ISSUE_TITLE = "[ops] Health coverage inventory refresh change request"
 PR_MARKER_TEMPLATE = "<!-- datapan-health-coverage-inventory:v1 sha256={digest} -->"
 PR_MARKER_RE = re.compile(r"<!-- datapan-health-coverage-inventory:v1 sha256=([0-9a-f]{64}) -->")
 ISSUE_MARKER = "<!-- datapan-health-coverage-inventory-issue:v1 -->"
+ARTIFACT_BLOCK_START = "<!-- datapan-health-coverage-inventory-artifacts:start -->"
+ARTIFACT_BLOCK_END = "<!-- datapan-health-coverage-inventory-artifacts:end -->"
+GIRA_LIFECYCLE_START = "<!-- gira:lifecycle:start -->"
+GIRA_LIFECYCLE_END = "<!-- gira:lifecycle:end -->"
+GIRA_REQUIRED_SECTIONS = (
+    "Goal",
+    "Scope",
+    "Acceptance Criteria",
+    "Expected Evidence",
+    "Doctor Impact",
+    "Expected Delivery",
+    "Review Guidance",
+)
+GIRA_TYPE_LABELS = frozenset({
+    "type:epic",
+    "type:story",
+    "type:task",
+    "type:bug",
+    "type:spike",
+    "type:chore",
+})
+GIRA_ACTIVE_STATUS_LABELS = frozenset({
+    "status:ready",
+    "status:in-progress",
+    "status:in-review",
+})
+LEGACY_RECEIPT_ARTIFACT_RE = re.compile(
+    r"^- Receipt artifact: `[^`\n]+` \(retention 90 days\)\n?", re.MULTILINE
+)
 # Real gh CLI author JSON has the shape {"is_bot": true, "login": "app/github-actions"}.
 AUTOMATION_AUTHOR_LOGINS = frozenset({"github-actions", "app/github-actions", "github-actions[bot]"})
 AUTOMATION_QUALIFIED_AUTHOR_LOGINS = frozenset({"app/github-actions", "github-actions[bot]"})
@@ -46,7 +75,7 @@ PR_JSON_FIELDS = (
     "number,url,headRefOid,headRefName,baseRefName,isCrossRepository,"
     "headRepository,author,body,title,files"
 )
-ISSUE_JSON_FIELDS = "number,title,state,url,author,body"
+ISSUE_JSON_FIELDS = "number,title,state,url,author,body,labels"
 SUMMARY_KEYS = (
     "total_registered_entries",
     "data_go_kr_datasets",
@@ -417,31 +446,115 @@ def render_issue_body(receipt: Mapping[str, Any]) -> str:
     validation = receipt.get("validation") or {}
     source = receipt.get("source") or {}
     publication = receipt.get("publication") or {}
+    branch = str(publication.get("branch") or DEFAULT_BRANCH)
     return (
         f"{ISSUE_MARKER}\n\n"
-        "## Health coverage inventory change request\n\n"
-        "This bounded automation ticket tracks a changed health coverage inventory "
-        "that needs independent Gira review before merge. It does not authorize a "
-        "direct main push, auto-merge, or release publication.\n\n"
-        f"- Workflow run: `{receipt.get('run_id')}` attempt `{receipt.get('run_attempt')}`\n"
-        f"- Event/source: `{source.get('event')}` `{source.get('ref')}` @ `{source.get('sha')}`\n"
-        f"- Observed at: `{receipt.get('observed_at')}`\n"
-        f"- Branch: `{publication.get('branch')}`\n"
-        f"- Inventory: `{inventory.get('path')}` (`{inventory.get('bytes')}` bytes, sha256 `{inventory.get('sha256')}`)\n"
-        f"- Baseline sha256: `{inventory.get('baseline_sha256')}`\n"
-        f"- Validation: `{validation.get('status')}`\n\n"
-        "## Review handoff\n\n"
+        "## Goal\n"
+        "Route this validated health coverage inventory observation through a reviewable pull request for "
+        "independent Gira review, without pushing `main` or enabling auto-merge.\n\n"
+        "## Scope\n"
+        f"- Review `data/health-coverage-inventory.json` from `{source.get('event')}` "
+        f"`{source.get('ref')}` @ `{source.get('sha')}` (run `{receipt.get('run_id')}` attempt "
+        f"`{receipt.get('run_attempt')}`).\n"
+        f"- Candidate branch: `{branch}`.\n"
+        f"- Included: inventory diff (`{inventory.get('sha256')}`), observation receipt, and validation "
+        "evidence for the linked change request.\n"
+        "- Excluded: direct `main` pushes, auto-merge, release publication, credential changes, and "
+        "unrelated files.\n\n"
+        "## Acceptance Criteria\n"
+        "- [ ] The reviewable PR targets `main` from the immutable candidate branch and changes only "
+        "`data/health-coverage-inventory.json`.\n"
+        "- [ ] The PR links the fresh observation receipt and inventory diff artifacts for this run and "
+        "records the validation status.\n"
+        "- [ ] Regenerating the inventory from the observed source reproduces the candidate bytes.\n"
+        "- [ ] The PR is unmerged, auto-merge is off, and the handoff requires exact-head "
+        "independent review verification before pinned Gira finish dry-run and apply.\n\n"
+        "## Expected Evidence\n"
+        f"- Validation status: `{validation.get('status')}`\n"
+        f"- Inventory sha256: `{inventory.get('sha256')}`; baseline sha256: "
+        f"`{inventory.get('baseline_sha256')}`\n"
+        "- Observation receipt, inventory diff artifact and regeneration result.\n"
+        "- After review, mandatory before merge: exact-head independent review receipt.\n\n"
+        "## Doctor Impact\n"
+        "No change to Gira doctor, audit, ticket status, or finish behavior; this ticket tracks only the "
+        "automated inventory change request.\n\n"
+        "## Expected Delivery\n"
+        "Open or update the reviewable PR and hand it off for independent review; no direct merge.\n\n"
+        "## Review Guidance\n"
         "- Inspect the exact pull request head, observation receipt, and inventory diff artifact.\n"
         "- Run `scripts/local-reviewer.py verify-merge --repo StatPan/datapan-registry --pr <PR number> "
         "--head-sha <exact head> --evidence <independent-review-evidence.json>` before merge. Native GitHub "
         "approval alone is not sufficient; an independent review receipt is mandatory.\n"
         "- Preview the Gira finish with `gira ticket finish <issue> --repo "
-        "StatPan/datapan-registry --dry-run`, then apply only after verifying the pinned evidence and "
-        "exact head with `gira ticket finish <issue> --repo "
-        "StatPan/datapan-registry --apply`.\n"
+        "StatPan/datapan-registry --expect-head <exact-reviewed-head-sha> --dry-run`, then apply only after verifying the pinned evidence and "
+        "exact head with `gira ticket finish <issue> --repo StatPan/datapan-registry --expect-head <exact-reviewed-head-sha> --apply`.\n"
         "- The pull request is opened with the repository `GITHUB_TOKEN`; do not substitute a personal "
         "token or app credential to bypass workflow-trigger limitations.\n"
     )
+
+
+def render_artifact_block(
+    artifact_name: str,
+    *,
+    run_id: Any = None,
+    run_attempt: Any = None,
+    preserved_lines: Sequence[str] = (),
+) -> str:
+    lines = []
+    if run_id is not None and run_attempt is not None:
+        lines.append(f"- Observation run: `{run_id}` attempt `{run_attempt}`")
+    lines.extend([
+        f"- Receipt artifact: `{artifact_name}` (retention 90 days)",
+        f"- Diff artifact: `{artifact_name}` (`inventory.diff`, retention 90 days)",
+        *[line for line in preserved_lines if line.strip()],
+    ])
+    return "\n".join((ARTIFACT_BLOCK_START, *lines, ARTIFACT_BLOCK_END))
+
+
+def refresh_artifact_links(
+    body: str,
+    artifact_name: str,
+    *,
+    run_id: Any = None,
+    run_attempt: Any = None,
+) -> tuple[str, bool]:
+    """Replace only the managed receipt/diff artifact block; preserve all human text."""
+    block = render_artifact_block(artifact_name, run_id=run_id, run_attempt=run_attempt)
+    start_count = body.count(ARTIFACT_BLOCK_START)
+    end_count = body.count(ARTIFACT_BLOCK_END)
+    if start_count == 0 and end_count == 0:
+        legacy = list(LEGACY_RECEIPT_ARTIFACT_RE.finditer(body))
+        if len(legacy) == 1:
+            match = legacy[0]
+            return body[:match.start()] + block + body[match.end():], True
+        stripped = body.rstrip()
+        if not stripped:
+            return block + "\n", True
+        return stripped + "\n\n" + block + "\n", True
+    if start_count != 1 or end_count != 1:
+        raise PublishError("pr_artifact_block_malformed")
+    start = body.index(ARTIFACT_BLOCK_START)
+    end = body.index(ARTIFACT_BLOCK_END)
+    if end < start:
+        raise PublishError("pr_artifact_block_malformed")
+    end_offset = end + len(ARTIFACT_BLOCK_END)
+    inner = body[start + len(ARTIFACT_BLOCK_START):end]
+    preserved = [
+        line
+        for line in inner.splitlines()
+        if line.strip()
+        and not line.startswith("- Observation run:")
+        and not line.startswith("- Receipt artifact:")
+        and not line.startswith("- Diff artifact:")
+    ]
+    updated_block = render_artifact_block(
+        artifact_name,
+        run_id=run_id,
+        run_attempt=run_attempt,
+        preserved_lines=preserved,
+    )
+    updated = body[:start] + updated_block + body[end_offset:]
+    return updated, updated != body
 
 
 def render_pr_body(receipt: Mapping[str, Any], *, issue_number: int, artifact_name: str) -> str:
@@ -472,7 +585,7 @@ def render_pr_body(receipt: Mapping[str, Any], *, issue_number: int, artifact_na
         f"- Generated sha256: `{inventory.get('sha256')}` (`{inventory.get('bytes')}` bytes)\n"
         f"- Diff: `{diff.get('path')}` (sha256 `{diff.get('sha256')}`, `{diff.get('bytes')}` bytes)\n"
         f"- Validation: `{validation.get('status')}`\n"
-        f"- Receipt artifact: `{artifact_name}` (retention 90 days)\n\n"
+        f"{render_artifact_block(artifact_name, run_id=receipt.get('run_id'), run_attempt=receipt.get('run_attempt'))}\n\n"
         "## Validation checks\n\n"
         f"{check_lines}\n\n"
         "## Review handoff (Gira / independent review)\n\n"
@@ -485,8 +598,8 @@ def render_pr_body(receipt: Mapping[str, Any], *, issue_number: int, artifact_na
         f"- Pinned Gira review: `gira ticket review {issue_number} --repo StatPan/datapan-registry "
         f"--pr <PR number> --diff-summary`.\n"
         f"- Pinned Gira finish: preview `gira ticket finish {issue_number} --repo "
-        f"StatPan/datapan-registry --dry-run`, then run `gira ticket finish {issue_number} --repo "
-        f"StatPan/datapan-registry --apply` only after verifying the exact head and evidence.\n"
+        f"StatPan/datapan-registry --expect-head {commit_sha} --dry-run`, then run `gira ticket finish {issue_number} --repo "
+        f"StatPan/datapan-registry --expect-head {commit_sha} --apply` only after verifying the exact head and evidence.\n"
         "- Do not merge directly, enable auto-merge, or push main. Preserve the generated inventory bytes.\n"
         f"- Suppressed-check operator command: `gh workflow run verify-release.yml --ref {branch} "
         f"-f expected_head_sha={commit_sha}`. This workflow does not dispatch it and does not need "
@@ -658,7 +771,114 @@ def extract_close_ref(body: str) -> int | None:
     return matches[0]
 
 
-def verify_tracking_issue(repo: str, issue_number: int) -> dict[str, Any]:
+def issue_label_names(issue: Mapping[str, Any]) -> list[str]:
+    raw = issue.get("labels")
+    if not isinstance(raw, list):
+        raise PublishError("tracking_issue_labels_invalid")
+    names: list[str] = []
+    for item in raw:
+        if isinstance(item, Mapping):
+            name = item.get("name")
+        elif isinstance(item, str):
+            name = item
+        else:
+            name = None
+        if not isinstance(name, str) or not name.strip():
+            raise PublishError("tracking_issue_labels_invalid")
+        names.append(name.strip().casefold())
+    return names
+
+
+def markdown_heading_sections(body: str) -> dict[str, list[str]]:
+    sections: dict[str, list[str]] = {}
+    current: list[str] | None = None
+    for line in body.splitlines():
+        stripped = line.strip()
+        if stripped.startswith("## "):
+            heading = stripped[3:].strip().casefold()
+            current = []
+            sections.setdefault(heading, []).append(current)
+        elif current is not None:
+            current.append(line)
+    return {
+        heading: ["\n".join(lines).strip() for lines in values]
+        for heading, values in sections.items()
+    }
+
+
+def acceptance_criteria_items(section: str) -> list[str]:
+    items: list[str] = []
+    prefixes = (
+        "- [ ] ",
+        "- [x] ",
+        "- [X] ",
+        "* [ ] ",
+        "* [x] ",
+        "* [X] ",
+        "- ",
+        "* ",
+    )
+    for line in section.splitlines():
+        stripped = line.strip()
+        for prefix in prefixes:
+            if stripped.startswith(prefix):
+                item = stripped[len(prefix):].strip()
+                if item and item.casefold() != "_no response_":
+                    items.append(item)
+                break
+    return items
+
+
+def verify_tracking_issue_gira(issue: Mapping[str, Any]) -> None:
+    labels = issue_label_names(issue)
+    type_labels = [label for label in labels if label.startswith("type:")]
+    if len(type_labels) != 1 or type_labels[0] not in GIRA_TYPE_LABELS:
+        raise PublishError("tracking_issue_type_label_invalid")
+    status_labels = [label for label in labels if label.startswith("status:")]
+    if len(status_labels) != 1 or status_labels[0] not in GIRA_ACTIVE_STATUS_LABELS:
+        raise PublishError("tracking_issue_lifecycle_label_invalid")
+
+    body = str(issue.get("body") or "")
+    sections = markdown_heading_sections(body)
+    for heading in GIRA_REQUIRED_SECTIONS:
+        values = sections.get(heading.casefold())
+        if not values:
+            raise PublishError("tracking_issue_gira_section_missing")
+        if len(values) != 1:
+            raise PublishError("tracking_issue_gira_section_duplicate")
+        content = values[0]
+        if not content or content.casefold() == "_no response_":
+            raise PublishError("tracking_issue_gira_section_empty")
+        if heading == "Acceptance Criteria" and not acceptance_criteria_items(content):
+            raise PublishError("tracking_issue_gira_acceptance_missing")
+
+    lifecycle_start = body.count(GIRA_LIFECYCLE_START)
+    lifecycle_end = body.count(GIRA_LIFECYCLE_END)
+    if lifecycle_start or lifecycle_end:
+        if lifecycle_start != 1 or lifecycle_end != 1:
+            raise PublishError("tracking_issue_lifecycle_block_malformed")
+        start = body.index(GIRA_LIFECYCLE_START)
+        end = body.index(GIRA_LIFECYCLE_END)
+        if end < start:
+            raise PublishError("tracking_issue_lifecycle_block_malformed")
+        inner = body[start + len(GIRA_LIFECYCLE_START):end]
+        fields: dict[str, str] = {}
+        for line in inner.splitlines():
+            if ":" not in line:
+                continue
+            key, value = line.split(":", 1)
+            if key.strip():
+                fields[key.strip().casefold()] = value.strip()
+        if not fields.get("base_branch"):
+            raise PublishError("tracking_issue_lifecycle_block_malformed")
+
+
+def verify_tracking_issue(
+    repo: str,
+    issue_number: int,
+    *,
+    require_gira_ready: bool = True,
+) -> dict[str, Any]:
     if isinstance(issue_number, bool) or not isinstance(issue_number, int) or issue_number < 1:
         raise PublishError("tracking_issue_number_invalid")
     output = gh([
@@ -688,6 +908,8 @@ def verify_tracking_issue(repo: str, issue_number: int) -> dict[str, Any]:
     expected_url = f"https://github.com/{repo}/issues/{issue_number}"
     if str(issue.get("url") or "").rstrip("/") != expected_url:
         raise PublishError("tracking_issue_repository_mismatch")
+    if require_gira_ready:
+        verify_tracking_issue_gira(issue)
     return issue
 
 
@@ -749,6 +971,7 @@ def verify_automation_pr_ownership(
     main_sha: str,
     branch_prefix: str,
     inventory_rel: str,
+    require_gira_ready: bool = True,
 ) -> dict[str, Any]:
     branch = str(pr.get("headRefName") or "")
     if not is_automation_branch(branch_prefix, branch):
@@ -774,7 +997,7 @@ def verify_automation_pr_ownership(
     issue_number = extract_close_ref(str(verified_pr.get("body") or ""))
     if issue_number is None:
         raise PublishError("tracking_issue_reference_missing")
-    issue = verify_tracking_issue(repo, issue_number)
+    issue = verify_tracking_issue(repo, issue_number, require_gira_ready=require_gira_ready)
     return {
         "pr": verified_pr,
         "branch": branch,
@@ -783,6 +1006,85 @@ def verify_automation_pr_ownership(
         "issue_number": issue_number,
         "issue": issue,
     }
+
+
+def refresh_reused_pr_artifacts(
+    *,
+    root: pathlib.Path,
+    repo: str,
+    receipt: Mapping[str, Any],
+    ownership: Mapping[str, Any],
+    main_sha: str,
+    branch_prefix: str,
+    inventory_rel: str,
+    artifact_name: str,
+) -> bool:
+    current_pr = ownership["pr"]
+    body = str(current_pr.get("body") or "")
+    run_id = receipt.get("run_id")
+    run_attempt = receipt.get("run_attempt")
+    updated_body, changed = refresh_artifact_links(
+        body,
+        artifact_name,
+        run_id=run_id,
+        run_attempt=run_attempt,
+    )
+    if not changed:
+        return False
+
+    # Revalidate the exact automation ownership immediately before mutating the PR.
+    rows = open_automation_prs(repo, branch_prefix)
+    if len(rows) != 1:
+        raise PublishError("reused_pr_revalidation_ambiguous")
+    revalidated = verify_automation_pr_ownership(
+        root=root,
+        repo=repo,
+        pr=rows[0],
+        main_sha=main_sha,
+        branch_prefix=branch_prefix,
+        inventory_rel=inventory_rel,
+        require_gira_ready=True,
+    )
+    if int(revalidated["pr"]["number"]) != int(current_pr["number"]):
+        raise PublishError("reused_pr_revalidation_mismatch")
+
+    latest_body = str(revalidated["pr"].get("body") or "")
+    updated_body, changed = refresh_artifact_links(
+        latest_body,
+        artifact_name,
+        run_id=run_id,
+        run_attempt=run_attempt,
+    )
+    if not changed:
+        return False
+    pr_number = int(revalidated["pr"]["number"])
+    gh([
+        "pr",
+        "edit",
+        str(pr_number),
+        "--repo",
+        repo,
+        "--body-file",
+        "-",
+    ], input_text=updated_body)
+
+    after = open_automation_prs(repo, branch_prefix)
+    if len(after) != 1:
+        raise PublishError("reused_pr_update_readback_ambiguous")
+    verified = verify_automation_pr_ownership(
+        root=root,
+        repo=repo,
+        pr=after[0],
+        main_sha=main_sha,
+        branch_prefix=branch_prefix,
+        inventory_rel=inventory_rel,
+        require_gira_ready=True,
+    )
+    if int(verified["pr"]["number"]) != pr_number:
+        raise PublishError("reused_pr_update_readback_mismatch")
+    if str(verified["pr"].get("body") or "") != updated_body:
+        raise PublishError("reused_pr_body_update_readback_mismatch")
+    return True
 
 
 def close_superseded_pr(repo: str, pr_number: int, reason: str) -> None:
@@ -840,6 +1142,7 @@ def supersede_stale_for_no_change(
         main_sha=main_sha,
         branch_prefix=branch_prefix,
         inventory_rel=inventory_rel,
+        require_gira_ready=False,
     )
     reason = "inventory observation is no-change; stale automation candidate review invalidated"
     verify_remote_main(root, source_sha)
@@ -904,6 +1207,10 @@ def ensure_tracking_issue(repo: str, receipt: Mapping[str, Any]) -> dict[str, An
         repo,
         "--title",
         ISSUE_TITLE,
+        "--label",
+        "type:task",
+        "--label",
+        "status:ready",
         "--body-file",
         "-",
     ], input_text=body)
@@ -1100,6 +1407,7 @@ def publish_change_request(
             main_sha=main_sha,
             branch_prefix=branch_prefix,
             inventory_rel=inventory_rel,
+            require_gira_ready=False,
         )
         old_pr = ownership["pr"]
         old_branch = ownership["branch"]
@@ -1107,9 +1415,26 @@ def publish_change_request(
         old_bytes = ownership["remote_bytes"]
         includes_current_main = is_ancestor(root, main_sha, old_sha)
         if old_branch == candidate and includes_current_main and old_bytes == generated_bytes:
+            verify_tracking_issue_gira(ownership["issue"])
+            artifact_links_refreshed = refresh_reused_pr_artifacts(
+                root=root,
+                repo=repo,
+                receipt=receipt,
+                ownership=ownership,
+                main_sha=main_sha,
+                branch_prefix=branch_prefix,
+                inventory_rel=inventory_rel,
+                artifact_name=artifact_name,
+            )
+            reason = (
+                "verified exact candidate branch, remote bytes, marker, and tracking issue; "
+                "refreshed fresh receipt and diff artifact links"
+                if artifact_links_refreshed
+                else "verified exact candidate branch, remote bytes, marker, tracking issue, and fresh artifact links already present"
+            )
             publication.update({
                 "action": "reused_pr",
-                "reason": "verified exact candidate branch, remote bytes, marker, and tracking issue already present",
+                "reason": reason,
                 "branch": candidate,
                 "pr_number": int(old_pr["number"]),
                 "pr_url": str(old_pr["url"]),
@@ -1268,7 +1593,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     receipt_path = resolve_path(root, args.receipt)
     diff_path = resolve_path(root, args.diff)
     observed_at = args.observed_at or utc_now()
-    artifact_name = args.artifact_name or f"health-coverage-inventory-{args.run_id}"
+    artifact_name = args.artifact_name or (
+        f"health-coverage-inventory-observation-{args.run_id}-{args.run_attempt}"
+    )
     try:
         inventory_rel = inventory_path.relative_to(root).as_posix()
     except ValueError:

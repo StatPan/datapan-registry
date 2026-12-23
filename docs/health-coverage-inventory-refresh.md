@@ -20,9 +20,10 @@ The workflow retains two separate artifacts:
   `data/health-coverage-inventory.json` artifact (14 days), uploaded only when
   the regeneration/validation step passed. A failed validation never uploads
   an unvalidated inventory as this artifact.
-- `health-coverage-inventory-observation-<run_id>` — the complete non-hidden
-  staging directory above (90 days), uploaded even on validation failure so the
-  observation receipt is durable and inspectable.
+- `health-coverage-inventory-observation-<run_id>-<run_attempt>` — the
+  complete non-hidden staging directory above (90 days), uploaded even on
+  validation failure so the observation receipt is durable and inspectable.
+  Including the run attempt keeps retries of the same workflow run distinct.
 
 The receipt is `datapan.health-coverage-inventory-observation.v1` JSON. It
 records run identity and attempt, trigger event, source ref/commit, observation
@@ -81,7 +82,28 @@ existing candidate branch.
   ancestry, and changed files. Partial failures therefore recover idempotently:
   an already-pushed candidate commit with matching validated bytes is reused,
   an existing open tracking issue is reused, and a new PR is created only after
-  exact read-back verification.
+  exact read-back verification. Tracking issues are opened with Gira-compatible
+  `## Goal`, `## Scope`, `## Acceptance Criteria`, `## Expected Evidence`,
+  `## Doctor Impact`, `## Expected Delivery`, and `## Review Guidance` sections
+  plus the `type:task` and `status:ready` labels, so installed Gira
+  `ticket handoff --role reviewer --json` reports readiness `ready` and next
+  action `request_review` rather than `needs_refinement`. Reusing a tracking
+  issue requires those unique non-empty Gira sections, a recognized type label,
+  one active lifecycle status label (`status:ready`, `status:in-progress`, or
+  `status:in-review`), and a well-formed lifecycle block when one is present.
+  A stripped or malformed issue fails reuse without creating a duplicate issue;
+  verified stale-PR supersession still uses the author, marker, title, and open
+  issue ownership proof so cleanup is not blocked by degraded Gira metadata.
+- **Reused PR artifact refresh:** when recovery reuses an already verified open
+  candidate PR, the publisher refreshes the managed artifact block to the latest
+  observation run ID, run attempt, and
+  `health-coverage-inventory-observation-<run_id>-<run_attempt>` receipt/diff
+  artifact name, preserving human text
+  outside the block and unrecognized human lines inside it. Ownership is
+  revalidated immediately before the body update and after read-back; a
+  malformed block, denied edit, invalid tracking issue, or body read-back
+  mismatch fails closed with a failure receipt and never claims a successful
+  refresh.
 - **Source or inventory change while a PR is open:** the existing automation PR
   is first verified as owned by this automation, then closed with a
   review-invalidated comment. A fresh immutable candidate branch for the latest
@@ -150,8 +172,8 @@ gira ticket review <issue-number> \
   --repo StatPan/datapan-registry \
   --pr <pr-number> \
   --diff-summary
-gira ticket finish <issue-number> --repo StatPan/datapan-registry --dry-run
-gira ticket finish <issue-number> --repo StatPan/datapan-registry --apply
+gira ticket finish <issue-number> --repo StatPan/datapan-registry --expect-head <exact-reviewed-head-sha> --dry-run
+gira ticket finish <issue-number> --repo StatPan/datapan-registry --expect-head <exact-reviewed-head-sha> --apply
 ```
 
 Do not substitute native GitHub approval for the independent review receipt,

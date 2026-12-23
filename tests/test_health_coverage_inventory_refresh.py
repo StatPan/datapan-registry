@@ -53,6 +53,19 @@ def inventory_json(*, probed: int = 1, marker: str = "") -> str:
     ) + "\n"
 
 
+def gira_ready_issue_body() -> str:
+    return (
+        f"{MODULE.ISSUE_MARKER}\n\n"
+        "## Goal\nRoute the inventory observation through review.\n\n"
+        "## Scope\n- Review `data/health-coverage-inventory.json`.\n\n"
+        "## Acceptance Criteria\n- [ ] Reviewable PR links fresh evidence.\n\n"
+        "## Expected Evidence\n- Validation receipt and diff artifact.\n\n"
+        "## Doctor Impact\nNo change to Gira doctor or finish behavior.\n\n"
+        "## Expected Delivery\nOpen or update the reviewable PR.\n\n"
+        "## Review Guidance\nInspect the exact PR head and evidence.\n"
+    )
+
+
 class FakeGitHub:
     """In-memory mocked GitHub CLI backed by a real isolated local bare remote."""
 
@@ -101,6 +114,7 @@ class FakeGitHub:
             "state": issue.get("state", "OPEN"),
             "url": issue["url"],
             "author": issue.get("author"),
+            "labels": [{"name": label} for label in issue.get("labels", [])],
             "body": issue.get("body", ""),
         }
 
@@ -150,6 +164,11 @@ class FakeGitHub:
         if args[:2] == ["issue", "create"]:
             self._deny("issue:create")
             title = args[args.index("--title") + 1]
+            labels = [
+                args[index + 1]
+                for index, value in enumerate(args)
+                if value == "--label" and index + 1 < len(args)
+            ]
             number = self.next_issue
             self.next_issue += 1
             url = f"https://github.com/{REPO}/issues/{number}"
@@ -158,6 +177,7 @@ class FakeGitHub:
                 "title": title,
                 "url": url,
                 "author": {"is_bot": True, "login": "app/github-actions"},
+                "labels": labels,
                 "body": input_text or "",
                 "state": "OPEN",
             })
@@ -276,7 +296,7 @@ class HealthCoverageInventoryPublisherTests(unittest.TestCase):
             "validation_status": "passed",
             "validation_exit_code": "0",
             "branch": BRANCH,
-            "artifact_name": f"health-coverage-inventory-observation-{RUN_ID}",
+            "artifact_name": f"health-coverage-inventory-observation-{RUN_ID}-1",
         }
         values.update(overrides)
         argv = [
@@ -296,8 +316,9 @@ class HealthCoverageInventoryPublisherTests(unittest.TestCase):
             "--validation-status", str(values["validation_status"]),
             "--validation-exit-code", str(values["validation_exit_code"]),
             "--branch", str(values["branch"]),
-            "--artifact-name", str(values["artifact_name"]),
         ]
+        if values["artifact_name"] is not None:
+            argv.extend(["--artifact-name", str(values["artifact_name"])])
         for check in checks:
             argv.extend(["--validation-check", str(check)])
         for result_item in results:
@@ -434,12 +455,18 @@ class HealthCoverageInventoryPublisherTests(unittest.TestCase):
         self.assertIn("Native GitHub approval alone is not sufficient", pr_body)
         self.assertIn("gira ticket review 1", pr_body)
         self.assertIn("gira ticket finish 1", pr_body)
-        self.assertIn("--dry-run", pr_body)
-        self.assertIn("--apply", pr_body)
+        self.assertIn(f"--expect-head {commit_sha} --dry-run", pr_body)
+        self.assertIn(f"--expect-head {commit_sha} --apply", pr_body)
         issue_body = str(fake.issues[0]["body"])
         self.assertIn(MODULE.ISSUE_MARKER, issue_body)
         self.assertIn(hashlib.sha256(generated).hexdigest(), issue_body)
         self.assertIn("independent Gira review", issue_body)
+        for heading in ("## Goal", "## Scope", "## Acceptance Criteria", "## Doctor Impact"):
+            self.assertIn(heading, issue_body)
+        self.assertEqual(fake.issues[0]["labels"], ["type:task", "status:ready"])
+        issue_create_call = next(call for call in fake.calls if call[0][:2] == ["issue", "create"])
+        self.assertIn("type:task", issue_create_call[0])
+        self.assertIn("status:ready", issue_create_call[0])
 
     def test_unchanged_path_retains_receipt_without_branch_and_leaves_unrelated_pr_open(self) -> None:
         fake = FakeGitHub(remote=self.remote)
@@ -489,7 +516,11 @@ class HealthCoverageInventoryPublisherTests(unittest.TestCase):
             "number": 1,
             "url": f"https://github.com/{REPO}/pull/1",
             "title": MODULE.PR_TITLE,
-            "body": f"{MODULE.PR_MARKER_TEMPLATE.format(digest=hashlib.sha256(generated).hexdigest())}\n\nCloses #1\n",
+            "body": (
+                f"{MODULE.PR_MARKER_TEMPLATE.format(digest=hashlib.sha256(generated).hexdigest())}\n\n"
+                f"Closes #1\n\n"
+                f"{MODULE.render_artifact_block(f'health-coverage-inventory-observation-{RUN_ID}-1', run_id=RUN_ID, run_attempt='1')}\n"
+            ),
             "branch": candidate,
             "state": "open",
             "headRefOid": None,
@@ -504,7 +535,8 @@ class HealthCoverageInventoryPublisherTests(unittest.TestCase):
             "title": MODULE.ISSUE_TITLE,
             "url": f"https://github.com/{REPO}/issues/1",
             "author": {"is_bot": True, "login": "app/github-actions"},
-            "body": f"{MODULE.ISSUE_MARKER}\n\ntracking",
+            "body": gira_ready_issue_body(),
+            "labels": ["type:task", "status:ready"],
             "state": "OPEN",
         })
         fake.next_pr = 2
@@ -526,6 +558,92 @@ class HealthCoverageInventoryPublisherTests(unittest.TestCase):
         self.assertEqual(len(fake.calls), 2)
         self.assertEqual(fake.calls[0][0][:2], ["pr", "list"])
         self.assertEqual(fake.calls[1][0][:2], ["issue", "view"])
+
+    def test_reused_pr_refreshes_fresh_receipt_and_diff_artifact_preserving_human_text(self) -> None:
+        fake = FakeGitHub(remote=self.remote)
+        generated = inventory_json(probed=2).encode("utf-8")
+        self.inventory.write_bytes(generated)
+        old_run_id = "801001"
+        old_artifact = f"health-coverage-inventory-observation-{old_run_id}-1"
+        code, _, stderr = self.invoke(
+            fake, run_id=old_run_id, run_attempt="1", artifact_name=old_artifact
+        )
+        self.assertEqual(code, 0, stderr)
+        candidate = self.candidate_branch(generated)
+        remote_sha = self.remote_branch_sha(candidate)
+        old_body = str(fake.prs[0]["body"])
+        self.assertEqual(old_body.count(old_artifact), 2)
+        human_body = old_body.replace(
+            MODULE.ARTIFACT_BLOCK_END,
+            "Human note inside block: keep this too.\n" + MODULE.ARTIFACT_BLOCK_END,
+            1,
+        ) + "\nHuman reviewer note: preserve this exact text.\n"
+        fake.prs[0]["body"] = human_body
+        fake.calls.clear()
+
+        new_run_id = "801002"
+        new_artifact = f"health-coverage-inventory-observation-{new_run_id}-2"
+        code, stdout, stderr = self.invoke(
+            fake, run_id=new_run_id, run_attempt="2", artifact_name=new_artifact
+        )
+        self.assertEqual(code, 0, stderr)
+        self.assertIn('"status": "changed"', stdout)
+        receipt = self.read_receipt()
+        self.assertEqual(receipt["run_id"], new_run_id)
+        self.assertEqual(receipt["publication"]["action"], "reused_pr")
+        self.assertIn("refreshed", str(receipt["publication"]["reason"]))
+        updated_body = str(fake.prs[0]["body"])
+        self.assertIn(new_artifact, updated_body)
+        self.assertNotIn(old_artifact, updated_body)
+        self.assertEqual(updated_body.count(new_artifact), 2)
+        self.assertIn("Human reviewer note: preserve this exact text.", updated_body)
+        self.assertIn("Human note inside block: keep this too.", updated_body)
+        self.assertIn(f"Observation run: `{new_run_id}` attempt `2`", updated_body)
+        self.assertNotIn(f"Observation run: `{old_run_id}` attempt `1`", updated_body)
+        self.assertIn("## Validation checks", updated_body)
+        self.assertIn("Closes #1", updated_body)
+        self.assertEqual(len(fake.prs), 1)
+        self.assertEqual(fake.prs[0]["state"], "open")
+        self.assertEqual(len(fake.issues), 1)
+        self.assertEqual(self.remote_branch_sha(candidate), remote_sha)
+        self.assertEqual(self.remote_branch_sha("main"), self.main_sha)
+        self.assertTrue(any(call[0][:2] == ["pr", "edit"] for call in fake.calls))
+
+    def test_reused_pr_artifact_refresh_fails_closed_when_pr_edit_denied(self) -> None:
+        fake = FakeGitHub(remote=self.remote)
+        generated = inventory_json(probed=2).encode("utf-8")
+        self.inventory.write_bytes(generated)
+        old_artifact = "health-coverage-inventory-observation-801001-1"
+        code, _, stderr = self.invoke(
+            fake, run_id="801001", run_attempt="1", artifact_name=old_artifact
+        )
+        self.assertEqual(code, 0, stderr)
+        candidate = self.candidate_branch(generated)
+        remote_sha = self.remote_branch_sha(candidate)
+        original_body = str(fake.prs[0]["body"]) + "\nHuman reviewer note: preserve this exact text.\n"
+        fake.prs[0]["body"] = original_body
+        fake.denied.add("pr:edit")
+        fake.calls.clear()
+
+        new_artifact = "health-coverage-inventory-observation-801002-2"
+        code, stdout, stderr = self.invoke(
+            fake, run_id="801002", run_attempt="2", artifact_name=new_artifact
+        )
+        self.assertEqual(code, 1)
+        self.assertIn("gh pr edit failed", stderr)
+        self.assertEqual(stdout, "")
+        receipt = self.read_receipt()
+        self.assertEqual(receipt["publication"]["action"], "failed")
+        self.assertIn("gh pr edit failed", str(receipt["publication"]["error"]))
+        self.assertEqual(fake.prs[0]["body"], original_body)
+        self.assertIn(old_artifact, str(fake.prs[0]["body"]))
+        self.assertNotIn(new_artifact, str(fake.prs[0]["body"]))
+        self.assertEqual(fake.prs[0]["state"], "open")
+        self.assertEqual(len(fake.prs), 1)
+        self.assertEqual(len(fake.issues), 1)
+        self.assertEqual(self.remote_branch_sha(candidate), remote_sha)
+        self.assertFalse(any(call[0][:2] == ["pr", "create"] for call in fake.calls))
+        self.assertFalse(any(call[0][:2] == ["pr", "close"] for call in fake.calls))
 
     def test_pr_body_marker_alone_is_not_trusted_when_remote_head_bytes_differ(self) -> None:
         fake = FakeGitHub(remote=self.remote)
@@ -1200,6 +1318,126 @@ class HealthCoverageInventoryPublisherTests(unittest.TestCase):
         self.assertEqual(self.remote_branch_sha(old_branch), old_sha)
         self.assertFalse(any(call[0][:2] == ["pr", "close"] for call in fake.calls))
 
+    def test_reuse_stripped_tracking_issue_fails_closed_without_duplicate(self) -> None:
+        fake = FakeGitHub(remote=self.remote)
+        _, generated = self.create_open_pr_via_first_run(fake)
+        candidate = self.candidate_branch(generated)
+        remote_sha = self.remote_branch_sha(candidate)
+        fake.issues[0]["body"] = MODULE.ISSUE_MARKER
+        fake.issues[0]["labels"] = []
+        fake.calls.clear()
+
+        code, stdout, stderr = self.invoke(fake)
+        self.assertEqual(code, 1)
+        self.assertIn("tracking_issue_type_label_invalid", stderr)
+        self.assertEqual(stdout, "")
+        receipt = self.read_receipt()
+        self.assertEqual(receipt["publication"]["action"], "failed")
+        self.assertEqual(len(fake.issues), 1)
+        self.assertEqual(len(fake.prs), 1)
+        self.assertEqual(fake.prs[0]["state"], "open")
+        self.assertEqual(self.remote_branch_sha(candidate), remote_sha)
+        self.assertFalse(any(call[0][:2] == ["issue", "create"] for call in fake.calls))
+        self.assertFalse(any(call[0][:2] == ["pr", "edit"] for call in fake.calls))
+
+    def test_reuse_tracking_issue_without_gira_sections_fails_closed(self) -> None:
+        fake = FakeGitHub(remote=self.remote)
+        _, generated = self.create_open_pr_via_first_run(fake)
+        fake.issues[0]["body"] = MODULE.ISSUE_MARKER
+        fake.issues[0]["labels"] = ["type:task", "status:ready"]
+        fake.calls.clear()
+
+        code, stdout, stderr = self.invoke(fake)
+        self.assertEqual(code, 1)
+        self.assertIn("tracking_issue_gira_section_missing", stderr)
+        self.assertEqual(stdout, "")
+        receipt = self.read_receipt()
+        self.assertEqual(receipt["publication"]["action"], "failed")
+        self.assertEqual(len(fake.issues), 1)
+        self.assertFalse(any(call[0][:2] == ["issue", "create"] for call in fake.calls))
+        self.assertFalse(any(call[0][:2] == ["pr", "edit"] for call in fake.calls))
+
+    def test_reuse_tracking_issue_with_invalid_lifecycle_label_fails_closed(self) -> None:
+        fake = FakeGitHub(remote=self.remote)
+        self.create_open_pr_via_first_run(fake)
+        fake.issues[0]["labels"] = ["type:task", "status:blocked"]
+        fake.calls.clear()
+
+        code, _, stderr = self.invoke(fake)
+        self.assertEqual(code, 1)
+        self.assertIn("tracking_issue_lifecycle_label_invalid", stderr)
+        self.assertEqual(self.read_receipt()["publication"]["action"], "failed")
+        self.assertEqual(fake.prs[0]["state"], "open")
+        self.assertFalse(any(call[0][:2] == ["issue", "create"] for call in fake.calls))
+
+    def test_tracking_issue_lifecycle_block_is_validated(self) -> None:
+        base_issue = {
+            "labels": [{"name": "type:task"}, {"name": "status:ready"}],
+            "body": gira_ready_issue_body(),
+        }
+        MODULE.verify_tracking_issue_gira(base_issue)
+        with_lifecycle = dict(base_issue)
+        with_lifecycle["body"] = base_issue["body"] + (
+            "\n<!-- gira:lifecycle:start -->\n"
+            "base_branch: main\n"
+            "branch_policy_mode: github-flow\n"
+            "<!-- gira:lifecycle:end -->\n"
+        )
+        MODULE.verify_tracking_issue_gira(with_lifecycle)
+        duplicated = dict(with_lifecycle)
+        duplicated["body"] = with_lifecycle["body"] + "\n" + with_lifecycle["body"][with_lifecycle["body"].index(MODULE.GIRA_LIFECYCLE_START):]
+        with self.assertRaises(MODULE.PublishError) as caught:
+            MODULE.verify_tracking_issue_gira(duplicated)
+        self.assertIn("tracking_issue_lifecycle_block_malformed", str(caught.exception))
+        missing_base = dict(with_lifecycle)
+        missing_base["body"] = base_issue["body"] + (
+            "\n<!-- gira:lifecycle:start -->\n<!-- gira:lifecycle:end -->\n"
+        )
+        with self.assertRaises(MODULE.PublishError) as caught:
+            MODULE.verify_tracking_issue_gira(missing_base)
+        self.assertIn("tracking_issue_lifecycle_block_malformed", str(caught.exception))
+
+    def test_no_change_supersedes_verified_pr_even_when_issue_gira_fields_degraded(self) -> None:
+        fake = FakeGitHub(remote=self.remote)
+        _, generated = self.create_open_pr_via_first_run(fake)
+        old_branch = self.candidate_branch(generated)
+        old_sha = self.remote_branch_sha(old_branch)
+        fake.issues[0]["body"] = MODULE.ISSUE_MARKER
+        fake.issues[0]["labels"] = []
+        self.inventory.write_bytes(self.baseline_bytes)
+        fake.calls.clear()
+
+        code, stdout, stderr = self.invoke(fake)
+        self.assertEqual(code, 0, stderr)
+        self.assertIn('"action": "superseded_pr"', stdout)
+        receipt = self.read_receipt()
+        self.assertEqual(receipt["publication"]["action"], "superseded_pr")
+        self.assertTrue(receipt["publication"]["review_invalidated"])
+        self.assertEqual(fake.prs[0]["state"], "closed")
+        self.assertEqual(self.remote_branch_sha(old_branch), old_sha)
+        self.assertEqual(self.remote_branch_sha("main"), self.main_sha)
+        self.assertEqual(len(fake.issues), 1)
+
+    def test_default_observation_artifact_name_includes_run_attempt(self) -> None:
+        fake = FakeGitHub(remote=self.remote)
+        generated = inventory_json(probed=2).encode("utf-8")
+        self.inventory.write_bytes(generated)
+
+        code, stdout, stderr = self.invoke(
+            fake,
+            run_id="801001",
+            run_attempt="2",
+            artifact_name=None,
+        )
+        self.assertEqual(code, 0, stderr)
+        self.assertIn('"status": "changed"', stdout)
+        receipt = self.read_receipt()
+        self.assertEqual(receipt["run_attempt"], "2")
+        artifact = "health-coverage-inventory-observation-801001-2"
+        body = str(fake.prs[0]["body"])
+        self.assertEqual(body.count(artifact), 2)
+        self.assertIn("Observation run: `801001` attempt `2`", body)
+
     def test_validation_failure_writes_sanitized_failure_receipt_without_publishing(self) -> None:
         generated = inventory_json(probed=2).encode("utf-8")
         self.inventory.write_bytes(generated)
@@ -1482,7 +1720,14 @@ class HealthCoverageInventoryPublisherTests(unittest.TestCase):
         self.assertIn("git checkout -- data/data-go-kr.registry.json", text)
         self.assertIn("path: data/health-coverage-inventory.json", text)
         self.assertIn("if: always() && steps.regenerate.outputs.validation_status == 'passed'", text)
-        self.assertIn("name: health-coverage-inventory-observation-${{ github.run_id }}", text)
+        self.assertIn(
+            "name: health-coverage-inventory-observation-${{ github.run_id }}-${{ github.run_attempt }}",
+            text,
+        )
+        self.assertIn(
+            '--artifact-name "health-coverage-inventory-observation-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"',
+            text,
+        )
         self.assertIn("path: ${{ runner.temp }}/health-coverage-inventory-observation/", text)
         self.assertIn("retention-days: 90", text)
         self.assertIn("if-no-files-found: error", text)
@@ -1503,11 +1748,16 @@ class HealthCoverageInventoryPublisherTests(unittest.TestCase):
         self.assertIn("--evidence <independent-review-evidence.json>", docs)
         self.assertIn("Native GitHub approval alone is not sufficient", docs)
         self.assertIn("gira ticket review <issue-number>", docs)
-        self.assertIn("gira ticket finish <issue-number> --repo StatPan/datapan-registry --dry-run", docs)
-        self.assertIn("gira ticket finish <issue-number> --repo StatPan/datapan-registry --apply", docs)
+        self.assertIn("gira ticket finish <issue-number> --repo StatPan/datapan-registry --expect-head <exact-reviewed-head-sha> --dry-run", docs)
+        self.assertIn("gira ticket finish <issue-number> --repo StatPan/datapan-registry --expect-head <exact-reviewed-head-sha> --apply", docs)
         self.assertIn("candidate branch is immutable", docs)
         self.assertIn("superseded_pr", docs)
         self.assertIn("current-`main` mismatch", docs)
+        self.assertIn("Reused PR artifact refresh", docs)
+        self.assertIn("type:task", docs)
+        self.assertIn("status:ready", docs)
+        self.assertIn("request_review", docs)
+        self.assertIn("health-coverage-inventory-observation-<run_id>-<run_attempt>", docs)
 
         verify_fast = (ROOT / "scripts" / "verify-fast.py").read_text(encoding="utf-8")
         self.assertIn('"tests/test_health_coverage_inventory_refresh.py",', verify_fast)
