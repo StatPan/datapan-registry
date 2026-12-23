@@ -6,6 +6,7 @@ on:
       - main
     paths:
       - "data/data-go-kr.registry.json"
+      - "data/data-go-kr.cadence-snapshot.v1.json"
       - "sources/**"
       - "policy/source-legal-clearance.v1.json"
       - "reports/health-probe-catalog.json"

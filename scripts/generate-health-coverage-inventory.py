@@ -23,7 +23,28 @@ from typing import Any
 
 SCHEMA_VERSION = "datapan.health-coverage-inventory.v1"
 DEFAULT_OUTPUT = pathlib.Path("data/health-coverage-inventory.json")
-PLACEHOLDER_STRINGS = frozenset({"", "unobserved", "unscheduled", "unknown", "none", "null"})
+DEFAULT_CADENCE_SNAPSHOT = pathlib.Path("data/data-go-kr.cadence-snapshot.v1.json")
+PLACEHOLDER_STRINGS = frozenset(
+    {"", "unobserved", "unscheduled", "unknown", "none", "null", "source-dependent"}
+)
+CADENCE_NORMALIZATION: dict[str, tuple[str, int]] = {
+    "실시간": ("realtime", 1),
+    "매시간": ("hourly", 1),
+    "일간": ("daily", 1),
+    "주간": ("weekly", 7),
+    "월간": ("monthly", 30),
+    "분기": ("quarterly", 90),
+    "반기": ("semiannual", 180),
+    "연간": ("annual", 365),
+    "수시": ("irregular", 365),
+}
+INFERRED_CADENCE_BY_API_TYPE: dict[str, tuple[str, str, int]] = {
+    "REST": ("추정:실시간", "realtime", 1),
+    "LINK": ("추정:실시간", "realtime", 1),
+    "SOAP": ("추정:실시간", "realtime", 1),
+    "candidate": ("추정:수시", "irregular", 365),
+}
+DEFAULT_INFERRED_CADENCE: tuple[str, str, int] = ("추정:수시", "irregular", 365)
 MINIMUM_SPEC_FIELDS = (
     "id",
     "source",
@@ -104,6 +125,124 @@ def _load_probed_dataset_ids(probe_catalog_path: pathlib.Path) -> set[str]:
         if dataset_id:
             probed.add(dataset_id)
     return probed
+
+
+def _load_cadence_snapshot(
+    snapshot_path: pathlib.Path | None,
+) -> tuple[dict[str, Any], dict[str, dict[str, Any]]]:
+    if snapshot_path is None or not snapshot_path.is_file():
+        return {}, {}
+    payload = json.loads(snapshot_path.read_text(encoding="utf-8"))
+    entries = payload.get("entries") if isinstance(payload.get("entries"), dict) else {}
+    return payload, {
+        str(spec_id): val
+        for spec_id, val in entries.items()
+        if str(spec_id).strip() and isinstance(val, dict)
+    }
+
+
+def _resolve_cadence(
+    declared_raw: str | None,
+    api_type: str,
+) -> tuple[str, str, int, str, bool]:
+    """Return (update_cadence, cadence_normalized, cadence_days, cadence_source, cadence_is_inferred)."""
+    text = str(declared_raw or "").strip()
+    if text and text.lower() not in PLACEHOLDER_STRINGS:
+        normalized, days = CADENCE_NORMALIZATION.get(text, ("irregular", 365))
+        return text, normalized, days, "source_declared", False
+    label, normalized, days = INFERRED_CADENCE_BY_API_TYPE.get(api_type, DEFAULT_INFERRED_CADENCE)
+    return label, normalized, days, "inferred_by_type", True
+
+
+def _resolve_response_schema_status(api_type: str, operations: list[Any]) -> str:
+    if len(operations) == 0:
+        return "missing_no_spec"
+    has_response_schema = any(
+        isinstance(op, dict) and bool(op.get("response_params"))
+        for op in operations
+    )
+    if has_response_schema:
+        return "present"
+    if api_type == "LINK":
+        return "missing_unfillable_link"
+    return "missing_fillable"
+
+
+def _resolve_no_spec_classification(api_type: str, status: str, operations_count: int) -> str:
+    if operations_count > 0:
+        return "has_spec"
+    if status == "deleted":
+        return "deleted"
+    if api_type == "LINK":
+        return "unregistered_link"
+    if api_type == "REST":
+        return "unregistered_rest"
+    if api_type == "candidate":
+        return "unregistered_candidate"
+    return "unregistered_other"
+
+
+def _resolve_sweep_eligibility(status: str) -> tuple[str, str | None]:
+    if status == "deleted":
+        return "excluded_deleted", "source_deleted_on_portal"
+    if status == "candidate":
+        return "excluded_candidate", "candidate_source_profile_only"
+    return "eligible", None
+
+
+def compute_cadence_breakdown(entries: list[dict[str, Any]]) -> dict[str, Any]:
+    total = len(entries)
+    denom = max(total, 1)
+    by_source = dict(sorted(Counter(str(e.get("cadence_source") or "unknown") for e in entries).items()))
+    by_normalized = dict(sorted(Counter(str(e.get("cadence_normalized") or "unknown") for e in entries).items()))
+    by_raw_value = dict(sorted(Counter(str(e.get("update_cadence") or "") for e in entries).items()))
+    declared_count = by_source.get("source_declared", 0)
+    inferred_count = by_source.get("inferred_by_type", 0)
+    return {
+        "declared_count": declared_count,
+        "declared_percent": round((declared_count / denom) * 100.0, 2),
+        "inferred_count": inferred_count,
+        "inferred_percent": round((inferred_count / denom) * 100.0, 2),
+        "by_source": by_source,
+        "by_normalized": by_normalized,
+        "by_raw_value": by_raw_value,
+    }
+
+
+def compute_schema_completeness(entries: list[dict[str, Any]]) -> dict[str, Any]:
+    total = len(entries)
+    denom = max(total, 1)
+    counts = Counter(str(e.get("response_schema_status") or "missing_no_spec") for e in entries)
+    present = counts.get("present", 0)
+    missing_fillable = counts.get("missing_fillable", 0)
+    missing_unfillable_link = counts.get("missing_unfillable_link", 0)
+    missing_no_spec = counts.get("missing_no_spec", 0)
+    total_missing = total - present
+    return {
+        "present": present,
+        "present_percent": round((present / denom) * 100.0, 2),
+        "missing_fillable": missing_fillable,
+        "missing_unfillable_link": missing_unfillable_link,
+        "missing_no_spec": missing_no_spec,
+        "total_missing": total_missing,
+        "missing_percent": round((total_missing / denom) * 100.0, 2),
+    }
+
+
+def compute_no_spec_breakdown(entries: list[dict[str, Any]]) -> dict[str, int]:
+    return dict(
+        sorted(
+            Counter(
+                str(e.get("no_spec_classification") or "unregistered_other")
+                for e in entries
+                if e.get("operations_count", 0) == 0
+            ).items()
+        )
+    )
+
+
+def compute_sweep_eligibility_breakdown(entries: list[dict[str, Any]]) -> dict[str, int]:
+    return dict(sorted(Counter(str(e.get("sweep_eligibility") or "eligible") for e in entries).items()))
 
 
 def _load_source_rights_by_spec_id(source_rights_path: pathlib.Path | None) -> dict[str, dict[str, Any]]:
@@ -246,13 +385,19 @@ def build_inventory(
     registry_path: pathlib.Path = pathlib.Path("data/data-go-kr.registry.json"),
     clearance_path: pathlib.Path = pathlib.Path("policy/source-legal-clearance.v1.json"),
     probe_catalog_path: pathlib.Path = pathlib.Path("reports/health-probe-catalog.json"),
+    cadence_snapshot_path: pathlib.Path | None = None,
     source_rights_path: pathlib.Path | None = None,
     registry_recorded_at: str | None = None,
     generated_at: str | None = None,
 ) -> dict[str, Any]:
     clearance_by_source = _load_clearance_by_source(clearance_path)
     probed_dataset_ids = _load_probed_dataset_ids(probe_catalog_path)
-    rights_by_spec = _load_source_rights_by_spec_id(source_rights_path)
+    snapshot_meta, snapshot_by_spec = _load_cadence_snapshot(cadence_snapshot_path)
+    rights_by_spec = dict(snapshot_by_spec)
+    for spec_id, override in _load_source_rights_by_spec_id(source_rights_path).items():
+        merged = dict(rights_by_spec.get(spec_id) or {})
+        merged.update(override)
+        rights_by_spec[spec_id] = merged
     registry_bytes = registry_path.read_bytes()
     registry_sha256 = hashlib.sha256(registry_bytes).hexdigest()
     registry_entries = json.loads(registry_bytes.decode("utf-8"))
@@ -281,23 +426,42 @@ def build_inventory(
             continue
         other_sources_count += 1
         clearance = clearance_by_source.get(source_id)
-        declared_updated = str(profile.get("source_updated_at") or profile.get("updated_at") or "").strip()
+        refs = profile.get("references") if isinstance(profile.get("references"), dict) else {}
+        metadata_reviewed_at = str(refs.get("last_reviewed_at") or "").strip()
+        declared_updated = str(
+            profile.get("source_updated_at") or profile.get("updated_at") or metadata_reviewed_at or ""
+        ).strip()
         recorded_at = _normalize_iso_utc(
             str(profile.get("reviewed_at") or "") or effective_registry_recorded_at
         )
+        status = str(profile.get("status") or "candidate")
+        cadence, cadence_norm, cadence_days, cadence_source, cadence_inferred = _resolve_cadence(
+            str(profile.get("refresh_cadence") or profile.get("cadence") or ""),
+            "candidate",
+        )
+        sweep_eligibility, exclusion_reason = _resolve_sweep_eligibility(status)
         entry = {
             "id": source_id,
             "name": str(profile.get("provider") or profile.get("display_name") or source_id),
             "source": source_id,
             "api_type": "candidate",
             "organization": str(profile.get("provider") or source_id),
-            "update_cadence": str(profile.get("refresh_cadence") or profile.get("cadence") or "unscheduled"),
+            "update_cadence": cadence,
+            "cadence_normalized": cadence_norm,
+            "cadence_days": cadence_days,
+            "cadence_source": cadence_source,
+            "cadence_is_inferred": cadence_inferred,
             "public_scope": _public_scope_for_source(clearance),
-            "status": str(profile.get("status") or "candidate"),
+            "status": status,
+            "sweep_eligibility": sweep_eligibility,
+            "exclusion_reason": exclusion_reason,
             "health_probed": source_id in probed_dataset_ids,
             "operations_count": 0,
             "callable_operations_count": 0,
+            "response_schema_status": "missing_no_spec",
+            "no_spec_classification": _resolve_no_spec_classification("candidate", status, 0),
             "source_declared_updated_at": declared_updated,
+            "metadata_reviewed_at": metadata_reviewed_at,
             "registry_recorded_at": recorded_at,
             "source_rights_observed_at": "",
             "last_updated_at": declared_updated,
@@ -324,19 +488,20 @@ def build_inventory(
         rights_entry = rights_by_spec.get(spec_id) or {}
         is_deleted = str(raw_source.get("is_list_deleted") or raw_source.get("is_deleted") or "N").upper() == "Y"
         status = "deleted" if is_deleted else "active"
-        cadence = (
-            str(rights_entry.get("update_cycle") or raw_source.get("update_cycle") or "unobserved").strip()
-            or "unobserved"
+        api_type = str(raw_source.get("api_type") or "UNKNOWN").strip().upper() or "UNKNOWN"
+        cadence, cadence_norm, cadence_days, cadence_source, cadence_inferred = _resolve_cadence(
+            str(rights_entry.get("update_cycle") or raw_source.get("update_cycle") or ""),
+            api_type,
         )
         declared_updated = str(rights_entry.get("modified_at") or raw_source.get("updated_at") or "").strip()
         rights_observed_at = _normalize_iso_utc(str(rights_entry.get("observed_at") or ""))
         ops = item.get("operations") if isinstance(item.get("operations"), list) else []
-        api_type = str(raw_source.get("api_type") or "UNKNOWN").strip().upper() or "UNKNOWN"
         callable_ops = sum(
             1
             for op in ops
             if isinstance(op, dict) and str(op.get("endpoint") or op.get("url") or op.get("full_url") or "").strip()
         )
+        sweep_eligibility, exclusion_reason = _resolve_sweep_eligibility(status)
 
         entry = {
             "id": f"data_go_kr:{spec_id}",
@@ -345,11 +510,19 @@ def build_inventory(
             "api_type": api_type,
             "organization": str(item.get("organization") or raw_source.get("org_nm") or "unknown"),
             "update_cadence": cadence,
+            "cadence_normalized": cadence_norm,
+            "cadence_days": cadence_days,
+            "cadence_source": cadence_source,
+            "cadence_is_inferred": cadence_inferred,
             "public_scope": data_go_kr_scope,
             "status": status,
+            "sweep_eligibility": sweep_eligibility,
+            "exclusion_reason": exclusion_reason,
             "health_probed": spec_id in probed_dataset_ids,
             "operations_count": len(ops),
             "callable_operations_count": callable_ops,
+            "response_schema_status": _resolve_response_schema_status(api_type, ops),
+            "no_spec_classification": _resolve_no_spec_classification(api_type, status, len(ops)),
             "source_declared_updated_at": declared_updated,
             "registry_recorded_at": effective_registry_recorded_at,
             "source_rights_observed_at": rights_observed_at,
@@ -372,8 +545,33 @@ def build_inventory(
     unprobed_count = total_entries - health_probed_count
     coverage_pct = round((health_probed_count / max(total_entries, 1)) * 100.0, 4)
 
+    cadence_breakdown = compute_cadence_breakdown(entries)
+    snapshot_version = str(snapshot_meta.get("snapshot_version") or "unversioned")
+    cadence_enrichment = {
+        "version": snapshot_version,
+        "enriched_at": str(snapshot_meta.get("generated_at") or effective_generated_at),
+        "snapshot_path": (
+            str(cadence_snapshot_path)
+            if cadence_snapshot_path is not None and cadence_snapshot_path.is_file()
+            else None
+        ),
+        "snapshot_sha256": (
+            _sha256_file(cadence_snapshot_path)
+            if cadence_snapshot_path is not None and cadence_snapshot_path.is_file()
+            else None
+        ),
+        "source_runs": list(snapshot_meta.get("source_runs") or []),
+        "declared_count": cadence_breakdown["declared_count"],
+        "inferred_count": cadence_breakdown["inferred_count"],
+        "inferred_defaults_by_api_type": {
+            key: {"label": val[0], "normalized": val[1], "days": val[2]}
+            for key, val in sorted(INFERRED_CADENCE_BY_API_TYPE.items())
+        },
+    }
+
     return {
         "schema_version": SCHEMA_VERSION,
+        "inventory_version": snapshot_version,
         "generated_at": effective_generated_at,
         "registry_recorded_at": effective_registry_recorded_at,
         "source_registry_sha256": registry_sha256,
@@ -383,6 +581,7 @@ def build_inventory(
             if source_rights_path is not None and source_rights_path.is_file()
             else None
         ),
+        "cadence_enrichment": cadence_enrichment,
         "summary": {
             "total_registered_sources": len(source_profiles),
             "total_registered_entries": total_entries,
@@ -396,6 +595,10 @@ def build_inventory(
             "by_public_scope": by_public_scope,
             "by_status": by_status,
             "field_fill_rates": compute_field_fill_rates(entries),
+            "cadence_breakdown": cadence_breakdown,
+            "schema_completeness": compute_schema_completeness(entries),
+            "no_spec_breakdown": compute_no_spec_breakdown(entries),
+            "sweep_eligibility": compute_sweep_eligibility_breakdown(entries),
             "spec_completeness": compute_spec_completeness(entries),
         },
         "entries": entries,
@@ -412,10 +615,16 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--clearance", type=pathlib.Path, default=pathlib.Path("policy/source-legal-clearance.v1.json"))
     parser.add_argument("--probe-catalog", type=pathlib.Path, default=pathlib.Path("reports/health-probe-catalog.json"))
     parser.add_argument(
+        "--cadence-snapshot",
+        type=pathlib.Path,
+        default=DEFAULT_CADENCE_SNAPSHOT,
+        help="Versioned datapan.cadence-snapshot.v1 JSON to enrich update_cadence and modified_at",
+    )
+    parser.add_argument(
         "--source-rights",
         type=pathlib.Path,
         default=None,
-        help="Optional datapan.source-rights.v1 catalog JSON to populate update_cadence and observed timestamps",
+        help="Optional datapan.source-rights.v1 catalog JSON overriding cadence snapshot entries",
     )
     parser.add_argument(
         "--registry-recorded-at",
@@ -431,6 +640,7 @@ def main(argv: list[str] | None = None) -> int:
         registry_path=args.registry,
         clearance_path=args.clearance,
         probe_catalog_path=args.probe_catalog,
+        cadence_snapshot_path=args.cadence_snapshot,
         source_rights_path=args.source_rights,
         registry_recorded_at=args.registry_recorded_at,
         generated_at=args.generated_at,
