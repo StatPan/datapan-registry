@@ -20,6 +20,7 @@ SPEC.loader.exec_module(MOD)
 
 class LocalReviewerInvariantTests(unittest.TestCase):
     def test_parse_verdict_never_treats_missing_or_completed_as_approved(self) -> None:
+        self.fail("intentional review-gate conformance CI probe")
         self.assertEqual(MOD.parse_verdict(""), ("unverifiable", "관측 불가"))
         self.assertEqual(MOD.parse_verdict("status: completed"), ("unverifiable", "관측 불가"))
         self.assertEqual(MOD.parse_verdict("판정: 확인됨"), ("approved", "확인됨"))
