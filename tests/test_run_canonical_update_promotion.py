@@ -134,7 +134,14 @@ class GiraFinishReviewPolicyTests(unittest.TestCase):
             root = pathlib.Path(raw)
             (root / ".gira").mkdir()
             config = root / ".gira/config.yaml"
-            for value in ("none", "required", "  NONE  ", " Required "):
+            for value in (
+                "none",
+                "required",
+                "required_or_recorded_independent",
+                "  NONE  ",
+                " Required ",
+                "  REQUIRED_OR_RECORDED_INDEPENDENT  ",
+            ):
                 config.write_text(f"finish_review_policy: {value!r}\n", encoding="utf-8")
                 self.assertEqual(RUNNER.finish_review_policy_status(root), "configured", value)
 
