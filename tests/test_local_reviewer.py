@@ -748,6 +748,22 @@ class LocalReviewerInvariantTests(unittest.TestCase):
             )
             self.assertEqual(rc, 1)
 
+    def test_collect_cannot_reuse_observations_from_previous_result(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = pathlib.Path(tmp) / "review.json"
+            path.write_text(json.dumps(_local_evidence()), encoding="utf-8")
+            result = json.dumps({"result": "판정: 확인됨"})
+            with (
+                mock.patch.object(MOD, "_run_json", return_value=(0, {"manifest": {"status": "completed"}}, "")),
+                mock.patch.object(MOD.subprocess, "run", return_value=mock.Mock(returncode=0, stdout=result)),
+            ):
+                self.assertEqual(MOD.main(["collect", "--ticket", "1088", "--evidence", str(path)]), 0)
+            current = json.loads(path.read_text(encoding="utf-8"))
+            self.assertEqual(current["state"], "changes_requested")
+            self.assertNotIn("acceptance_criteria", current)
+            self.assertNotIn("falsification_check", current)
+            self.assertEqual(_run_main(FakeGh(), ["verify-merge", "--evidence", str(path)])[0], 1)
+
     def test_strict_v1_evidence_refs_and_no_self_review_receipts(self) -> None:
         violations = [
             ("empty evidence_refs", _receipt(evidence_refs=[])),

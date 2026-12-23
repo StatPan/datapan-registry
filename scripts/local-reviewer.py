@@ -859,6 +859,10 @@ def cmd_collect(args: argparse.Namespace) -> int:
         print("ERROR: evidence missing reviewer_run_id", file=sys.stderr)
         return 1
 
+    # Retain run bindings, but never combine observations from separate results.
+    for key in ("acceptance_criteria", "falsification_check", "code_notes", "evidence_failures", "error", "raw_runner_status"):
+        evidence.pop(key, None)
+
     status_rc, status_payload, status_err = _run_json(
         ["gira", "run", "status", "--id", reviewer_run_id, "--ticket", str(args.ticket), "--repo", args.repo, "--json"]
     )
