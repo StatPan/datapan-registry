@@ -106,7 +106,7 @@ jobs:
           git fetch --no-tags --depth=1 origin "+refs/heads/${BASE_REF}:refs/remotes/origin/${BASE_REF}"
           git fetch --no-tags --depth=1 origin "${BASE_SHA}"
           LIVE_BASE_SHA="$(git rev-parse "origin/${BASE_REF}")"
-          bash scripts/check-stale-base-policy.sh --base-sha "$BASE_SHA" --live-base-sha "$LIVE_BASE_SHA"
+          bash scripts/check-stale-base-policy.sh --base-sha "$BASE_SHA" --live-base-sha "$LIVE_BASE_SHA" --repo-dir .
 
       - name: Docs-only PR lightweight governance check
         if: needs.scope.outputs.mode == 'docs'
