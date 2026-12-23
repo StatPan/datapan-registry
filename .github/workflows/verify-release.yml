@@ -96,6 +96,18 @@ jobs:
           lfs: false
           persist-credentials: false
 
+      - name: Check stale base review policy drift
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin "+refs/heads/${BASE_REF}:refs/remotes/origin/${BASE_REF}"
+          git fetch --no-tags --depth=1 origin "${BASE_SHA}"
+          LIVE_BASE_SHA="$(git rev-parse "origin/${BASE_REF}")"
+          bash scripts/check-stale-base-policy.sh --base-sha "$BASE_SHA" --live-base-sha "$LIVE_BASE_SHA"
+
       - name: Docs-only PR lightweight governance check
         if: needs.scope.outputs.mode == 'docs'
         run: |
