@@ -36,6 +36,7 @@ BOUNDED_UNITS = (
     "tests/test_generate_health_coverage_inventory.py",
     "tests/test_validate_registry_endpoint_urls.py",
     "tests/test_check_scheduled_workflow_health.py",
+    "tests/test_check_stale_base_policy.py",
 )
 
 

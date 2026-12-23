@@ -2359,7 +2359,11 @@ def finish_review_policy_status(root: pathlib.Path) -> str:
     if not isinstance(config, dict):
         return "unconfigured"
     policy = config.get("finish_review_policy")
-    if not isinstance(policy, str) or policy.strip().casefold() not in {"none", "required"}:
+    if not isinstance(policy, str) or policy.strip().casefold() not in {
+        "none",
+        "required",
+        "required_or_recorded_independent",
+    }:
         return "unconfigured"
     return "configured"
 
