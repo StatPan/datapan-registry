@@ -1,6 +1,13 @@
 repo: StatPan/datapan-registry
-# Astra review and passing CI remain required; this only waives GitHub APPROVED evidence.
-finish_review_policy: none
+# Single merge gate: GitHub APPROVED is not required; a recorded independent review receipt is required.
+finish_review_policy: required_or_recorded_independent
+branch_policy:
+  mode: github-flow
+recorded_review:
+  allowed_recorders:
+    - StatPan
+  allowed_base_branches:
+    - main
 profiles:
   default:
     labels:
