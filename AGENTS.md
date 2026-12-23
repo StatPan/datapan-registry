@@ -73,5 +73,5 @@ Gira workflow:
 - R1/R2/R3 milestones and next actions are execution state, not durable contract; use the current GitHub issues and PRs as the source of truth (for example, #655/#659, #760, #768, #791, #592, and #593).
 - Operational caution: publication ACK recovery must preserve the guards and read-only-first behavior tracked in [#791](https://github.com/StatPan/datapan-registry/issues/791).
 - Before every push, run `make verify-fast` on the exact tree being pushed. On drift, run `make regen`, review and include the generated diff, then rerun `make verify-fast`. Do not push on failure. Record the command, exit code and elapsed time in the PR; targeted tests do not replace this gate.
-- 머지 전 `scripts/request-astra-review.sh`로 `product-main` 경유 Astra 리뷰를 요청한다.
-- Astra 리뷰 판정 어휘는 `확인됨` / `확인 안 됨` / `관측 불가` 셋만 사용하며, 판정이 `확인됨`(통과)이 아니면 머지하지 않는다.
+- 머지 전 저장소 내 독립 리뷰어 실행기(`scripts/local-reviewer.py` — `gira run start --role reviewer --apply --exec` / `gira run collect` 래퍼)로 별도 실행(`implementer_run_id != reviewer_run_id`) 리뷰를 수행하고 증빙을 남긴다. (필요 시 `scripts/request-astra-review.sh`로 `product-main` 보조 알림을 보낼 수 있으나, 조율자가 판정을 겸하지 않는다.)
+- 리뷰 상태는 `request_sent` / `reviewing` / `result_received` / `changes_requested` / `unverifiable` / `approved` 6개로 구분하고 `completed`는 승인이 아니다. 판정 어휘는 `확인됨` / `확인 안 됨` / `관측 불가` 셋만 사용하며, 머지 직전 `scripts/local-reviewer.py verify-merge`로 현재 `head_sha`에 묶인 `확인됨` 증빙이 확인되지 않으면 머지하지 않는다.
