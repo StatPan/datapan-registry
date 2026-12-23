@@ -66,38 +66,51 @@ class RuntimeFreshnessPrHandoffTest(unittest.TestCase):
         with mock.patch.object(MODULE, "gh", gh):
             return MODULE.advance(**values)
 
-    def test_disabled_auto_merge_leaves_visible_pending_handoff_without_dispatch(self) -> None:
-        gh, calls = self.fake_gh(allow_auto_merge=False)
-        with tempfile.TemporaryDirectory() as directory:
-            output = pathlib.Path(directory) / "output.txt"
-            summary = pathlib.Path(directory) / "summary.md"
-            output.touch()
-            summary.touch()
-            stdout = io.StringIO()
-            with mock.patch.object(MODULE, "gh", gh), mock.patch.dict(
-                os.environ,
-                {"GITHUB_OUTPUT": str(output), "GITHUB_STEP_SUMMARY": str(summary)},
-            ), contextlib.redirect_stdout(stdout):
-                result = MODULE.main([
-                    "--repo", REPO,
-                    "--run-id", RUN_ID,
-                    "--pr", PR,
-                    "--resume-event", "runtime-freshness-import-attest",
-                ])
+    def test_open_pr_stays_pending_with_gira_finish_advice_regardless_of_auto_merge(self) -> None:
+        for allow_auto_merge in (False, True):
+            with self.subTest(allow_auto_merge=allow_auto_merge):
+                gh, calls = self.fake_gh(allow_auto_merge=allow_auto_merge)
+                with tempfile.TemporaryDirectory() as directory:
+                    output = pathlib.Path(directory) / "output.txt"
+                    summary = pathlib.Path(directory) / "summary.md"
+                    output.touch()
+                    summary.touch()
+                    stdout = io.StringIO()
+                    with mock.patch.object(MODULE, "gh", gh), mock.patch.dict(
+                        os.environ,
+                        {"GITHUB_OUTPUT": str(output), "GITHUB_STEP_SUMMARY": str(summary)},
+                    ), contextlib.redirect_stdout(stdout):
+                        result = MODULE.main([
+                            "--repo", REPO,
+                            "--run-id", RUN_ID,
+                            "--pr", PR,
+                            "--resume-event", "runtime-freshness-import-attest",
+                            "--timeout-seconds", "0",
+                            "--poll-interval-seconds", "1",
+                        ])
 
-            self.assertEqual(result, 0)
-            status = json.loads(stdout.getvalue())
-            self.assertEqual(status["status"], "pending")
-            self.assertIn('"run_id": "36650152644"', status["resume_command"])
-            self.assertIn('"pr_number": "650"', status["resume_command"])
-            self.assertIn("status=pending", output.read_text(encoding="utf-8"))
-            self.assertIn("delivery is still pending", summary.read_text(encoding="utf-8"))
-            self.assertIn('"run_id": "36650152644"', summary.read_text(encoding="utf-8"))
-            self.assertIn('"pr_number": "650"', summary.read_text(encoding="utf-8"))
-            self.assertIn("runtime-freshness-import-attest", summary.read_text(encoding="utf-8"))
-        commands = [args for args, _ in calls]
-        self.assertFalse(any(args[:2] == ["pr", "merge"] for args in commands))
-        self.assertFalse(any(args[:3] == ["api", "--method", "POST"] for args in commands))
+                    self.assertEqual(result, 0)
+                    status = json.loads(stdout.getvalue())
+                    self.assertEqual(status["status"], "pending")
+                    self.assertIn("gira ticket finish", status["reason"])
+                    self.assertIn("Gira finish", status["reason"])
+                    self.assertIn('"run_id": "36650152644"', status["resume_command"])
+                    self.assertIn('"pr_number": "650"', status["resume_command"])
+                    self.assertIn("status=pending", output.read_text(encoding="utf-8"))
+                    summary_body = summary.read_text(encoding="utf-8")
+                    self.assertIn("delivery is still pending", summary_body)
+                    self.assertIn("gira ticket finish", summary_body)
+                    self.assertIn("Gira finish", summary_body)
+                    self.assertIn('"run_id": "36650152644"', summary_body)
+                    self.assertIn('"pr_number": "650"', summary_body)
+                    self.assertIn("runtime-freshness-import-attest", summary_body)
+                commands = [args for args, _ in calls]
+                self.assertEqual(commands, [[
+                    "api",
+                    f"repos/{REPO}/pulls/{PR}",
+                    "--jq",
+                    "{state: .state, merged: (.merged_at != null)}",
+                ]])
 
     def test_merged_pr_skips_merge_request_and_dispatches_exact_next_event(self) -> None:
         gh, calls = self.fake_gh(states=[{"state": "closed", "merged": True}])
@@ -112,25 +125,26 @@ class RuntimeFreshnessPrHandoffTest(unittest.TestCase):
             "client_payload": {"run_id": RUN_ID, "pr_number": PR},
         })
 
-    def test_enabled_auto_merge_uses_only_auto_squash_and_waits_for_merge(self) -> None:
-        gh, calls = self.fake_gh(
-            allow_auto_merge=True,
-            states=[
-                {"state": "open", "merged": False},
-                {"state": "closed", "merged": True},
-            ],
-        )
-        status, _ = self.advance(gh)
-        self.assertEqual(status, "dispatched")
-        merge = [args for args, _ in calls if args[:2] == ["pr", "merge"]]
-        self.assertEqual(merge, [["pr", "merge", PR, "--repo", REPO, "--auto", "--squash"]])
-        self.assertEqual(sum(args[:3] == ["api", "--method", "POST"] for args, _ in calls), 1)
+    def test_open_pr_never_queries_repository_policy_or_requests_merge(self) -> None:
+        for allow_auto_merge in (False, True):
+            with self.subTest(allow_auto_merge=allow_auto_merge):
+                gh, calls = self.fake_gh(allow_auto_merge=allow_auto_merge)
+                status, reason = self.advance(gh)
+                self.assertEqual(status, "pending")
+                self.assertIn("gira ticket finish", reason)
+                self.assertEqual(len(calls), 1)
+                self.assertEqual(calls[0][0][:2], ["api", f"repos/{REPO}/pulls/{PR}"])
+                self.assertFalse(any(args[:2] == ["pr", "merge"] for args, _ in calls))
+                self.assertFalse(any(args[:3] == ["api", "--method", "POST"] for args, _ in calls))
+                self.assertFalse(any(args[:2] == ["api", f"repos/{REPO}"] for args, _ in calls))
 
-    def test_timeout_remains_pending_and_never_dispatches(self) -> None:
+    def test_timeout_remains_pending_without_merge_or_dispatch(self) -> None:
         gh, calls = self.fake_gh(allow_auto_merge=True)
-        status, _ = self.advance(gh, timeout_seconds=0)
+        status, reason = self.advance(gh, timeout_seconds=0)
         self.assertEqual(status, "pending")
-        self.assertTrue(any(args[:2] == ["pr", "merge"] for args, _ in calls))
+        self.assertIn("gira ticket finish", reason)
+        self.assertEqual(len(calls), 1)
+        self.assertFalse(any(args[:2] == ["pr", "merge"] for args, _ in calls))
         self.assertFalse(any(args[:3] == ["api", "--method", "POST"] for args, _ in calls))
 
     def test_closed_unmerged_pr_fails_without_dispatch(self) -> None:
@@ -162,6 +176,18 @@ class RuntimeFreshnessPrHandoffTest(unittest.TestCase):
                     "--resume-event", "runtime-freshness-import-attest",
                     "--poll-interval-seconds", "0",
                 ])
+
+    def test_timeout_and_poll_flags_remain_accepted_for_cli_compatibility(self) -> None:
+        args = MODULE.parse_args([
+            "--repo", REPO,
+            "--run-id", RUN_ID,
+            "--pr", PR,
+            "--resume-event", "runtime-freshness-import-attest",
+            "--timeout-seconds", "12",
+            "--poll-interval-seconds", "3",
+        ])
+        self.assertEqual(args.timeout_seconds, 12)
+        self.assertEqual(args.poll_interval_seconds, 3)
 
     def test_multiline_api_failure_is_written_as_a_complete_single_line_outcome(self) -> None:
         gh, _ = self.fake_gh(error="API unavailable\npermission denied")
