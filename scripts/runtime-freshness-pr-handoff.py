@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Advance runtime evidence only after its pull request is merged."""
+"""Advance runtime evidence only after its pull request is merged through Gira."""
 
 from __future__ import annotations
 
@@ -41,13 +41,6 @@ def gh(args: list[str], *, input_text: str | None = None) -> str:
         detail = " ".join(result.stderr.split()) or f"exit code {result.returncode}"
         raise HandoffError(f"gh {' '.join(args)} failed: {detail}")
     return result.stdout.strip()
-
-
-def repository_auto_merge_allowed(repo: str) -> bool:
-    value = gh(["api", f"repos/{repo}", "--jq", ".allow_auto_merge"])
-    if value not in {"true", "false"}:
-        raise HandoffError(f"repository auto-merge policy was not boolean: {value!r}")
-    return value == "true"
 
 
 def pull_request_state(repo: str, pr: str) -> tuple[str, bool]:
@@ -99,7 +92,8 @@ def summary_text(
             "## Runtime evidence handoff pending\n\n"
             f"Run `{run_id}` is waiting on PR [#{pr}](https://github.com/{repo}/pull/{pr}). "
             f"{reason} No follow-up dispatch was sent. The evidence delivery is still pending "
-            "and must not be reported as complete. After this PR is merged, resume this exact run with:\n\n"
+            "and must not be reported as complete. After the PR is merged through the Gira review gate "
+            "(`gira ticket finish`, the Gira finish flow), resume this exact run with:\n\n"
             f"```sh\n{resume_command(repo, run_id, pr, event)}\n```\n"
         )
     if status == "failed":
@@ -159,35 +153,28 @@ def advance(
     run_id: str,
     pr: str,
     event: str,
-    timeout_seconds: int,
-    poll_interval_seconds: int,
+    timeout_seconds: int = 1800,
+    poll_interval_seconds: int = 10,
     clock: Callable[[], float] = time.monotonic,
     sleep: Callable[[float], None] = time.sleep,
 ) -> tuple[str, str]:
-    """Return (status, reason); dispatch only after observing a merged PR."""
+    """Return (status, reason); dispatch only after observing a merged PR.
+
+    Open PRs remain pending for the Gira review and finish flow. The timeout,
+    poll, clock, and sleep parameters are retained for CLI and caller
+    compatibility but this handoff never requests a merge or waits on one.
+    """
+    del timeout_seconds, poll_interval_seconds, clock, sleep
     state, merged = pull_request_state(repo, pr)
     if merged:
         dispatch(repo, run_id, pr, event)
         return "dispatched", ""
     if state == "closed":
         raise HandoffError("pull request is closed without a merge")
-
-    if not repository_auto_merge_allowed(repo):
-        return "pending", "Repository auto-merge is disabled; this PR needs a human merge."
-
-    gh(["pr", "merge", pr, "--repo", repo, "--auto", "--squash"])
-    deadline = clock() + timeout_seconds
-    while True:
-        remaining = deadline - clock()
-        if remaining <= 0:
-            return "pending", "The auto-merge request did not reach MERGED before the wait expired."
-        sleep(min(poll_interval_seconds, remaining))
-        state, merged = pull_request_state(repo, pr)
-        if merged:
-            dispatch(repo, run_id, pr, event)
-            return "dispatched", ""
-        if state == "closed":
-            raise HandoffError("pull request closed before merge completed")
+    return (
+        "pending",
+        "Open pull request awaits Gira review; use `gira ticket finish` (Gira finish) to merge.",
+    )
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -196,8 +183,14 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--run-id", required=True)
     parser.add_argument("--pr", required=True)
     parser.add_argument("--resume-event", required=True, choices=sorted(RESUME_EVENTS))
-    parser.add_argument("--timeout-seconds", type=int, default=1800)
-    parser.add_argument("--poll-interval-seconds", type=int, default=10)
+    parser.add_argument(
+        "--timeout-seconds", type=int, default=1800,
+        help="accepted for CLI compatibility; open PRs return pending immediately",
+    )
+    parser.add_argument(
+        "--poll-interval-seconds", type=int, default=10,
+        help="accepted for CLI compatibility; this handoff never polls or merges",
+    )
     args = parser.parse_args(argv)
     if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", args.repo):
         parser.error("--repo must be an OWNER/REPO identifier")
