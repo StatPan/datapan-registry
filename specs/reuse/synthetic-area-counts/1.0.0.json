@@ -1,0 +1,15 @@
+{
+  "dataset": "synthetic-area-counts",
+  "version": "1.0.0",
+  "required": {
+    "area": "string",
+    "count": "integer"
+  },
+  "optional": {},
+  "rows": [
+    {
+      "area": "A",
+      "count": 17
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "dataset": "synthetic-area-counts",
+  "version": "1.1.0",
+  "required": {
+    "area": "string",
+    "count": "integer"
+  },
+  "optional": {
+    "unit": "string"
+  },
+  "rows": [
+    {
+      "area": "A",
+      "count": 17,
+      "unit": "shops"
+    }
+  ]
+}
