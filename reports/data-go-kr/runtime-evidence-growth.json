@@ -1,6 +1,6 @@
 {
   "schema_version": "datapan.runtime-evidence-growth.v1",
-  "generated_at": "2026-12-23T01:27:13.013058Z",
+  "generated_at": "2026-12-24T01:29:55.859171Z",
   "datapan_version": "0.1.0-dev",
   "provider": "data.go.kr",
   "source_id": "data_go_kr",
@@ -24,15 +24,15 @@
   },
   "evidence": {
     "scope": "current_contract_bound_within_expiry",
-    "total": 1416,
-    "current_bound_observations": 1416,
-    "fresh_verified": 198,
+    "total": 1418,
+    "current_bound_observations": 1418,
+    "fresh_verified": 171,
     "verified": 548,
     "failed": 606,
-    "skipped": 262,
+    "skipped": 264,
     "unknown": 0,
     "coverage_percent": 6.6,
-    "success_coverage_percent": 0.9,
+    "success_coverage_percent": 0.8,
     "by_kind": [
       {
         "key": "data_go_kr_gateway",
@@ -40,7 +40,7 @@
       },
       {
         "key": "external_endpoint",
-        "count": 452
+        "count": 454
       }
     ]
   },
@@ -48,8 +48,8 @@
     "target_percent": 10,
     "target_basis": "fresh_verified_current_contract",
     "target_evidence_total": 2146,
-    "fresh_verified_total": 198,
-    "remaining_to_target": 1948,
+    "fresh_verified_total": 171,
+    "remaining_to_target": 1975,
     "status": "below_target"
   },
   "verification_plan": {
@@ -413,23 +413,23 @@
     {
       "kind": "runtime_evidence_below_target",
       "severity": "warning",
-      "message": "1948 fresh verified current-contract runtime results remain before the success growth target."
+      "message": "1975 fresh verified current-contract runtime results remain before the success growth target."
     }
   ],
   "historical_evidence": {
-    "total": 23981,
-    "verified": 4343,
-    "failed": 1656,
-    "skipped": 17982,
+    "total": 24781,
+    "verified": 4358,
+    "failed": 1670,
+    "skipped": 18753,
     "unknown": 0,
     "by_kind": [
       {
         "key": "data_go_kr_gateway",
-        "count": 17843
+        "count": 18637
       },
       {
         "key": "external_endpoint",
-        "count": 6012
+        "count": 6018
       },
       {
         "key": "malformed_endpoint",

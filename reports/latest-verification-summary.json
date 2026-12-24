@@ -1,44 +1,44 @@
 {
-  "generated_at": "2026-12-23T01:27:13.013058Z",
+  "generated_at": "2026-12-24T01:29:55.859171Z",
   "source": "reports/latest-verification.json",
   "provider": "data.go.kr",
   "registry": "data/data-go-kr.registry.json",
   "limit": 0,
   "truncated": false,
   "summary": {
-    "total": 23981,
-    "verified": 4343,
-    "failed": 1656,
-    "skipped": 17982,
+    "total": 24781,
+    "verified": 4358,
+    "failed": 1670,
+    "skipped": 18753,
     "unknown": 0
   },
   "groups": {
     "by_status": [
       {
         "key": "skipped",
-        "count": 17982,
+        "count": 18753,
         "status": "skipped"
       },
       {
         "key": "verified",
-        "count": 4343,
+        "count": 4358,
         "status": "verified"
       },
       {
         "key": "failed",
-        "count": 1656,
+        "count": 1670,
         "status": "failed"
       }
     ],
     "by_reason": [
       {
         "key": "missing_required_params",
-        "count": 10300,
+        "count": 10714,
         "reason": "missing_required_params"
       },
       {
         "key": "approval_required",
-        "count": 6250,
+        "count": 6606,
         "reason": "approval_required"
       },
       {
@@ -58,7 +58,7 @@
       },
       {
         "key": "NORMAL SERVICE",
-        "count": 159,
+        "count": 172,
         "reason": "NORMAL SERVICE"
       },
       {
@@ -88,7 +88,7 @@
       },
       {
         "key": "qnet_separate_service_key_required",
-        "count": 69,
+        "count": 70,
         "reason": "qnet_separate_service_key_required"
       },
       {
@@ -282,6 +282,11 @@
         "reason": "sisul_missing_required_params"
       },
       {
+        "key": "sisul_request_timeout",
+        "count": 9,
+        "reason": "sisul_request_timeout"
+      },
+      {
         "key": "success",
         "count": 9,
         "reason": "success"
@@ -300,11 +305,6 @@
         "key": "provider returned HTML instead of data",
         "count": 8,
         "reason": "provider returned HTML instead of data"
-      },
-      {
-        "key": "sisul_request_timeout",
-        "count": 8,
-        "reason": "sisul_request_timeout"
       },
       {
         "key": "HTTP 503",
@@ -1395,7 +1395,7 @@
     "by_provider": [
       {
         "key": "data.go.kr",
-        "count": 18020,
+        "count": 18814,
         "provider": "data.go.kr"
       },
       {
@@ -1410,7 +1410,7 @@
       },
       {
         "key": "q-net",
-        "count": 341,
+        "count": 346,
         "provider": "q-net"
       },
       {
@@ -1524,6 +1524,11 @@
         "provider": "ecvam"
       },
       {
+        "key": "sisul",
+        "count": 65,
+        "provider": "sisul"
+      },
+      {
         "key": "vworld",
         "count": 65,
         "provider": "vworld"
@@ -1537,11 +1542,6 @@
         "key": "nongsaro",
         "count": 64,
         "provider": "nongsaro"
-      },
-      {
-        "key": "sisul",
-        "count": 64,
-        "provider": "sisul"
       },
       {
         "key": "seogwipo",
@@ -2062,7 +2062,7 @@
     "by_endpoint_host": [
       {
         "key": "apis.data.go.kr",
-        "count": 17843,
+        "count": 18637,
         "host": "apis.data.go.kr"
       },
       {
@@ -2086,14 +2086,14 @@
         "host": "data.ex.co.kr"
       },
       {
+        "key": "openapi.q-net.or.kr",
+        "count": 245,
+        "host": "openapi.q-net.or.kr"
+      },
+      {
         "key": "opendart.fss.or.kr",
         "count": 245,
         "host": "opendart.fss.or.kr"
-      },
-      {
-        "key": "openapi.q-net.or.kr",
-        "count": 242,
-        "host": "openapi.q-net.or.kr"
       },
       {
         "key": "www.culture.go.kr",
@@ -2132,7 +2132,7 @@
       },
       {
         "key": "c.q-net.or.kr",
-        "count": 97,
+        "count": 99,
         "host": "c.q-net.or.kr"
       },
       {
@@ -2176,6 +2176,11 @@
         "host": "openapi.epost.go.kr:80"
       },
       {
+        "key": "data.sisul.or.kr",
+        "count": 65,
+        "host": "data.sisul.or.kr"
+      },
+      {
         "key": "ecvam.neins.go.kr",
         "count": 65,
         "host": "ecvam.neins.go.kr"
@@ -2184,11 +2189,6 @@
         "key": "www.vworld.kr",
         "count": 65,
         "host": "www.vworld.kr"
-      },
-      {
-        "key": "data.sisul.or.kr",
-        "count": 64,
-        "host": "data.sisul.or.kr"
       },
       {
         "key": "www.khug.or.kr",
@@ -2934,12 +2934,12 @@
     "by_kind": [
       {
         "key": "data_go_kr_gateway",
-        "count": 17843,
+        "count": 18637,
         "kind": "data_go_kr_gateway"
       },
       {
         "key": "external_endpoint",
-        "count": 6012,
+        "count": 6018,
         "kind": "external_endpoint"
       },
       {

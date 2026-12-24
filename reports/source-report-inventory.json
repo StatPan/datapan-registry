@@ -1,6 +1,6 @@
 {
   "schema_version": "datapan.source-report-inventory.v1",
-  "generated_at": "2026-12-23T01:27:13.013058Z",
+  "generated_at": "2026-12-24T01:29:55.859171Z",
   "provider": "multi-source",
   "generation_inputs": {
     "source_profiles_glob": "sources/*.json",
@@ -752,7 +752,7 @@
           "name": "runtime-evidence-growth.json",
           "path": "reports/data-go-kr/runtime-evidence-growth.json",
           "bytes": 13152,
-          "sha256": "d7951b1b8e5fd7e58f67eeda70a967c784feed41187cbe0095ae35a8c9bd1903",
+          "sha256": "acec892178ce3d89340f58e6a642171388d8ab68a073540ba2f8c4c2ab70c5d8",
           "schema_version": "datapan.runtime-evidence-growth.v1",
           "expected_schema_id": "https://schemas.datapan.dev/datapan.runtime-evidence-growth.v1.schema.json",
           "expected_schema_path": "schemas/datapan.runtime-evidence-growth.v1.schema.json",
@@ -924,13 +924,13 @@
           "name": "latest-verification-summary.json",
           "path": "reports/latest-verification-summary.json",
           "bytes": 113174,
-          "sha256": "310b99f0525598bd03189591d38620c74267e92b421eb10acecfd271a0d06fa1"
+          "sha256": "c1cf7e784df5b0d9ce05cc35de9440fba5141e2eb897b19a95facb5ad6993e12"
         },
         {
           "name": "latest-verification.json",
           "path": "reports/latest-verification.json",
-          "bytes": 32015477,
-          "sha256": "33f7035791aa0e4c303ae1332bd3ab8a732e882a63b6c0e1c323829ead7b628f"
+          "bytes": 33420555,
+          "sha256": "b81d94c28f8cc4d9eb81305172d8cd942b260156330154ce1f093538ac1bd930"
         },
         {
           "name": "provider-backlog.json",
