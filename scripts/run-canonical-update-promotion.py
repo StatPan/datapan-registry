@@ -1878,9 +1878,6 @@ def authenticated_current_canonical_registry(
             sys.executable,
             str(root / "scripts/materialize-canonical-registry.py"),
             "--output", str(canonical_path),
-            "--backend", "github-git-lfs",
-            "--candidate-commit", expected_main_sha,
-            "--expected-manifest-sha256", manifest_sha,
         ), root)
     if not canonical_path.is_file() or canonical_path.is_symlink():
         raise PromotionError("current canonical registry materialization is not a regular file")

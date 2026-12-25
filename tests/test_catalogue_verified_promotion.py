@@ -505,9 +505,11 @@ class CataloguePromotionTests(unittest.TestCase):
             composed = [(identity, None, {})]
             if not empty:
                 composed.insert(0, (identity, candidate, {"1": {"verified_at": now}}))
+            git_calls = []
             methods = {"read_shadow": {"return_value": (zipfile.ZipFile(payload), producer)},
                        "current_catalogue_source": {"side_effect": source},
                        "compose": {"side_effect": composed},
+                       "upload_candidate_to_hf": {"return_value": "f" * 40},
                        "prepare_release": {"return_value": (head, manifest)}, "command": {},
                        "audit_pr": {"return_value": 1}, "exact_release_check": {},
                        "api": {"side_effect": api_stub},
@@ -519,6 +521,7 @@ class CataloguePromotionTests(unittest.TestCase):
                 stack.enter_context(mock.patch.object(promotion, name, **args))
             stack.enter_context(mock.patch.object(promotion.subprocess, "run", return_value=mock.Mock(returncode=0)))
             def git_stub(*args, **_):
+                git_calls.append(args)
                 if args[0] == "show" and args[-1].endswith(":manifest.json"):
                     return manifest
                 if args[0] == "show" and args[-1].endswith(":" + promotion.REGISTRY):
@@ -540,7 +543,135 @@ class CataloguePromotionTests(unittest.TestCase):
                     promotion.promote(100, 1, Path.cwd())
             else:
                 promotion.promote(100, 1, Path.cwd())
+            self.assertFalse(any(args and args[0] == "lfs" for args in git_calls), git_calls)
         return action_order
+
+    def test_upload_candidate_to_hf_uses_immutable_commit_and_anonymous_readback(self):
+        payload = b"[" + b" " * 2048 + b"]\n"
+        sha = digest(payload)
+        with tempfile.TemporaryDirectory() as directory, contextlib.chdir(directory):
+            path = Path(promotion.REGISTRY)
+            path.parent.mkdir(parents=True)
+            path.write_bytes(payload)
+            calls = {}
+            class FakeInfo:
+                siblings = []
+                sha = "a" * 40
+            class FakeCommit:
+                oid = "c" * 40
+            class FakeApi:
+                def repo_info(self, **kwargs):
+                    calls["repo_info"] = kwargs
+                    return FakeInfo()
+                def create_commit(self, **kwargs):
+                    calls["create_commit"] = kwargs
+                    return FakeCommit()
+            def operation_factory(**kwargs):
+                calls["operation"] = kwargs
+                return kwargs
+            materializer = mock.Mock()
+            materializer.huggingface_url.return_value = "https://huggingface.example/blob?download=true"
+            def fake_download(url, target):
+                calls["download_url"] = url
+                target.write_bytes(payload)
+            materializer.download.side_effect = fake_download
+            materializer.validate.side_effect = lambda target, size, expected: self.assertEqual((target.stat().st_size, expected), (size, sha))
+
+            revision = promotion.upload_candidate_to_hf(
+                path, repository="StatPan/datapan-registry", token="test-token", api=FakeApi(),
+                operation_factory=operation_factory, materializer=materializer,
+            )
+
+        self.assertEqual(revision, "c" * 40)
+        self.assertEqual(calls["operation"], {"path_in_repo": promotion.REGISTRY, "path_or_fileobj": str(path)})
+        self.assertEqual(calls["create_commit"]["repo_id"], "StatPan/datapan-registry")
+        self.assertEqual(calls["create_commit"]["repo_type"], "dataset")
+        self.assertEqual(calls["create_commit"]["revision"], "main")
+        self.assertIn(sha, calls["create_commit"]["commit_message"])
+        self.assertEqual(calls["download_url"], "https://huggingface.example/blob?download=true")
+        materializer.huggingface_url.assert_called_once_with("StatPan/datapan-registry", "c" * 40, promotion.REGISTRY)
+
+    def test_upload_candidate_reuses_matching_main_revision_without_commit(self):
+        payload = b"[" + b" " * 2048 + b"]\n"
+        sha = digest(payload)
+        with tempfile.TemporaryDirectory() as directory, contextlib.chdir(directory):
+            path = Path(promotion.REGISTRY)
+            path.parent.mkdir(parents=True)
+            path.write_bytes(payload)
+            sibling = mock.Mock(rfilename=promotion.REGISTRY, size=len(payload), lfs={"sha256": sha})
+            info = mock.Mock(siblings=[sibling], sha="d" * 40)
+            api = mock.Mock()
+            api.repo_info.return_value = info
+            materializer = mock.Mock()
+            materializer.huggingface_url.return_value = "https://huggingface.example/blob?download=true"
+            materializer.download.side_effect = lambda _url, target: target.write_bytes(payload)
+            revision = promotion.upload_candidate_to_hf(
+                path, token="test-token", api=api, operation_factory=mock.Mock(), materializer=materializer,
+            )
+        self.assertEqual(revision, "d" * 40)
+        api.create_commit.assert_not_called()
+
+    def test_upload_candidate_requires_hf_token_before_remote_access(self):
+        with tempfile.TemporaryDirectory() as directory, contextlib.chdir(directory):
+            path = Path(promotion.REGISTRY)
+            path.parent.mkdir(parents=True)
+            path.write_bytes(b"[" + b" " * 2048 + b"]\n")
+            api = mock.Mock()
+            with self.assertRaisesRegex(GateError, "huggingface_token_missing"):
+                promotion.upload_candidate_to_hf(path, token="", api=api, operation_factory=mock.Mock())
+        api.repo_info.assert_not_called()
+        api.create_commit.assert_not_called()
+
+    def test_stage_generated_commits_small_pointer_never_materialized_payload(self):
+        old_payload = b'[{"dataset":"old"}]\n'
+        payload = b'[{"dataset":"new"}]' * 200 + b"\n"
+        with tempfile.TemporaryDirectory() as directory, contextlib.chdir(directory):
+            git("init", "--initial-branch=main")
+            git("config", "user.name", "test")
+            git("config", "user.email", "test@example.test")
+            Path("data").mkdir()
+            registry = Path(promotion.REGISTRY)
+            registry.write_bytes(promotion.registry_pointer_bytes(digest(old_payload), len(old_payload)))
+            Path("manifest.json").write_text(json.dumps({"artifacts": [{
+                "path": promotion.REGISTRY, "kind": "registry", "bytes": len(old_payload), "sha256": digest(old_payload),
+            }]}, indent=2) + "\n")
+            Path("policy").mkdir()
+            Path("policy/registry-distribution.json").write_text("{}\n")
+            git("add", ".")
+            git("commit", "-m", "base")
+            registry.write_bytes(payload)
+            Path("manifest.json").write_text(json.dumps({"artifacts": [{
+                "path": promotion.REGISTRY, "kind": "registry", "bytes": len(payload), "sha256": digest(payload),
+            }]}, indent=2) + "\n")
+            promotion.stage_generated()
+            committed_pointer = git("show", f":{promotion.REGISTRY}")
+            self.assertEqual(committed_pointer, promotion.registry_pointer_bytes(digest(payload), len(payload)).decode())
+            staged = git("ls-files", "--stage", "--", promotion.REGISTRY).split()
+            blob_size = int(git("cat-file", "-s", staged[1]).strip())
+            self.assertLessEqual(blob_size, 1024)
+            self.assertEqual(git("show", ":manifest.json"), Path("manifest.json").read_text())
+            Path("manifest.json").write_text(json.dumps({"artifacts": [{
+                "path": promotion.REGISTRY, "kind": "registry", "bytes": len(payload), "sha256": "0" * 64,
+            }]}, indent=2) + "\n")
+            with self.assertRaisesRegex(GateError, "candidate_registry_manifest_mismatch"):
+                promotion.stage_registry_pointer()
+
+    def test_update_policy_preparation_revision_replaces_only_candidate_revision(self):
+        with tempfile.TemporaryDirectory() as directory, contextlib.chdir(directory):
+            Path("policy").mkdir()
+            path = Path("policy/registry-distribution.json")
+            base = {
+                "canonical_registry": {"revision": "1" * 40},
+                "preparation_backend": {
+                    "provider": "huggingface-dataset", "repository": promotion.REPOSITORY,
+                    "revision": "2" * 40, "path": promotion.REGISTRY,
+                },
+            }
+            path.write_text(json.dumps(base))
+            promotion.update_policy_preparation_revision("3" * 40)
+            updated = json.loads(path.read_text())
+            self.assertEqual(updated["preparation_backend"]["revision"], "3" * 40)
+            self.assertEqual(updated["canonical_registry"], base["canonical_registry"])
 
     def test_ack_dispatch_failure_never_republishes_completed_readback(self):
         sha = "a" * 40

@@ -13,6 +13,7 @@ from pathlib import Path
 import re
 import stat
 import subprocess
+import tempfile
 import time
 import uuid
 import zipfile
@@ -383,14 +384,144 @@ def audit_pr(branch, output, identity, sha, counts):
     return pr["number"]
 
 
+def _materializer():
+    return importlib.import_module("materialize-canonical-registry")
+
+
+def registry_pointer_bytes(payload_sha256, payload_bytes):
+    require(HEX.fullmatch(str(payload_sha256)) and type(payload_bytes) is int and payload_bytes > 0,
+            "candidate_registry_pointer_identity_invalid")
+    return (
+        "version https://git-lfs.github.com/spec/v1\n"
+        f"oid sha256:{payload_sha256}\n"
+        f"size {payload_bytes}\n"
+    ).encode("ascii")
+
+
+def update_policy_preparation_revision(revision):
+    require(SHA.fullmatch(str(revision)), "huggingface_candidate_revision_invalid")
+    policy_path = Path("policy/registry-distribution.json")
+    policy = json.loads(policy_path.read_text(encoding="utf-8"))
+    backend = policy.get("preparation_backend")
+    require(
+        isinstance(backend, dict)
+        and backend.get("provider") == "huggingface-dataset"
+        and backend.get("repository") == REPOSITORY
+        and backend.get("path") == REGISTRY,
+        "policy_preparation_backend_invalid",
+    )
+    backend["revision"] = revision
+    policy_path.write_text(json.dumps(policy, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+def upload_candidate_to_hf(path=None, *, repository=REPOSITORY, token=None, api=None, operation_factory=None, materializer=None):
+    """Upload one verified candidate blob to an immutable HF commit and publicly read it back."""
+    candidate_path = path or Path(REGISTRY)
+    payload = candidate_path.read_bytes()
+    require(len(payload) > 1024 and not payload.startswith(b"version https://git-lfs.github.com/spec/v1\n"),
+            "candidate_registry_unmaterialized")
+    payload_sha, payload_bytes = digest(payload), len(payload)
+    token = os.environ.get("HF_TOKEN", "") if token is None else token
+    require(bool(token), "huggingface_token_missing")
+    operation_factory = operation_factory or _hf_operation_factory()
+    if api is None:
+        try:
+            from huggingface_hub import HfApi
+        except ImportError as exc:
+            raise GateError("huggingface_hub_required") from exc
+        api = HfApi(token=token)
+    revision = None
+    try:
+        info = api.repo_info(repo_id=repository, repo_type="dataset", revision="main", files_metadata=True)
+        for sibling in getattr(info, "siblings", None) or []:
+            if getattr(sibling, "rfilename", None) != REGISTRY or getattr(sibling, "size", None) != payload_bytes:
+                continue
+            lfs = getattr(sibling, "lfs", None)
+            if isinstance(lfs, dict):
+                observed_sha = lfs.get("sha256") or str(lfs.get("oid", "")).removeprefix("sha256:")
+            else:
+                observed_sha = getattr(lfs, "sha256", None)
+            if observed_sha == payload_sha:
+                observed_revision = str(getattr(info, "sha", ""))
+                if SHA.fullmatch(observed_revision) and observed_revision != "0" * 40:
+                    revision = observed_revision
+                break
+    except Exception:  # noqa: BLE001 - metadata reuse is optional; upload still verifies the blob.
+        revision = None
+    if revision is None:
+        operation = operation_factory(path_in_repo=REGISTRY, path_or_fileobj=str(candidate_path))
+        try:
+            commit = api.create_commit(
+                repo_id=repository,
+                repo_type="dataset",
+                operations=[operation],
+                commit_message=f"Stage verified registry candidate {payload_sha}",
+                revision="main",
+            )
+        except Exception as exc:  # noqa: BLE001 - do not leak credentials or remote response bodies.
+            raise GateError("huggingface_candidate_upload_failed") from exc
+        revision = str(getattr(commit, "oid", ""))
+    require(SHA.fullmatch(revision) and revision != "0" * 40, "huggingface_candidate_revision_invalid")
+
+    module = materializer or _materializer()
+    with tempfile.TemporaryDirectory(prefix="datapan-hf-candidate-") as raw:
+        target = Path(raw) / "registry.json"
+        try:
+            module.download(module.huggingface_url(repository, revision, REGISTRY), target)
+        except module.AvailabilityError as exc:
+            raise GateError("huggingface_candidate_readback_unavailable") from exc
+        try:
+            module.validate(target, payload_bytes, payload_sha)
+        except module.IntegrityError as exc:
+            raise GateError("huggingface_candidate_readback_mismatch") from exc
+    result = {
+        "status": "uploaded", "provider": "huggingface-dataset", "repository": repository,
+        "revision": revision, "path": REGISTRY, "bytes": payload_bytes, "sha256": payload_sha,
+        "readback": "anonymous_hf_resolve_sha256_verified",
+    }
+    print(json.dumps(result, sort_keys=True), flush=True)
+    return revision
+
+
+def _hf_operation_factory():
+    try:
+        from huggingface_hub import CommitOperationAdd
+    except ImportError as exc:
+        raise GateError("huggingface_hub_required") from exc
+    return CommitOperationAdd
+
+
+def stage_registry_pointer(payload_path=None):
+    """Stage only the manifest-bound 134-byte pointer blob, never the materialized payload."""
+    candidate_path = payload_path or Path(REGISTRY)
+    payload = candidate_path.read_bytes()
+    require(len(payload) > 1024 and not payload.startswith(b"version https://git-lfs.github.com/spec/v1\n"),
+            "candidate_registry_unmaterialized")
+    payload_sha, payload_bytes = digest(payload), len(payload)
+    manifest = json.loads(Path("manifest.json").read_text(encoding="utf-8"))
+    records = [row for row in manifest.get("artifacts", []) if isinstance(row, dict) and row.get("path") == REGISTRY]
+    require(
+        len(records) == 1 and records[0].get("sha256") == payload_sha and records[0].get("bytes") == payload_bytes,
+        "candidate_registry_manifest_mismatch",
+    )
+    pointer = registry_pointer_bytes(payload_sha, payload_bytes)
+    blob = subprocess.check_output(["git", "hash-object", "-w", "--stdin"], input=pointer).decode("ascii").strip()
+    require(SHA.fullmatch(blob), "candidate_registry_pointer_blob_invalid")
+    git("update-index", "--cacheinfo", "100644", blob, REGISTRY)
+    return pointer
+
+
 def stage_generated():
     changed = git("diff", "HEAD", "--name-only", "-z").split("\0")[:-1]
     untracked = git("ls-files", "--others", "--exclude-standard", "-z").split("\0")[:-1]
-    unexpected = [path for path in changed + untracked if not (path == REGISTRY or path in {"manifest.json", "README.md", "policy/data-go-kr-operation-denominator-expectation.json", "fixtures/source-provenance/regional-baseline-v0-pin.json"}
+    unexpected = [path for path in changed + untracked if not (path == REGISTRY or path in {"manifest.json", "README.md", "policy/registry-distribution.json", "policy/data-go-kr-operation-denominator-expectation.json", "fixtures/source-provenance/regional-baseline-v0-pin.json"}
                 or path.startswith(("docs/", "reports/", "examples/", "drafts/operation-assertion-policies/", "fixtures/operation-assertion-policies/")))]
     require(not unexpected, f"unexpected_generated_file: {unexpected[:10]!r}")
-    if changed or untracked:
-        git("add", "-A", "--", *changed, *untracked)
+    staged = [path for path in changed + untracked if path != REGISTRY]
+    if staged:
+        git("add", "-A", "--", *staged)
+    if REGISTRY in changed:
+        stage_registry_pointer()
 
 
 def build_commit(parent, message, stamp):
@@ -403,7 +534,7 @@ def build_commit(parent, message, stamp):
         "GIT_AUTHOR_DATE": stamp, "GIT_COMMITTER_DATE": stamp}).strip()
 
 
-def prepare_release(base, stamp, identity, output, cli=None, *, slice_id=None):
+def prepare_release(base, stamp, identity, output, cli=None, *, slice_id=None, preparation_revision=None):
     """Regenerate all evidence and commit the single verified candidate tree."""
     helper = importlib.import_module("refresh-canonical-snapshot-evidence")
     fixture = "1a3088f64c0ff00fbf31e0e28cb37e3fc3d7dc07"
@@ -419,6 +550,8 @@ def prepare_release(base, stamp, identity, output, cli=None, *, slice_id=None):
     from canonical_update_pr import update_registry_manifest_artifact
 
     registry = Path(REGISTRY)
+    if preparation_revision is not None:
+        update_policy_preparation_revision(preparation_revision)
     update_registry_manifest_artifact(Path.cwd(), registry, registry.stat().st_size, digest(registry.read_bytes()))
     helper.run_source_refresh(repository_root=Path.cwd(), datapan_cli=cli, registry=registry,
                               verification=Path("reports/latest-verification.json"),
@@ -436,7 +569,17 @@ def prepare_release(base, stamp, identity, output, cli=None, *, slice_id=None):
     slice_trailer = f"Catalogue-slice: {slice_id}\n" if slice_id else ""
     message = ("data: promote verified data.go.kr catalogue deltas [skip ci]\n\n"
                f"{TRAILER}: {identity}\n{slice_trailer}Catalogue-manifest: {digest(manifest)}\n\n{attribution}")
-    return build_commit(base, message, stamp), manifest
+    head = build_commit(base, message, stamp)
+    if preparation_revision is not None:
+        committed_policy = json.loads(git("show", f"{head}:policy/registry-distribution.json"))
+        committed_backend = committed_policy.get("preparation_backend")
+        require(
+            isinstance(committed_backend, dict)
+            and committed_backend.get("provider") == "huggingface-dataset"
+            and committed_backend.get("revision") == preparation_revision,
+            "candidate_hf_preparation_policy_mismatch",
+        )
+    return head, manifest
 
 
 def dry_prepare(archive, output):
@@ -451,7 +594,6 @@ def dry_prepare(archive, output):
     Path(".datapan").mkdir(exist_ok=True)
     Path(".datapan/catalogue-release-baseline.json").write_bytes(baseline)
     Path(REGISTRY).write_bytes(candidate)
-    git("lfs", "install", "--local")
     head, manifest = prepare_release(base, report["observation"]["observed_at"], identity, output)
     for name, diff in (("release-diff-stat.txt", "--stat"), ("release-diff-numstat.txt", "--numstat")):
         (output / name).write_text(git("diff", diff, base, head))
@@ -567,7 +709,6 @@ def promote(run, attempt, output):
                 return
             controller = git("rev-parse", "origin/main").strip()
             wait_for_prior_publication(prior, controller)
-        git("lfs", "install", "--local")
         for _ in range(2):
             git("fetch", "--no-tags", "origin", "+refs/heads/main:refs/remotes/origin/main")
             base = git("rev-parse", "origin/main").strip()
@@ -592,15 +733,17 @@ def promote(run, attempt, output):
             Path(".datapan").mkdir(exist_ok=True)
             Path(".datapan/catalogue-release-baseline.json").write_bytes(Path(REGISTRY).read_bytes())
             Path(REGISTRY).write_bytes(candidate)
-            head, manifest = prepare_release(base, report["observation"]["observed_at"], identity, output, slice_id=slice_id)
+            hf_revision = upload_candidate_to_hf(Path(REGISTRY))
+            head, manifest = prepare_release(
+                base, report["observation"]["observed_at"], identity, output,
+                slice_id=slice_id, preparation_revision=hf_revision,
+            )
             records = [item for item in json.loads(manifest)["artifacts"] if item["path"] == REGISTRY]
             require(len(records) == 1 and records[0]["sha256"] == digest(candidate) and records[0]["bytes"] == len(candidate),
                     "regenerated_manifest_does_not_bind_candidate")
-            from importlib import import_module
-            pointer = import_module("materialize-canonical-registry").parse_lfs_pointer(git("show", f"{head}:{REGISTRY}", binary=True))
-            require(pointer == (digest(candidate), len(candidate)), "candidate_lfs_pointer_mismatch")
+            pointer = _materializer().parse_lfs_pointer(git("show", f"{head}:{REGISTRY}", binary=True))
+            require(pointer == (digest(candidate), len(candidate)), "candidate_pointer_mismatch")
             branch = BRANCH_PREFIX + head
-            git("lfs", "push", "--object-id", "origin", pointer[0], timeout=600)
             git("push", "origin", f"{head}:refs/heads/{branch}", timeout=300)
             pr = audit_pr(branch, output, identity, head, counts)
             exact_release_check(branch, head)

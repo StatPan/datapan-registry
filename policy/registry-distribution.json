@@ -8,12 +8,13 @@
     "manifest_sha256": "eeda72ee8590f458de8d75703662578e80edf3e61282f0e5e67547c4f6e5f644"
   },
   "preparation_backend": {
-    "provider": "github-git-lfs",
+    "provider": "huggingface-dataset",
     "repository": "StatPan/datapan-registry",
+    "revision": "2aa09c2340a8c9704c504f2414e78e2827d50a0c",
     "path": "data/data-go-kr.registry.json",
     "manifest_binding": "release-manifest-sha256",
-    "upload": "object-oid-only",
-    "readback": "isolated-lfs-storage"
+    "upload": "immutable-hf-commit",
+    "readback": "anonymous-hf-resolve-sha256"
   },
   "distribution_manifest": {
     "schema_version": "datapan.huggingface-distribution.v1",

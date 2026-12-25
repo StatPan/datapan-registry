@@ -2156,13 +2156,8 @@ class DurableProcessorRecoveryTests(unittest.TestCase):
                 if argv[:2] == ("git", "show") and argv[2] == f"{self.source_sha}:{registry_path}":
                     return subprocess.CompletedProcess(argv, 0, committed_pointer_bytes[0].decode("ascii"), "")
                 if "materialize-canonical-registry.py" in argv[1]:
-                    self.assertIn("--backend", argv)
-                    self.assertEqual(argv[argv.index("--backend") + 1], "github-git-lfs")
-                    self.assertEqual(argv[argv.index("--candidate-commit") + 1], self.source_sha)
-                    self.assertEqual(
-                        argv[argv.index("--expected-manifest-sha256") + 1],
-                        hashlib.sha256((root / "manifest.json").read_bytes()).hexdigest(),
-                    )
+                    self.assertNotIn("--backend", argv)
+                    self.assertNotIn("--candidate-commit", argv)
                     pathlib.Path(argv[argv.index("--output") + 1]).parent.mkdir(parents=True, exist_ok=True)
                     pathlib.Path(argv[argv.index("--output") + 1]).write_bytes(payload)
                     return subprocess.CompletedProcess(argv, 0, "", "")

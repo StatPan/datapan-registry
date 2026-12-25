@@ -28,7 +28,7 @@ uv run --offline --no-project --python 3.12 --with jsonschema --with 'PyYAML==6.
 The revision must be exactly the approved full SHA; a branch, shortened SHA, or
 candidate-supplied assertion does not establish trust. The preflight compares
 manifest and policy bytes to the committed blobs, and verifies the source's
-actual size and SHA-256 against both the manifest entry and committed Git LFS
+actual size and SHA-256 against both the manifest entry and committed registry
 pointer. The target-list binding comes only from the commit, not from an
 alternate file in the candidate root. Git transports are disabled; there is no
 provider access, endpoint override, credential handling, or artifact output.

@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import io
+import json
 import pathlib
 import runpy
 import subprocess
@@ -13,7 +15,9 @@ from unittest import mock
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 with mock.patch.object(sys, "path", [str(ROOT / "scripts"), *sys.path]):
-    verify_derived = runpy.run_path(str(ROOT / "scripts/verify-fast.py"))["verify_derived"]
+    VERIFY_FAST = runpy.run_path(str(ROOT / "scripts/verify-fast.py"))
+    verify_derived = VERIFY_FAST["verify_derived"]
+    validate_registry_git_pointer = VERIFY_FAST["validate_registry_git_pointer"]
 
 
 class VerifyFastTests(unittest.TestCase):
@@ -94,3 +98,64 @@ class VerifyFastTests(unittest.TestCase):
             self.assertIn("make regen", output.getvalue())
             subprocess.run(["git", "-C", str(self.root), "add", "rollup.md"], check=True)
             self.assertEqual(verify_derived(self.root, write=False), 0)
+
+
+class RegistryPointerGuardTests(unittest.TestCase):
+    REGISTRY = "data/data-go-kr.registry.json"
+
+    def setUp(self) -> None:
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = pathlib.Path(temp.name)
+        subprocess.run(["git", "init", "-q", str(self.root)], check=True)
+        (self.root / "data").mkdir()
+        self.payload = b'[{"dataset_id":"fixture"}]\n'
+        self.pointer = (
+            "version https://git-lfs.github.com/spec/v1\n"
+            f"oid sha256:{hashlib.sha256(self.payload).hexdigest()}\n"
+            f"size {len(self.payload)}\n"
+        )
+
+    def stage(self) -> None:
+        subprocess.run(["git", "-C", str(self.root), "add", "data", "manifest.json", ".gitattributes"], check=True)
+
+    def write_manifest(self, payload: bytes) -> None:
+        (self.root / "manifest.json").write_text(
+            json.dumps({"artifacts": [{
+                "path": self.REGISTRY, "kind": "registry", "bytes": len(payload),
+                "sha256": hashlib.sha256(payload).hexdigest(),
+            }]}), encoding="utf-8",
+        )
+
+    def test_exact_pointer_matching_manifest_and_no_lfs_filter_passes(self) -> None:
+        (self.root / self.REGISTRY).write_text(self.pointer, encoding="utf-8")
+        (self.root / ".gitattributes").write_text("# pointer blob only\n", encoding="utf-8")
+        self.write_manifest(self.payload)
+        self.stage()
+        result = validate_registry_git_pointer(self.root)
+        self.assertEqual(result["bytes"], len(self.payload))
+
+    def test_materialized_payload_in_index_is_rejected(self) -> None:
+        large = b'[' + b' ' * 2048 + b']\n'
+        (self.root / self.REGISTRY).write_bytes(large)
+        (self.root / ".gitattributes").write_text("# pointer blob only\n", encoding="utf-8")
+        self.write_manifest(large)
+        self.stage()
+        with self.assertRaisesRegex(ValueError, "pointer no larger"):
+            validate_registry_git_pointer(self.root)
+
+    def test_lfs_filter_attribute_is_rejected(self) -> None:
+        (self.root / self.REGISTRY).write_text(self.pointer, encoding="utf-8")
+        (self.root / ".gitattributes").write_text(f"{self.REGISTRY} filter=lfs diff=lfs merge=lfs -text\n", encoding="utf-8")
+        self.write_manifest(self.payload)
+        self.stage()
+        with self.assertRaisesRegex(ValueError, "LFS filter"):
+            validate_registry_git_pointer(self.root)
+
+    def test_pointer_manifest_mismatch_is_rejected(self) -> None:
+        (self.root / self.REGISTRY).write_text(self.pointer, encoding="utf-8")
+        (self.root / ".gitattributes").write_text("# pointer blob only\n", encoding="utf-8")
+        self.write_manifest(b"different payload\n")
+        self.stage()
+        with self.assertRaisesRegex(ValueError, "release manifest"):
+            validate_registry_git_pointer(self.root)

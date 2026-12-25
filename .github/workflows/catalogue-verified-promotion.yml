@@ -55,6 +55,7 @@ jobs:
       - name: Prepare, verify and fast-forward the exact candidate
         env:
           GH_TOKEN: ${{ github.token }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
           UPSTREAM_RUN: ${{ inputs.shadow_run }}
           UPSTREAM_ATTEMPT: ${{ inputs.shadow_attempt }}
         run: |
@@ -66,4 +67,4 @@ jobs:
             bash scripts/await-catalogue-workflow.sh "$UPSTREAM_RUN"
             args+=(--run "$UPSTREAM_RUN" --attempt "$UPSTREAM_ATTEMPT")
           fi
-          uv run --no-project --python 3.12 --with jsonschema --with 'PyYAML==6.0.2' python scripts/catalogue_verified_promotion.py --output "$RUNNER_TEMP/catalogue-promotion" "${args[@]}"
+          uv run --no-project --python 3.12 --with jsonschema --with 'PyYAML==6.0.2' --with huggingface_hub python scripts/catalogue_verified_promotion.py --output "$RUNNER_TEMP/catalogue-promotion" "${args[@]}"
