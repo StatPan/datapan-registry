@@ -265,6 +265,21 @@ def superseded_by_newer_publication(source, controller, runs):
     return False
 
 
+def prior_publication_satisfied(source, controller):
+    """An unacknowledged source is complete once a newer publication is read back."""
+    if remote_tip(ACK_PREFIX + source):
+        return True
+    runs = api(f"actions/workflows/{PUBLISH}/runs", "-X", "GET", "-f", "branch=main", "-F", "per_page=100")["workflow_runs"]
+    return superseded_by_newer_publication(source, controller, runs)
+
+
+def wait_for_prior_publication(source, controller):
+    if prior_publication_satisfied(source, controller):
+        return
+    dispatch(PROMOTE, "main", {})
+    await_publication_ack(source)
+
+
 def publish_pending():
     git("fetch", "--no-tags", "origin", "+refs/heads/main:refs/remotes/origin/main")
     controller = git("rev-parse", "origin/main").strip()
@@ -550,9 +565,8 @@ def promote(run, attempt, output):
             if observed < prior_observed:
                 print("A newer catalogue observation has landed; not overwriting it with an older slice.", flush=True)
                 return
-            if not remote_tip(ACK_PREFIX + prior):
-                dispatch(PROMOTE, "main", {})
-                await_publication_ack(prior)
+            controller = git("rev-parse", "origin/main").strip()
+            wait_for_prior_publication(prior, controller)
         git("lfs", "install", "--local")
         for _ in range(2):
             git("fetch", "--no-tags", "origin", "+refs/heads/main:refs/remotes/origin/main")

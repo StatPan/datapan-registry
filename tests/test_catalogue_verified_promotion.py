@@ -662,6 +662,32 @@ class CataloguePromotionTests(unittest.TestCase):
             self.assertFalse(publish_pending())
             dispatch.assert_not_called()
 
+    def test_superseded_prior_publication_does_not_wait_for_acknowledgement(self):
+        source, hotfix = "a" * 40, "b" * 40
+        runs = [{"id": 99, "event": "workflow_dispatch", "status": "completed",
+                 "head_sha": hotfix, "display_title": f"Catalogue publication {hotfix}"}]
+        with mock.patch.object(promotion, "remote_tip", return_value=None), \
+                mock.patch.object(promotion, "api", return_value={"workflow_runs": runs}), \
+                mock.patch.object(promotion, "git", return_value=f"{hotfix}\n"), \
+                mock.patch.object(promotion, "exact_run",
+                                  return_value={"id": 99, "run_attempt": 1, "status": "completed", "conclusion": "success"}), \
+                mock.patch.object(promotion, "readback_completed", return_value=True), \
+                mock.patch.object(promotion, "dispatch") as dispatch, \
+                mock.patch.object(promotion, "await_publication_ack") as wait:
+            promotion.wait_for_prior_publication(source, hotfix)
+        dispatch.assert_not_called()
+        wait.assert_not_called()
+
+    def test_missing_prior_publication_still_waits_for_acknowledgement(self):
+        source = "a" * 40
+        with mock.patch.object(promotion, "remote_tip", return_value=None), \
+                mock.patch.object(promotion, "api", return_value={"workflow_runs": []}), \
+                mock.patch.object(promotion, "dispatch") as dispatch, \
+                mock.patch.object(promotion, "await_publication_ack") as wait:
+            promotion.wait_for_prior_publication(source, source)
+        dispatch.assert_called_once_with(promotion.PROMOTE, "main", {})
+        wait.assert_called_once_with(source)
+
     def test_late_ack_recovers_exact_landed_slice_with_629_pending_once(self):
         sha = "a" * 40
         observed = dt.datetime.now(dt.timezone.utc) - dt.timedelta(minutes=41)

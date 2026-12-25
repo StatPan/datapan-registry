@@ -426,6 +426,39 @@ class PublicationAckRecoveryIncidentTests(unittest.TestCase):
                 self.assertEqual(git("ls-remote", "origin", ref), persisted)
             self.assertFalse(self.github.pr_reads)
 
+    def test_catalogue_title_on_ordinary_commit_is_not_acknowledged(self) -> None:
+        sys.path.insert(0, str(ROOT / "scripts"))
+        self.addCleanup(sys.path.remove, str(ROOT / "scripts"))
+        from catalogue_verified_promotion import ACK_PREFIX
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            remote, checkout = root / "remote.git", root / "checkout"
+            checkout.mkdir()
+
+            def git(*args, cwd=checkout):
+                return subprocess.check_output(("git", *args), cwd=cwd, text=True).strip()
+
+            git("init", "--bare", str(remote), cwd=root)
+            git("init", "--initial-branch=main")
+            git("config", "user.name", "Test")
+            git("config", "user.email", "test@example.invalid")
+            git("remote", "add", "origin", str(remote))
+            manifest = b'{"release": 1}\n'
+            (checkout / "manifest.json").write_bytes(manifest)
+            git("add", "manifest.json")
+            git("commit", "-m", "Ordinary fix commit")
+            sha = git("rev-parse", "HEAD")
+            git("push", "origin", "HEAD:refs/heads/main")
+
+            recovery = object.__new__(RECOVERY.PublicationAckRecovery)
+            recovery.root = checkout
+            verified = {"publication": {
+                "source_sha": sha, "manifest_sha256": hashlib.sha256(manifest).hexdigest(),
+            }}
+            self.assertFalse(recovery.acknowledge_verified_catalogue(verified, sha))
+            self.assertFalse(git("ls-remote", "origin", ACK_PREFIX + sha))
+
     def test_frozen_receipt_source_history_is_explicitly_available(self) -> None:
         _, binding_raw = RECOVERY.extract_receipt_archive((FIXTURE / "publication-receipts.zip").read_bytes())
         binding = RECOVERY.parse_json(binding_raw, label="fixture_source_binding")

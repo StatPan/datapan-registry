@@ -1380,7 +1380,7 @@ class PublicationAckRecovery:
             raise RecoveryError("already_acknowledged_publication_ambiguous")
         return len(matches) == 1
 
-    def acknowledge_verified_catalogue(self, verified: Mapping[str, Any], expected_source: str) -> None:
+    def acknowledge_verified_catalogue(self, verified: Mapping[str, Any], expected_source: str) -> bool:
         """Acknowledge a fast-forwarded deterministic promotion outside the legacy C journal."""
         from catalogue_verified_promotion import ACK_PREFIX
 
@@ -1399,13 +1399,18 @@ class PublicationAckRecovery:
         manifest = git_write("show", f"{source}:manifest.json")
         manifest_sha = hashlib.sha256(manifest).hexdigest()
         message = git_write("show", "-s", "--format=%B", source).decode()
-        if (publication["manifest_sha256"] != manifest_sha
-                or f"Catalogue-manifest: {manifest_sha}" not in message.splitlines()
-                or not re.search(r"^Catalogue-observation: [0-9a-f]{64}$", message, re.M)):
+        if publication["manifest_sha256"] != manifest_sha:
             raise RecoveryError("catalogue_ack_commit_binding_mismatch")
+        # A dispatcher can publish an ordinary main commit while carrying a
+        # catalogue promotion title. It is not a source this contract can
+        # acknowledge; leave it for the legacy outside-C classifier instead of
+        # blocking acknowledgement of other catalogue publications.
+        if (f"Catalogue-manifest: {manifest_sha}" not in message.splitlines()
+                or not re.search(r"^Catalogue-observation: [0-9a-f]{64}$", message, re.M)):
+            return False
         ref = ACK_PREFIX + source
         if git_write("ls-remote", "--refs", "origin", ref).strip():
-            return
+            return True
         receipt = json.dumps({"schema_version": "datapan.catalogue-publication-ack.v1",
                               "status": "read-back-confirmed", "publication": publication,
                               "receipt_sha256": verified["receipt_sha256"], "publisher_run_id": verified["run_id"],
@@ -1417,6 +1422,7 @@ class PublicationAckRecovery:
                            "user.email=41898282+github-actions[bot]@users.noreply.github.com", "commit-tree",
                            tree, "-p", source, "-m", "Acknowledge anonymous catalogue publication read-back").decode().strip()
         git_write("push", "origin", f"{commit}:{ref}")
+        return True
 
     def handle_verified_catalogue_publisher(self, initial: Mapping[str, Any], attempt: int | None) -> bool:
         match = re.fullmatch(r"Catalogue publication ([a-f0-9]{40})", str(initial.get("display_title", "")))
@@ -1428,7 +1434,8 @@ class PublicationAckRecovery:
             verified = self.authenticate_publisher(initial, expected_attempt=attempt)
             if verified is None:
                 raise RecoveryError("catalogue_publisher_did_not_publish")
-            self.acknowledge_verified_catalogue(verified, match[1])
+            if not self.acknowledge_verified_catalogue(verified, match[1]):
+                return False
         except (RecoveryError, subprocess.SubprocessError, OSError) as exc:
             alert(str(exc) if isinstance(exc, RecoveryError) else "catalogue_ack_persistence_failed")
             raise
