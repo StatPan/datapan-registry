@@ -530,7 +530,7 @@ def stage_registry_pointer(payload_path=None):
 def stage_generated():
     changed = git("diff", "HEAD", "--name-only", "-z").split("\0")[:-1]
     untracked = git("ls-files", "--others", "--exclude-standard", "-z").split("\0")[:-1]
-    unexpected = [path for path in changed + untracked if not (path == REGISTRY or path in {"manifest.json", "README.md", "policy/registry-distribution.json", "policy/data-go-kr-operation-denominator-expectation.json", "fixtures/source-provenance/regional-baseline-v0-pin.json"}
+    unexpected = [path for path in changed + untracked if not (path == REGISTRY or path in {"manifest.json", "README.md", "policy/registry-distribution.json", "policy/data-go-kr-operation-denominator-expectation.json", "fixtures/source-provenance/regional-baseline-v0-pin.json", "data/health-coverage-inventory.json"}
                 or path.startswith(("docs/", "reports/", "examples/", "drafts/operation-assertion-policies/", "fixtures/operation-assertion-policies/")))]
     require(not unexpected, f"unexpected_generated_file: {unexpected[:10]!r}")
     staged = [path for path in changed + untracked if path != REGISTRY]
@@ -578,6 +578,10 @@ def prepare_release(base, stamp, identity, output, cli=None, *, slice_id=None, p
     # Scratch regeneration copies tracked paths only; include new source evidence.
     stage_generated()
     subprocess.run(["make", "regen"], check=True, timeout=1000)
+    command(
+        "python", "scripts/generate-health-coverage-inventory.py",
+        "--write", "--assert-gates", "--registry-recorded-at", stamp,
+    )
     stage_generated()
     subprocess.run(["make", "verify-fast"], check=True, timeout=360)
     manifest = Path("manifest.json").read_bytes()

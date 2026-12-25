@@ -2694,30 +2694,15 @@ class CompletenessProofRollupTest(unittest.TestCase):
                 raise AssertionError(f"input index gives conflicting repository pins for {relative}")
         validator_dependencies = _completeness_validator_source_dependencies(CHECKED_OUT_ROOT)
         current_validator_dependencies = _completeness_validator_source_dependencies(_REPO_ROOT)
-        branch_base = subprocess.run(
-            ["git", "rev-parse", "--verify", "refs/remotes/origin/main^{commit}"],
-            cwd=_REPO_ROOT, check=False, stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL, text=True,
-        )
-        branch_base_revision = branch_base.stdout.strip() if branch_base.returncode == 0 else None
-        branch_changed_validator_dependencies: set[str] = set()
-        if branch_base_revision is not None:
-            for relative in sorted(current_validator_dependencies):
-                current_path = _REPO_ROOT / relative
-                if not current_path.is_file():
-                    continue
-                current_bytes = current_path.read_bytes()
-                base_source = subprocess.run(
-                    ["git", "show", f"{branch_base_revision}:{relative}"],
-                    cwd=_REPO_ROOT, check=False, stdout=subprocess.PIPE,
-                    stderr=subprocess.DEVNULL,
-                )
-                if base_source.returncode != 0 or base_source.stdout != current_bytes:
-                    branch_changed_validator_dependencies.add(relative)
-        if "scripts/seoul_oa109_operation_declaration.py" in branch_changed_validator_dependencies:
-            branch_changed_validator_dependencies.update(
-                COMPLETENESS_VALIDATOR_DECLARATION_DEPENDENCIES,
-            )
+        changed_validator_dependencies: set[str] = set()
+        for relative in sorted(current_validator_dependencies):
+            current_path = _REPO_ROOT / relative
+            if not current_path.is_file():
+                continue
+            fixture_path = CHECKED_OUT_ROOT / relative
+            fixture_bytes = fixture_path.read_bytes() if fixture_path.is_file() else None
+            if fixture_bytes != current_path.read_bytes():
+                changed_validator_dependencies.add(relative)
         needed_paths = {
             MODULE.SCOPE_REGISTRY_PATH, MODULE.POLICY_PATH,
             MODULE.ROLLUP_SCHEMA_PATH,
@@ -2726,7 +2711,7 @@ class CompletenessProofRollupTest(unittest.TestCase):
             "schemas/datapan.completeness-proof-inputs.v1.schema.json",
             "schemas/datapan.completeness-proof-policy.v1.schema.json",
             *validator_dependencies,
-            *branch_changed_validator_dependencies,
+            *changed_validator_dependencies,
             *(item["path"] for item in index["inputs"] if item.get("root") == "repository"),
         }
         current_manifest = json.loads((CHECKED_OUT_ROOT / "manifest.json").read_bytes())
@@ -2754,7 +2739,7 @@ class CompletenessProofRollupTest(unittest.TestCase):
             if pin is None:
                 pin = manifest_pin
             current_validator_source = (
-                pin is None and relative in branch_changed_validator_dependencies
+                pin is None and relative in changed_validator_dependencies
             )
             source_root = _REPO_ROOT if current_validator_source else CHECKED_OUT_ROOT
             source_revision = current_source_revision if current_validator_source else fixture_source_revision
