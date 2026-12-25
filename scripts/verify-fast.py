@@ -45,6 +45,9 @@ def validate_registry_git_pointer(root: Path) -> dict[str, object]:
     size = int(git(root, "cat-file", "-s", records[0]).decode("ascii").strip())
     if size <= 0 or size > MAX_REGISTRY_POINTER_BYTES:
         raise ValueError(f"registry Git blob must be a pointer no larger than {MAX_REGISTRY_POINTER_BYTES} bytes, got {size}")
+    attributes = git(root, "check-attr", "--cached", "filter", "--", REGISTRY_PATH).decode("utf-8", errors="strict").strip()
+    if attributes.endswith("filter: lfs"):
+        raise ValueError("registry path must not use the Git LFS filter")
     pointer = git(root, "cat-file", "blob", records[0])
     try:
         lines = pointer.decode("ascii").splitlines()
@@ -52,16 +55,13 @@ def validate_registry_git_pointer(root: Path) -> dict[str, object]:
         raise ValueError("registry Git blob is not an ASCII pointer") from exc
     if (
         len(lines) != 3
-        or lines[0] != "version https://git-lfs.github.com/spec/v1"
+        or lines[0] != "version https://huggingface.co/datasets/StatPan/datapan-registry/spec/v1"
         or not re.fullmatch(r"oid sha256:[a-f0-9]{64}", lines[1])
         or not re.fullmatch(r"size [1-9][0-9]*", lines[2])
     ):
-        raise ValueError("registry Git blob is not a well-formed pointer")
+        raise ValueError("registry Git blob is not a well-formed Hugging Face pointer (legacy Git LFS pointer is rejected)")
     pointer_sha = lines[1].removeprefix("oid sha256:")
     pointer_bytes = int(lines[2].removeprefix("size "))
-    attributes = git(root, "check-attr", "--cached", "filter", "--", REGISTRY_PATH).decode("utf-8", errors="strict").strip()
-    if attributes.endswith("filter: lfs"):
-        raise ValueError("registry path must not use the Git LFS filter")
     try:
         manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:

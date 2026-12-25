@@ -26,6 +26,11 @@ ACK = "canonical-update-publication-ack.yml"
 PROMOTE = "catalogue-verified-promotion.yml"
 PUBLISH_STEPS = {"Publish two-phase immutable distribution", "Verify published pointer anonymously"}
 REGISTRY = "data/data-go-kr.registry.json"
+HUGGINGFACE_POINTER_VERSION = "https://huggingface.co/datasets/StatPan/datapan-registry/spec/v1"
+POINTER_VERSION_PREFIXES = (
+    f"version {HUGGINGFACE_POINTER_VERSION}\n".encode("ascii"),
+    b"version https://git-lfs.github.com/spec/v1\n",
+)
 ACK_PREFIX = "refs/heads/automation/catalogue-ack/"
 BRANCH_PREFIX = "automation/catalogue-verified/"
 TRAILER = "Catalogue-observation"
@@ -392,7 +397,7 @@ def registry_pointer_bytes(payload_sha256, payload_bytes):
     require(HEX.fullmatch(str(payload_sha256)) and type(payload_bytes) is int and payload_bytes > 0,
             "candidate_registry_pointer_identity_invalid")
     return (
-        "version https://git-lfs.github.com/spec/v1\n"
+        f"version {HUGGINGFACE_POINTER_VERSION}\n"
         f"oid sha256:{payload_sha256}\n"
         f"size {payload_bytes}\n"
     ).encode("ascii")
@@ -429,7 +434,7 @@ def upload_candidate_to_hf(path=None, *, repository=REPOSITORY, token=None, api=
     """Upload one verified candidate blob to an immutable HF commit and publicly read it back."""
     candidate_path = path or Path(REGISTRY)
     payload = candidate_path.read_bytes()
-    require(len(payload) > 1024 and not payload.startswith(b"version https://git-lfs.github.com/spec/v1\n"),
+    require(len(payload) > 1024 and not any(payload.startswith(prefix) for prefix in POINTER_VERSION_PREFIXES),
             "candidate_registry_unmaterialized")
     payload_sha, payload_bytes = digest(payload), len(payload)
     token = os.environ.get("HF_TOKEN", "") if token is None else token
@@ -503,10 +508,10 @@ def _hf_operation_factory():
 
 
 def stage_registry_pointer(payload_path=None):
-    """Stage only the manifest-bound 134-byte pointer blob, never the materialized payload."""
+    """Stage only the manifest-bound small pointer blob, never the materialized payload."""
     candidate_path = payload_path or Path(REGISTRY)
     payload = candidate_path.read_bytes()
-    require(len(payload) > 1024 and not payload.startswith(b"version https://git-lfs.github.com/spec/v1\n"),
+    require(len(payload) > 1024 and not any(payload.startswith(prefix) for prefix in POINTER_VERSION_PREFIXES),
             "candidate_registry_unmaterialized")
     payload_sha, payload_bytes = digest(payload), len(payload)
     manifest = json.loads(Path("manifest.json").read_text(encoding="utf-8"))

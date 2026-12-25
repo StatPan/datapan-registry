@@ -48,7 +48,9 @@ leaving sustainable coverage stale.
 - Catalog diff: `reports/catalog-diff.json`
 
 `data/data-go-kr.registry.json` is committed as a small source-tree pointer
-(the standard three-line pointer format) and is no longer tracked by Git LFS.
+(three lines using the Hugging Face registry-pointer version, not the legacy Git LFS
+pointer version that GitHub's LFS hook requires an uploaded LFS object for) and is no
+longer tracked by Git LFS.
 The canonical consumer distribution is the public
 [`StatPan/datapan-registry` Hugging Face Dataset](https://huggingface.co/datasets/StatPan/datapan-registry),
 and CI and release operators do not depend on Git LFS availability.

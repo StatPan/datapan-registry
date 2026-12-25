@@ -144,7 +144,7 @@ def candidate_bindings(root: Path) -> tuple[dict, dict, dict, list[str]]:
     with regular_file(root, SOURCE) as (handle, info):
         require(source_entry.get("kind") == "registry" and type(source_entry.get("bytes")) is int
                 and info.st_size == source_entry["bytes"] > 0, "candidate source size or kind does not match manifest")
-        require(not handle.read(64).startswith(b"version https://git-lfs.github.com/spec/v1"),
+        require(not handle.read(160).startswith((b"version https://huggingface.co/datasets/StatPan/datapan-registry/spec/v1", b"version https://git-lfs.github.com/spec/v1")),
                 "candidate source is an LFS pointer, not the payload")
         handle.seek(0)
         source_sha = hashlib.file_digest(handle, "sha256").hexdigest()

@@ -179,7 +179,7 @@ def manifest_registry_identity(manifest_path: pathlib.Path, registry_path: pathl
         raw = registry_path.read_bytes()
     except OSError as exc:
         raise ValueError("main_registry_pointer_unavailable") from exc
-    if raw.startswith(b"version https://git-lfs.github.com/spec/v1\n"):
+    if raw.startswith((b"version https://huggingface.co/datasets/StatPan/datapan-registry/spec/v1\n", b"version https://git-lfs.github.com/spec/v1\n")):
         try:
             lines = raw.decode("ascii").splitlines()
         except UnicodeDecodeError as exc:
@@ -261,7 +261,7 @@ def verify_main_manifest_binding(
     if working_manifest != git_bytes(root, revision, manifest_name):
         raise ValueError("main_manifest_not_bound_to_checked_out_head")
     head_registry = git_bytes(root, revision, registry_name)
-    if head_registry.startswith(b"version https://git-lfs.github.com/spec/v1\n"):
+    if head_registry.startswith((b"version https://huggingface.co/datasets/StatPan/datapan-registry/spec/v1\n", b"version https://git-lfs.github.com/spec/v1\n")):
         try:
             lines = head_registry.decode("ascii").splitlines()
         except UnicodeDecodeError as exc:

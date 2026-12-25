@@ -484,7 +484,7 @@ def input_index_for_candidate(
             candidate_value = json.loads(candidate_bytes)
             if not isinstance(candidate_value, list) or any(not isinstance(row, dict) for row in candidate_value):
                 raise ValueError("candidate Registry must be a JSON array of objects")
-            lfs_pointer = candidate_bytes.startswith(b"version https://git-lfs.github.com/spec/v1")
+            lfs_pointer = candidate_bytes.startswith((b"version https://huggingface.co/datasets/StatPan/datapan-registry/spec/v1", b"version https://git-lfs.github.com/spec/v1"))
             if lfs_pointer:
                 raise ValueError("candidate Registry is an unmaterialized Git LFS pointer")
         else:
@@ -2009,7 +2009,7 @@ def source_lfs_binding(root: pathlib.Path, source_sha: str) -> tuple[dict[str, A
         raise ValueError("source release manifest does not uniquely bind the canonical registry")
     pointer = git_read_only(root, ["show", f"{source_sha}:data/data-go-kr.registry.json"]).decode("ascii", "strict")
     match = re.fullmatch(
-        r"version https://git-lfs.github.com/spec/v1\n"
+        r"version (?:https://huggingface\.co/datasets/StatPan/datapan-registry/spec/v1|https://git-lfs\.github\.com/spec/v1)\n"
         r"oid sha256:([a-f0-9]{64})\n"
         r"size ([0-9]+)\n?",
         pointer,
@@ -3475,11 +3475,11 @@ def validate_committed_release_artifact(
         raise ValueError(f"{label} SHA-256 is invalid")
     committed = git_read_only(root, ["show", f"{revision}:{path}"])
     pointer_match = re.fullmatch(
-        r"version https://git-lfs.github.com/spec/v1\n"
+        r"version (?:https://huggingface\.co/datasets/StatPan/datapan-registry/spec/v1|https://git-lfs\.github\.com/spec/v1)\n"
         r"oid sha256:([a-f0-9]{64})\n"
         r"size ([0-9]+)\n?",
         committed.decode("ascii", "strict"),
-    ) if committed.startswith(b"version https://git-lfs.github.com/spec/v1\n") else None
+    ) if committed.startswith((b"version https://huggingface.co/datasets/StatPan/datapan-registry/spec/v1\n", b"version https://git-lfs.github.com/spec/v1\n")) else None
     if pointer_match:
         pointer_sha, pointer_size = pointer_match.groups()
         if (pointer_sha, int(pointer_size)) != (expected_sha256, expected_bytes):
@@ -6561,9 +6561,9 @@ def _verify_target_artifact(
     if row is None or (row.get("bytes"), row.get("sha256")) != (expected.get("bytes"), expected.get("sha256")):
         raise ValueError(f"target release manifest does not bind the exact {label} identity")
     committed = git_read_only(root, ["show", f"{source_sha}:{path}"])
-    if committed.startswith(b"version https://git-lfs.github.com/spec/v1\n"):
+    if committed.startswith((b"version https://huggingface.co/datasets/StatPan/datapan-registry/spec/v1\n", b"version https://git-lfs.github.com/spec/v1\n")):
         match = re.fullmatch(
-            rb"version https://git-lfs.github.com/spec/v1\n"
+            rb"version (?:https://huggingface\.co/datasets/StatPan/datapan-registry/spec/v1|https://git-lfs\.github\.com/spec/v1)\n"
             rb"oid sha256:([a-f0-9]{64})\nsize ([0-9]+)\n?", committed,
         )
         if match is None or (match.group(1).decode("ascii"), int(match.group(2))) != (
