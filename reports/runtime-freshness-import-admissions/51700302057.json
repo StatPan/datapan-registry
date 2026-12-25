@@ -1,0 +1,52 @@
+{
+  "schema_version": "datapan.runtime-freshness-import-admission.v1",
+  "admitted_at": "2026-12-25T01:21:55.047901Z",
+  "run_id": "51700302057",
+  "producer": {
+    "repository": "StatPan/datapan-registry",
+    "revision": "0bb28b5e5e0722908fae73ff5f17a4df00dd4855",
+    "run_id": "51700302057",
+    "run_url": "https://github.com/StatPan/datapan-registry/actions/runs/51700302057"
+  },
+  "inputs": {
+    "sanitized_report_sha256": "7a8e2b086150f896e03a7e2071821f892fd22c8a6dc50be3f9de649dff640c4a",
+    "run_receipt_sha256": "35312a776476f314aee795421336dcc73c9729857cf5f13c1d3457850622f261",
+    "import_receipt": {
+      "path": "reports/runtime-freshness-imports/51700302057.json",
+      "sha256": "f597fc57cccf3a9e09158db4f83d8dd805be86240eede3539670040638357be7"
+    },
+    "planned_identity_set": {
+      "count": 800,
+      "sha256": "4348bbdddb7942dbdf0ef05f4288a6ec340a6b34bd94d905a7327ace7db89367"
+    }
+  },
+  "outcome": "imported",
+  "arithmetic": {
+    "before": {
+      "total": 24781,
+      "verified": 4358,
+      "failed": 1670,
+      "skipped": 18753,
+      "unknown": 0
+    },
+    "selected": {
+      "total": 800,
+      "verified": 42,
+      "failed": 27,
+      "skipped": 731,
+      "unknown": 0
+    },
+    "after": {
+      "total": 25581,
+      "verified": 4400,
+      "failed": 1697,
+      "skipped": 19484,
+      "unknown": 0
+    },
+    "selected_new_results": 800
+  },
+  "selected_identity_set": {
+    "count": 800,
+    "sha256": "4348bbdddb7942dbdf0ef05f4288a6ec340a6b34bd94d905a7327ace7db89367"
+  }
+}

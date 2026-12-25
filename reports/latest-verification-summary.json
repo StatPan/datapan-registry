@@ -1,44 +1,44 @@
 {
-  "generated_at": "2026-12-24T01:29:55.859171Z",
+  "generated_at": "2026-12-25T01:21:55.047901Z",
   "source": "reports/latest-verification.json",
   "provider": "data.go.kr",
   "registry": "data/data-go-kr.registry.json",
   "limit": 0,
   "truncated": false,
   "summary": {
-    "total": 24781,
-    "verified": 4358,
-    "failed": 1670,
-    "skipped": 18753,
+    "total": 25581,
+    "verified": 4400,
+    "failed": 1697,
+    "skipped": 19484,
     "unknown": 0
   },
   "groups": {
     "by_status": [
       {
         "key": "skipped",
-        "count": 18753,
+        "count": 19484,
         "status": "skipped"
       },
       {
         "key": "verified",
-        "count": 4358,
+        "count": 4400,
         "status": "verified"
       },
       {
         "key": "failed",
-        "count": 1670,
+        "count": 1697,
         "status": "failed"
       }
     ],
     "by_reason": [
       {
         "key": "missing_required_params",
-        "count": 10714,
+        "count": 11124,
         "reason": "missing_required_params"
       },
       {
         "key": "approval_required",
-        "count": 6606,
+        "count": 6921,
         "reason": "approval_required"
       },
       {
@@ -48,7 +48,7 @@
       },
       {
         "key": "HTTP 에러",
-        "count": 286,
+        "count": 290,
         "reason": "HTTP 에러"
       },
       {
@@ -58,7 +58,7 @@
       },
       {
         "key": "NORMAL SERVICE",
-        "count": 172,
+        "count": 173,
         "reason": "NORMAL SERVICE"
       },
       {
@@ -212,6 +212,21 @@
         "reason": "qnet_wadl_metadata_only"
       },
       {
+        "key": "success",
+        "count": 18,
+        "reason": "success"
+      },
+      {
+        "key": "unsupported_protocol_wms",
+        "count": 18,
+        "reason": "unsupported_protocol_wms"
+      },
+      {
+        "key": "정상",
+        "count": 17,
+        "reason": "정상"
+      },
+      {
         "key": "epost_missing_required_params",
         "count": 16,
         "reason": "epost_missing_required_params"
@@ -222,14 +237,19 @@
         "reason": "korad_wadl_metadata_only"
       },
       {
-        "key": "정상",
-        "count": 16,
-        "reason": "정상"
+        "key": "HTTP 400",
+        "count": 15,
+        "reason": "HTTP 400"
       },
       {
         "key": "epost_unsupported_protocol",
         "count": 15,
         "reason": "epost_unsupported_protocol"
+      },
+      {
+        "key": "HTTP 503",
+        "count": 14,
+        "reason": "HTTP 503"
       },
       {
         "key": "malformed_endpoint",
@@ -250,16 +270,6 @@
         "key": "jeonju_http_405_method_not_allowed",
         "count": 12,
         "reason": "jeonju_http_405_method_not_allowed"
-      },
-      {
-        "key": "unsupported_protocol_wms",
-        "count": 12,
-        "reason": "unsupported_protocol_wms"
-      },
-      {
-        "key": "HTTP 400",
-        "count": 11,
-        "reason": "HTTP 400"
       },
       {
         "key": "oneclick_connection_refused",
@@ -287,11 +297,6 @@
         "reason": "sisul_request_timeout"
       },
       {
-        "key": "success",
-        "count": 9,
-        "reason": "success"
-      },
-      {
         "key": "oneclick_request_timeout",
         "count": 8,
         "reason": "oneclick_request_timeout"
@@ -305,11 +310,6 @@
         "key": "provider returned HTML instead of data",
         "count": 8,
         "reason": "provider returned HTML instead of data"
-      },
-      {
-        "key": "HTTP 503",
-        "count": 7,
-        "reason": "HTTP 503"
       },
       {
         "key": "humetro_service_access_denied",
@@ -520,6 +520,11 @@
         "key": "INVALID_REQUEST_PARAMETER_ERROR - [crtrYm is required.]",
         "count": 2,
         "reason": "INVALID_REQUEST_PARAMETER_ERROR - [crtrYm is required.]"
+      },
+      {
+        "key": "SUCCESS",
+        "count": 2,
+        "reason": "SUCCESS"
       },
       {
         "key": "daejeon_http_404",
@@ -1307,11 +1312,6 @@
         "reason": "NO MANDATORY REQUEST PARAMETERS ERROR"
       },
       {
-        "key": "SUCCESS",
-        "count": 1,
-        "reason": "SUCCESS"
-      },
-      {
         "key": "car365_http_400",
         "count": 1,
         "reason": "car365_http_400"
@@ -1395,7 +1395,7 @@
     "by_provider": [
       {
         "key": "data.go.kr",
-        "count": 18814,
+        "count": 19614,
         "provider": "data.go.kr"
       },
       {
@@ -2062,7 +2062,7 @@
     "by_endpoint_host": [
       {
         "key": "apis.data.go.kr",
-        "count": 18637,
+        "count": 19437,
         "host": "apis.data.go.kr"
       },
       {
@@ -2934,7 +2934,7 @@
     "by_kind": [
       {
         "key": "data_go_kr_gateway",
-        "count": 18637,
+        "count": 19431,
         "kind": "data_go_kr_gateway"
       },
       {
@@ -2953,14 +2953,14 @@
         "kind": "service_root"
       },
       {
+        "key": "wms",
+        "count": 18,
+        "kind": "wms"
+      },
+      {
         "key": "malformed_endpoint",
         "count": 14,
         "kind": "malformed_endpoint"
-      },
-      {
-        "key": "wms",
-        "count": 12,
-        "kind": "wms"
       }
     ]
   }
