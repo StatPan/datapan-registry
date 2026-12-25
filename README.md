@@ -7,6 +7,9 @@ This repository is the portable registry side of Datapan. It lets CLI, SDK,
 agent, Studio, and downstream tooling consume a released registry without
 re-importing the upstream data.go.kr catalog every time.
 
+For consumers comparing dataset fields across versions, see the
+[versioned reuse inputs](specs/reuse/README.md). The initial dataset is synthetic.
+
 ## Open-source and source rights
 
 Original Datapan-authored code, scripts, documentation, schemas, and examples
