@@ -1878,9 +1878,6 @@ def authenticated_current_canonical_registry(
             sys.executable,
             str(root / "scripts/materialize-canonical-registry.py"),
             "--output", str(canonical_path),
-            "--backend", "github-git-lfs",
-            "--candidate-commit", expected_main_sha,
-            "--expected-manifest-sha256", manifest_sha,
         ), root)
     if not canonical_path.is_file() or canonical_path.is_symlink():
         raise PromotionError("current canonical registry materialization is not a regular file")
@@ -3063,6 +3060,45 @@ def validate_existing_pr_api_readback(
     refresh_pr_phase(intents[0], receipt, observed, helper)
 
 
+def validate_payload_readback_proof(
+    payload: Any,
+    *,
+    repository: str,
+    head_sha: str,
+    manifest_sha256: str,
+    registry_path: str,
+    registry_bytes: int,
+    registry_sha256: str,
+) -> None:
+    if not isinstance(payload, Mapping) or any(payload.get(key) != value for key, value in {
+        "status": "verified",
+        "repository": repository,
+        "source_sha": head_sha,
+        "manifest_sha256": manifest_sha256,
+        "path": registry_path,
+        "bytes": registry_bytes,
+        "sha256": registry_sha256,
+        "policy_path": "policy/registry-distribution.json",
+    }.items()):
+        raise PromotionError("prepared PR recovery lost the exact verified payload proof")
+    provider = payload.get("provider")
+    readback = payload.get("readback")
+    if provider == "github-git-lfs":
+        if payload.get("remote") != "origin" or payload.get("lfs_oid") != registry_sha256 or readback != "isolated_lfs_storage_verified":
+            raise PromotionError("prepared PR recovery lost the exact verified Git LFS payload proof")
+    elif provider == "huggingface-dataset":
+        revision = payload.get("revision")
+        if (
+            readback != "anonymous_hf_resolve_sha256_verified"
+            or not isinstance(revision, str)
+            or re.fullmatch(r"[a-f0-9]{40}", revision) is None
+            or revision == "0" * 40
+        ):
+            raise PromotionError("prepared PR recovery lost the exact verified Hugging Face payload proof")
+    else:
+        raise PromotionError("prepared PR recovery has an unsupported payload readback backend")
+
+
 def validate_prepared_create_pr_readback(
     receipt: Mapping[str, Any],
     pull_requests: Sequence[Mapping[str, Any]],
@@ -3203,21 +3239,11 @@ def validate_prepared_create_pr_readback(
         raise PromotionError("prepared PR recovery body is missing the exact owner and generation marker")
 
     payload = candidate.get("payload_readback")
-    if not isinstance(payload, Mapping) or any(payload.get(key) != value for key, value in {
-        "status": "verified",
-        "provider": "github-git-lfs",
-        "repository": repository,
-        "remote": "origin",
-        "source_sha": candidate["head_sha"],
-        "manifest_sha256": candidate["manifest_sha256"],
-        "path": registry_path,
-        "bytes": registry_bytes,
-        "sha256": registry_sha256,
-        "lfs_oid": registry_sha256,
-        "readback": "isolated_lfs_storage_verified",
-        "policy_path": "policy/registry-distribution.json",
-    }.items()):
-        raise PromotionError("prepared PR recovery lost the exact verified Git LFS payload proof")
+    validate_payload_readback_proof(
+        payload, repository=repository, head_sha=candidate["head_sha"],
+        manifest_sha256=candidate["manifest_sha256"], registry_path=registry_path,
+        registry_bytes=registry_bytes, registry_sha256=registry_sha256,
+    )
     if (
         isinstance(payload.get("policy_bytes"), bool)
         or not isinstance(payload.get("policy_bytes"), int)
@@ -3227,7 +3253,7 @@ def validate_prepared_create_pr_readback(
         or not isinstance(payload.get("observed_at"), str)
         or not payload["observed_at"]
     ):
-        raise PromotionError("prepared PR recovery has an invalid Git LFS policy proof")
+        raise PromotionError("prepared PR recovery has an invalid payload policy proof")
 
     checks = receipt.get("checks")
     if not isinstance(checks, Mapping) or any(checks.get(name) != "passed" for name in helper.REQUIRED_CHECKS):

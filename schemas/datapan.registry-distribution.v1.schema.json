@@ -22,14 +22,15 @@
     "preparation_backend": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["provider", "repository", "path", "manifest_binding", "upload", "readback"],
+      "required": ["provider", "repository", "revision", "path", "manifest_binding", "upload", "readback"],
       "properties": {
-        "provider": {"const": "github-git-lfs"},
+        "provider": {"const": "huggingface-dataset"},
         "repository": {"type": "string", "pattern": "^[^/]+/[^/]+$"},
+        "revision": {"type": "string", "pattern": "^[a-f0-9]{40}$"},
         "path": {"type": "string", "minLength": 1},
         "manifest_binding": {"const": "release-manifest-sha256"},
-        "upload": {"const": "object-oid-only"},
-        "readback": {"const": "isolated-lfs-storage"}
+        "upload": {"const": "immutable-hf-commit"},
+        "readback": {"const": "anonymous-hf-resolve-sha256"}
       }
     },
     "distribution_manifest": {

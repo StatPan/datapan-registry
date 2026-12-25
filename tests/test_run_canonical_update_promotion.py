@@ -2156,13 +2156,8 @@ class DurableProcessorRecoveryTests(unittest.TestCase):
                 if argv[:2] == ("git", "show") and argv[2] == f"{self.source_sha}:{registry_path}":
                     return subprocess.CompletedProcess(argv, 0, committed_pointer_bytes[0].decode("ascii"), "")
                 if "materialize-canonical-registry.py" in argv[1]:
-                    self.assertIn("--backend", argv)
-                    self.assertEqual(argv[argv.index("--backend") + 1], "github-git-lfs")
-                    self.assertEqual(argv[argv.index("--candidate-commit") + 1], self.source_sha)
-                    self.assertEqual(
-                        argv[argv.index("--expected-manifest-sha256") + 1],
-                        hashlib.sha256((root / "manifest.json").read_bytes()).hexdigest(),
-                    )
+                    self.assertNotIn("--backend", argv)
+                    self.assertNotIn("--candidate-commit", argv)
                     pathlib.Path(argv[argv.index("--output") + 1]).parent.mkdir(parents=True, exist_ok=True)
                     pathlib.Path(argv[argv.index("--output") + 1]).write_bytes(payload)
                     return subprocess.CompletedProcess(argv, 0, "", "")
@@ -3374,6 +3369,36 @@ class PreparedCreateRecoveryTests(unittest.TestCase):
 
 
 
+
+
+class PayloadReadbackProofTests(unittest.TestCase):
+    COMMON = {
+        "status": "verified", "repository": "StatPan/datapan-registry",
+        "source_sha": "a" * 40, "manifest_sha256": "b" * 64,
+        "path": "data/data-go-kr.registry.json", "bytes": 123, "sha256": "c" * 64,
+        "policy_path": "policy/registry-distribution.json",
+    }
+
+    def validate(self, payload: dict) -> None:
+        RUNNER.validate_payload_readback_proof(
+            payload, repository="StatPan/datapan-registry", head_sha="a" * 40,
+            manifest_sha256="b" * 64, registry_path="data/data-go-kr.registry.json",
+            registry_bytes=123, registry_sha256="c" * 64,
+        )
+
+    def test_accepts_hugging_face_and_legacy_proofs(self) -> None:
+        self.validate({**self.COMMON, "provider": "huggingface-dataset",
+                       "revision": "d" * 40, "readback": "anonymous_hf_resolve_sha256_verified"})
+        self.validate({**self.COMMON, "provider": "github-git-lfs", "remote": "origin",
+                       "lfs_oid": "c" * 64, "readback": "isolated_lfs_storage_verified"})
+
+    def test_rejects_hf_proof_without_immutable_revision(self) -> None:
+        for revision in ("0" * 40, "d" * 39, None):
+            payload = {**self.COMMON, "provider": "huggingface-dataset",
+                       "revision": revision, "readback": "anonymous_hf_resolve_sha256_verified"}
+            with self.subTest(revision=revision):
+                with self.assertRaisesRegex(RUNNER.PromotionError, "Hugging Face payload proof"):
+                    self.validate(payload)
 
 
 if __name__ == "__main__":

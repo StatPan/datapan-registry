@@ -2693,6 +2693,31 @@ class CompletenessProofRollupTest(unittest.TestCase):
             if previous != pin:
                 raise AssertionError(f"input index gives conflicting repository pins for {relative}")
         validator_dependencies = _completeness_validator_source_dependencies(CHECKED_OUT_ROOT)
+        current_validator_dependencies = _completeness_validator_source_dependencies(_REPO_ROOT)
+        branch_base = subprocess.run(
+            ["git", "rev-parse", "--verify", "refs/remotes/origin/main^{commit}"],
+            cwd=_REPO_ROOT, check=False, stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL, text=True,
+        )
+        branch_base_revision = branch_base.stdout.strip() if branch_base.returncode == 0 else None
+        branch_changed_validator_dependencies: set[str] = set()
+        if branch_base_revision is not None:
+            for relative in sorted(current_validator_dependencies):
+                current_path = _REPO_ROOT / relative
+                if not current_path.is_file():
+                    continue
+                current_bytes = current_path.read_bytes()
+                base_source = subprocess.run(
+                    ["git", "show", f"{branch_base_revision}:{relative}"],
+                    cwd=_REPO_ROOT, check=False, stdout=subprocess.PIPE,
+                    stderr=subprocess.DEVNULL,
+                )
+                if base_source.returncode != 0 or base_source.stdout != current_bytes:
+                    branch_changed_validator_dependencies.add(relative)
+        if "scripts/seoul_oa109_operation_declaration.py" in branch_changed_validator_dependencies:
+            branch_changed_validator_dependencies.update(
+                COMPLETENESS_VALIDATOR_DECLARATION_DEPENDENCIES,
+            )
         needed_paths = {
             MODULE.SCOPE_REGISTRY_PATH, MODULE.POLICY_PATH,
             MODULE.ROLLUP_SCHEMA_PATH,
@@ -2701,6 +2726,7 @@ class CompletenessProofRollupTest(unittest.TestCase):
             "schemas/datapan.completeness-proof-inputs.v1.schema.json",
             "schemas/datapan.completeness-proof-policy.v1.schema.json",
             *validator_dependencies,
+            *branch_changed_validator_dependencies,
             *(item["path"] for item in index["inputs"] if item.get("root") == "repository"),
         }
         current_manifest = json.loads((CHECKED_OUT_ROOT / "manifest.json").read_bytes())
@@ -2716,27 +2742,35 @@ class CompletenessProofRollupTest(unittest.TestCase):
         fixture_source_revision = subprocess.check_output(
             ["git", "rev-parse", "--verify", "HEAD^{commit}"], cwd=CHECKED_OUT_ROOT, text=True,
         ).strip()
+        current_source_revision = subprocess.check_output(
+            ["git", "rev-parse", "--verify", "HEAD^{commit}"], cwd=_REPO_ROOT, text=True,
+        ).strip()
         for relative in sorted(needed_paths):
-            source_path = CHECKED_OUT_ROOT / relative
             destination_path = repository / relative
-            if not source_path.is_file():
-                raise AssertionError(f"required source for pinned completeness fixture is missing: {relative}")
-            source_bytes = source_path.read_bytes()
-            source_digest = MODULE.sha256_bytes(source_bytes)
             pin = pinned_repository_inputs.get(relative)
             manifest_pin = manifest_pins.get(relative)
             if pin is not None and manifest_pin is not None and pin != manifest_pin:
                 raise AssertionError(f"input-index and release-manifest pins conflict for {relative}")
             if pin is None:
                 pin = manifest_pin
-            if pin is None and relative in validator_dependencies:
+            current_validator_source = (
+                pin is None and relative in branch_changed_validator_dependencies
+            )
+            source_root = _REPO_ROOT if current_validator_source else CHECKED_OUT_ROOT
+            source_revision = current_source_revision if current_validator_source else fixture_source_revision
+            source_path = source_root / relative
+            if not source_path.is_file():
+                raise AssertionError(f"required source for pinned completeness fixture is missing: {relative}")
+            source_bytes = source_path.read_bytes()
+            source_digest = MODULE.sha256_bytes(source_bytes)
+            if current_validator_source:
                 tracked_bytes = subprocess.check_output(
-                    ["git", "show", f"{fixture_source_revision}:{relative}"], cwd=CHECKED_OUT_ROOT,
+                    ["git", "show", f"{source_revision}:{relative}"], cwd=source_root,
                 )
                 pin = (len(tracked_bytes), MODULE.sha256_bytes(tracked_bytes))
                 if source_bytes != tracked_bytes:
                     raise AssertionError(
-                        f"checked-out validator source differs from its pinned Git commit {fixture_source_revision}: {relative}"
+                        f"checked-out validator source differs from its pinned Git commit {source_revision}: {relative}"
                     )
             if pin is not None and (len(source_bytes), source_digest) != pin:
                 raise AssertionError(
