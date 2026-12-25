@@ -6996,7 +6996,7 @@ class CompletenessProofRollupTest(unittest.TestCase):
             # The committed tree stores the Registry as an LFS pointer. The
             # writer reads the materialized payload, so copy the checkout's bytes.
             registry = repository / "data/data-go-kr.registry.json"
-            if registry.read_bytes().startswith(b"version https://git-lfs.github.com/spec/v1"):
+            if registry.read_bytes().startswith((b"version https://huggingface.co/datasets/StatPan/datapan-registry/spec/v1", b"version https://git-lfs.github.com/spec/v1")):
                 shutil.copy2(ROOT / "data/data-go-kr.registry.json", registry)
             git(repository, "update-ref", "refs/remotes/origin/main", source_main)
             self.assertEqual(git(repository, "rev-parse", "HEAD^{commit}"), source_main)
