@@ -622,6 +622,20 @@ class CataloguePromotionTests(unittest.TestCase):
         api.repo_info.assert_not_called()
         api.create_commit.assert_not_called()
 
+    def test_stage_generated_accepts_health_inventory_refresh(self):
+        with tempfile.TemporaryDirectory() as directory, contextlib.chdir(directory):
+            git("init", "--initial-branch=main")
+            git("config", "user.name", "test")
+            git("config", "user.email", "test@example.test")
+            Path("data").mkdir()
+            inventory = Path("data/health-coverage-inventory.json")
+            inventory.write_text("{}\n")
+            git("add", "data/health-coverage-inventory.json")
+            git("commit", "-m", "base")
+            inventory.write_text('{"registry_recorded_at":"2026-12-26T00:00:00Z"}\n')
+            promotion.stage_generated()
+            self.assertEqual(git("show", ":data/health-coverage-inventory.json"), inventory.read_text())
+
     def test_stage_generated_commits_small_pointer_never_materialized_payload(self):
         old_payload = b'[{"dataset":"old"}]\n'
         payload = b'[{"dataset":"new"}]' * 200 + b"\n"

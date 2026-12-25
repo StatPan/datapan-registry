@@ -141,7 +141,10 @@ def write_json(path: pathlib.Path, value: object) -> bytes:
 
 
 CANONICAL_REGISTRY_PATH = "data/data-go-kr.registry.json"
-LFS_POINTER_VERSION = "version https://git-lfs.github.com/spec/v1"
+LEGACY_LFS_POINTER_VERSION = "version https://git-lfs.github.com/spec/v1"
+HUGGINGFACE_POINTER_VERSION = "version https://huggingface.co/datasets/StatPan/datapan-registry/spec/v1"
+POINTER_VERSIONS = (HUGGINGFACE_POINTER_VERSION, LEGACY_LFS_POINTER_VERSION)
+LFS_POINTER_VERSION = POINTER_VERSIONS[0]
 LOWER_SHA256 = re.compile(r"[0-9a-f]{64}\Z")
 
 
@@ -219,7 +222,7 @@ def _parse_exact_lfs_pointer(raw: bytes) -> tuple[str, int]:
         lines = raw.decode("ascii").splitlines()
     except UnicodeDecodeError as exc:
         raise ValueError("LFS pointer must be ASCII") from exc
-    if len(lines) != 3 or lines[0] != LFS_POINTER_VERSION:
+    if len(lines) != 3 or lines[0] not in POINTER_VERSIONS:
         raise ValueError("LFS pointer must contain exactly the supported version, oid, and size lines")
     oid_prefix = "oid sha256:"
     size_prefix = "size "
@@ -329,6 +332,14 @@ class RegistryRepresentationClassificationTest(unittest.TestCase):
         ).encode("ascii")
 
     def test_manifest_anchors_pointer_and_equivalent_materialized_bytes(self) -> None:
+        for version in POINTER_VERSIONS:
+            pointer = (
+                f"{version}\n"
+                f"oid sha256:{self.digest}\n"
+                f"size {len(self.payload)}\n"
+            ).encode("ascii")
+            with self.subTest(version=version):
+                self.assertEqual(_classify_registry_blob(self.manifest, pointer), ("lfs_pointer", self.identity))
         self.assertEqual(_classify_registry_blob(self.manifest, self.pointer), ("lfs_pointer", self.identity))
         self.assertEqual(_classify_registry_blob(self.manifest, self.payload), ("materialized", self.identity))
         url_payload = b'[{"description":"https://git-lfs.github.com/spec/v1"}]\n'

@@ -50,7 +50,7 @@ def digest(value: Any) -> str:
 def file_sha256(path: pathlib.Path) -> str:
     """Return the payload hash for a materialized file or Git LFS pointer."""
     data = path.read_bytes()
-    if data.startswith(b"version https://git-lfs.github.com/spec/v1\n"):
+    if data.startswith((b"version https://huggingface.co/datasets/StatPan/datapan-registry/spec/v1\n", b"version https://git-lfs.github.com/spec/v1\n")):
         for line in data.decode("ascii", errors="strict").splitlines():
             if line.startswith("oid sha256:"):
                 value = line.partition(":")[2]

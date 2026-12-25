@@ -1788,7 +1788,7 @@ def registry_sha_from_worktree(root: pathlib.Path) -> tuple[int, str]:
 
 def registry_sha_from_path(path: pathlib.Path) -> tuple[int, str]:
     data = path.read_bytes()
-    if data.startswith(b"version https://git-lfs.github.com/spec/v1"):
+    if data.startswith((b"version https://huggingface.co/datasets/StatPan/datapan-registry/spec/v1", b"version https://git-lfs.github.com/spec/v1")):
         raise PromotionError("baseline registry did not materialize from its declared immutable source")
     try:
         value = json.loads(data)
@@ -2188,7 +2188,7 @@ def parse_git_lfs_pointer_identity(pointer: bytes) -> tuple[str, int]:
             raise PromotionError("pinned Git LFS registry pointer contains duplicate fields")
         values[key] = value
     oid = values.get("oid", "")
-    if values.get("version") != "https://git-lfs.github.com/spec/v1" or not oid.startswith("sha256:"):
+    if values.get("version") not in {"https://git-lfs.github.com/spec/v1", "https://huggingface.co/datasets/StatPan/datapan-registry/spec/v1"} or not oid.startswith("sha256:"):
         raise PromotionError("pinned main registry blob is not a supported Git LFS pointer")
     digest = oid.removeprefix("sha256:")
     if not re.fullmatch(r"[a-f0-9]{64}", digest):

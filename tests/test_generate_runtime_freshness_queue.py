@@ -238,7 +238,7 @@ class RuntimeFreshnessQueueTest(unittest.TestCase):
 
     def test_current_queue_reconciles_complete_denominator(self) -> None:
         registry_bytes = MODULE.REGISTRY.read_bytes() if MODULE.REGISTRY.is_file() else b""
-        if registry_bytes.startswith(b"version https://git-lfs.github.com/spec/v1") or not MODULE.PROJECTION.is_file():
+        if registry_bytes.startswith((b"version https://huggingface.co/datasets/StatPan/datapan-registry/spec/v1", b"version https://git-lfs.github.com/spec/v1")) or not MODULE.PROJECTION.is_file():
             self.skipTest("full registry source or regenerated current evidence projection is unavailable")
         policy = json.loads((ROOT / "policy" / "sustainable-coverage.json").read_text(encoding="utf-8"))
         source_reports = {

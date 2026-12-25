@@ -19,7 +19,13 @@ from typing import Any
 
 AVAILABILITY_EXIT = 20
 INTEGRITY_EXIT = 21
+HUGGINGFACE_POINTER_PREFIX = b"version https://huggingface.co/datasets/StatPan/datapan-registry/spec/v1\n"
 LFS_POINTER_PREFIX = b"version https://git-lfs.github.com/spec/v1\n"
+SUPPORTED_POINTER_PREFIXES = (HUGGINGFACE_POINTER_PREFIX, LFS_POINTER_PREFIX)
+SUPPORTED_POINTER_VERSIONS = {
+    HUGGINGFACE_POINTER_PREFIX.rstrip(b"\n").decode("ascii"),
+    LFS_POINTER_PREFIX.rstrip(b"\n").decode("ascii"),
+}
 HUGGINGFACE_PREFIX = "https://huggingface.co/datasets/"
 FULL_SHA = re.compile(r"^[a-f0-9]{40}$")
 
@@ -142,7 +148,7 @@ def parse_lfs_pointer(pointer: bytes) -> tuple[str, int]:
         lines = pointer.decode("ascii").splitlines()
     except UnicodeDecodeError as exc:
         raise IntegrityError("candidate Git blob is not a pointer") from exc
-    if len(lines) != 3 or lines[0] != "version https://git-lfs.github.com/spec/v1":
+    if len(lines) != 3 or lines[0] not in SUPPORTED_POINTER_VERSIONS:
         raise IntegrityError("candidate Git blob is not a supported pointer")
     oid_value = lines[1].removeprefix("oid ")
     if lines[1] != f"oid {oid_value}" or not oid_value.startswith("sha256:"):
@@ -222,7 +228,7 @@ def validate_existing(destination: pathlib.Path, expected_bytes: int, expected_s
         validate(destination, expected_bytes, expected_sha256)
     except IntegrityError:
         raw = destination.read_bytes() if destination.is_file() else b""
-        if raw.startswith(LFS_POINTER_PREFIX):
+        if any(raw.startswith(prefix) for prefix in SUPPORTED_POINTER_PREFIXES):
             oid, size = parse_lfs_pointer(raw)
             if (oid, size) != (expected_sha256, expected_bytes):
                 raise IntegrityError("committed registry pointer does not match the exact release manifest artifact")

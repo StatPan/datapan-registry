@@ -236,6 +236,11 @@ class MaterializeCanonicalRegistryTest(unittest.TestCase):
         payload = b"candidate registry\n"
         pointer = self.pointer(payload)
         self.assertEqual(MODULE.parse_lfs_pointer(pointer), (hashlib.sha256(payload).hexdigest(), len(payload)))
+        huggingface_pointer = pointer.replace(
+            b"https://git-lfs.github.com/spec/v1",
+            b"https://huggingface.co/datasets/StatPan/datapan-registry/spec/v1",
+        )
+        self.assertEqual(MODULE.parse_lfs_pointer(huggingface_pointer), (hashlib.sha256(payload).hexdigest(), len(payload)))
         for malformed in (
             pointer.replace(b"spec/v1", b"spec/v2"),
             pointer + b"extra field\n",

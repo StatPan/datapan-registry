@@ -147,7 +147,7 @@ def verify_candidate(root: Path, revision: str) -> None:
         raise PreflightError("committed target list does not match the approved target binding")
 
     pointer = re.fullmatch(
-        rb"version https://git-lfs.github.com/spec/v1\noid sha256:([0-9a-f]{64})\nsize ([1-9][0-9]*)\n",
+        rb"version (?:https://huggingface\.co/datasets/StatPan/datapan-registry/spec/v1|https://git-lfs\.github\.com/spec/v1)\noid sha256:([0-9a-f]{64})\nsize ([1-9][0-9]*)\n",
         blob(SOURCE),
     )
     if pointer is None:

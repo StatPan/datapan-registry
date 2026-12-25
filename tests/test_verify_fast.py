@@ -111,7 +111,7 @@ class RegistryPointerGuardTests(unittest.TestCase):
         (self.root / "data").mkdir()
         self.payload = b'[{"dataset_id":"fixture"}]\n'
         self.pointer = (
-            "version https://git-lfs.github.com/spec/v1\n"
+            "version https://huggingface.co/datasets/StatPan/datapan-registry/spec/v1\n"
             f"oid sha256:{hashlib.sha256(self.payload).hexdigest()}\n"
             f"size {len(self.payload)}\n"
         )
@@ -150,6 +150,18 @@ class RegistryPointerGuardTests(unittest.TestCase):
         self.write_manifest(self.payload)
         self.stage()
         with self.assertRaisesRegex(ValueError, "LFS filter"):
+            validate_registry_git_pointer(self.root)
+
+    def test_legacy_git_lfs_pointer_is_rejected(self) -> None:
+        legacy = self.pointer.replace(
+            "https://huggingface.co/datasets/StatPan/datapan-registry/spec/v1",
+            "https://git-lfs.github.com/spec/v1",
+        )
+        (self.root / self.REGISTRY).write_text(legacy, encoding="utf-8")
+        (self.root / ".gitattributes").write_text("# pointer blob only\n", encoding="utf-8")
+        self.write_manifest(self.payload)
+        self.stage()
+        with self.assertRaisesRegex(ValueError, "legacy Git LFS pointer"):
             validate_registry_git_pointer(self.root)
 
     def test_pointer_manifest_mismatch_is_rejected(self) -> None:
