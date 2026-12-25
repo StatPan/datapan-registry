@@ -1,36 +1,36 @@
 {
-  "generated_at": "2026-12-20T12:05:57Z",
+  "generated_at": "2026-12-25T00:06:02Z",
   "provider": "data.go.kr",
   "registry": "/home/runner/work/datapan-registry/datapan-registry/data/data-go-kr.registry.json",
   "sample_limit": 5,
   "audit": {
-    "specs_total": 12490,
-    "operations_total": 21458,
-    "callable_operations": 21316,
+    "specs_total": 12502,
+    "operations_total": 21460,
+    "callable_operations": 21318,
     "specs_without_operations": 473,
     "specs_without_callable_operation": 548,
     "operations_without_endpoint": 142,
-    "operations_without_request_params": 8513,
-    "operations_without_response_params": 9634,
+    "operations_without_request_params": 8499,
+    "operations_without_response_params": 9614,
     "specs_missing_organization": 0,
     "specs_missing_source_url": 0,
     "specs_missing_updated_at": 0,
     "dependency": {
-      "data_go_kr_gateway_operations": 12029,
-      "gateway_with_external_guide_specs": 968,
+      "data_go_kr_gateway_operations": 12045,
+      "gateway_with_external_guide_specs": 973,
       "external_endpoint_specs": 4716,
-      "external_endpoint_operations": 9245,
+      "external_endpoint_operations": 9231,
       "service_root_only_operations": 19,
       "soap_operations": 35,
       "wms_operations": 123,
       "dev_approval_required_operations": 224,
-      "prod_approval_required_operations": 8014,
+      "prod_approval_required_operations": 8024,
       "malformed_endpoint_url_count": 42,
-      "malformed_guide_url_count": 663,
+      "malformed_guide_url_count": 661,
       "top_endpoint_hosts": [
         {
           "host": "apis.data.go.kr",
-          "count": 12026
+          "count": 12042
         },
         {
           "host": "data.gg.go.kr",
@@ -42,7 +42,7 @@
         },
         {
           "host": "www.vworld.kr",
-          "count": 459
+          "count": 457
         },
         {
           "host": "www.safetydata.go.kr",
@@ -78,7 +78,7 @@
         },
         {
           "host": "opendart.fss.or.kr",
-          "count": 197
+          "count": 193
         },
         {
           "host": "www.calspia.go.kr",
@@ -120,7 +120,7 @@
         },
         {
           "host": "www.vworld.kr",
-          "count": 459
+          "count": 457
         },
         {
           "host": "www.safetydata.go.kr",
@@ -156,7 +156,7 @@
         },
         {
           "host": "opendart.fss.or.kr",
-          "count": 197
+          "count": 193
         },
         {
           "host": "www.calspia.go.kr",
@@ -230,7 +230,7 @@
         },
         {
           "host": "www.work24.go.kr",
-          "count": 83
+          "count": 79
         },
         {
           "host": "www.k-apt.go.kr",

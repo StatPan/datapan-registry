@@ -15,11 +15,11 @@
     "provider_index": "data/provider-index.json"
   },
   "coverage": {
-    "operations": 21458,
-    "callable_operations": 21316,
-    "data_go_kr_gateway_operations": 12022,
-    "external_endpoint_operations": 9245,
-    "registered_adapter_operations": 9235,
+    "operations": 21460,
+    "callable_operations": 21318,
+    "data_go_kr_gateway_operations": 12038,
+    "external_endpoint_operations": 9231,
+    "registered_adapter_operations": 9221,
     "call_capable_adapters": 23
   },
   "evidence": {
@@ -55,8 +55,8 @@
   "verification_plan": {
     "planned_batches": 37,
     "planned_operations": 229,
-    "uncovered_gateway_candidates": 3671,
-    "uncovered_adapter_candidates": 4365,
+    "uncovered_gateway_candidates": 3687,
+    "uncovered_adapter_candidates": 4363,
     "missing_adapter_hosts": 11,
     "planned_by_kind": [
       {
@@ -72,8 +72,8 @@
       {
         "label": "gateway",
         "kind": "data_go_kr_gateway",
-        "candidates": 12022,
-        "uncovered_candidates": 3671,
+        "candidates": 12038,
+        "uncovered_candidates": 3687,
         "planned_operations": 10,
         "output": ".datapan/verification/gateway-next.json"
       },
@@ -396,8 +396,8 @@
         "label": "vworld",
         "provider": "vworld",
         "kind": "external_endpoint",
-        "candidates": 459,
-        "uncovered_candidates": 394,
+        "candidates": 457,
+        "uncovered_candidates": 392,
         "planned_operations": 10,
         "output": ".datapan/verification/vworld-next.json"
       }
@@ -450,9 +450,9 @@
     ]
   },
   "evidence_dispositions": {
-    "unbound": 8555,
-    "contract_changed": 814,
+    "unbound": 8543,
+    "contract_changed": 830,
     "ambiguous": 3,
-    "historical": 223
+    "historical": 235
   }
 }

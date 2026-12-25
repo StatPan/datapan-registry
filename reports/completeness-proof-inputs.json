@@ -2,44 +2,44 @@
   "evaluation_context": {
     "baseline_input_index": {
       "bytes": 61824,
-      "path": "git:cb23810f11d42ad5784bfac04d94a06eb25fcf8e:reports/completeness-proof-inputs.json",
-      "sha256": "2abdb6b0edb4135c655ed043f65cb7da71970c65d223d08e53f68c0bad1a588b"
+      "path": "git:6f931b2ccae8af8a4bfbec8d60c2b340e37e5b8e:reports/completeness-proof-inputs.json",
+      "sha256": "5f16a080d3cfbb76aabb33e786c6bdc2b3ffa58d036ae89753533de0d4fc655b"
     },
-    "baseline_main_sha": "cb23810f11d42ad5784bfac04d94a06eb25fcf8e",
+    "baseline_main_sha": "6f931b2ccae8af8a4bfbec8d60c2b340e37e5b8e",
     "baseline_operation_manifest": {
-      "bytes": 25102150,
-      "path": "git:cb23810f11d42ad5784bfac04d94a06eb25fcf8e:reports/data-go-kr/operation-manifest.json",
-      "sha256": "d4f6ef2a71a28be1e8b7a326b41eca9d8f3114dadc3dbb5d2869a185860567b8"
+      "bytes": 25163497,
+      "path": "git:6f931b2ccae8af8a4bfbec8d60c2b340e37e5b8e:reports/data-go-kr/operation-manifest.json",
+      "sha256": "7bcb3f283e5fcbd23fb78b56aba5992ed5a13e1027024c0316374cbea9a763ca"
     },
     "baseline_policy": {
       "bytes": 4114,
-      "path": "git:cb23810f11d42ad5784bfac04d94a06eb25fcf8e:policy/completeness-proof.json",
+      "path": "git:6f931b2ccae8af8a4bfbec8d60c2b340e37e5b8e:policy/completeness-proof.json",
       "sha256": "f1199f36335bf0eb16a59279c30d03b819acfa8e1f833431d9a0c674adf896b6"
     },
     "baseline_registry": {
-      "bytes": 141519581,
-      "path": "git-lfs-payload:cb23810f11d42ad5784bfac04d94a06eb25fcf8e:data/data-go-kr.registry.json",
-      "sha256": "e1eb181c7c10846cce6db52581a8521ea8225864e017cb2d7c1224c4acee88b8"
+      "bytes": 141633886,
+      "path": "git-lfs-payload:6f931b2ccae8af8a4bfbec8d60c2b340e37e5b8e:data/data-go-kr.registry.json",
+      "sha256": "5515f9d554d6c34b6de591279d7e269668768c00ab5cbb8d1cb957480b28e6b8"
     },
     "baseline_release_manifest": {
-      "bytes": 202239,
-      "path": "git:cb23810f11d42ad5784bfac04d94a06eb25fcf8e:manifest.json",
-      "sha256": "6966b1954433fc0b8497ef83c5329bd6fbf19517df957f042947ac377b5ba93d"
+      "bytes": 202240,
+      "path": "git:6f931b2ccae8af8a4bfbec8d60c2b340e37e5b8e:manifest.json",
+      "sha256": "4f2eede00d88592b49668789abbb2d59b17629a45e6259a3638650ed01f36157"
     },
     "baseline_scope_registry": {
       "bytes": 8035,
-      "path": "git:cb23810f11d42ad5784bfac04d94a06eb25fcf8e:policy/completeness-proof-scopes.json",
+      "path": "git:6f931b2ccae8af8a4bfbec8d60c2b340e37e5b8e:policy/completeness-proof-scopes.json",
       "sha256": "74c0e48ea9cb240049fe4aa04b367f4b9c26e3d96928ed57fc0aa884a155dc36"
     },
     "candidate_operation_manifest": {
-      "bytes": 25163497,
+      "bytes": 25198216,
       "path": "reports/data-go-kr/operation-manifest.json",
-      "sha256": "7bcb3f283e5fcbd23fb78b56aba5992ed5a13e1027024c0316374cbea9a763ca"
+      "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
     },
     "candidate_registry": {
-      "bytes": 141633886,
+      "bytes": 141752567,
       "path": "data/data-go-kr.registry.json",
-      "sha256": "5515f9d554d6c34b6de591279d7e269668768c00ab5cbb8d1cb957480b28e6b8"
+      "sha256": "91335c424835d2b1a91035139a247fbb2b2cabf8473b0cd216d3e936ccdd509a"
     },
     "mode": "candidate"
   },
@@ -47,7 +47,7 @@
   "inputs": [
     {
       "artifact_type": "local_inventory",
-      "bytes": 141633886,
+      "bytes": 141752567,
       "input_id": "data-go-kr.api-catalog.source_catalog_snapshot",
       "namespace": "repository_snapshot",
       "observed_at": null,
@@ -59,7 +59,7 @@
       "role": "source_catalog_snapshot",
       "root": "repository",
       "scope_id": "data-go-kr.api-catalog",
-      "sha256": "5515f9d554d6c34b6de591279d7e269668768c00ab5cbb8d1cb957480b28e6b8"
+      "sha256": "91335c424835d2b1a91035139a247fbb2b2cabf8473b0cd216d3e936ccdd509a"
     },
     {
       "artifact_type": "source_profile",
@@ -1214,7 +1214,7 @@
     },
     {
       "artifact_type": "local_inventory",
-      "bytes": 25163497,
+      "bytes": 25198216,
       "input_id": "data-go-kr.api-operations.local_operation_manifest",
       "namespace": "repository_snapshot",
       "observed_at": null,
@@ -1226,7 +1226,7 @@
       "role": "local_operation_manifest",
       "root": "repository",
       "scope_id": "data-go-kr.api-operations",
-      "sha256": "7bcb3f283e5fcbd23fb78b56aba5992ed5a13e1027024c0316374cbea9a763ca"
+      "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
     },
     {
       "artifact_type": "source_profile",
