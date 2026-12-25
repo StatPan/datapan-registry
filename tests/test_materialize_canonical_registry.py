@@ -53,7 +53,7 @@ class MaterializeCanonicalRegistryTest(unittest.TestCase):
                 "repository": "StatPan/datapan-registry",
                 "revision": "1" * 40,
                 "path": "data/registry.json",
-                "manifest_sha256": "0" * 64,
+                "manifest_sha256": digest,
             },
             "preparation_backend": {
                 "provider": "huggingface-dataset",
@@ -164,6 +164,51 @@ class MaterializeCanonicalRegistryTest(unittest.TestCase):
                     MODULE.materialize(policy, manifest, output)
             download.assert_not_called()
 
+    def test_stale_canonical_policy_is_rejected_even_with_valid_preparation_and_output(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            manifest, policy, output, payload, _digest = self.preparation_fixture(root)
+            output.parent.mkdir(parents=True)
+            output.write_bytes(payload)
+            value = json.loads(policy.read_text())
+            value["canonical_registry"]["manifest_sha256"] = "0" * 64
+            policy.write_text(json.dumps(value))
+            with mock.patch.object(MODULE, "download") as download:
+                with self.assertRaisesRegex(MODULE.IntegrityError, "stale"):
+                    MODULE.materialize(policy, manifest, output)
+            download.assert_not_called()
+
+    def test_check_mode_rejects_stale_policy_before_accepting_existing_output(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            manifest, policy, output, payload, _digest = self.preparation_fixture(root)
+            output.parent.mkdir(parents=True)
+            output.write_bytes(payload)
+            value = json.loads(policy.read_text())
+            value["canonical_registry"]["manifest_sha256"] = "0" * 64
+            policy.write_text(json.dumps(value))
+            with mock.patch.object(MODULE.sys, "argv", [
+                "materialize-canonical-registry.py", "--policy", str(policy),
+                "--manifest", str(manifest), "--output", str(output), "--check",
+            ]), mock.patch.object(MODULE, "download") as download, \
+                    mock.patch("sys.stderr"):
+                self.assertEqual(MODULE.main(), MODULE.INTEGRITY_EXIT)
+            download.assert_not_called()
+
+    def test_invalid_preparation_backend_is_rejected_before_output_reuse(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            manifest, policy, output, payload, _digest = self.preparation_fixture(root)
+            output.parent.mkdir(parents=True)
+            output.write_bytes(payload)
+            value = json.loads(policy.read_text())
+            value["preparation_backend"]["revision"] = "0" * 40
+            policy.write_text(json.dumps(value))
+            with mock.patch.object(MODULE, "download") as download:
+                with self.assertRaisesRegex(MODULE.IntegrityError, "nonzero"):
+                    MODULE.materialize(policy, manifest, output)
+            download.assert_not_called()
+
     def test_git_lfs_preparation_backend_is_rejected_fail_closed(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = pathlib.Path(directory)
@@ -213,6 +258,11 @@ class MaterializeCanonicalRegistryTest(unittest.TestCase):
         self.assertEqual(policy["preparation_backend"]["upload"], "immutable-hf-commit")
         self.assertEqual(policy["preparation_backend"]["readback"], "anonymous-hf-resolve-sha256")
         manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
+        registry_artifact = next(
+            item for item in manifest["artifacts"] if item["path"] == "data/data-go-kr.registry.json"
+        )
+        self.assertEqual(policy["canonical_registry"]["manifest_sha256"], registry_artifact["sha256"])
+        self.assertEqual(policy["canonical_registry"]["revision"], policy["preparation_backend"]["revision"])
         self.assertNotIn("policy/registry-distribution.json", {item["path"] for item in manifest["artifacts"]})
 
 

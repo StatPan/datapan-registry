@@ -12,8 +12,8 @@ collection, approval to publish, or release admission.
 Run the following from a **trusted local Registry checkout**, with the approved
 commit and its blobs already in the local Git object store. The candidate root
 must contain the raw `manifest.json`, raw `policy/release-receipt-admission.json`,
-and materialized `data/data-go-kr.registry.json` from that revision. An LFS
-pointer is not a substitute for the materialized source. Supply the local
+and materialized `data/data-go-kr.registry.json` from that revision. A
+registry pointer is not a substitute for the materialized source. Supply the local
 pagination declaration for the intended collection, not a receipt or an
 observation result.
 

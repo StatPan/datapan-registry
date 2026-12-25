@@ -13,7 +13,7 @@ registry artifacts without removing the canonical snapshot.
 ## Goals
 
 - Preserve the current full-registry release and install path.
-- Make scoped registry changes reviewable without inspecting a large LFS blob.
+- Make scoped registry changes reviewable without inspecting a large registry payload diff.
 - Allow CI jobs to validate scoped artifacts when they do not need the full
   registry.
 - Keep full release verification able to prove the canonical artifact.
@@ -34,8 +34,9 @@ registry artifacts without removing the canonical snapshot.
 
 ## Current Baseline
 
-The current `data.go.kr` registry materializes to about 137 MB through Git LFS.
-The release workflows correctly check that the file is materialized before
+The current `data.go.kr` registry materializes to about 137 MB from its
+immutable Hugging Face revision; GitHub stores only the small pointer. The
+release workflows correctly check that the file is materialized before
 running full release verification. That should remain the release gate until
 consumers support a shard-aware install path.
 
@@ -113,7 +114,8 @@ manifest.
 ## Publication Policy
 
 The first shard publication mode is a GitHub Release asset, not checked-in Git
-files. The canonical LFS registry remains the checked-in compatibility artifact.
+files. The canonical registry remains the checked-in compatibility artifact as
+a small pointer to the immutable distribution payload.
 
 Measured on the current `data.go.kr` registry:
 
@@ -126,9 +128,9 @@ Measured on the current `data.go.kr` registry:
 | canonical registry gzip archive | 9,415,820 bytes |
 
 These measurements rule out committing shard JSON files as ordinary Git blobs:
-that would add another registry-sized payload to every checkout. Git LFS shards
-would avoid normal Git blobs, but they would still multiply LFS pointer churn
-and require a policy for hundreds of generated files. A compressed GitHub
+that would add another registry-sized payload to every checkout. External
+storage could avoid normal Git blobs, but would still multiply pointer churn and
+require a policy for hundreds of generated files. A compressed GitHub
 Release asset gives consumers a smaller optional download without increasing
 default clone or pull cost.
 
@@ -148,7 +150,7 @@ During the compatibility period:
 
 Before publishing shard archives in a release, CI must prove:
 
-- full `Verify registry release` still passes with the canonical LFS registry;
+- full `Verify registry release` still passes with the canonical registry materialized from its immutable Hugging Face revision;
 - `scripts/generate-registry-shards.py` can generate the shard tree from the
   materialized canonical registry;
 - `scripts/validate-registry-shards.py` passes on the generated inventory;
@@ -201,7 +203,7 @@ ordering, stale checksums, or drift between the inventory and shard files.
 
 ## CI Model
 
-Full LFS materialization should remain required for:
+Full canonical registry materialization should remain required for:
 
 - `Verify registry release`
 - release draft verification
@@ -219,7 +221,7 @@ Shard-aware validation can later be used for:
 - provider or host scoped verification planning through shard inventory
   indexes;
 - pull request summaries showing changed institutions, providers, hosts, and
-  operation counts without diffing the LFS artifact.
+  operation counts without diffing the registry payload.
 
 CI should not claim release readiness from shard-only checks until the release
 verifier proves the canonical artifact and shard inventory together.
@@ -235,7 +237,7 @@ scope where work is planned. A materialization PR should be able to show:
 - whether the canonical monolith was regenerated from the same inputs;
 - whether recomposition still matches the canonical registry.
 
-Large LFS diffs can remain opaque as long as the shard inventory and scoped
+Large payload diffs can remain opaque as long as the shard inventory and scoped
 shards provide the semantic review surface.
 
 ## Migration Stages
@@ -276,7 +278,7 @@ python scripts/validate-registry-shards.py .datapan/shard-check/registry-shards.
 
 ### Stage 4: CI Split
 
-Keep full release verification on LFS. Add scoped checks that can use shard
+Keep full release verification on the materialized canonical registry. Add scoped checks that can use shard
 metadata for review and planning jobs. Document which workflows are scoped and
 which remain full-release gates.
 
@@ -333,7 +335,7 @@ doctor, release verify, and downstream consumers support the new contract.
 - `datapan doctor` and release health checks prove installed registry behavior
   through the canonical artifact.
 - GitHub Release assets are documented as a way to consume the snapshot without
-  relying on Git LFS.
+  relying on Git LFS or registry-sized Git blobs.
 - Downstream consumers may pin `data/data-go-kr.registry.json` directly.
 - Manifests and readiness reports are generated artifacts and must not be
   manually edited to include shards.

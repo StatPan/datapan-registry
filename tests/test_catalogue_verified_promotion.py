@@ -656,22 +656,30 @@ class CataloguePromotionTests(unittest.TestCase):
             with self.assertRaisesRegex(GateError, "candidate_registry_manifest_mismatch"):
                 promotion.stage_registry_pointer()
 
-    def test_update_policy_preparation_revision_replaces_only_candidate_revision(self):
+    def test_update_policy_preparation_revision_binds_candidate_revision_and_digest(self):
         with tempfile.TemporaryDirectory() as directory, contextlib.chdir(directory):
             Path("policy").mkdir()
             path = Path("policy/registry-distribution.json")
             base = {
-                "canonical_registry": {"revision": "1" * 40},
+                "canonical_registry": {
+                    "provider": "huggingface-dataset", "repository": promotion.REPOSITORY,
+                    "revision": "1" * 40, "path": promotion.REGISTRY, "manifest_sha256": "a" * 64,
+                },
                 "preparation_backend": {
                     "provider": "huggingface-dataset", "repository": promotion.REPOSITORY,
                     "revision": "2" * 40, "path": promotion.REGISTRY,
+                    "manifest_binding": "release-manifest-sha256",
+                    "upload": "immutable-hf-commit", "readback": "anonymous-hf-resolve-sha256",
                 },
             }
             path.write_text(json.dumps(base))
-            promotion.update_policy_preparation_revision("3" * 40)
+            promotion.update_policy_preparation_revision("3" * 40, "b" * 64)
             updated = json.loads(path.read_text())
             self.assertEqual(updated["preparation_backend"]["revision"], "3" * 40)
-            self.assertEqual(updated["canonical_registry"], base["canonical_registry"])
+            self.assertEqual(updated["canonical_registry"]["revision"], "3" * 40)
+            self.assertEqual(updated["canonical_registry"]["manifest_sha256"], "b" * 64)
+            self.assertEqual(updated["preparation_backend"]["provider"], "huggingface-dataset")
+            self.assertEqual(updated["canonical_registry"]["path"], promotion.REGISTRY)
 
     def test_ack_dispatch_failure_never_republishes_completed_readback(self):
         sha = "a" * 40

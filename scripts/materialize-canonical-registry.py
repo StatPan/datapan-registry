@@ -230,6 +230,14 @@ def validate_existing(destination: pathlib.Path, expected_bytes: int, expected_s
     return {"status": "reused", "source": "working_tree", "path": str(destination), "sha256": expected_sha256}
 
 
+def selected_mirror(policy: dict[str, Any], registry_path: pathlib.Path, digest: str) -> tuple[str, dict[str, Any]]:
+    """Validate the immutable canonical pin, then prefer the active preparation backend."""
+    canonical = canonical_mirror(policy, registry_path, digest)
+    if "preparation_backend" not in policy:
+        return canonical
+    return preparation_mirror(policy, registry_path)
+
+
 def materialize(
     policy_path: pathlib.Path,
     manifest_path: pathlib.Path,
@@ -237,19 +245,15 @@ def materialize(
     *,
     backend: str = "auto",
 ) -> dict[str, Any]:
+    if backend not in {"auto", "huggingface"}:
+        raise IntegrityError(f"unsupported materialization backend: {backend}")
     manifest, policy = load_object(manifest_path), load_object(policy_path)
     registry_path, expected_bytes, expected_sha256 = registry_identity(manifest)
+    url, identity = selected_mirror(policy, registry_path, expected_sha256)
     destination = output or registry_path
     reused = validate_existing(destination, expected_bytes, expected_sha256)
     if reused is not None:
         return reused
-    if backend not in {"auto", "huggingface"}:
-        raise IntegrityError(f"unsupported materialization backend: {backend}")
-    preparation = policy.get("preparation_backend")
-    if isinstance(preparation, dict):
-        url, identity = preparation_mirror(policy, registry_path)
-    else:
-        url, identity = canonical_mirror(policy, registry_path, expected_sha256)
     destination.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(dir=destination.parent, prefix=f".{destination.name}.", delete=False) as handle:
         temporary = pathlib.Path(handle.name)
@@ -284,6 +288,7 @@ def main() -> int:
         manifest, policy = load_object(args.manifest), load_object(args.policy)
         registry_path, size, digest = registry_identity(manifest)
         if args.check:
+            selected_mirror(policy, registry_path, digest)
             validate(args.output or registry_path, size, digest)
             result = {"status": "verified", "path": str(args.output or registry_path), "sha256": digest}
         else:

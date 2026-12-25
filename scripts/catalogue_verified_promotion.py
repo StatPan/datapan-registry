@@ -398,11 +398,20 @@ def registry_pointer_bytes(payload_sha256, payload_bytes):
     ).encode("ascii")
 
 
-def update_policy_preparation_revision(revision):
+def update_policy_preparation_revision(revision, registry_sha256):
     require(SHA.fullmatch(str(revision)), "huggingface_candidate_revision_invalid")
+    require(HEX.fullmatch(str(registry_sha256)), "candidate_registry_policy_digest_invalid")
     policy_path = Path("policy/registry-distribution.json")
     policy = json.loads(policy_path.read_text(encoding="utf-8"))
+    canonical = policy.get("canonical_registry")
     backend = policy.get("preparation_backend")
+    require(
+        isinstance(canonical, dict)
+        and canonical.get("provider") == "huggingface-dataset"
+        and canonical.get("repository") == REPOSITORY
+        and canonical.get("path") == REGISTRY,
+        "policy_canonical_registry_invalid",
+    )
     require(
         isinstance(backend, dict)
         and backend.get("provider") == "huggingface-dataset"
@@ -410,6 +419,8 @@ def update_policy_preparation_revision(revision):
         and backend.get("path") == REGISTRY,
         "policy_preparation_backend_invalid",
     )
+    canonical["revision"] = revision
+    canonical["manifest_sha256"] = registry_sha256
     backend["revision"] = revision
     policy_path.write_text(json.dumps(policy, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
@@ -550,9 +561,10 @@ def prepare_release(base, stamp, identity, output, cli=None, *, slice_id=None, p
     from canonical_update_pr import update_registry_manifest_artifact
 
     registry = Path(REGISTRY)
+    registry_sha256 = digest(registry.read_bytes())
     if preparation_revision is not None:
-        update_policy_preparation_revision(preparation_revision)
-    update_registry_manifest_artifact(Path.cwd(), registry, registry.stat().st_size, digest(registry.read_bytes()))
+        update_policy_preparation_revision(preparation_revision, registry_sha256)
+    update_registry_manifest_artifact(Path.cwd(), registry, registry.stat().st_size, registry_sha256)
     helper.run_source_refresh(repository_root=Path.cwd(), datapan_cli=cli, registry=registry,
                               verification=Path("reports/latest-verification.json"),
                               previous_registry=Path(".datapan/catalogue-release-baseline.json"), stable_generated_at=stamp)
@@ -573,10 +585,15 @@ def prepare_release(base, stamp, identity, output, cli=None, *, slice_id=None, p
     if preparation_revision is not None:
         committed_policy = json.loads(git("show", f"{head}:policy/registry-distribution.json"))
         committed_backend = committed_policy.get("preparation_backend")
+        committed_canonical = committed_policy.get("canonical_registry")
         require(
             isinstance(committed_backend, dict)
             and committed_backend.get("provider") == "huggingface-dataset"
-            and committed_backend.get("revision") == preparation_revision,
+            and committed_backend.get("revision") == preparation_revision
+            and isinstance(committed_canonical, dict)
+            and committed_canonical.get("provider") == "huggingface-dataset"
+            and committed_canonical.get("revision") == preparation_revision
+            and committed_canonical.get("manifest_sha256") == registry_sha256,
             "candidate_hf_preparation_policy_mismatch",
         )
     return head, manifest

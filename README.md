@@ -365,7 +365,7 @@ A release is publishable when:
 - downstream impact action hints are manifest-bound release evidence;
 - top-level schema-backed release reports are either manifest-bound or explicit
   manifest-derived receipts;
-- registry size and LFS handling are explicit;
+- registry size and pointer/storage handling are explicit;
 - verification evidence is attached or documented;
 - generated artifacts do not contain credentials.
 - the `Verify registry release` workflow passes for the commit or tag.
