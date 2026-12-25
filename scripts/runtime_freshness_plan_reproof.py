@@ -312,7 +312,7 @@ def read_inputs(objects, lfs_objects):
     for path, blob in objects.items():
         raw = git("cat-file", "blob", blob)
         if path == REGISTRY:
-            pointer = re.fullmatch(rb"version (?:https://huggingface\\.co/datasets/StatPan/datapan-registry/spec/v1|https://git-lfs\\.github\\.com/spec/v1)\noid sha256:([0-9a-f]{64})\nsize ([1-9][0-9]*)\n", raw)
+            pointer = re.fullmatch(rb"version (?:https://huggingface\.co/datasets/StatPan/datapan-registry/spec/v1|https://git-lfs\.github\.com/spec/v1)\noid sha256:([0-9a-f]{64})\nsize ([1-9][0-9]*)\n", raw)
             require(pointer is not None, "canonical registry is not a Git LFS pointer")
             oid, size = pointer[1].decode("ascii"), int(pointer[2])
             candidate = lfs_objects / oid[:2] / oid[2:4] / oid
