@@ -12,6 +12,688 @@
       },
       "artifact_kind": "operation_plan",
       "operation_identity": {
+        "dataset_id": "15059518",
+        "operation_id": "aa5d2a4522c747832aff57398069cc03d78f6ebe66a2d73280356fff68e3a721",
+        "operation_name": "순통계조회",
+        "protocol": "REST",
+        "registered_endpoint": {
+          "host": "apis.data.go.kr",
+          "path": "/1360000/FmlandWthrInfoService/getPureStatistics"
+        },
+        "upstream_operation_key": "23479"
+      },
+      "request_plan": {
+        "evidence_refs": [
+          {
+            "artifact_path": "reports/data-go-kr/operation-manifest.json",
+            "evidence_kind": "operation_manifest",
+            "json_pointer": "#/operations/8704",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
+          }
+        ],
+        "missing_fields": [
+          "operation_method_authority",
+          "secure_transport_required",
+          "operation_effect_read_only_authority",
+          "parameter_location",
+          "parameter_cardinality",
+          "safe_value_strategy_for_required_inputs",
+          "authentication_placement",
+          "request_resource_limits",
+          "response_assertion_and_empty_result_semantics"
+        ],
+        "status": "incomplete"
+      },
+      "runtime_binding": {
+        "evidence_refs": [],
+        "missing_fields": [
+          "credential_entitlement_reference",
+          "shared_quota_scopes_and_limits",
+          "observation_period"
+        ],
+        "status": "unbound"
+      },
+      "schema_version": "datapan.operation-observation-plan.v1",
+      "source_binding": {
+        "adapter_id": "data-go-kr",
+        "inventory_status": "source_complete",
+        "inventory_unknown": false,
+        "provider": "data.go.kr",
+        "source_id": "data_go_kr",
+        "test_only": false
+      }
+    },
+    {
+      "admission": {
+        "evidence_refs": [],
+        "reasons": [
+          "request_plan_incomplete",
+          "runtime_binding_unbound"
+        ],
+        "status": "not_admitted"
+      },
+      "artifact_kind": "operation_plan",
+      "operation_identity": {
+        "dataset_id": "15073554",
+        "operation_id": "aa5e65472b6e33cd818b2a81a763fbb1081776592d6284f20aba1f7094e0bcec",
+        "operation_name": "기계식주차장시설 안전정보 조회",
+        "protocol": "REST",
+        "registered_endpoint": {
+          "host": "apis.data.go.kr",
+          "path": "/1741000/FcltsSafetyInfoService2025/getMechanicalSafetyInfoSearch_4"
+        },
+        "upstream_operation_key": "60335"
+      },
+      "request_plan": {
+        "evidence_refs": [
+          {
+            "artifact_path": "reports/data-go-kr/operation-manifest.json",
+            "evidence_kind": "operation_manifest",
+            "json_pointer": "#/operations/8705",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
+          }
+        ],
+        "missing_fields": [
+          "operation_method_authority",
+          "secure_transport_required",
+          "operation_effect_read_only_authority",
+          "parameter_location",
+          "parameter_cardinality",
+          "safe_value_strategy_for_required_inputs",
+          "authentication_placement",
+          "request_resource_limits",
+          "response_assertion_and_empty_result_semantics"
+        ],
+        "status": "incomplete"
+      },
+      "runtime_binding": {
+        "evidence_refs": [],
+        "missing_fields": [
+          "credential_entitlement_reference",
+          "shared_quota_scopes_and_limits",
+          "observation_period"
+        ],
+        "status": "unbound"
+      },
+      "schema_version": "datapan.operation-observation-plan.v1",
+      "source_binding": {
+        "adapter_id": "data-go-kr",
+        "inventory_status": "source_complete",
+        "inventory_unknown": false,
+        "provider": "data.go.kr",
+        "source_id": "data_go_kr",
+        "test_only": false
+      }
+    },
+    {
+      "admission": {
+        "evidence_refs": [],
+        "reasons": [
+          "request_plan_incomplete",
+          "runtime_binding_unbound"
+        ],
+        "status": "not_admitted"
+      },
+      "artifact_kind": "operation_plan",
+      "operation_identity": {
+        "dataset_id": "15157869",
+        "operation_id": "aa5f7f929795b98fc5ae71fc1dac58fd19e038d6f761396011739f93af487be5",
+        "operation_name": "입찰정보",
+        "protocol": "REST",
+        "registered_endpoint": {
+          "host": "apis.data.go.kr",
+          "path": "/B550373/kdhcbidding2/bidding2"
+        },
+        "upstream_operation_key": "69939"
+      },
+      "request_plan": {
+        "evidence_refs": [
+          {
+            "artifact_path": "reports/data-go-kr/operation-manifest.json",
+            "evidence_kind": "operation_manifest",
+            "json_pointer": "#/operations/8706",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
+          }
+        ],
+        "missing_fields": [
+          "operation_method_authority",
+          "secure_transport_required",
+          "operation_effect_read_only_authority",
+          "parameter_location",
+          "parameter_cardinality",
+          "safe_value_strategy_for_required_inputs",
+          "authentication_placement",
+          "request_resource_limits",
+          "response_assertion_and_empty_result_semantics"
+        ],
+        "status": "incomplete"
+      },
+      "runtime_binding": {
+        "evidence_refs": [],
+        "missing_fields": [
+          "credential_entitlement_reference",
+          "shared_quota_scopes_and_limits",
+          "observation_period"
+        ],
+        "status": "unbound"
+      },
+      "schema_version": "datapan.operation-observation-plan.v1",
+      "source_binding": {
+        "adapter_id": "data-go-kr",
+        "inventory_status": "source_complete",
+        "inventory_unknown": false,
+        "provider": "data.go.kr",
+        "source_id": "data_go_kr",
+        "test_only": false
+      }
+    },
+    {
+      "admission": {
+        "evidence_refs": [],
+        "reasons": [
+          "request_plan_incomplete",
+          "runtime_binding_unbound"
+        ],
+        "status": "not_admitted"
+      },
+      "artifact_kind": "operation_plan",
+      "operation_identity": {
+        "dataset_id": "15127109",
+        "operation_id": "aa6fb2f08b6efbca1774f3e0ce7bb0d01834deeab4fb0091a27291371442b3aa",
+        "operation_name": "접수방법별 접수통계 조회",
+        "protocol": "REST",
+        "registered_endpoint": {
+          "host": "apis.data.go.kr",
+          "path": "/1130000/CcnRcptMthRcptStats_2Service/getRcptMthRcptStats_2"
+        },
+        "upstream_operation_key": "57140"
+      },
+      "request_plan": {
+        "evidence_refs": [
+          {
+            "artifact_path": "reports/data-go-kr/operation-manifest.json",
+            "evidence_kind": "operation_manifest",
+            "json_pointer": "#/operations/8707",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
+          }
+        ],
+        "missing_fields": [
+          "operation_method_authority",
+          "secure_transport_required",
+          "operation_effect_read_only_authority",
+          "parameter_location",
+          "parameter_cardinality",
+          "safe_value_strategy_for_required_inputs",
+          "authentication_placement",
+          "request_resource_limits",
+          "response_assertion_and_empty_result_semantics"
+        ],
+        "status": "incomplete"
+      },
+      "runtime_binding": {
+        "evidence_refs": [],
+        "missing_fields": [
+          "credential_entitlement_reference",
+          "shared_quota_scopes_and_limits",
+          "observation_period"
+        ],
+        "status": "unbound"
+      },
+      "schema_version": "datapan.operation-observation-plan.v1",
+      "source_binding": {
+        "adapter_id": "data-go-kr",
+        "inventory_status": "source_complete",
+        "inventory_unknown": false,
+        "provider": "data.go.kr",
+        "source_id": "data_go_kr",
+        "test_only": false
+      }
+    },
+    {
+      "admission": {
+        "evidence_refs": [],
+        "reasons": [
+          "request_plan_incomplete",
+          "runtime_binding_unbound"
+        ],
+        "status": "not_admitted"
+      },
+      "artifact_kind": "operation_plan",
+      "operation_identity": {
+        "dataset_id": "15057378",
+        "operation_id": "aa71d774a97333f7a5dea89721665257b71132a4a2bc79b9abb2dfb91c870778",
+        "operation_name": "폐암 레지스트리 메타 정보조회",
+        "protocol": "REST",
+        "registered_endpoint": {
+          "host": "apis.data.go.kr",
+          "path": "/B551172/LungCancerRegistryMetaService/getLungCancerRegistryMeta"
+        },
+        "upstream_operation_key": "32262"
+      },
+      "request_plan": {
+        "evidence_refs": [
+          {
+            "artifact_path": "reports/data-go-kr/operation-manifest.json",
+            "evidence_kind": "operation_manifest",
+            "json_pointer": "#/operations/8708",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
+          }
+        ],
+        "missing_fields": [
+          "operation_method_authority",
+          "secure_transport_required",
+          "operation_effect_read_only_authority",
+          "parameter_location",
+          "parameter_cardinality",
+          "safe_value_strategy_for_required_inputs",
+          "authentication_placement",
+          "request_resource_limits",
+          "response_assertion_and_empty_result_semantics"
+        ],
+        "status": "incomplete"
+      },
+      "runtime_binding": {
+        "evidence_refs": [],
+        "missing_fields": [
+          "credential_entitlement_reference",
+          "shared_quota_scopes_and_limits",
+          "observation_period"
+        ],
+        "status": "unbound"
+      },
+      "schema_version": "datapan.operation-observation-plan.v1",
+      "source_binding": {
+        "adapter_id": "data-go-kr",
+        "inventory_status": "source_complete",
+        "inventory_unknown": false,
+        "provider": "data.go.kr",
+        "source_id": "data_go_kr",
+        "test_only": false
+      }
+    },
+    {
+      "admission": {
+        "evidence_refs": [],
+        "reasons": [
+          "request_plan_incomplete",
+          "runtime_binding_unbound"
+        ],
+        "status": "not_admitted"
+      },
+      "artifact_kind": "operation_plan",
+      "operation_identity": {
+        "dataset_id": "15076596",
+        "operation_id": "aa7660dae24bd43bc5925c0f767e65e25e3a009e06afe0b45e20f851468aa183",
+        "operation_name": "전라남도 광양시 문화축제",
+        "protocol": "REST",
+        "registered_endpoint": {
+          "host": "apis.data.go.kr",
+          "path": "/4840000/culturalfestival1/getculturalfestivalList1"
+        },
+        "upstream_operation_key": "31838"
+      },
+      "request_plan": {
+        "evidence_refs": [
+          {
+            "artifact_path": "reports/data-go-kr/operation-manifest.json",
+            "evidence_kind": "operation_manifest",
+            "json_pointer": "#/operations/8709",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
+          }
+        ],
+        "missing_fields": [
+          "operation_method_authority",
+          "secure_transport_required",
+          "operation_effect_read_only_authority",
+          "parameter_location",
+          "parameter_cardinality",
+          "safe_value_strategy_for_required_inputs",
+          "authentication_placement",
+          "request_resource_limits",
+          "response_assertion_and_empty_result_semantics"
+        ],
+        "status": "incomplete"
+      },
+      "runtime_binding": {
+        "evidence_refs": [],
+        "missing_fields": [
+          "credential_entitlement_reference",
+          "shared_quota_scopes_and_limits",
+          "observation_period"
+        ],
+        "status": "unbound"
+      },
+      "schema_version": "datapan.operation-observation-plan.v1",
+      "source_binding": {
+        "adapter_id": "data-go-kr",
+        "inventory_status": "source_complete",
+        "inventory_unknown": false,
+        "provider": "data.go.kr",
+        "source_id": "data_go_kr",
+        "test_only": false
+      }
+    },
+    {
+      "admission": {
+        "evidence_refs": [],
+        "reasons": [
+          "request_plan_incomplete",
+          "runtime_binding_unbound"
+        ],
+        "status": "not_admitted"
+      },
+      "artifact_kind": "operation_plan",
+      "operation_identity": {
+        "dataset_id": "15126335",
+        "operation_id": "aa7f5ecec7ceddf7a9c7bfd427b87d1dccf1e80e84c38d7d96d128a97fa3ea2c",
+        "operation_name": "자격증진위여부",
+        "protocol": "REST",
+        "registered_endpoint": {
+          "host": "apis.data.go.kr",
+          "path": "/B553881/lcnsCheckService/lcnsCheck"
+        },
+        "upstream_operation_key": "56221"
+      },
+      "request_plan": {
+        "evidence_refs": [
+          {
+            "artifact_path": "reports/data-go-kr/operation-manifest.json",
+            "evidence_kind": "operation_manifest",
+            "json_pointer": "#/operations/8710",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
+          }
+        ],
+        "missing_fields": [
+          "operation_method_authority",
+          "secure_transport_required",
+          "operation_effect_read_only_authority",
+          "parameter_location",
+          "parameter_cardinality",
+          "safe_value_strategy_for_required_inputs",
+          "authentication_placement",
+          "request_resource_limits",
+          "response_assertion_and_empty_result_semantics"
+        ],
+        "status": "incomplete"
+      },
+      "runtime_binding": {
+        "evidence_refs": [],
+        "missing_fields": [
+          "credential_entitlement_reference",
+          "shared_quota_scopes_and_limits",
+          "observation_period"
+        ],
+        "status": "unbound"
+      },
+      "schema_version": "datapan.operation-observation-plan.v1",
+      "source_binding": {
+        "adapter_id": "data-go-kr",
+        "inventory_status": "source_complete",
+        "inventory_unknown": false,
+        "provider": "data.go.kr",
+        "source_id": "data_go_kr",
+        "test_only": false
+      }
+    },
+    {
+      "admission": {
+        "evidence_refs": [],
+        "reasons": [
+          "request_plan_incomplete",
+          "runtime_binding_unbound"
+        ],
+        "status": "not_admitted"
+      },
+      "artifact_kind": "operation_plan",
+      "operation_identity": {
+        "dataset_id": "15126464",
+        "operation_id": "aa82b28e201d52e42e4cab81473f5e96d92f8321a06ed42d3033a6e3a539e4a2",
+        "operation_name": "오피스텔 매매 실거래가 공개 자료",
+        "protocol": "REST",
+        "registered_endpoint": {
+          "host": "apis.data.go.kr",
+          "path": "/1613000/RTMSDataSvcOffiTrade/getRTMSDataSvcOffiTrade"
+        },
+        "upstream_operation_key": "58131"
+      },
+      "request_plan": {
+        "evidence_refs": [
+          {
+            "artifact_path": "reports/data-go-kr/operation-manifest.json",
+            "evidence_kind": "operation_manifest",
+            "json_pointer": "#/operations/8711",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
+          }
+        ],
+        "missing_fields": [
+          "operation_method_authority",
+          "secure_transport_required",
+          "operation_effect_read_only_authority",
+          "parameter_location",
+          "parameter_cardinality",
+          "safe_value_strategy_for_required_inputs",
+          "authentication_placement",
+          "request_resource_limits",
+          "response_assertion_and_empty_result_semantics"
+        ],
+        "status": "incomplete"
+      },
+      "runtime_binding": {
+        "evidence_refs": [],
+        "missing_fields": [
+          "credential_entitlement_reference",
+          "shared_quota_scopes_and_limits",
+          "observation_period"
+        ],
+        "status": "unbound"
+      },
+      "schema_version": "datapan.operation-observation-plan.v1",
+      "source_binding": {
+        "adapter_id": "data-go-kr",
+        "inventory_status": "source_complete",
+        "inventory_unknown": false,
+        "provider": "data.go.kr",
+        "source_id": "data_go_kr",
+        "test_only": false
+      }
+    },
+    {
+      "admission": {
+        "evidence_refs": [],
+        "reasons": [
+          "request_plan_incomplete",
+          "runtime_binding_unbound"
+        ],
+        "status": "not_admitted"
+      },
+      "artifact_kind": "operation_plan",
+      "operation_identity": {
+        "dataset_id": "15063454",
+        "operation_id": "aa844ecb5d6ec1b7e0965003f60af7554fbe71a63b568a0fd4fe9acd428a978f",
+        "operation_name": "부산도보여행 일문 정보",
+        "protocol": "REST",
+        "registered_endpoint": {
+          "host": "apis.data.go.kr",
+          "path": "/6260000/WalkingService/getWalkingJa"
+        },
+        "upstream_operation_key": "25889"
+      },
+      "request_plan": {
+        "evidence_refs": [
+          {
+            "artifact_path": "reports/data-go-kr/operation-manifest.json",
+            "evidence_kind": "operation_manifest",
+            "json_pointer": "#/operations/8712",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
+          }
+        ],
+        "missing_fields": [
+          "operation_method_authority",
+          "secure_transport_required",
+          "operation_effect_read_only_authority",
+          "parameter_location",
+          "parameter_cardinality",
+          "safe_value_strategy_for_required_inputs",
+          "authentication_placement",
+          "request_resource_limits",
+          "response_assertion_and_empty_result_semantics"
+        ],
+        "status": "incomplete"
+      },
+      "runtime_binding": {
+        "evidence_refs": [],
+        "missing_fields": [
+          "credential_entitlement_reference",
+          "shared_quota_scopes_and_limits",
+          "observation_period"
+        ],
+        "status": "unbound"
+      },
+      "schema_version": "datapan.operation-observation-plan.v1",
+      "source_binding": {
+        "adapter_id": "data-go-kr",
+        "inventory_status": "source_complete",
+        "inventory_unknown": false,
+        "provider": "data.go.kr",
+        "source_id": "data_go_kr",
+        "test_only": false
+      }
+    },
+    {
+      "admission": {
+        "evidence_refs": [],
+        "reasons": [
+          "request_plan_incomplete",
+          "runtime_binding_unbound"
+        ],
+        "status": "not_admitted"
+      },
+      "artifact_kind": "operation_plan",
+      "operation_identity": {
+        "dataset_id": "15155251",
+        "operation_id": "aa91581af3a27f87537593652575985aa2d1b80da3e07c1dc0ae2ea59dbfe3c4",
+        "operation_name": "식품_유통전문판매업 데이터 이력조회",
+        "protocol": "REST",
+        "registered_endpoint": {
+          "host": "apis.data.go.kr",
+          "path": "/1741000/distribution_specialty_retailers/history"
+        },
+        "upstream_operation_key": "64892"
+      },
+      "request_plan": {
+        "evidence_refs": [
+          {
+            "artifact_path": "reports/data-go-kr/operation-manifest.json",
+            "evidence_kind": "operation_manifest",
+            "json_pointer": "#/operations/8713",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
+          }
+        ],
+        "missing_fields": [
+          "operation_method_authority",
+          "secure_transport_required",
+          "operation_effect_read_only_authority",
+          "parameter_location",
+          "parameter_cardinality",
+          "safe_value_strategy_for_required_inputs",
+          "authentication_placement",
+          "request_resource_limits",
+          "response_assertion_and_empty_result_semantics"
+        ],
+        "status": "incomplete"
+      },
+      "runtime_binding": {
+        "evidence_refs": [],
+        "missing_fields": [
+          "credential_entitlement_reference",
+          "shared_quota_scopes_and_limits",
+          "observation_period"
+        ],
+        "status": "unbound"
+      },
+      "schema_version": "datapan.operation-observation-plan.v1",
+      "source_binding": {
+        "adapter_id": "data-go-kr",
+        "inventory_status": "source_complete",
+        "inventory_unknown": false,
+        "provider": "data.go.kr",
+        "source_id": "data_go_kr",
+        "test_only": false
+      }
+    },
+    {
+      "admission": {
+        "evidence_refs": [],
+        "reasons": [
+          "request_plan_incomplete",
+          "runtime_binding_unbound"
+        ],
+        "status": "not_admitted"
+      },
+      "artifact_kind": "operation_plan",
+      "operation_identity": {
+        "dataset_id": "15094788",
+        "operation_id": "aa945c6873daabaf16f3045abf5a4b69c8d73dd28cc37a7a7119211469b48328",
+        "operation_name": "ISA업권별가입현황",
+        "protocol": "REST",
+        "registered_endpoint": {
+          "host": "apis.data.go.kr",
+          "path": "/1160100/GetISAInfoService_V2/getJoinStatus_V2"
+        },
+        "upstream_operation_key": "64189"
+      },
+      "request_plan": {
+        "evidence_refs": [
+          {
+            "artifact_path": "reports/data-go-kr/operation-manifest.json",
+            "evidence_kind": "operation_manifest",
+            "json_pointer": "#/operations/8714",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
+          }
+        ],
+        "missing_fields": [
+          "operation_method_authority",
+          "secure_transport_required",
+          "operation_effect_read_only_authority",
+          "parameter_location",
+          "parameter_cardinality",
+          "safe_value_strategy_for_required_inputs",
+          "authentication_placement",
+          "request_resource_limits",
+          "response_assertion_and_empty_result_semantics"
+        ],
+        "status": "incomplete"
+      },
+      "runtime_binding": {
+        "evidence_refs": [],
+        "missing_fields": [
+          "credential_entitlement_reference",
+          "shared_quota_scopes_and_limits",
+          "observation_period"
+        ],
+        "status": "unbound"
+      },
+      "schema_version": "datapan.operation-observation-plan.v1",
+      "source_binding": {
+        "adapter_id": "data-go-kr",
+        "inventory_status": "source_complete",
+        "inventory_unknown": false,
+        "provider": "data.go.kr",
+        "source_id": "data_go_kr",
+        "test_only": false
+      }
+    },
+    {
+      "admission": {
+        "evidence_refs": [],
+        "reasons": [
+          "request_plan_incomplete",
+          "runtime_binding_unbound"
+        ],
+        "status": "not_admitted"
+      },
+      "artifact_kind": "operation_plan",
+      "operation_identity": {
         "dataset_id": "15077092",
         "operation_id": "aa96f999a00978f80a6fc6ecc39356f4d846ca909b70600e36828b78b2c7d1e3",
         "operation_name": "폐암 라이브러리 마취 종류별",
@@ -27,8 +709,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8704",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8715",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -89,8 +771,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8705",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8716",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -147,8 +829,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8706",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8717",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -210,8 +892,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8707",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8718",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -272,8 +954,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8708",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8719",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -334,8 +1016,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8709",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8720",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -396,8 +1078,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8710",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8721",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -458,8 +1140,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8711",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8722",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -520,8 +1202,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8712",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8723",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -582,8 +1264,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8713",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8724",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -644,8 +1326,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8714",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8725",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -706,8 +1388,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8715",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8726",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -768,8 +1450,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8716",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8727",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -830,8 +1512,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8717",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8728",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -892,8 +1574,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8718",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8729",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -954,8 +1636,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8719",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8730",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -1016,8 +1698,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8720",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8731",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -1078,8 +1760,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8721",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8732",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -1140,8 +1822,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8722",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8733",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -1202,8 +1884,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8723",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8734",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -1264,8 +1946,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8724",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8735",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -1326,8 +2008,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8725",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8736",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -1388,8 +2070,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8726",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8737",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -1450,8 +2132,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8727",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8738",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -1512,8 +2194,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8728",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8739",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -1574,8 +2256,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8729",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8740",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -1636,8 +2318,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8730",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8741",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -1698,8 +2380,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8731",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8742",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -1760,8 +2442,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8732",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8743",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -1822,8 +2504,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8733",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8744",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -1880,8 +2562,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8734",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8745",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -1943,8 +2625,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8735",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8746",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -2005,8 +2687,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8736",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8747",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -2067,8 +2749,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8737",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8748",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -2129,8 +2811,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8738",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8749",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -2191,8 +2873,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8739",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8750",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -2253,8 +2935,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8740",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8751",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -2315,8 +2997,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8741",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8752",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -2377,8 +3059,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8742",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8753",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -2439,8 +3121,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8743",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8754",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -2501,8 +3183,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8744",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8755",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -2563,8 +3245,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8745",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8756",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -2625,8 +3307,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8746",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8757",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -2687,8 +3369,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8747",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8758",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -2749,8 +3431,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8748",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8759",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -2811,8 +3493,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8749",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8760",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -2873,8 +3555,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8750",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8761",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -2935,8 +3617,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8751",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8762",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -2997,8 +3679,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8752",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8763",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -3059,8 +3741,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8753",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8764",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -3121,8 +3803,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8754",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8765",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -3183,8 +3865,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8755",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8766",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -3245,8 +3927,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8756",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8767",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -3307,8 +3989,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8757",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8768",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -3369,8 +4051,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8758",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8769",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -3431,8 +4113,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8759",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8770",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -3493,8 +4175,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8760",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8771",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -3555,8 +4237,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8761",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8772",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -3617,8 +4299,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8762",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8773",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -3679,8 +4361,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8763",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8774",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -3741,8 +4423,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8764",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8775",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -3803,8 +4485,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8765",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8776",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -3865,8 +4547,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8766",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8777",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -3927,8 +4609,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8767",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8778",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -3989,8 +4671,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8768",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8779",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -4051,8 +4733,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8769",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8780",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -4113,8 +4795,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8770",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8781",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -4175,8 +4857,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8771",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8782",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -4237,8 +4919,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8772",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8783",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -4299,8 +4981,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8773",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8784",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -4361,8 +5043,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8774",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8785",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -4423,8 +5105,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8775",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8786",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -4485,8 +5167,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8776",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8787",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -4547,8 +5229,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8777",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8788",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -4609,8 +5291,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8778",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8789",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -4671,8 +5353,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8779",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8790",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -4733,8 +5415,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8780",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8791",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -4795,8 +5477,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8781",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8792",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -4857,8 +5539,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8782",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8793",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -4919,8 +5601,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8783",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8794",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -4981,8 +5663,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8784",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8795",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -5043,8 +5725,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8785",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8796",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -5105,8 +5787,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8786",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8797",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -5167,8 +5849,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8787",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8798",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -5229,8 +5911,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8788",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8799",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -5291,8 +5973,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8789",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8800",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -5353,8 +6035,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8790",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8801",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -5415,8 +6097,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8791",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8802",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -5477,8 +6159,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8792",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8803",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -5539,8 +6221,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8793",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8804",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -5601,8 +6283,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8794",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8805",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -5663,8 +6345,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8795",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8806",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -5725,8 +6407,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8796",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8807",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -5787,8 +6469,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8797",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8808",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -5849,8 +6531,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8798",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8809",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -5911,8 +6593,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8799",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8810",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -5973,8 +6655,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8800",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8811",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -6035,8 +6717,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8801",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8812",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -6097,8 +6779,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8802",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8813",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -6159,8 +6841,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8803",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8814",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -6221,8 +6903,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8804",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8815",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -6283,8 +6965,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8805",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8816",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -6345,8 +7027,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8806",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8817",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -6407,8 +7089,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8807",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8818",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -6469,8 +7151,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8808",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8819",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -6531,8 +7213,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8809",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8820",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -6593,8 +7275,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8810",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8821",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -6655,8 +7337,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8811",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8822",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -6717,8 +7399,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8812",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8823",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -6779,8 +7461,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8813",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8824",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -6841,8 +7523,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8814",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8825",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -6903,8 +7585,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8815",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8826",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -6965,8 +7647,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8816",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8827",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -7027,8 +7709,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8817",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8828",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -7089,8 +7771,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8818",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8829",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -7151,8 +7833,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8819",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8830",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -7213,8 +7895,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8820",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8831",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -7275,8 +7957,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8821",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8832",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -7337,8 +8019,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8822",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8833",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -7399,8 +8081,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8823",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8834",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -7461,8 +8143,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8824",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8835",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -7523,8 +8205,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8825",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8836",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -7585,8 +8267,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8826",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8837",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -7647,8 +8329,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8827",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8838",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -7709,8 +8391,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8828",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8839",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -7771,8 +8453,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8829",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8840",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -7833,8 +8515,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8830",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8841",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -7895,8 +8577,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8831",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8842",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -7957,8 +8639,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8832",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8843",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -8019,8 +8701,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8833",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8844",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -8081,8 +8763,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8834",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8845",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -8143,8 +8825,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8835",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8846",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -8205,8 +8887,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8836",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8847",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -8267,8 +8949,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8837",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8848",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -8329,8 +9011,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8838",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8849",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -8391,8 +9073,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8839",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8850",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -8453,8 +9135,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8840",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8851",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -8515,8 +9197,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8841",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8852",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -8577,8 +9259,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8842",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8853",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -8639,8 +9321,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8843",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8854",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -8701,8 +9383,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8844",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8855",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -8763,8 +9445,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8845",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8856",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -8825,8 +9507,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8846",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8857",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -8887,8 +9569,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8847",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8858",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -8949,8 +9631,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8848",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8859",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -9011,8 +9693,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8849",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8860",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -9073,8 +9755,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8850",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8861",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -9135,8 +9817,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8851",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8862",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -9197,8 +9879,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8852",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8863",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -9259,8 +9941,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8853",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8864",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -9321,8 +10003,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8854",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8865",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -9383,8 +10065,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8855",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8866",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -9445,8 +10127,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8856",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8867",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -9507,8 +10189,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8857",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8868",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -9569,8 +10251,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8858",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8869",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -9631,8 +10313,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8859",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8870",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -9693,8 +10375,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8860",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8871",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -9755,8 +10437,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8861",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8872",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -9817,8 +10499,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8862",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8873",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -9879,8 +10561,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8863",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8874",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -9941,8 +10623,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8864",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8875",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -10003,8 +10685,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8865",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8876",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -10065,8 +10747,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8866",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8877",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -10127,8 +10809,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8867",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8878",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -10189,8 +10871,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8868",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8879",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -10251,8 +10933,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8869",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8880",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -10313,8 +10995,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8870",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8881",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -10375,8 +11057,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8871",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8882",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -10437,8 +11119,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8872",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8883",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -10499,8 +11181,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8873",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8884",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -10561,8 +11243,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8874",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8885",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -10623,8 +11305,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8875",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8886",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -10686,8 +11368,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8876",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8887",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -10748,8 +11430,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8877",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8888",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -10810,8 +11492,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8878",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8889",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -10872,8 +11554,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8879",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8890",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -10934,8 +11616,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8880",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8891",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -10996,8 +11678,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8881",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8892",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -11058,8 +11740,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8882",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8893",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -11120,8 +11802,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8883",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8894",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -11182,8 +11864,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8884",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8895",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -11244,8 +11926,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8885",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8896",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -11306,8 +11988,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8886",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8897",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -11368,8 +12050,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8887",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8898",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -11430,8 +12112,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8888",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8899",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -11492,8 +12174,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8889",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8900",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -11554,8 +12236,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8890",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8901",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -11616,8 +12298,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8891",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8902",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -11678,8 +12360,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8892",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8903",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -11740,8 +12422,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8893",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8904",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -11802,8 +12484,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8894",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8905",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -11864,8 +12546,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8895",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8906",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -11926,8 +12608,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8896",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8907",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -11988,8 +12670,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8897",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8908",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -12050,8 +12732,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8898",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8909",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -12112,8 +12794,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8899",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8910",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -12174,8 +12856,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8900",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8911",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -12232,8 +12914,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8901",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8912",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -12295,8 +12977,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8902",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8913",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -12357,8 +13039,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8903",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8914",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -12419,8 +13101,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8904",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8915",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -12481,8 +13163,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8905",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8916",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -12543,8 +13225,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8906",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8917",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -12605,8 +13287,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8907",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8918",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -12667,8 +13349,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8908",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8919",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -12729,8 +13411,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8909",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8920",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -12791,8 +13473,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8910",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8921",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -12853,8 +13535,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8911",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8922",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -12915,8 +13597,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8912",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8923",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -12977,8 +13659,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8913",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8924",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -13039,8 +13721,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8914",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8925",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -13101,8 +13783,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8915",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8926",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -13163,8 +13845,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8916",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8927",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -13225,8 +13907,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8917",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8928",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -13287,8 +13969,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8918",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8929",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -13349,8 +14031,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8919",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8930",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -13411,8 +14093,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8920",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8931",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -13473,8 +14155,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8921",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8932",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -13535,8 +14217,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8922",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8933",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -13597,8 +14279,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8923",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8934",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -13659,8 +14341,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8924",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8935",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -13721,8 +14403,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8925",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8936",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -13783,8 +14465,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8926",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8937",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -13845,8 +14527,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8927",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8938",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -13908,8 +14590,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8928",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8939",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -13970,8 +14652,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8929",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8940",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -14032,8 +14714,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8930",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8941",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -14094,8 +14776,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8931",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8942",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -14156,8 +14838,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8932",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8943",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -14218,8 +14900,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8933",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8944",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -14280,8 +14962,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8934",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8945",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -14342,8 +15024,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8935",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8946",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -14404,8 +15086,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8936",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8947",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -14466,8 +15148,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8937",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8948",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -14528,8 +15210,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8938",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8949",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -14590,8 +15272,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8939",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8950",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -14652,8 +15334,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8940",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8951",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -14714,8 +15396,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8941",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8952",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -14776,8 +15458,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8942",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8953",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -14838,8 +15520,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8943",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8954",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -14900,8 +15582,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8944",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8955",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -14962,8 +15644,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8945",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8956",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -15024,8 +15706,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8946",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8957",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -15086,8 +15768,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8947",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "json_pointer": "#/operations/8958",
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [
@@ -15148,690 +15830,8 @@
           {
             "artifact_path": "reports/data-go-kr/operation-manifest.json",
             "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8948",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
-          }
-        ],
-        "missing_fields": [
-          "operation_method_authority",
-          "secure_transport_required",
-          "operation_effect_read_only_authority",
-          "parameter_location",
-          "parameter_cardinality",
-          "safe_value_strategy_for_required_inputs",
-          "authentication_placement",
-          "request_resource_limits",
-          "response_assertion_and_empty_result_semantics"
-        ],
-        "status": "incomplete"
-      },
-      "runtime_binding": {
-        "evidence_refs": [],
-        "missing_fields": [
-          "credential_entitlement_reference",
-          "shared_quota_scopes_and_limits",
-          "observation_period"
-        ],
-        "status": "unbound"
-      },
-      "schema_version": "datapan.operation-observation-plan.v1",
-      "source_binding": {
-        "adapter_id": "data-go-kr",
-        "inventory_status": "source_complete",
-        "inventory_unknown": false,
-        "provider": "data.go.kr",
-        "source_id": "data_go_kr",
-        "test_only": false
-      }
-    },
-    {
-      "admission": {
-        "evidence_refs": [],
-        "reasons": [
-          "request_plan_incomplete",
-          "runtime_binding_unbound"
-        ],
-        "status": "not_admitted"
-      },
-      "artifact_kind": "operation_plan",
-      "operation_identity": {
-        "dataset_id": "15129456",
-        "operation_id": "af3825ae9c01f77db0ad3959c70a3e343b236995cba3725dc1e5453b32c53557",
-        "operation_name": "민간입찰공고정보에 대한 물품조회",
-        "protocol": "REST",
-        "registered_endpoint": {
-          "host": "apis.data.go.kr",
-          "path": "/1230000/ao/PrvtBidNtceService/getPrvtBidPblancListInfoThng"
-        },
-        "upstream_operation_key": "59375"
-      },
-      "request_plan": {
-        "evidence_refs": [
-          {
-            "artifact_path": "reports/data-go-kr/operation-manifest.json",
-            "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8949",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
-          }
-        ],
-        "missing_fields": [
-          "operation_method_authority",
-          "secure_transport_required",
-          "operation_effect_read_only_authority",
-          "parameter_location",
-          "parameter_cardinality",
-          "safe_value_strategy_for_required_inputs",
-          "authentication_placement",
-          "request_resource_limits",
-          "response_assertion_and_empty_result_semantics"
-        ],
-        "status": "incomplete"
-      },
-      "runtime_binding": {
-        "evidence_refs": [],
-        "missing_fields": [
-          "credential_entitlement_reference",
-          "shared_quota_scopes_and_limits",
-          "observation_period"
-        ],
-        "status": "unbound"
-      },
-      "schema_version": "datapan.operation-observation-plan.v1",
-      "source_binding": {
-        "adapter_id": "data-go-kr",
-        "inventory_status": "source_complete",
-        "inventory_unknown": false,
-        "provider": "data.go.kr",
-        "source_id": "data_go_kr",
-        "test_only": false
-      }
-    },
-    {
-      "admission": {
-        "evidence_refs": [],
-        "reasons": [
-          "request_plan_incomplete",
-          "runtime_binding_unbound"
-        ],
-        "status": "not_admitted"
-      },
-      "artifact_kind": "operation_plan",
-      "operation_identity": {
-        "dataset_id": "15117633",
-        "operation_id": "af3a85022b748dba206f85f87e905bf48d7d3d795e877f34d6463776e340c350",
-        "operation_name": "정보목록공개현황",
-        "protocol": "REST",
-        "registered_endpoint": {
-          "host": "apis.data.go.kr",
-          "path": "/B552519/openInfoList/getOpenInfoList"
-        },
-        "upstream_operation_key": "52888"
-      },
-      "request_plan": {
-        "evidence_refs": [
-          {
-            "artifact_path": "reports/data-go-kr/operation-manifest.json",
-            "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8950",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
-          }
-        ],
-        "missing_fields": [
-          "operation_method_authority",
-          "secure_transport_required",
-          "operation_effect_read_only_authority",
-          "parameter_location",
-          "parameter_cardinality",
-          "safe_value_strategy_for_required_inputs",
-          "authentication_placement",
-          "request_resource_limits",
-          "response_assertion_and_empty_result_semantics"
-        ],
-        "status": "incomplete"
-      },
-      "runtime_binding": {
-        "evidence_refs": [],
-        "missing_fields": [
-          "credential_entitlement_reference",
-          "shared_quota_scopes_and_limits",
-          "observation_period"
-        ],
-        "status": "unbound"
-      },
-      "schema_version": "datapan.operation-observation-plan.v1",
-      "source_binding": {
-        "adapter_id": "data-go-kr",
-        "inventory_status": "source_complete",
-        "inventory_unknown": false,
-        "provider": "data.go.kr",
-        "source_id": "data_go_kr",
-        "test_only": false
-      }
-    },
-    {
-      "admission": {
-        "evidence_refs": [],
-        "reasons": [
-          "request_plan_incomplete",
-          "runtime_binding_unbound"
-        ],
-        "status": "not_admitted"
-      },
-      "artifact_kind": "operation_plan",
-      "operation_identity": {
-        "dataset_id": "15154360",
-        "operation_id": "af3b036e5c067ddaffc81360e507657d95d8909c00f66bebbbde0a3fef7a2fae",
-        "operation_name": "개인 서지 관계 서비스",
-        "protocol": "REST",
-        "registered_endpoint": {
-          "host": "apis.data.go.kr",
-          "path": "/1371029/AuthorInformationService/getPersonBiblioList"
-        },
-        "upstream_operation_key": "64938"
-      },
-      "request_plan": {
-        "evidence_refs": [
-          {
-            "artifact_path": "reports/data-go-kr/operation-manifest.json",
-            "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8951",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
-          }
-        ],
-        "missing_fields": [
-          "operation_method_authority",
-          "secure_transport_required",
-          "operation_effect_read_only_authority",
-          "parameter_location",
-          "parameter_cardinality",
-          "safe_value_strategy_for_required_inputs",
-          "authentication_placement",
-          "request_resource_limits",
-          "response_assertion_and_empty_result_semantics"
-        ],
-        "status": "incomplete"
-      },
-      "runtime_binding": {
-        "evidence_refs": [],
-        "missing_fields": [
-          "credential_entitlement_reference",
-          "shared_quota_scopes_and_limits",
-          "observation_period"
-        ],
-        "status": "unbound"
-      },
-      "schema_version": "datapan.operation-observation-plan.v1",
-      "source_binding": {
-        "adapter_id": "data-go-kr",
-        "inventory_status": "source_complete",
-        "inventory_unknown": false,
-        "provider": "data.go.kr",
-        "source_id": "data_go_kr",
-        "test_only": false
-      }
-    },
-    {
-      "admission": {
-        "evidence_refs": [],
-        "reasons": [
-          "request_plan_incomplete",
-          "runtime_binding_unbound"
-        ],
-        "status": "not_admitted"
-      },
-      "artifact_kind": "operation_plan",
-      "operation_identity": {
-        "dataset_id": "15091123",
-        "operation_id": "af47d6c9e96880580f760cea55cd73ada19ab06ab999a4edaa19068a278f6e05",
-        "operation_name": "은행 종합현황 조회",
-        "protocol": "REST",
-        "registered_endpoint": {
-          "host": "apis.data.go.kr",
-          "path": "/B190017/GetInsurgFnltMngmtOvrlInfoService/getBkOvrlPstaList"
-        },
-        "upstream_operation_key": "34877"
-      },
-      "request_plan": {
-        "evidence_refs": [
-          {
-            "artifact_path": "reports/data-go-kr/operation-manifest.json",
-            "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8952",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
-          }
-        ],
-        "missing_fields": [
-          "operation_method_authority",
-          "secure_transport_required",
-          "operation_effect_read_only_authority",
-          "parameter_location",
-          "parameter_cardinality",
-          "safe_value_strategy_for_required_inputs",
-          "authentication_placement",
-          "request_resource_limits",
-          "response_assertion_and_empty_result_semantics"
-        ],
-        "status": "incomplete"
-      },
-      "runtime_binding": {
-        "evidence_refs": [],
-        "missing_fields": [
-          "credential_entitlement_reference",
-          "shared_quota_scopes_and_limits",
-          "observation_period"
-        ],
-        "status": "unbound"
-      },
-      "schema_version": "datapan.operation-observation-plan.v1",
-      "source_binding": {
-        "adapter_id": "data-go-kr",
-        "inventory_status": "source_complete",
-        "inventory_unknown": false,
-        "provider": "data.go.kr",
-        "source_id": "data_go_kr",
-        "test_only": false
-      }
-    },
-    {
-      "admission": {
-        "evidence_refs": [],
-        "reasons": [
-          "request_plan_incomplete",
-          "runtime_binding_unbound"
-        ],
-        "status": "not_admitted"
-      },
-      "artifact_kind": "operation_plan",
-      "operation_identity": {
-        "dataset_id": "15059492",
-        "operation_id": "af493d700dca1e35d42bbfbf5763c7dbdf7bf873d945b71fd3e058bac8c80e0e",
-        "operation_name": "인체조직은행 정보조회",
-        "protocol": "REST",
-        "registered_endpoint": {
-          "host": "apis.data.go.kr",
-          "path": "/1471000/HmymBankInfoService01/getHmymBankList01"
-        },
-        "upstream_operation_key": "37385"
-      },
-      "request_plan": {
-        "evidence_refs": [
-          {
-            "artifact_path": "reports/data-go-kr/operation-manifest.json",
-            "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8953",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
-          }
-        ],
-        "missing_fields": [
-          "operation_method_authority",
-          "secure_transport_required",
-          "operation_effect_read_only_authority",
-          "parameter_location",
-          "parameter_cardinality",
-          "safe_value_strategy_for_required_inputs",
-          "authentication_placement",
-          "request_resource_limits",
-          "response_assertion_and_empty_result_semantics"
-        ],
-        "status": "incomplete"
-      },
-      "runtime_binding": {
-        "evidence_refs": [],
-        "missing_fields": [
-          "credential_entitlement_reference",
-          "shared_quota_scopes_and_limits",
-          "observation_period"
-        ],
-        "status": "unbound"
-      },
-      "schema_version": "datapan.operation-observation-plan.v1",
-      "source_binding": {
-        "adapter_id": "data-go-kr",
-        "inventory_status": "source_complete",
-        "inventory_unknown": false,
-        "provider": "data.go.kr",
-        "source_id": "data_go_kr",
-        "test_only": false
-      }
-    },
-    {
-      "admission": {
-        "evidence_refs": [],
-        "reasons": [
-          "request_plan_incomplete",
-          "runtime_binding_unbound"
-        ],
-        "status": "not_admitted"
-      },
-      "artifact_kind": "operation_plan",
-      "operation_identity": {
-        "dataset_id": "15126348",
-        "operation_id": "af4a4054d8a38110150af27b6f916da485ef56292c7350621e9384ed0cf28a15",
-        "operation_name": "상호명별 선불식할부거래업사업자 등록현황 조회",
-        "protocol": "REST",
-        "registered_endpoint": {
-          "host": "apis.data.go.kr",
-          "path": "/1130000/InstallplanBs_2Service/getInstallplanBsCoNmInfo_2"
-        },
-        "upstream_operation_key": "56255"
-      },
-      "request_plan": {
-        "evidence_refs": [
-          {
-            "artifact_path": "reports/data-go-kr/operation-manifest.json",
-            "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8954",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
-          }
-        ],
-        "missing_fields": [
-          "operation_method_authority",
-          "secure_transport_required",
-          "operation_effect_read_only_authority",
-          "parameter_location",
-          "parameter_cardinality",
-          "safe_value_strategy_for_required_inputs",
-          "authentication_placement",
-          "request_resource_limits",
-          "response_assertion_and_empty_result_semantics"
-        ],
-        "status": "incomplete"
-      },
-      "runtime_binding": {
-        "evidence_refs": [],
-        "missing_fields": [
-          "credential_entitlement_reference",
-          "shared_quota_scopes_and_limits",
-          "observation_period"
-        ],
-        "status": "unbound"
-      },
-      "schema_version": "datapan.operation-observation-plan.v1",
-      "source_binding": {
-        "adapter_id": "data-go-kr",
-        "inventory_status": "source_complete",
-        "inventory_unknown": false,
-        "provider": "data.go.kr",
-        "source_id": "data_go_kr",
-        "test_only": false
-      }
-    },
-    {
-      "admission": {
-        "evidence_refs": [],
-        "reasons": [
-          "request_plan_incomplete",
-          "runtime_binding_unbound"
-        ],
-        "status": "not_admitted"
-      },
-      "artifact_kind": "operation_plan",
-      "operation_identity": {
-        "dataset_id": "15058121",
-        "operation_id": "af4d528dbccd9eda762d9fa1fd7afa9e938ba6e3b8c8bb4738b78762bb01995e",
-        "operation_name": "연안정보도 1:25000 축척 도엽 상세정보 현황",
-        "protocol": "REST",
-        "registered_endpoint": {
-          "host": "apis.data.go.kr",
-          "path": "/1192000/coastSpatialDataService2.0/ThematicMapSecondItem2.0"
-        },
-        "upstream_operation_key": "54787"
-      },
-      "request_plan": {
-        "evidence_refs": [
-          {
-            "artifact_path": "reports/data-go-kr/operation-manifest.json",
-            "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8955",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
-          }
-        ],
-        "missing_fields": [
-          "operation_method_authority",
-          "secure_transport_required",
-          "operation_effect_read_only_authority",
-          "parameter_location",
-          "parameter_cardinality",
-          "safe_value_strategy_for_required_inputs",
-          "authentication_placement",
-          "request_resource_limits",
-          "response_assertion_and_empty_result_semantics"
-        ],
-        "status": "incomplete"
-      },
-      "runtime_binding": {
-        "evidence_refs": [],
-        "missing_fields": [
-          "credential_entitlement_reference",
-          "shared_quota_scopes_and_limits",
-          "observation_period"
-        ],
-        "status": "unbound"
-      },
-      "schema_version": "datapan.operation-observation-plan.v1",
-      "source_binding": {
-        "adapter_id": "data-go-kr",
-        "inventory_status": "source_complete",
-        "inventory_unknown": false,
-        "provider": "data.go.kr",
-        "source_id": "data_go_kr",
-        "test_only": false
-      }
-    },
-    {
-      "admission": {
-        "evidence_refs": [],
-        "reasons": [
-          "request_plan_incomplete",
-          "runtime_binding_unbound"
-        ],
-        "status": "not_admitted"
-      },
-      "artifact_kind": "operation_plan",
-      "operation_identity": {
-        "dataset_id": "15110808",
-        "operation_id": "af53d6fec61a81b52de471bc920798fe8ba84c74dd02a48a7021ab7e9027a470",
-        "operation_name": "테마여행항목조회_영문",
-        "protocol": "REST",
-        "registered_endpoint": {
-          "host": "apis.data.go.kr",
-          "path": "/5430000/THEME_DATA_EN/get_theme_travel_item_en"
-        },
-        "upstream_operation_key": "49200"
-      },
-      "request_plan": {
-        "evidence_refs": [
-          {
-            "artifact_path": "reports/data-go-kr/operation-manifest.json",
-            "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8956",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
-          }
-        ],
-        "missing_fields": [
-          "operation_method_authority",
-          "secure_transport_required",
-          "operation_effect_read_only_authority",
-          "parameter_location",
-          "parameter_cardinality",
-          "safe_value_strategy_for_required_inputs",
-          "authentication_placement",
-          "request_resource_limits",
-          "response_assertion_and_empty_result_semantics"
-        ],
-        "status": "incomplete"
-      },
-      "runtime_binding": {
-        "evidence_refs": [],
-        "missing_fields": [
-          "credential_entitlement_reference",
-          "shared_quota_scopes_and_limits",
-          "observation_period"
-        ],
-        "status": "unbound"
-      },
-      "schema_version": "datapan.operation-observation-plan.v1",
-      "source_binding": {
-        "adapter_id": "data-go-kr",
-        "inventory_status": "source_complete",
-        "inventory_unknown": false,
-        "provider": "data.go.kr",
-        "source_id": "data_go_kr",
-        "test_only": false
-      }
-    },
-    {
-      "admission": {
-        "evidence_refs": [],
-        "reasons": [
-          "request_plan_incomplete",
-          "runtime_binding_unbound"
-        ],
-        "status": "not_admitted"
-      },
-      "artifact_kind": "operation_plan",
-      "operation_identity": {
-        "dataset_id": "15107421",
-        "operation_id": "af5c38b5732af4188df5354866ec127166d26475e3b4fb8af7f6c58912484777",
-        "operation_name": "정부24 주요 민원발급 건수 통계 정보",
-        "protocol": "REST",
-        "registered_endpoint": {
-          "host": "apis.data.go.kr",
-          "path": "/1741000/Government24MajorCivilComplain/getGovernment24MajorCivilComplain"
-        },
-        "upstream_operation_key": "45570"
-      },
-      "request_plan": {
-        "evidence_refs": [
-          {
-            "artifact_path": "reports/data-go-kr/operation-manifest.json",
-            "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8957",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
-          }
-        ],
-        "missing_fields": [
-          "operation_method_authority",
-          "secure_transport_required",
-          "operation_effect_read_only_authority",
-          "parameter_location",
-          "parameter_cardinality",
-          "safe_value_strategy_for_required_inputs",
-          "authentication_placement",
-          "request_resource_limits",
-          "response_assertion_and_empty_result_semantics"
-        ],
-        "status": "incomplete"
-      },
-      "runtime_binding": {
-        "evidence_refs": [],
-        "missing_fields": [
-          "credential_entitlement_reference",
-          "shared_quota_scopes_and_limits",
-          "observation_period"
-        ],
-        "status": "unbound"
-      },
-      "schema_version": "datapan.operation-observation-plan.v1",
-      "source_binding": {
-        "adapter_id": "data-go-kr",
-        "inventory_status": "source_complete",
-        "inventory_unknown": false,
-        "provider": "data.go.kr",
-        "source_id": "data_go_kr",
-        "test_only": false
-      }
-    },
-    {
-      "admission": {
-        "evidence_refs": [],
-        "reasons": [
-          "request_plan_incomplete",
-          "runtime_binding_unbound"
-        ],
-        "status": "not_admitted"
-      },
-      "artifact_kind": "operation_plan",
-      "operation_identity": {
-        "dataset_id": "15126680",
-        "operation_id": "af6369fb19910b2edaa63e06746b9b7eb1f3cdca3647eccd5881d566e86f58c5",
-        "operation_name": "국가별 간암의 사망률 추이",
-        "protocol": "REST",
-        "registered_endpoint": {
-          "host": "apis.data.go.kr",
-          "path": "/B551172/getLifeEndDeathRate/LiverCancerWorldDeathRate"
-        },
-        "upstream_operation_key": "57105"
-      },
-      "request_plan": {
-        "evidence_refs": [
-          {
-            "artifact_path": "reports/data-go-kr/operation-manifest.json",
-            "evidence_kind": "operation_manifest",
-            "json_pointer": "#/operations/8958",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
-          }
-        ],
-        "missing_fields": [
-          "operation_method_authority",
-          "secure_transport_required",
-          "operation_effect_read_only_authority",
-          "parameter_location",
-          "parameter_cardinality",
-          "safe_value_strategy_for_required_inputs",
-          "authentication_placement",
-          "request_resource_limits",
-          "response_assertion_and_empty_result_semantics"
-        ],
-        "status": "incomplete"
-      },
-      "runtime_binding": {
-        "evidence_refs": [],
-        "missing_fields": [
-          "credential_entitlement_reference",
-          "shared_quota_scopes_and_limits",
-          "observation_period"
-        ],
-        "status": "unbound"
-      },
-      "schema_version": "datapan.operation-observation-plan.v1",
-      "source_binding": {
-        "adapter_id": "data-go-kr",
-        "inventory_status": "source_complete",
-        "inventory_unknown": false,
-        "provider": "data.go.kr",
-        "source_id": "data_go_kr",
-        "test_only": false
-      }
-    },
-    {
-      "admission": {
-        "evidence_refs": [],
-        "reasons": [
-          "request_plan_incomplete",
-          "runtime_binding_unbound"
-        ],
-        "status": "not_admitted"
-      },
-      "artifact_kind": "operation_plan",
-      "operation_identity": {
-        "dataset_id": "15144685",
-        "operation_id": "af65f897098e87b14ce59f2f32b4a2a1b7767b8075b840a45f7eb39739177f73",
-        "operation_name": "농경지화학성_칼슘 통계 정보 조회",
-        "protocol": "REST",
-        "registered_endpoint": {
-          "host": "apis.data.go.kr",
-          "path": "/1390802/SoilEnviron/SoilExamStat/V2/getFarmExamCalInfo"
-        },
-        "upstream_operation_key": "63255"
-      },
-      "request_plan": {
-        "evidence_refs": [
-          {
-            "artifact_path": "reports/data-go-kr/operation-manifest.json",
-            "evidence_kind": "operation_manifest",
             "json_pointer": "#/operations/8959",
-            "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de"
+            "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090"
           }
         ],
         "missing_fields": [

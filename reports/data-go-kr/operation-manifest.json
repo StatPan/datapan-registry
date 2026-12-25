@@ -3,8 +3,8 @@
   "authority": "datapan-registry",
   "source_snapshot": {
     "path": "data/data-go-kr.registry.json",
-    "bytes": 141752567,
-    "sha256": "91335c424835d2b1a91035139a247fbb2b2cabf8473b0cd216d3e936ccdd509a"
+    "bytes": 141881370,
+    "sha256": "94472b5d820e6199c3d8854f6b6d68082b0773a2ebbc9c76ede8f930e194e44d"
   },
   "identity_contract": {
     "algorithm": "sha256-length-prefixed-utf8-v1",
@@ -20,17 +20,17 @@
     ]
   },
   "summary": {
-    "api_operations": 13004,
+    "api_operations": 13021,
     "protocols": {
-      "REST": 12969,
+      "REST": 12986,
       "SOAP": 35
     },
     "eligibility": {
-      "approval_required": 12862,
+      "approval_required": 12879,
       "excluded": 142
     },
     "exclusions": {
-      "link_operations": 8456,
+      "link_operations": 8454,
       "operationless_catalog_entries": 473,
       "filedata_catalog_entries": 0
     },
@@ -31979,6 +31979,60 @@
       }
     },
     {
+      "operation_id": "0a21d83aa6c407da99efad6ef6f0487076001e60337a73106faaec1b8e3ab25a",
+      "protocol": "REST",
+      "provenance": {
+        "provider": "data.go.kr",
+        "dataset_id": "15143778",
+        "operation_name": "개별주택가격 조회",
+        "source_system": "data.go.kr",
+        "source_url": "https://www.data.go.kr/catalog/15143778/openapi.json",
+        "upstream_operation_key": "73883"
+      },
+      "transport": {
+        "endpoint": "https://apis.data.go.kr/6470000/YeongdeokHousePrice01/Yeongdeok01",
+        "method": "GET",
+        "action": null,
+        "method_evidence": "registry_default_get"
+      },
+      "call_readiness": {
+        "status": "approval_required",
+        "reason": "non_auth_request_parameters_require_explicit_value_approval"
+      },
+      "requirements": {
+        "auth_parameter_names": [
+          "serviceKey"
+        ],
+        "approval_parameter_names": [
+          "no",
+          "numOfRows",
+          "pageNo"
+        ],
+        "all_request_parameters": [
+          {
+            "name": "serviceKey",
+            "label": "공공데이터포털에서 받은 인증키"
+          },
+          {
+            "name": "pageNo",
+            "label": "페이지번호"
+          },
+          {
+            "name": "numOfRows",
+            "label": "한 페이지 결과 수"
+          },
+          {
+            "name": "no",
+            "label": "등록번호"
+          }
+        ]
+      },
+      "eligibility": {
+        "status": "approval_required",
+        "excluded_reason": "required_parameter_approval"
+      }
+    },
+    {
       "operation_id": "0a25ffe7230d2b2f4d33a2a7490d411ccd781679c2bf4d7ee01e7fe804e173fa",
       "protocol": "REST",
       "provenance": {
@@ -48872,6 +48926,70 @@
           {
             "name": "strEdate",
             "label": "조회 종료월"
+          }
+        ]
+      },
+      "eligibility": {
+        "status": "approval_required",
+        "excluded_reason": "required_parameter_approval"
+      }
+    },
+    {
+      "operation_id": "0ee743f99b22b2752de36e90e059bb4816639e58249f62cca8704f50965fab5f",
+      "protocol": "REST",
+      "provenance": {
+        "provider": "data.go.kr",
+        "dataset_id": "15179556",
+        "operation_name": "국악 이미지 파일 주소 발급",
+        "source_system": "data.go.kr",
+        "source_url": "https://www.data.go.kr/catalog/15179556/openapi.json",
+        "upstream_operation_key": "75245"
+      },
+      "transport": {
+        "endpoint": "https://apis.data.go.kr/1371034/GugakImageService/getImageFileUrl",
+        "method": "GET",
+        "action": null,
+        "method_evidence": "registry_default_get"
+      },
+      "call_readiness": {
+        "status": "approval_required",
+        "reason": "non_auth_request_parameters_require_explicit_value_approval"
+      },
+      "requirements": {
+        "auth_parameter_names": [
+          "serviceKey"
+        ],
+        "approval_parameter_names": [
+          "fileId",
+          "fileType",
+          "format",
+          "imageNo",
+          "type"
+        ],
+        "all_request_parameters": [
+          {
+            "name": "serviceKey",
+            "label": "공공데이터포털에서 발급받은 인증키(URL 인코딩된 값)."
+          },
+          {
+            "name": "imageNo",
+            "label": "이미지 식별자."
+          },
+          {
+            "name": "fileType",
+            "label": "이미지 크기 유형. (ORIGINAL · MEDIUM · THUMB)"
+          },
+          {
+            "name": "format",
+            "label": "파일 포맷."
+          },
+          {
+            "name": "fileId",
+            "label": "파일을 콕 집어 발급받을 때."
+          },
+          {
+            "name": "type",
+            "label": "응답 형식. 생략하면 JSON."
           }
         ]
       },
@@ -116560,6 +116678,180 @@
       }
     },
     {
+      "operation_id": "2431af0c5bfdba8398427ac1dd404dbb468df85d92f5f2832ff15575232fe397",
+      "protocol": "REST",
+      "provenance": {
+        "provider": "data.go.kr",
+        "dataset_id": "15094806",
+        "operation_name": "ETN시세",
+        "source_system": "data.go.kr",
+        "source_url": "https://www.data.go.kr/catalog/15094806/openapi.json",
+        "upstream_operation_key": "74389"
+      },
+      "transport": {
+        "endpoint": "https://apis.data.go.kr/1160100/GetSecuritiesProductInfoService_V3/getETNPriceInfo_V3",
+        "method": "GET",
+        "action": null,
+        "method_evidence": "registry_default_get"
+      },
+      "call_readiness": {
+        "status": "approval_required",
+        "reason": "non_auth_request_parameters_require_explicit_value_approval"
+      },
+      "requirements": {
+        "auth_parameter_names": [
+          "serviceKey"
+        ],
+        "approval_parameter_names": [
+          "basDt",
+          "beginBasDt",
+          "beginFltRt",
+          "beginIndcVal",
+          "beginMrktTotAmt",
+          "beginTrPrc",
+          "beginTrqu",
+          "beginVs",
+          "bssIdxIdxNm",
+          "endBasDt",
+          "endFltRt",
+          "endIndcVal",
+          "endMrktTotAmt",
+          "endTrPrc",
+          "endTrqu",
+          "endVs",
+          "isinCd",
+          "itmsNm",
+          "likeBasDt",
+          "likeBssIdxIdxNm",
+          "likeIsinCd",
+          "likeItmsNm",
+          "likeSrtnCd",
+          "numOfRows",
+          "pageNo",
+          "resultType",
+          "srtnCd"
+        ],
+        "all_request_parameters": [
+          {
+            "name": "serviceKey",
+            "label": "공공데이터포털에서 받은 인증키"
+          },
+          {
+            "name": "numOfRows",
+            "label": "한 페이지 결과 수"
+          },
+          {
+            "name": "pageNo",
+            "label": "페이지 번호"
+          },
+          {
+            "name": "resultType",
+            "label": "구분(xml"
+          },
+          {
+            "name": "basDt",
+            "label": "json) Default: xml"
+          },
+          {
+            "name": "beginBasDt",
+            "label": "검색값과 기준일자가 일치하는 데이터를 검색"
+          },
+          {
+            "name": "endBasDt",
+            "label": "기준일자가 검색값보다 크거나 같은 데이터를 검색"
+          },
+          {
+            "name": "likeBasDt",
+            "label": "기준일자가 검색값보다 작은 데이터를 검색"
+          },
+          {
+            "name": "likeSrtnCd",
+            "label": "기준일자값이 검색값을 포함하는 데이터를 검색"
+          },
+          {
+            "name": "isinCd",
+            "label": "단축코드가 검색값을 포함하는 데이터를 검색"
+          },
+          {
+            "name": "likeIsinCd",
+            "label": "검색값과 ISIN코드이 일치하는 데이터를 검색"
+          },
+          {
+            "name": "itmsNm",
+            "label": "ISIN코드가 검색값을 포함하는 데이터를 검색"
+          },
+          {
+            "name": "likeItmsNm",
+            "label": "검색값과 종목명이 일치하는 데이터를 검색"
+          },
+          {
+            "name": "beginVs",
+            "label": "종목명이 검색값을 포함하는 데이터를 검색"
+          },
+          {
+            "name": "endVs",
+            "label": "대비가 검색값보다 크거나 같은 데이터를 검색"
+          },
+          {
+            "name": "beginFltRt",
+            "label": "대비가 검색값보다 작은 데이터를 검색"
+          },
+          {
+            "name": "endFltRt",
+            "label": "등락률이 검색값보다 크거나 같은 데이터를 검색"
+          },
+          {
+            "name": "beginIndcVal",
+            "label": "등락률이 검색값보다 작은 데이터를 검색"
+          },
+          {
+            "name": "endIndcVal",
+            "label": "IV가 검색값보다 크거나 같은 데이터를 검색"
+          },
+          {
+            "name": "beginTrqu",
+            "label": "IV가 검색값"
+          },
+          {
+            "name": "endTrqu",
+            "label": ""
+          },
+          {
+            "name": "beginTrPrc",
+            "label": ""
+          },
+          {
+            "name": "endTrPrc",
+            "label": ""
+          },
+          {
+            "name": "beginMrktTotAmt",
+            "label": ""
+          },
+          {
+            "name": "endMrktTotAmt",
+            "label": ""
+          },
+          {
+            "name": "bssIdxIdxNm",
+            "label": ""
+          },
+          {
+            "name": "likeBssIdxIdxNm",
+            "label": ""
+          },
+          {
+            "name": "srtnCd",
+            "label": ""
+          }
+        ]
+      },
+      "eligibility": {
+        "status": "approval_required",
+        "excluded_reason": "required_parameter_approval"
+      }
+    },
+    {
       "operation_id": "2434c2f111753ff566c17eaeb378a438a83dbed512731ed30e0fd5116a422c05",
       "protocol": "REST",
       "provenance": {
@@ -135478,6 +135770,95 @@
           {
             "name": "frsrsrMkYrDetls",
             "label": "보존림조성년도내역"
+          }
+        ]
+      },
+      "eligibility": {
+        "status": "approval_required",
+        "excluded_reason": "required_parameter_approval"
+      }
+    },
+    {
+      "operation_id": "2a344f36cf45c830c38bf91362435c5b362c76ae87b84bd169bb05c79479bba4",
+      "protocol": "REST",
+      "provenance": {
+        "provider": "data.go.kr",
+        "dataset_id": "15179380",
+        "operation_name": "신재생 태양광 발전정보 조회",
+        "source_system": "data.go.kr",
+        "source_url": "https://www.data.go.kr/catalog/15179380/openapi.json",
+        "upstream_operation_key": "74015"
+      },
+      "transport": {
+        "endpoint": "https://apis.data.go.kr/B552521/solarPower/getData",
+        "method": "GET",
+        "action": null,
+        "method_evidence": "registry_default_get"
+      },
+      "call_readiness": {
+        "status": "approval_required",
+        "reason": "non_auth_request_parameters_require_explicit_value_approval"
+      },
+      "requirements": {
+        "auth_parameter_names": [
+          "serviceKey"
+        ],
+        "approval_parameter_names": [
+          "dataType",
+          "equip",
+          "numOfRows",
+          "pageNo",
+          "plantNm",
+          "searchFromDt",
+          "searchFromTime",
+          "searchToDt",
+          "searchToTime",
+          "unitNm"
+        ],
+        "all_request_parameters": [
+          {
+            "name": "serviceKey",
+            "label": "공공데이터포털에서 발급받은 이용 인증키입니다. 주소에 넣을 때는 특수문자를 URL 인코딩한 값을 사용합니다."
+          },
+          {
+            "name": "pageNo",
+            "label": "조회할 결과의 페이지 번호입니다. 1부터 시작하며 생략하면 1페이지를 조회합니다. 최대 9999까지 입력할 수 있습니다."
+          },
+          {
+            "name": "numOfRows",
+            "label": "한 페이지에 받을 결과의 개수입니다. 생략하면 10건이며 최대 1000건까지 지정할 수 있습니다."
+          },
+          {
+            "name": "dataType",
+            "label": "결과를 받을 데이터 형식입니다. XML 또는 JSON을 입력합니다. 생략하면 XML이며 영문 대소문자는 구분하지 않습니다."
+          },
+          {
+            "name": "plantNm",
+            "label": "조회할 발전소 또는 사업소의 이름입니다(최대 60자). 공통 조회조건 API(API14)의 발전소·사업소 목록에서 받은 이름을 그대로 입력합니다."
+          },
+          {
+            "name": "unitNm",
+            "label": "조회할 유닛의 이름입니다(최대 100자). 유닛은 발전소 안에서 설비를 구분하는 호기 또는 설비 묶음입니다. 공통 조회조건 API(API14)의 유닛 목록을 사용합니다. 생략하면 같은 발전소에"
+          },
+          {
+            "name": "equip",
+            "label": ""
+          },
+          {
+            "name": "searchFromDt",
+            "label": ""
+          },
+          {
+            "name": "searchToDt",
+            "label": ""
+          },
+          {
+            "name": "searchFromTime",
+            "label": ""
+          },
+          {
+            "name": "searchToTime",
+            "label": ""
           }
         ]
       },
@@ -158210,6 +158591,65 @@
           {
             "name": "serviceKey",
             "label": "공공데이터포털에서 발급받은 인증키"
+          }
+        ]
+      },
+      "eligibility": {
+        "status": "approval_required",
+        "excluded_reason": "required_parameter_approval"
+      }
+    },
+    {
+      "operation_id": "314f6205651456da9d056fa68a6725e77db169db230b17f34846c92097110e19",
+      "protocol": "REST",
+      "provenance": {
+        "provider": "data.go.kr",
+        "dataset_id": "15179632",
+        "operation_name": "경주 정보 목록 조회",
+        "source_system": "data.go.kr",
+        "source_url": "https://www.data.go.kr/catalog/15179632/openapi.json",
+        "upstream_operation_key": "74673"
+      },
+      "transport": {
+        "endpoint": "https://apis.data.go.kr/B554413/raceinfo/list",
+        "method": "GET",
+        "action": null,
+        "method_evidence": "registry_default_get"
+      },
+      "call_readiness": {
+        "status": "approval_required",
+        "reason": "non_auth_request_parameters_require_explicit_value_approval"
+      },
+      "requirements": {
+        "auth_parameter_names": [
+          "serviceKey"
+        ],
+        "approval_parameter_names": [
+          "numOfRows",
+          "pageNo",
+          "rcdate",
+          "trackcd"
+        ],
+        "all_request_parameters": [
+          {
+            "name": "serviceKey",
+            "label": "공공데이터포털에서 받은 인증키"
+          },
+          {
+            "name": "pageNo",
+            "label": "페이지번호"
+          },
+          {
+            "name": "numOfRows",
+            "label": "한 페이지 결과 수"
+          },
+          {
+            "name": "rcdate",
+            "label": "경주일자"
+          },
+          {
+            "name": "trackcd",
+            "label": "경주장코드(CHA:창원, CRA: 광명, BUS: 부산, MRA: 미사리)"
           }
         ]
       },
@@ -183427,6 +183867,160 @@
           {
             "name": "pdtnm",
             "label": "제품이름"
+          }
+        ]
+      },
+      "eligibility": {
+        "status": "approval_required",
+        "excluded_reason": "required_parameter_approval"
+      }
+    },
+    {
+      "operation_id": "392518a7080c8ac33f63dce2fd5463ea0e342a4aa2d1a23d471523295346009e",
+      "protocol": "REST",
+      "provenance": {
+        "provider": "data.go.kr",
+        "dataset_id": "15094806",
+        "operation_name": "ELW시세",
+        "source_system": "data.go.kr",
+        "source_url": "https://www.data.go.kr/catalog/15094806/openapi.json",
+        "upstream_operation_key": "74391"
+      },
+      "transport": {
+        "endpoint": "https://apis.data.go.kr/1160100/GetSecuritiesProductInfoService_V3/getELWPriceInfo_V3",
+        "method": "GET",
+        "action": null,
+        "method_evidence": "registry_default_get"
+      },
+      "call_readiness": {
+        "status": "approval_required",
+        "reason": "non_auth_request_parameters_require_explicit_value_approval"
+      },
+      "requirements": {
+        "auth_parameter_names": [
+          "serviceKey"
+        ],
+        "approval_parameter_names": [
+          "basDt",
+          "beginBasDt",
+          "beginMrktTotAmt",
+          "beginTrPrc",
+          "beginTrqu",
+          "beginVs",
+          "endBasDt",
+          "endMrktTotAmt",
+          "endTrPrc",
+          "endTrqu",
+          "endVs",
+          "isinCd",
+          "itmsNm",
+          "likeBasDt",
+          "likeIsinCd",
+          "likeItmsNm",
+          "likeSrtnCd",
+          "likeUdasAstNm",
+          "numOfRows",
+          "pageNo",
+          "resultType",
+          "srtnCd",
+          "udasAstNm"
+        ],
+        "all_request_parameters": [
+          {
+            "name": "serviceKey",
+            "label": "공공데이터포털에서 받은 인증키"
+          },
+          {
+            "name": "numOfRows",
+            "label": "한 페이지 결과 수"
+          },
+          {
+            "name": "pageNo",
+            "label": "페이지 번호"
+          },
+          {
+            "name": "resultType",
+            "label": "구분(xml"
+          },
+          {
+            "name": "basDt",
+            "label": "json) Default: xml"
+          },
+          {
+            "name": "beginBasDt",
+            "label": "검색값과 기준일자가 일치하는 데이터를 검색"
+          },
+          {
+            "name": "endBasDt",
+            "label": "기준일자가 검색값보다 크거나 같은 데이터를 검색"
+          },
+          {
+            "name": "likeBasDt",
+            "label": "기준일자가 검색값보다 작은 데이터를 검색"
+          },
+          {
+            "name": "likeSrtnCd",
+            "label": "기준일자값이 검색값을 포함하는 데이터를 검색"
+          },
+          {
+            "name": "isinCd",
+            "label": "단축코드가 검색값을 포함하는 데이터를 검색"
+          },
+          {
+            "name": "likeIsinCd",
+            "label": "검색값과 ISIN코드이 일치하는 데이터를 검색"
+          },
+          {
+            "name": "itmsNm",
+            "label": "ISIN코드가 검색값을 포함하는 데이터를 검색"
+          },
+          {
+            "name": "likeItmsNm",
+            "label": "검색값과 종목명이 일치하는 데이터를 검색"
+          },
+          {
+            "name": "beginVs",
+            "label": "종목명이 검색값을 포함하는 데이터를 검색"
+          },
+          {
+            "name": "endVs",
+            "label": "대비가 검색값보다 크거나 같은 데이터를 검색"
+          },
+          {
+            "name": "beginTrqu",
+            "label": "대비가 검색값보다 작은 데이터를 검색"
+          },
+          {
+            "name": "endTrqu",
+            "label": "거래량이 검색값보다 크거나 같은 데이터를 검색"
+          },
+          {
+            "name": "beginTrPrc",
+            "label": "거래량이 검색값보다 작은 데이터를 검색"
+          },
+          {
+            "name": "endTrPrc",
+            "label": "거래대금이 검색값보다 크거나 같은 데이터를 검색"
+          },
+          {
+            "name": "beginMrktTotAmt",
+            "label": "거래"
+          },
+          {
+            "name": "endMrktTotAmt",
+            "label": ""
+          },
+          {
+            "name": "udasAstNm",
+            "label": ""
+          },
+          {
+            "name": "likeUdasAstNm",
+            "label": ""
+          },
+          {
+            "name": "srtnCd",
+            "label": ""
           }
         ]
       },
@@ -277843,6 +278437,60 @@
       }
     },
     {
+      "operation_id": "571055b788c68bbef51955933fca0be63529d5daab30ef34d0324150e9e0ce03",
+      "protocol": "REST",
+      "provenance": {
+        "provider": "data.go.kr",
+        "dataset_id": "15179670",
+        "operation_name": "주차장 현황 조회",
+        "source_system": "data.go.kr",
+        "source_url": "https://www.data.go.kr/catalog/15179670/openapi.json",
+        "upstream_operation_key": "74385"
+      },
+      "transport": {
+        "endpoint": "https://apis.data.go.kr/B553991/ParkingLotService/getParkingLot",
+        "method": "GET",
+        "action": null,
+        "method_evidence": "registry_default_get"
+      },
+      "call_readiness": {
+        "status": "approval_required",
+        "reason": "non_auth_request_parameters_require_explicit_value_approval"
+      },
+      "requirements": {
+        "auth_parameter_names": [
+          "serviceKey"
+        ],
+        "approval_parameter_names": [
+          "numOfRows",
+          "pageNo",
+          "parkId"
+        ],
+        "all_request_parameters": [
+          {
+            "name": "pageNo",
+            "label": "페이지번호"
+          },
+          {
+            "name": "numOfRows",
+            "label": "한 페이지 결과 수"
+          },
+          {
+            "name": "parkId",
+            "label": "공원 식별자(영문)"
+          },
+          {
+            "name": "serviceKey",
+            "label": "공공데이터포털에서 받은 인증키"
+          }
+        ]
+      },
+      "eligibility": {
+        "status": "approval_required",
+        "excluded_reason": "required_parameter_approval"
+      }
+    },
+    {
       "operation_id": "5723ccd12dba9c1e0bef7e1dcafdf75b6fdeff1ae731d0e3a8d99450c6d2d7bc",
       "protocol": "REST",
       "provenance": {
@@ -290140,175 +290788,6 @@
           {
             "name": "bzentyTypeNm",
             "label": "업체유형명"
-          }
-        ]
-      },
-      "eligibility": {
-        "status": "approval_required",
-        "excluded_reason": "required_parameter_approval"
-      }
-    },
-    {
-      "operation_id": "5b61705b03bc31e9cf3f1da4734d1e28ce8a93be39c2c6b3842d0dda0500b8e3",
-      "protocol": "REST",
-      "provenance": {
-        "provider": "data.go.kr",
-        "dataset_id": "15094806",
-        "operation_name": "ETF시세",
-        "source_system": "data.go.kr",
-        "source_url": "https://www.data.go.kr/catalog/15094806/openapi.json",
-        "upstream_operation_key": "36948"
-      },
-      "transport": {
-        "endpoint": "https://apis.data.go.kr/1160100/GetSecuritiesProductInfoService_V2/getETFPriceInfo_V2",
-        "method": "GET",
-        "action": null,
-        "method_evidence": "registry_default_get"
-      },
-      "call_readiness": {
-        "status": "approval_required",
-        "reason": "non_auth_request_parameters_require_explicit_value_approval"
-      },
-      "requirements": {
-        "auth_parameter_names": [
-          "serviceKey"
-        ],
-        "approval_parameter_names": [
-          "basDt",
-          "beginBasDt",
-          "beginFltRt",
-          "beginMrktTotAmt",
-          "beginNav",
-          "beginTrPrc",
-          "beginTrqu",
-          "beginVs",
-          "bssIdxIdxNm",
-          "endBasDt",
-          "endFltRt",
-          "endMrktTotAmt",
-          "endNav",
-          "endTrPrc",
-          "endTrqu",
-          "endVs",
-          "isinCd",
-          "itmsNm",
-          "likeBasDt",
-          "likeBssIdxIdxNm",
-          "likeIsinCd",
-          "likeItmsNm",
-          "likeSrtnCd",
-          "numOfRows",
-          "pageNo",
-          "resultType"
-        ],
-        "all_request_parameters": [
-          {
-            "name": "serviceKey",
-            "label": "공공데이터포털에서 받은 인증키"
-          },
-          {
-            "name": "numOfRows",
-            "label": "한 페이지 결과 수"
-          },
-          {
-            "name": "pageNo",
-            "label": "페이지 번호"
-          },
-          {
-            "name": "resultType",
-            "label": "구분(xml, json) Default: xml"
-          },
-          {
-            "name": "basDt",
-            "label": "검색값과 기준일자가 일치하는 데이터를 검색"
-          },
-          {
-            "name": "beginBasDt",
-            "label": "기준일자가 검색값보다 크거나 같은 데이터를 검색"
-          },
-          {
-            "name": "endBasDt",
-            "label": "기준일자가 검색값보다 작은 데이터를 검색"
-          },
-          {
-            "name": "likeBasDt",
-            "label": "기준일자값이 검색값을 포함하는 데이터를 검색"
-          },
-          {
-            "name": "likeSrtnCd",
-            "label": "단축코드가 검색값을 포함하는 데이터를 검색"
-          },
-          {
-            "name": "isinCd",
-            "label": "검색값과 ISIN코드이 일치하는 데이터를 검색"
-          },
-          {
-            "name": "likeIsinCd",
-            "label": "ISIN코드가 검색값을 포함하는 데이터를 검색"
-          },
-          {
-            "name": "itmsNm",
-            "label": "검색값과 종목명이 일치하는 데이터를 검색"
-          },
-          {
-            "name": "likeItmsNm",
-            "label": "종목명이 검색값을 포함하는 데이터를 검색"
-          },
-          {
-            "name": "beginVs",
-            "label": "대비가 검색값보다 크거나 같은 데이터를 검색"
-          },
-          {
-            "name": "endVs",
-            "label": "대비가 검색값보다 작은 데이터를 검색"
-          },
-          {
-            "name": "beginFltRt",
-            "label": "등락률이 검색값보다 크거나 같은 데이터를 검색"
-          },
-          {
-            "name": "endFltRt",
-            "label": "등락률이 검색값보다 작은 데이터를 검색"
-          },
-          {
-            "name": "beginNav",
-            "label": "NAV가 검색값보다 크거나 같은 데이터를 검색"
-          },
-          {
-            "name": "endNav",
-            "label": "NAV가 검색값보다 작은 데이터를 검색"
-          },
-          {
-            "name": "beginTrqu",
-            "label": "거래량이 검색값보다 크거나 같은 데이터를 검색"
-          },
-          {
-            "name": "endTrqu",
-            "label": "거래량이 검색값보다 작은 데이터를 검색"
-          },
-          {
-            "name": "beginTrPrc",
-            "label": "거래대금이 검색값보다 크거나 같은 데이터를 검색"
-          },
-          {
-            "name": "endTrPrc",
-            "label": "거래대금이 검색값보다 작은 데이터를 검색"
-          },
-          {
-            "name": "beginMrktTotAmt",
-            "label": "시가총액이 검색값보다 크거나 같은 데이터를 검색"
-          },
-          {
-            "name": "endMrktTotAmt",
-            "label": "시가총액이 검색값보다 작은 데이터를 검색"
-          },
-          {
-            "name": "bssIdxIdxNm",
-            "label": "검색값과 기초지수_지수명이 일치하는 데이터를 검색"
-          },
-          {
-            "name": "likeBssIdxIdxNm",
-            "label": "기초지수_지수명이 검색값을 포함하는 데이터를 검색"
           }
         ]
       },
@@ -397860,175 +398339,6 @@
       }
     },
     {
-      "operation_id": "7ba61519ff8231a1be17423c5cf1a06fd0493312894bf77164b20357bea6064d",
-      "protocol": "REST",
-      "provenance": {
-        "provider": "data.go.kr",
-        "dataset_id": "15094806",
-        "operation_name": "ETN시세",
-        "source_system": "data.go.kr",
-        "source_url": "https://www.data.go.kr/catalog/15094806/openapi.json",
-        "upstream_operation_key": "36949"
-      },
-      "transport": {
-        "endpoint": "https://apis.data.go.kr/1160100/GetSecuritiesProductInfoService_V2/getETNPriceInfo_V2",
-        "method": "GET",
-        "action": null,
-        "method_evidence": "registry_default_get"
-      },
-      "call_readiness": {
-        "status": "approval_required",
-        "reason": "non_auth_request_parameters_require_explicit_value_approval"
-      },
-      "requirements": {
-        "auth_parameter_names": [
-          "serviceKey"
-        ],
-        "approval_parameter_names": [
-          "basDt",
-          "beginBasDt",
-          "beginFltRt",
-          "beginIndcVal",
-          "beginMrktTotAmt",
-          "beginTrPrc",
-          "beginTrqu",
-          "beginVs",
-          "bssIdxIdxNm",
-          "endBasDt",
-          "endFltRt",
-          "endIndcVal",
-          "endMrktTotAmt",
-          "endTrPrc",
-          "endTrqu",
-          "endVs",
-          "isinCd",
-          "itmsNm",
-          "likeBasDt",
-          "likeBssIdxIdxNm",
-          "likeIsinCd",
-          "likeItmsNm",
-          "likeSrtnCd",
-          "numOfRows",
-          "pageNo",
-          "resultType"
-        ],
-        "all_request_parameters": [
-          {
-            "name": "serviceKey",
-            "label": "공공데이터포털에서 받은 인증키"
-          },
-          {
-            "name": "numOfRows",
-            "label": "한 페이지 결과 수"
-          },
-          {
-            "name": "pageNo",
-            "label": "페이지 번호"
-          },
-          {
-            "name": "resultType",
-            "label": "구분(xml, json) Default: xml"
-          },
-          {
-            "name": "basDt",
-            "label": "검색값과 기준일자가 일치하는 데이터를 검색"
-          },
-          {
-            "name": "beginBasDt",
-            "label": "기준일자가 검색값보다 크거나 같은 데이터를 검색"
-          },
-          {
-            "name": "endBasDt",
-            "label": "기준일자가 검색값보다 작은 데이터를 검색"
-          },
-          {
-            "name": "likeBasDt",
-            "label": "기준일자값이 검색값을 포함하는 데이터를 검색"
-          },
-          {
-            "name": "likeSrtnCd",
-            "label": "단축코드가 검색값을 포함하는 데이터를 검색"
-          },
-          {
-            "name": "isinCd",
-            "label": "검색값과 ISIN코드이 일치하는 데이터를 검색"
-          },
-          {
-            "name": "likeIsinCd",
-            "label": "ISIN코드가 검색값을 포함하는 데이터를 검색"
-          },
-          {
-            "name": "itmsNm",
-            "label": "검색값과 종목명이 일치하는 데이터를 검색"
-          },
-          {
-            "name": "likeItmsNm",
-            "label": "종목명이 검색값을 포함하는 데이터를 검색"
-          },
-          {
-            "name": "beginVs",
-            "label": "대비가 검색값보다 크거나 같은 데이터를 검색"
-          },
-          {
-            "name": "endVs",
-            "label": "대비가 검색값보다 작은 데이터를 검색"
-          },
-          {
-            "name": "beginFltRt",
-            "label": "등락률이 검색값보다 크거나 같은 데이터를 검색"
-          },
-          {
-            "name": "endFltRt",
-            "label": "등락률이 검색값보다 작은 데이터를 검색"
-          },
-          {
-            "name": "beginIndcVal",
-            "label": "IV가 검색값보다 크거나 같은 데이터를 검색"
-          },
-          {
-            "name": "endIndcVal",
-            "label": "IV가 검색값보다 작은 데이터를 검색"
-          },
-          {
-            "name": "beginTrqu",
-            "label": "거래량이 검색값보다 크거나 같은 데이터를 검색"
-          },
-          {
-            "name": "endTrqu",
-            "label": "거래량이 검색값보다 작은 데이터를 검색"
-          },
-          {
-            "name": "beginTrPrc",
-            "label": "거래대금이 검색값보다 크거나 같은 데이터를 검색"
-          },
-          {
-            "name": "endTrPrc",
-            "label": "거래대금이 검색값보다 작은 데이터를 검색"
-          },
-          {
-            "name": "beginMrktTotAmt",
-            "label": "시가총액이 검색값보다 크거나 같은 데이터를 검색"
-          },
-          {
-            "name": "endMrktTotAmt",
-            "label": "시가총액이 검색값보다 작은 데이터를 검색"
-          },
-          {
-            "name": "bssIdxIdxNm",
-            "label": "검색값과 기초지수_지수명이 일치하는 데이터를 검색"
-          },
-          {
-            "name": "likeBssIdxIdxNm",
-            "label": "기초지수_지수명이 검색값을 포함하는 데이터를 검색"
-          }
-        ]
-      },
-      "eligibility": {
-        "status": "approval_required",
-        "excluded_reason": "required_parameter_approval"
-      }
-    },
-    {
       "operation_id": "7bb9884193da3eb746f349c1c188cdc6e1dbdabe7da2d84c46fe94ad6d15f786",
       "protocol": "REST",
       "provenance": {
@@ -419367,6 +419677,120 @@
           {
             "name": "searchFacltCd",
             "label": "소화전구분(01 = 지상, 02 = 지하, 03 = 급수탑, 04 = 저수조)"
+          }
+        ]
+      },
+      "eligibility": {
+        "status": "approval_required",
+        "excluded_reason": "required_parameter_approval"
+      }
+    },
+    {
+      "operation_id": "81c5b36a0821a67399078877e1fdca39a4e1bdb32b9f89a91cce7707a2cce775",
+      "protocol": "REST",
+      "provenance": {
+        "provider": "data.go.kr",
+        "dataset_id": "15179556",
+        "operation_name": "국악 이미지 목록 조회",
+        "source_system": "data.go.kr",
+        "source_url": "https://www.data.go.kr/catalog/15179556/openapi.json",
+        "upstream_operation_key": "75241"
+      },
+      "transport": {
+        "endpoint": "https://apis.data.go.kr/1371034/GugakImageService/getImageList",
+        "method": "GET",
+        "action": null,
+        "method_evidence": "registry_default_get"
+      },
+      "call_readiness": {
+        "status": "approval_required",
+        "reason": "non_auth_request_parameters_require_explicit_value_approval"
+      },
+      "requirements": {
+        "auth_parameter_names": [
+          "serviceKey"
+        ],
+        "approval_parameter_names": [
+          "aiTrainingYn",
+          "classification",
+          "cursor",
+          "envCode",
+          "formCode",
+          "hasLink",
+          "keyword",
+          "license",
+          "minWidth",
+          "numOfRows",
+          "objectCode",
+          "orientation",
+          "pageNo",
+          "type",
+          "updatedSince"
+        ],
+        "all_request_parameters": [
+          {
+            "name": "serviceKey",
+            "label": "공공데이터포털에서 발급받은 인증키(URL 인코딩된 값)."
+          },
+          {
+            "name": "pageNo",
+            "label": "페이지 번호."
+          },
+          {
+            "name": "numOfRows",
+            "label": "한 페이지 결과 수. 최대 100 이며 넘기면 100 으로 자른다."
+          },
+          {
+            "name": "classification",
+            "label": "자료분류 코드. 콤마로 여러 개(OR)이고 하위를 포함한다 - img.inst 를 주면 그 아래 전부."
+          },
+          {
+            "name": "objectCode",
+            "label": "객체 코드로 거르기."
+          },
+          {
+            "name": "envCode",
+            "label": "공연환경 코드."
+          },
+          {
+            "name": "formCode",
+            "label": "형식 코드."
+          },
+          {
+            "name": "minWidth",
+            "label": "가로 화소 하한."
+          },
+          {
+            "name": "license",
+            "label": "이용조건 코드."
+          },
+          {
+            "name": "aiTrainingYn",
+            "label": "AI 학습 허용 여부. (Y · N)"
+          },
+          {
+            "name": "keyword",
+            "label": "제목 · 항목명 부분일치."
+          },
+          {
+            "name": "updatedSince",
+            "label": "이 시각 이후 수정된 것만. ISO-8601 날짜 또는 일시."
+          },
+          {
+            "name": "cursor",
+            "label": "다음 묶음을 받을 커서. 직전 응답의 nextCursor 를 그대로 보낸다. 쪽 번호 대신 쓴다."
+          },
+          {
+            "name": "hasLink",
+            "label": "Y 면 확정 연계가 있는 이미지만. (Y · N)"
+          },
+          {
+            "name": "orientation",
+            "label": "방향. L 가로 · P 세로. 폭 · 높이로 계산한 값이다."
+          },
+          {
+            "name": "type",
+            "label": "응답 형식. 생략하면 JSON."
           }
         ]
       },
@@ -448047,6 +448471,60 @@
       }
     },
     {
+      "operation_id": "8b59d7ec3cd6e6553d5b87e8b3bb845daf4638220e409064b25d4dab5a1bc1a7",
+      "protocol": "REST",
+      "provenance": {
+        "provider": "data.go.kr",
+        "dataset_id": "15179630",
+        "operation_name": "공원별 현황 조회",
+        "source_system": "data.go.kr",
+        "source_url": "https://www.data.go.kr/catalog/15179630/openapi.json",
+        "upstream_operation_key": "74347"
+      },
+      "transport": {
+        "endpoint": "https://apis.data.go.kr/B553991/ParkOverviewService/getParkOverview",
+        "method": "GET",
+        "action": null,
+        "method_evidence": "registry_default_get"
+      },
+      "call_readiness": {
+        "status": "approval_required",
+        "reason": "non_auth_request_parameters_require_explicit_value_approval"
+      },
+      "requirements": {
+        "auth_parameter_names": [
+          "serviceKey"
+        ],
+        "approval_parameter_names": [
+          "numOfRows",
+          "pageNo",
+          "parkId"
+        ],
+        "all_request_parameters": [
+          {
+            "name": "pageNo",
+            "label": "페이지번호"
+          },
+          {
+            "name": "numOfRows",
+            "label": "한 페이지 결과 수"
+          },
+          {
+            "name": "serviceKey",
+            "label": "공공데이터포털에서 받은 인증키"
+          },
+          {
+            "name": "parkId",
+            "label": "공원 식별자(영문)"
+          }
+        ]
+      },
+      "eligibility": {
+        "status": "approval_required",
+        "excluded_reason": "required_parameter_approval"
+      }
+    },
+    {
       "operation_id": "8b5b52a1292fed39e60e60736e3e3462d071df14989b69cab38efac0c74cd3e6",
       "protocol": "REST",
       "provenance": {
@@ -476417,6 +476895,80 @@
       }
     },
     {
+      "operation_id": "9350dfcf267f2b0e9cac419b85f116fee99b2b1cf93859e3b25cc82612656c97",
+      "protocol": "REST",
+      "provenance": {
+        "provider": "data.go.kr",
+        "dataset_id": "15179560",
+        "operation_name": "AI 이미지 데이터셋 구성 조회",
+        "source_system": "data.go.kr",
+        "source_url": "https://www.data.go.kr/catalog/15179560/openapi.json",
+        "upstream_operation_key": "75263"
+      },
+      "transport": {
+        "endpoint": "https://apis.data.go.kr/1371034/GugakImageAiService/getImageDatasetManifest",
+        "method": "GET",
+        "action": null,
+        "method_evidence": "registry_default_get"
+      },
+      "call_readiness": {
+        "status": "approval_required",
+        "reason": "non_auth_request_parameters_require_explicit_value_approval"
+      },
+      "requirements": {
+        "auth_parameter_names": [
+          "serviceKey"
+        ],
+        "approval_parameter_names": [
+          "cursor",
+          "datasetId",
+          "instrumentCode",
+          "numOfRows",
+          "sceneType",
+          "split",
+          "type"
+        ],
+        "all_request_parameters": [
+          {
+            "name": "serviceKey",
+            "label": "공공데이터포털에서 발급받은 인증키(URL 인코딩된 값)."
+          },
+          {
+            "name": "datasetId",
+            "label": "데이터셋 식별자."
+          },
+          {
+            "name": "split",
+            "label": "분할. (train · validation · test)"
+          },
+          {
+            "name": "instrumentCode",
+            "label": "대표악기 코드로 거른다(gk 코드). 정확히 일치하는 것만 남긴다."
+          },
+          {
+            "name": "sceneType",
+            "label": "장면 유형 코드로 거른다. 정확히 일치하는 것만 남긴다."
+          },
+          {
+            "name": "cursor",
+            "label": "직전 응답 마지막 항목의 nextAfterId."
+          },
+          {
+            "name": "numOfRows",
+            "label": "한 번에 받을 수. 기본 100 · 최대 1000."
+          },
+          {
+            "name": "type",
+            "label": "응답 형식. 생략하면 JSON."
+          }
+        ]
+      },
+      "eligibility": {
+        "status": "approval_required",
+        "excluded_reason": "required_parameter_approval"
+      }
+    },
+    {
       "operation_id": "9354dc3475e7a4c89a0c1b598333dad39f57fd9122c14b30f17339a8df328147",
       "protocol": "REST",
       "provenance": {
@@ -501718,6 +502270,80 @@
       }
     },
     {
+      "operation_id": "9a392c20e480b2382fac5b521904f603f44df7052c94745c36776104d37c17bd",
+      "protocol": "REST",
+      "provenance": {
+        "provider": "data.go.kr",
+        "dataset_id": "15179560",
+        "operation_name": "AI 이미지 라벨 조회",
+        "source_system": "data.go.kr",
+        "source_url": "https://www.data.go.kr/catalog/15179560/openapi.json",
+        "upstream_operation_key": "75265"
+      },
+      "transport": {
+        "endpoint": "https://apis.data.go.kr/1371034/GugakImageAiService/getImageAnnotation",
+        "method": "GET",
+        "action": null,
+        "method_evidence": "registry_default_get"
+      },
+      "call_readiness": {
+        "status": "approval_required",
+        "reason": "non_auth_request_parameters_require_explicit_value_approval"
+      },
+      "requirements": {
+        "auth_parameter_names": [
+          "serviceKey"
+        ],
+        "approval_parameter_names": [
+          "annotationType",
+          "classIdYn",
+          "classification",
+          "cursor",
+          "imageNo",
+          "reviewStatus",
+          "type"
+        ],
+        "all_request_parameters": [
+          {
+            "name": "serviceKey",
+            "label": "공공데이터포털에서 발급받은 인증키(URL 인코딩된 값)."
+          },
+          {
+            "name": "imageNo",
+            "label": "이미지 식별자."
+          },
+          {
+            "name": "annotationType",
+            "label": "낼 라벨 종류. 지금은 객체 · 장면을 함께 낸다."
+          },
+          {
+            "name": "classification",
+            "label": "객체 분류로 거른다 - 객체 코드가 이 자리와 그 하위인 것만 남긴다. 자산의 자료분류와는 다른 축이다."
+          },
+          {
+            "name": "reviewStatus",
+            "label": "생략하면 승인된 것만. all 이면 거르지 않는다."
+          },
+          {
+            "name": "classIdYn",
+            "label": "N 이면 classId 를 빼고 낸다. (Y · N)"
+          },
+          {
+            "name": "cursor",
+            "label": "다음 묶음을 받을 커서. 직전 응답의 nextCursor 를 그대로 보낸다. 쪽 번호 대신 쓴다."
+          },
+          {
+            "name": "type",
+            "label": "응답 형식. 생략하면 JSON."
+          }
+        ]
+      },
+      "eligibility": {
+        "status": "approval_required",
+        "excluded_reason": "required_parameter_approval"
+      }
+    },
+    {
       "operation_id": "9a4ee4b1f2d842c9b252f64972fb9b47429e1988c9285d8167533ecfa7423789",
       "protocol": "REST",
       "provenance": {
@@ -509970,6 +510596,95 @@
           {
             "name": "endDate",
             "label": "법령 등록일자를 기준으로 검색하는 검색종료일자(YYYY-MM-DD)"
+          }
+        ]
+      },
+      "eligibility": {
+        "status": "approval_required",
+        "excluded_reason": "required_parameter_approval"
+      }
+    },
+    {
+      "operation_id": "9c7c42661fc0baf27d3e5453243e68a4df579e6ae67dcf7511de170b687f9b24",
+      "protocol": "REST",
+      "provenance": {
+        "provider": "data.go.kr",
+        "dataset_id": "15179400",
+        "operation_name": "접속반 화재 건전지수 AI 학습데이터 조회",
+        "source_system": "data.go.kr",
+        "source_url": "https://www.data.go.kr/catalog/15179400/openapi.json",
+        "upstream_operation_key": "74035"
+      },
+      "transport": {
+        "endpoint": "https://apis.data.go.kr/B552521/connectBoxFireAi/getData",
+        "method": "GET",
+        "action": null,
+        "method_evidence": "registry_default_get"
+      },
+      "call_readiness": {
+        "status": "approval_required",
+        "reason": "non_auth_request_parameters_require_explicit_value_approval"
+      },
+      "requirements": {
+        "auth_parameter_names": [
+          "serviceKey"
+        ],
+        "approval_parameter_names": [
+          "dataType",
+          "equip",
+          "numOfRows",
+          "pageNo",
+          "plantNm",
+          "searchFromDt",
+          "searchFromTime",
+          "searchToDt",
+          "searchToTime",
+          "unitNm"
+        ],
+        "all_request_parameters": [
+          {
+            "name": "plantNm",
+            "label": "조회할 발전소 또는 사업소의 이름입니다(최대 60자). 공통 조회조건 API(API14)의 발전소·사업소 목록에서 받은 이름을 그대로 입력합니다."
+          },
+          {
+            "name": "unitNm",
+            "label": "발전소 안의 호기 또는 설비 묶음을 구분하는 유닛 이름입니다(최대 100자). 이 수상태양광 설비는 유닛 구분이 없으므로 입력하지 않습니다."
+          },
+          {
+            "name": "equip",
+            "label": "조회할 설비의 이름입니다(최대 30자). 공통 조회조건 API(API14)에서 발전소와 필요한 경우 유닛을 선택한 뒤 받은 설비명을 그대로 입력합니다."
+          },
+          {
+            "name": "searchFromDt",
+            "label": "조회 시작 날짜입니다. 연도 4자리·월 2자리·일 2자리를 붙여 입력합니다. 예: 20261201은 2026년 12월 1일입니다."
+          },
+          {
+            "name": "searchToDt",
+            "label": "조회 종료 날짜입니다. 연·월·일을 숫자 8자리로 입력합니다(예: 20261201). 생략하면 시작 날짜와 같습니다. 시작 분과 종료 분을 포함한 조회 범위는 최대 24시간입니다."
+          },
+          {
+            "name": "searchFromTime",
+            "label": "조회 시작 시각입니다. 24시간 기준 시·분을 숫자 4자리로 입력합"
+          },
+          {
+            "name": "searchToTime",
+            "label": ""
+          },
+          {
+            "name": "serviceKey",
+            "label": ""
+          },
+          {
+            "name": "pageNo",
+            "label": ""
+          },
+          {
+            "name": "numOfRows",
+            "label": ""
+          },
+          {
+            "name": "dataType",
+            "label": ""
           }
         ]
       },
@@ -519045,6 +519760,65 @@
           {
             "name": "numOfRows",
             "label": "한 페이지 결과 수"
+          }
+        ]
+      },
+      "eligibility": {
+        "status": "approval_required",
+        "excluded_reason": "required_parameter_approval"
+      }
+    },
+    {
+      "operation_id": "9fb244e6dbc3953823f25cec02cbb56fc93ea1e03bd55d0bb96ce1b8ffdec1d5",
+      "protocol": "REST",
+      "provenance": {
+        "provider": "data.go.kr",
+        "dataset_id": "15179560",
+        "operation_name": "AI 이미지 데이터셋 상세 조회",
+        "source_system": "data.go.kr",
+        "source_url": "https://www.data.go.kr/catalog/15179560/openapi.json",
+        "upstream_operation_key": "75261"
+      },
+      "transport": {
+        "endpoint": "https://apis.data.go.kr/1371034/GugakImageAiService/getImageDatasetDetail",
+        "method": "GET",
+        "action": null,
+        "method_evidence": "registry_default_get"
+      },
+      "call_readiness": {
+        "status": "approval_required",
+        "reason": "non_auth_request_parameters_require_explicit_value_approval"
+      },
+      "requirements": {
+        "auth_parameter_names": [
+          "serviceKey"
+        ],
+        "approval_parameter_names": [
+          "datasetId",
+          "include",
+          "type",
+          "version"
+        ],
+        "all_request_parameters": [
+          {
+            "name": "serviceKey",
+            "label": "공공데이터포털에서 발급받은 인증키(URL 인코딩된 값)."
+          },
+          {
+            "name": "datasetId",
+            "label": "데이터셋 식별자."
+          },
+          {
+            "name": "version",
+            "label": "특정 버전을 집어 조회."
+          },
+          {
+            "name": "include",
+            "label": "함께 실을 묶음을 콤마로. datacard · splits · instruments · classes · schema. 생략하면 datacard 를 뺀 나머지."
+          },
+          {
+            "name": "type",
+            "label": "응답 형식. 생략하면 JSON."
           }
         ]
       },
@@ -572871,155 +573645,6 @@
       }
     },
     {
-      "operation_id": "b0a0cff90ceb272aceff761885121c70a54c3f6a8702019e45a918b21f71f94b",
-      "protocol": "REST",
-      "provenance": {
-        "provider": "data.go.kr",
-        "dataset_id": "15094806",
-        "operation_name": "ELW시세",
-        "source_system": "data.go.kr",
-        "source_url": "https://www.data.go.kr/catalog/15094806/openapi.json",
-        "upstream_operation_key": "36950"
-      },
-      "transport": {
-        "endpoint": "https://apis.data.go.kr/1160100/GetSecuritiesProductInfoService_V2/getELWPriceInfo_V2",
-        "method": "GET",
-        "action": null,
-        "method_evidence": "registry_default_get"
-      },
-      "call_readiness": {
-        "status": "approval_required",
-        "reason": "non_auth_request_parameters_require_explicit_value_approval"
-      },
-      "requirements": {
-        "auth_parameter_names": [
-          "serviceKey"
-        ],
-        "approval_parameter_names": [
-          "basDt",
-          "beginBasDt",
-          "beginMrktTotAmt",
-          "beginTrPrc",
-          "beginTrqu",
-          "beginVs",
-          "endBasDt",
-          "endMrktTotAmt",
-          "endTrPrc",
-          "endTrqu",
-          "endVs",
-          "isinCd",
-          "itmsNm",
-          "likeBasDt",
-          "likeIsinCd",
-          "likeItmsNm",
-          "likeSrtnCd",
-          "likeUdasAstNm",
-          "numOfRows",
-          "pageNo",
-          "resultType",
-          "udasAstNm"
-        ],
-        "all_request_parameters": [
-          {
-            "name": "serviceKey",
-            "label": "공공데이터포털에서 받은 인증키"
-          },
-          {
-            "name": "numOfRows",
-            "label": "한 페이지 결과 수"
-          },
-          {
-            "name": "pageNo",
-            "label": "페이지 번호"
-          },
-          {
-            "name": "resultType",
-            "label": "구분(xml, json) Default: xml"
-          },
-          {
-            "name": "basDt",
-            "label": "검색값과 기준일자가 일치하는 데이터를 검색"
-          },
-          {
-            "name": "beginBasDt",
-            "label": "기준일자가 검색값보다 크거나 같은 데이터를 검색"
-          },
-          {
-            "name": "endBasDt",
-            "label": "기준일자가 검색값보다 작은 데이터를 검색"
-          },
-          {
-            "name": "likeBasDt",
-            "label": "기준일자값이 검색값을 포함하는 데이터를 검색"
-          },
-          {
-            "name": "likeSrtnCd",
-            "label": "단축코드가 검색값을 포함하는 데이터를 검색"
-          },
-          {
-            "name": "isinCd",
-            "label": "검색값과 ISIN코드이 일치하는 데이터를 검색"
-          },
-          {
-            "name": "likeIsinCd",
-            "label": "ISIN코드가 검색값을 포함하는 데이터를 검색"
-          },
-          {
-            "name": "itmsNm",
-            "label": "검색값과 종목명이 일치하는 데이터를 검색"
-          },
-          {
-            "name": "likeItmsNm",
-            "label": "종목명이 검색값을 포함하는 데이터를 검색"
-          },
-          {
-            "name": "beginVs",
-            "label": "대비가 검색값보다 크거나 같은 데이터를 검색"
-          },
-          {
-            "name": "endVs",
-            "label": "대비가 검색값보다 작은 데이터를 검색"
-          },
-          {
-            "name": "beginTrqu",
-            "label": "거래량이 검색값보다 크거나 같은 데이터를 검색"
-          },
-          {
-            "name": "endTrqu",
-            "label": "거래량이 검색값보다 작은 데이터를 검색"
-          },
-          {
-            "name": "beginTrPrc",
-            "label": "거래대금이 검색값보다 크거나 같은 데이터를 검색"
-          },
-          {
-            "name": "endTrPrc",
-            "label": "거래대금이 검색값보다 작은 데이터를 검색"
-          },
-          {
-            "name": "beginMrktTotAmt",
-            "label": "시가총액이 검색값보다 크거나 같은 데이터를 검색"
-          },
-          {
-            "name": "endMrktTotAmt",
-            "label": "시가총액이 검색값보다 작은 데이터를 검색"
-          },
-          {
-            "name": "udasAstNm",
-            "label": "검색값과 기초지수_자산명이 일치하는 데이터를 검색"
-          },
-          {
-            "name": "likeUdasAstNm",
-            "label": "기초지수_자산명이 검색값을 포함하는 데이터를 검색"
-          }
-        ]
-      },
-      "eligibility": {
-        "status": "approval_required",
-        "excluded_reason": "required_parameter_approval"
-      }
-    },
-    {
       "operation_id": "b0a4175a46e2d25a22d251f97a72f15821b1297de4efe541336d4712aff5f66b",
       "protocol": "REST",
       "provenance": {
@@ -595935,6 +596560,65 @@
       }
     },
     {
+      "operation_id": "b774c440e1997c6513233fa0b65f895b2b659c778b05a2d04c624c162047bc05",
+      "protocol": "REST",
+      "provenance": {
+        "provider": "data.go.kr",
+        "dataset_id": "15179560",
+        "operation_name": "AI 이미지 캡션 조회",
+        "source_system": "data.go.kr",
+        "source_url": "https://www.data.go.kr/catalog/15179560/openapi.json",
+        "upstream_operation_key": "75267"
+      },
+      "transport": {
+        "endpoint": "https://apis.data.go.kr/1371034/GugakImageAiService/getImageCaption",
+        "method": "GET",
+        "action": null,
+        "method_evidence": "registry_default_get"
+      },
+      "call_readiness": {
+        "status": "approval_required",
+        "reason": "non_auth_request_parameters_require_explicit_value_approval"
+      },
+      "requirements": {
+        "auth_parameter_names": [
+          "serviceKey"
+        ],
+        "approval_parameter_names": [
+          "imageNo",
+          "numOfRows",
+          "pageNo",
+          "type"
+        ],
+        "all_request_parameters": [
+          {
+            "name": "serviceKey",
+            "label": "공공데이터포털에서 발급받은 인증키(URL 인코딩된 값)."
+          },
+          {
+            "name": "pageNo",
+            "label": "페이지 번호."
+          },
+          {
+            "name": "numOfRows",
+            "label": "한 페이지 결과 수. 최대 100 이며 넘기면 100 으로 자른다."
+          },
+          {
+            "name": "imageNo",
+            "label": "이미지 식별자."
+          },
+          {
+            "name": "type",
+            "label": "응답 형식. 생략하면 JSON."
+          }
+        ]
+      },
+      "eligibility": {
+        "status": "approval_required",
+        "excluded_reason": "required_parameter_approval"
+      }
+    },
+    {
       "operation_id": "b7770b41160cedc851a8de0a488c6b13df8b600d632569a04786066b9b85bd14",
       "protocol": "REST",
       "provenance": {
@@ -611106,65 +611790,6 @@
       }
     },
     {
-      "operation_id": "bc2831eb87f33cceef8eb4c6c72416a8d3bd935a571d6a432c116372c85ff0f3",
-      "protocol": "REST",
-      "provenance": {
-        "provider": "data.go.kr",
-        "dataset_id": "15143778",
-        "operation_name": "개별주택가격 조회",
-        "source_system": "data.go.kr",
-        "source_url": "https://www.data.go.kr/catalog/15143778/openapi.json",
-        "upstream_operation_key": "62656"
-      },
-      "transport": {
-        "endpoint": "https://apis.data.go.kr/6470000/YeongdeokHousePrice/Yeongdeok",
-        "method": "GET",
-        "action": null,
-        "method_evidence": "registry_default_get"
-      },
-      "call_readiness": {
-        "status": "approval_required",
-        "reason": "non_auth_request_parameters_require_explicit_value_approval"
-      },
-      "requirements": {
-        "auth_parameter_names": [
-          "serviceKey"
-        ],
-        "approval_parameter_names": [
-          "areaCode",
-          "numOfRows",
-          "pageNo",
-          "uniqueID"
-        ],
-        "all_request_parameters": [
-          {
-            "name": "uniqueID",
-            "label": "고유번호"
-          },
-          {
-            "name": "areaCode",
-            "label": "법정동코드"
-          },
-          {
-            "name": "pageNo",
-            "label": "페이지번호"
-          },
-          {
-            "name": "numOfRows",
-            "label": "한 페이지 결과 수"
-          },
-          {
-            "name": "serviceKey",
-            "label": "공공데이터포털에서 받은 인증키"
-          }
-        ]
-      },
-      "eligibility": {
-        "status": "approval_required",
-        "excluded_reason": "required_parameter_approval"
-      }
-    },
-    {
       "operation_id": "bc3089f1e7ed5256b9fa9969989723aa6cbe178cfd7be20889636b70dfcf6156",
       "protocol": "REST",
       "provenance": {
@@ -615081,6 +615706,60 @@
       }
     },
     {
+      "operation_id": "bd481fe134fc5ffb33afc9f0512d109e427e73302adc73dd30ec0765d21ac3c7",
+      "protocol": "REST",
+      "provenance": {
+        "provider": "data.go.kr",
+        "dataset_id": "15179556",
+        "operation_name": "국악 이미지 상세 조회",
+        "source_system": "data.go.kr",
+        "source_url": "https://www.data.go.kr/catalog/15179556/openapi.json",
+        "upstream_operation_key": "75243"
+      },
+      "transport": {
+        "endpoint": "https://apis.data.go.kr/1371034/GugakImageService/getImageDetail",
+        "method": "GET",
+        "action": null,
+        "method_evidence": "registry_default_get"
+      },
+      "call_readiness": {
+        "status": "approval_required",
+        "reason": "non_auth_request_parameters_require_explicit_value_approval"
+      },
+      "requirements": {
+        "auth_parameter_names": [
+          "serviceKey"
+        ],
+        "approval_parameter_names": [
+          "imageNo",
+          "include",
+          "type"
+        ],
+        "all_request_parameters": [
+          {
+            "name": "serviceKey",
+            "label": "공공데이터포털에서 발급받은 인증키(URL 인코딩된 값)."
+          },
+          {
+            "name": "imageNo",
+            "label": "이미지 식별자."
+          },
+          {
+            "name": "include",
+            "label": "함께 실을 묶음을 콤마로 적는다. files 파일 목록 · observation 연행상황 관찰. 생략하면 둘 다 싣는다."
+          },
+          {
+            "name": "type",
+            "label": "응답 형식. 생략하면 JSON."
+          }
+        ]
+      },
+      "eligibility": {
+        "status": "approval_required",
+        "excluded_reason": "required_parameter_approval"
+      }
+    },
+    {
       "operation_id": "bd49744a4a2db754d39c8b8675ab0ce2ff40deee87c08080050dfd74b95db903",
       "protocol": "REST",
       "provenance": {
@@ -618561,6 +619240,110 @@
           {
             "name": "conm",
             "label": "상호"
+          }
+        ]
+      },
+      "eligibility": {
+        "status": "approval_required",
+        "excluded_reason": "required_parameter_approval"
+      }
+    },
+    {
+      "operation_id": "be63ab610652f05dc65ebf0cbae1c3d17c18ff7ad7103bea85fcbd7252dea22d",
+      "protocol": "REST",
+      "provenance": {
+        "provider": "data.go.kr",
+        "dataset_id": "15179556",
+        "operation_name": "국악 이미지 코드 조회",
+        "source_system": "data.go.kr",
+        "source_url": "https://www.data.go.kr/catalog/15179556/openapi.json",
+        "upstream_operation_key": "75239"
+      },
+      "transport": {
+        "endpoint": "https://apis.data.go.kr/1371034/GugakImageService/getImageCodeList",
+        "method": "GET",
+        "action": null,
+        "method_evidence": "registry_default_get"
+      },
+      "call_readiness": {
+        "status": "approval_required",
+        "reason": "non_auth_request_parameters_require_explicit_value_approval"
+      },
+      "requirements": {
+        "auth_parameter_names": [
+          "serviceKey"
+        ],
+        "approval_parameter_names": [
+          "classification",
+          "code",
+          "depth",
+          "includeSynonyms",
+          "keyword",
+          "maxResults",
+          "namespace",
+          "numOfRows",
+          "pageNo",
+          "parentCode",
+          "q",
+          "status",
+          "type"
+        ],
+        "all_request_parameters": [
+          {
+            "name": "serviceKey",
+            "label": "공공데이터포털에서 발급받은 인증키(URL 인코딩된 값)."
+          },
+          {
+            "name": "pageNo",
+            "label": "페이지 번호."
+          },
+          {
+            "name": "numOfRows",
+            "label": "한 페이지 결과 수. 최대 100 이며 넘기면 100 으로 자른다."
+          },
+          {
+            "name": "code",
+            "label": "코드 1건을 집어 조회."
+          },
+          {
+            "name": "namespace",
+            "label": "코드 영역. (INST · OBJECT · ENV · CLOTH · POSE · ARCH · ENS)"
+          },
+          {
+            "name": "parentCode",
+            "label": "상위 코드로 거르기."
+          },
+          {
+            "name": "depth",
+            "label": "계층 깊이로 거르기."
+          },
+          {
+            "name": "keyword",
+            "label": "코드명 · 동의어 부분일치."
+          },
+          {
+            "name": "includeSynonyms",
+            "label": "Y 면 동의어를 함께 낸다. (Y · N)"
+          },
+          {
+            "name": "status",
+            "label": "상태. 생략하면 active 만. (active · deprecated · all)"
+          },
+          {
+            "name": "q",
+            "label": "자연어 · 원천표기로 코드를 찾는다. 동의어까지 훑는다."
+          },
+          {
+            "name": "maxResults",
+            "label": "찾기 결과 상한."
+          },
+          {
+            "name": "classification",
+            "label": "분류 자리. 그 자리와 하위를 낸다."
+          },
+          {
+            "name": "type",
+            "label": "응답 형식. 생략하면 JSON."
           }
         ]
       },
@@ -681546,6 +682329,180 @@
       }
     },
     {
+      "operation_id": "d27c9ccc6fae1535572736d06b7d9af255d3a421986f9036051d84792f35af14",
+      "protocol": "REST",
+      "provenance": {
+        "provider": "data.go.kr",
+        "dataset_id": "15094806",
+        "operation_name": "ETF시세",
+        "source_system": "data.go.kr",
+        "source_url": "https://www.data.go.kr/catalog/15094806/openapi.json",
+        "upstream_operation_key": "74387"
+      },
+      "transport": {
+        "endpoint": "https://apis.data.go.kr/1160100/GetSecuritiesProductInfoService_V3/getETFPriceInfo_V3",
+        "method": "GET",
+        "action": null,
+        "method_evidence": "registry_default_get"
+      },
+      "call_readiness": {
+        "status": "approval_required",
+        "reason": "non_auth_request_parameters_require_explicit_value_approval"
+      },
+      "requirements": {
+        "auth_parameter_names": [
+          "serviceKey"
+        ],
+        "approval_parameter_names": [
+          "basDt",
+          "beginBasDt",
+          "beginFltRt",
+          "beginMrktTotAmt",
+          "beginNav",
+          "beginTrPrc",
+          "beginTrqu",
+          "beginVs",
+          "bssIdxIdxNm",
+          "endBasDt",
+          "endFltRt",
+          "endMrktTotAmt",
+          "endNav",
+          "endTrPrc",
+          "endTrqu",
+          "endVs",
+          "isinCd",
+          "itmsNm",
+          "likeBasDt",
+          "likeBssIdxIdxNm",
+          "likeIsinCd",
+          "likeItmsNm",
+          "likeSrtnCd",
+          "numOfRows",
+          "pageNo",
+          "resultType",
+          "srtnCd"
+        ],
+        "all_request_parameters": [
+          {
+            "name": "serviceKey",
+            "label": "공공데이터포털에서 받은 인증키"
+          },
+          {
+            "name": "numOfRows",
+            "label": "한 페이지 결과 수"
+          },
+          {
+            "name": "pageNo",
+            "label": "페이지 번호"
+          },
+          {
+            "name": "resultType",
+            "label": "구분(xml"
+          },
+          {
+            "name": "basDt",
+            "label": "json) Default: xml"
+          },
+          {
+            "name": "beginBasDt",
+            "label": "검색값과 기준일자가 일치하는 데이터를 검색"
+          },
+          {
+            "name": "endBasDt",
+            "label": "기준일자가 검색값보다 크거나 같은 데이터를 검색"
+          },
+          {
+            "name": "likeBasDt",
+            "label": "기준일자가 검색값보다 작은 데이터를 검색"
+          },
+          {
+            "name": "likeSrtnCd",
+            "label": "기준일자값이 검색값을 포함하는 데이터를 검색"
+          },
+          {
+            "name": "isinCd",
+            "label": "단축코드가 검색값을 포함하는 데이터를 검색"
+          },
+          {
+            "name": "likeIsinCd",
+            "label": "검색값과 ISIN코드이 일치하는 데이터를 검색"
+          },
+          {
+            "name": "itmsNm",
+            "label": "ISIN코드가 검색값을 포함하는 데이터를 검색"
+          },
+          {
+            "name": "likeItmsNm",
+            "label": "검색값과 종목명이 일치하는 데이터를 검색"
+          },
+          {
+            "name": "beginVs",
+            "label": "종목명이 검색값을 포함하는 데이터를 검색"
+          },
+          {
+            "name": "endVs",
+            "label": "대비가 검색값보다 크거나 같은 데이터를 검색"
+          },
+          {
+            "name": "beginFltRt",
+            "label": "대비가 검색값보다 작은 데이터를 검색"
+          },
+          {
+            "name": "endFltRt",
+            "label": "등락률이 검색값보다 크거나 같은 데이터를 검색"
+          },
+          {
+            "name": "beginNav",
+            "label": "등락률이 검색값보다 작은 데이터를 검색"
+          },
+          {
+            "name": "endNav",
+            "label": "NAV가 검색값보다 크거나 같은 데이터를 검색"
+          },
+          {
+            "name": "beginTrqu",
+            "label": "NAV가 검색값"
+          },
+          {
+            "name": "endTrqu",
+            "label": ""
+          },
+          {
+            "name": "beginTrPrc",
+            "label": ""
+          },
+          {
+            "name": "endTrPrc",
+            "label": ""
+          },
+          {
+            "name": "beginMrktTotAmt",
+            "label": ""
+          },
+          {
+            "name": "endMrktTotAmt",
+            "label": ""
+          },
+          {
+            "name": "bssIdxIdxNm",
+            "label": ""
+          },
+          {
+            "name": "likeBssIdxIdxNm",
+            "label": ""
+          },
+          {
+            "name": "srtnCd",
+            "label": ""
+          }
+        ]
+      },
+      "eligibility": {
+        "status": "approval_required",
+        "excluded_reason": "required_parameter_approval"
+      }
+    },
+    {
       "operation_id": "d27ffab37b7f3bd32e12627e876b968fb575a2dc816bef99a5748590e3a5af06",
       "protocol": "REST",
       "provenance": {
@@ -687307,6 +688264,80 @@
           {
             "name": "resultType",
             "label": "응답결과 데이터 타입(xml, json)"
+          }
+        ]
+      },
+      "eligibility": {
+        "status": "approval_required",
+        "excluded_reason": "required_parameter_approval"
+      }
+    },
+    {
+      "operation_id": "d40094cbee11b3a242cf8830c6fb842b50921c61d6e043a25e7391771ecf23a3",
+      "protocol": "REST",
+      "provenance": {
+        "provider": "data.go.kr",
+        "dataset_id": "15178396",
+        "operation_name": "행정동별 시간대별 카드 소비 현황 조회",
+        "source_system": "data.go.kr",
+        "source_url": "https://www.data.go.kr/catalog/15178396/openapi.json",
+        "upstream_operation_key": "73185"
+      },
+      "transport": {
+        "endpoint": "https://apis.data.go.kr/6260000/DongYgmnTmzonCardCnsmpMmAmtService/getDongYgmnTmzonCardCnsmpMmAmt",
+        "method": "GET",
+        "action": null,
+        "method_evidence": "registry_default_get"
+      },
+      "call_readiness": {
+        "status": "approval_required",
+        "reason": "non_auth_request_parameters_require_explicit_value_approval"
+      },
+      "requirements": {
+        "auth_parameter_names": [
+          "serviceKey"
+        ],
+        "approval_parameter_names": [
+          "crtrYm",
+          "dongCd",
+          "dongNm",
+          "numOfRows",
+          "pageNo",
+          "resultType",
+          "tmzonCd"
+        ],
+        "all_request_parameters": [
+          {
+            "name": "serviceKey",
+            "label": "공공데이터포털에서 받은 인증키"
+          },
+          {
+            "name": "pageNo",
+            "label": "페이지번호"
+          },
+          {
+            "name": "numOfRows",
+            "label": "한 페이지 결과 수"
+          },
+          {
+            "name": "resultType",
+            "label": "데이터포맷"
+          },
+          {
+            "name": "crtrYm",
+            "label": "기준연월"
+          },
+          {
+            "name": "dongCd",
+            "label": "행정동코드"
+          },
+          {
+            "name": "dongNm",
+            "label": "행정동명"
+          },
+          {
+            "name": "tmzonCd",
+            "label": "타임존코드"
           }
         ]
       },
@@ -777151,6 +778182,70 @@
       }
     },
     {
+      "operation_id": "f16d026fceeb0988b0b15f9291b16386fb75ad1c4924b8b40bab6d1340db2a92",
+      "protocol": "REST",
+      "provenance": {
+        "provider": "data.go.kr",
+        "dataset_id": "15179560",
+        "operation_name": "AI 이미지 데이터셋 목록 조회",
+        "source_system": "data.go.kr",
+        "source_url": "https://www.data.go.kr/catalog/15179560/openapi.json",
+        "upstream_operation_key": "75259"
+      },
+      "transport": {
+        "endpoint": "https://apis.data.go.kr/1371034/GugakImageAiService/getImageDatasetList",
+        "method": "GET",
+        "action": null,
+        "method_evidence": "registry_default_get"
+      },
+      "call_readiness": {
+        "status": "approval_required",
+        "reason": "non_auth_request_parameters_require_explicit_value_approval"
+      },
+      "requirements": {
+        "auth_parameter_names": [
+          "serviceKey"
+        ],
+        "approval_parameter_names": [
+          "numOfRows",
+          "pageNo",
+          "status",
+          "type",
+          "version"
+        ],
+        "all_request_parameters": [
+          {
+            "name": "serviceKey",
+            "label": "공공데이터포털에서 발급받은 인증키(URL 인코딩된 값)."
+          },
+          {
+            "name": "pageNo",
+            "label": "페이지 번호."
+          },
+          {
+            "name": "numOfRows",
+            "label": "한 페이지 결과 수. 최대 100 이며 넘기면 100 으로 자른다."
+          },
+          {
+            "name": "version",
+            "label": "버전으로 거르기."
+          },
+          {
+            "name": "status",
+            "label": "상태. 생략하면 opened 만."
+          },
+          {
+            "name": "type",
+            "label": "응답 형식. 생략하면 JSON."
+          }
+        ]
+      },
+      "eligibility": {
+        "status": "approval_required",
+        "excluded_reason": "required_parameter_approval"
+      }
+    },
+    {
       "operation_id": "f16dc09fe3ca00208733fd9dbabe4fd033e5f829ff611324e10ddea150b9fec9",
       "protocol": "REST",
       "provenance": {
@@ -806232,6 +807327,85 @@
       }
     },
     {
+      "operation_id": "fa1bded704bc1c5de9cc358a627f8dca93085587e718cd70e471596d027c2327",
+      "protocol": "REST",
+      "provenance": {
+        "provider": "data.go.kr",
+        "dataset_id": "15179560",
+        "operation_name": "연계 상대 조회",
+        "source_system": "data.go.kr",
+        "source_url": "https://www.data.go.kr/catalog/15179560/openapi.json",
+        "upstream_operation_key": "75269"
+      },
+      "transport": {
+        "endpoint": "https://apis.data.go.kr/1371034/GugakImageAiService/getImageLinks",
+        "method": "GET",
+        "action": null,
+        "method_evidence": "registry_default_get"
+      },
+      "call_readiness": {
+        "status": "approval_required",
+        "reason": "non_auth_request_parameters_require_explicit_value_approval"
+      },
+      "requirements": {
+        "auth_parameter_names": [
+          "serviceKey"
+        ],
+        "approval_parameter_names": [
+          "basis",
+          "imageNo",
+          "linkType",
+          "numOfRows",
+          "pageNo",
+          "sharedCode",
+          "targetModality",
+          "type"
+        ],
+        "all_request_parameters": [
+          {
+            "name": "serviceKey",
+            "label": "공공데이터포털에서 발급받은 인증키(URL 인코딩된 값)."
+          },
+          {
+            "name": "pageNo",
+            "label": "페이지 번호."
+          },
+          {
+            "name": "numOfRows",
+            "label": "한 페이지 결과 수. 최대 100 이며 넘기면 100 으로 자른다."
+          },
+          {
+            "name": "imageNo",
+            "label": "이미지 식별자."
+          },
+          {
+            "name": "targetModality",
+            "label": "상대 매체. A 음원 · I 이미지. 비우면 매체를 가리지 않는다."
+          },
+          {
+            "name": "linkType",
+            "label": "연계 유형. 콤마로 여러 개(OR)."
+          },
+          {
+            "name": "basis",
+            "label": "연계 근거. 콤마로 여러 개(OR)."
+          },
+          {
+            "name": "sharedCode",
+            "label": "상대와 함께 지닌 코드로 거른다."
+          },
+          {
+            "name": "type",
+            "label": "응답 형식. 생략하면 JSON."
+          }
+        ]
+      },
+      "eligibility": {
+        "status": "approval_required",
+        "excluded_reason": "required_parameter_approval"
+      }
+    },
+    {
       "operation_id": "fa1e549a52fa7ba2dcc7072f995cd3134450e1230b228d92533fed6006f7b1a7",
       "protocol": "REST",
       "provenance": {
@@ -816284,6 +817458,95 @@
           {
             "name": "placeCode",
             "label": "장소코드"
+          }
+        ]
+      },
+      "eligibility": {
+        "status": "approval_required",
+        "excluded_reason": "required_parameter_approval"
+      }
+    },
+    {
+      "operation_id": "fcdb4c7dab52dfa786959755e8d29700582f6968aa799c3960b3335dfd6f4bda",
+      "protocol": "REST",
+      "provenance": {
+        "provider": "data.go.kr",
+        "dataset_id": "15179378",
+        "operation_name": "신재생 소수력 발전정보 조회",
+        "source_system": "data.go.kr",
+        "source_url": "https://www.data.go.kr/catalog/15179378/openapi.json",
+        "upstream_operation_key": "74013"
+      },
+      "transport": {
+        "endpoint": "https://apis.data.go.kr/B552521/hydroPower/getData",
+        "method": "GET",
+        "action": null,
+        "method_evidence": "registry_default_get"
+      },
+      "call_readiness": {
+        "status": "approval_required",
+        "reason": "non_auth_request_parameters_require_explicit_value_approval"
+      },
+      "requirements": {
+        "auth_parameter_names": [
+          "serviceKey"
+        ],
+        "approval_parameter_names": [
+          "dataType",
+          "equip",
+          "numOfRows",
+          "pageNo",
+          "plantNm",
+          "searchFromDt",
+          "searchFromTime",
+          "searchToDt",
+          "searchToTime",
+          "unitNm"
+        ],
+        "all_request_parameters": [
+          {
+            "name": "searchToTime",
+            "label": "조회 종료 시각입니다. 24시간 기준 시·분을 숫자 4자리로 입력합니다. 예: 1800은 오후 6시입니다. 시작 시각과 함께 입력하며 입력한 종료 분의 데이터도 포함합니다."
+          },
+          {
+            "name": "searchFromDt",
+            "label": "조회 시작 날짜입니다. 연도 4자리·월 2자리·일 2자리를 붙여 입력합니다. 예: 20261201은 2026년 12월 1일입니다."
+          },
+          {
+            "name": "searchToDt",
+            "label": "조회 종료 날짜입니다. 연·월·일을 숫자 8자리로 입력합니다(예: 20261201). 생략하면 시작 날짜와 같습니다. 시작일과 종료일을 포함해 최대 31일까지 조회할 수 있습니다."
+          },
+          {
+            "name": "searchFromTime",
+            "label": "조회 시작 시각입니다. 24시간 기준 시·분을 숫자 4자리로 입력합니다(0000~2359). 예: 0930은 오전 9시 30분입니다. 종료 시각과 함께 입력하며"
+          },
+          {
+            "name": "serviceKey",
+            "label": "두 시각을 모두 생략하면 해당 날짜 전체를 조회합니다."
+          },
+          {
+            "name": "pageNo",
+            "label": "공공데이터포털에서 발급받은 이용 인증키입니다. 주소에 넣을 때는 특수문자를 URL 인코딩한 값을 사용합니다."
+          },
+          {
+            "name": "numOfRows",
+            "label": "조회할 결"
+          },
+          {
+            "name": "dataType",
+            "label": ""
+          },
+          {
+            "name": "plantNm",
+            "label": ""
+          },
+          {
+            "name": "unitNm",
+            "label": ""
+          },
+          {
+            "name": "equip",
+            "label": ""
           }
         ]
       },

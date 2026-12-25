@@ -110,19 +110,19 @@
           "name": "catalog-audit.json",
           "path": "reports/catalog-audit.json",
           "bytes": 16230,
-          "sha256": "6ad9177d2ba0fc8aa9fc647e07f6ff27c5b839ef95083540ad80076b05da99be"
+          "sha256": "c077731bc2d97361d36b5a4ee9adc8526395157bc37faa6116708c8b7de595db"
         },
         {
           "name": "catalog-diff.json",
           "path": "reports/catalog-diff.json",
-          "bytes": 54857,
-          "sha256": "aacef649b03f1b5f195d36f26f47b858c9a8754d6a1b1044fae3c413c83b5ede"
+          "bytes": 18412,
+          "sha256": "64e81f60e031013202e1071e2e11224957c8c4378f36c92451c339127996c24c"
         },
         {
           "name": "coverage.json",
           "path": "reports/coverage.json",
           "bytes": 103555,
-          "sha256": "c768b3485d8c452d09c76a8aef5e71f83b80adcbbb9e461291616d93a9ad57d0"
+          "sha256": "c8f4de7c0aa32c237a884ea5dee2c59be500fcfb7728a12c4d2dff4385f78eff"
         },
         {
           "name": "acrc-verification-summary.json",
@@ -688,7 +688,7 @@
           "name": "operation-denominator.json",
           "path": "reports/data-go-kr/operation-denominator.json",
           "bytes": 816,
-          "sha256": "fbeb46f3ad22577d9afbd6b00e0f45061ef03b3f733b33f6da25271d3a0c3b1e",
+          "sha256": "f4c05ae8beb8bc2224ce7a20d7804e7730e7bb5ba2d888dcadc5bd58316c86d2",
           "schema_version": "datapan.operation-denominator.v1",
           "expected_schema_id": "https://schemas.datapan.dev/datapan.operation-denominator.v1.schema.json",
           "expected_schema_path": "schemas/datapan.operation-denominator.v1.schema.json",
@@ -697,8 +697,8 @@
         {
           "name": "operation-manifest.json",
           "path": "reports/data-go-kr/operation-manifest.json",
-          "bytes": 25198216,
-          "sha256": "855a5bc36ad5c174c7cdf252b95c63e8db40b108883ed5a015d731e1394ff8de",
+          "bytes": 25237554,
+          "sha256": "646e7088ee00ec0ade0d503b2b12b63e8f6bc4feacaa09b8da8c9c045244d090",
           "schema_version": "datapan.data-go-kr-operation-manifest.v1",
           "expected_schema_id": "https://schemas.datapan.dev/datapan.data-go-kr-operation-manifest.v1.schema.json",
           "expected_schema_path": "schemas/datapan.data-go-kr-operation-manifest.v1.schema.json",
@@ -752,7 +752,7 @@
           "name": "runtime-evidence-growth.json",
           "path": "reports/data-go-kr/runtime-evidence-growth.json",
           "bytes": 13152,
-          "sha256": "ad195d65ac77a1e352f509bbc93fef96667c447a55300e226180e29e1ce3d1b6",
+          "sha256": "449616708cb5aec87bc1e40ee4e4eba62edad5bd5ba1dc5460f708ba04db352d",
           "schema_version": "datapan.runtime-evidence-growth.v1",
           "expected_schema_id": "https://schemas.datapan.dev/datapan.runtime-evidence-growth.v1.schema.json",
           "expected_schema_path": "schemas/datapan.runtime-evidence-growth.v1.schema.json",
@@ -911,14 +911,14 @@
         {
           "name": "dependencies.json",
           "path": "reports/dependencies.json",
-          "bytes": 19127096,
-          "sha256": "91f9bf2046572bed482cd010c44f8ac1e169093b2dfcff24c6516832d5b540a7"
+          "bytes": 19142084,
+          "sha256": "79a9b2280e9b327df78d7e2c3e579a85634bb8dbf0656cdbb98d512d0e33d1f7"
         },
         {
           "name": "error-catalog.json",
           "path": "reports/error-catalog.json",
           "bytes": 3298819,
-          "sha256": "e40985aa49f8c738ae1f9546953ba781fa7c8b0e3fcdefe8a8d7f59d969bf61c"
+          "sha256": "e0a21b8a055e1361f8035f2c862caa590c5048176b54f49b5f9170ae22895eb7"
         },
         {
           "name": "latest-verification-summary.json",
@@ -936,7 +936,7 @@
           "name": "provider-backlog.json",
           "path": "reports/provider-backlog.json",
           "bytes": 108576,
-          "sha256": "ce2a439bc4cd5c84f1ee231add29968daa7a6fe005f47d528c74ead7fe1df4f2"
+          "sha256": "cc3f3763f23d8fcdd5fd3b6e8e75756e46ea3584f684b795da7275c2e7058a79"
         },
         {
           "name": "route-disposition.json",
@@ -948,7 +948,7 @@
           "name": "verification-plan.json",
           "path": "reports/verification-plan.json",
           "bytes": 26862,
-          "sha256": "1a4c363e870d007ad24bf4c1c607c71a1708ce6bf29a82633aea440aebe65428"
+          "sha256": "38b9ca1e70143b78816bca0122f7a7ccd917b24f3d9dec93a5db80b95786d70b"
         }
       ],
       "present_recommended_reports": [

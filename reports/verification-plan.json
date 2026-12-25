@@ -7,9 +7,9 @@
   "batch_size": 10,
   "timeout": "10s",
   "summary": {
-    "operations": 21460,
+    "operations": 21475,
     "evidence_total": 25581,
-    "uncovered_gateway_candidates": 3687,
+    "uncovered_gateway_candidates": 3704,
     "uncovered_adapter_candidates": 4363,
     "missing_adapter_hosts": 11,
     "planned_batches": 37,
@@ -19,8 +19,8 @@
     {
       "label": "gateway",
       "kind": "data_go_kr_gateway",
-      "candidates": 12038,
-      "uncovered_candidates": 3687,
+      "candidates": 12055,
+      "uncovered_candidates": 3704,
       "planned_operations": 10,
       "command": "datapan catalog verify --registry /home/runner/work/datapan-registry/datapan-registry/data/data-go-kr.registry.json --kind data_go_kr_gateway --exclude-input /home/runner/work/datapan-registry/datapan-registry/reports/latest-verification.json --limit 10 --timeout 10s --output .datapan/verification/gateway-next.json --json",
       "output": ".datapan/verification/gateway-next.json"

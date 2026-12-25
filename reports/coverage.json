@@ -6,16 +6,16 @@
   "verification": "/home/runner/work/datapan-registry/datapan-registry/reports/latest-verification.json",
   "route_disposition": "/home/runner/work/datapan-registry/datapan-registry/reports/route-disposition.json",
   "summary": {
-    "specs": 12502,
-    "operations": 21460,
-    "callable_operations": 21318,
+    "specs": 12511,
+    "operations": 21475,
+    "callable_operations": 21333,
     "callable_operation_percent": 99.3,
-    "data_go_kr_gateway_operations": 12038,
-    "external_endpoint_operations": 9231,
-    "registered_adapter_operations": 9221,
+    "data_go_kr_gateway_operations": 12055,
+    "external_endpoint_operations": 9229,
+    "registered_adapter_operations": 9219,
     "missing_adapter_operations": 29,
     "external_adapter_coverage_percent": 99.7,
-    "approval_required_operations": 8131,
+    "approval_required_operations": 8140,
     "no_endpoint_operations": 123,
     "service_root_operations": 19,
     "unsupported_protocol_operations": 158,
@@ -48,7 +48,7 @@
     "skipped": 19484,
     "unknown": 0,
     "verified_percent": 17.2,
-    "evidence_operation_percent": 62.2
+    "evidence_operation_percent": 62.1
   },
   "route_evidence": {
     "present": true,
@@ -417,9 +417,9 @@
         ],
         "adapter_status": "adapter",
         "specs": 83,
-        "operations": 193,
-        "external_endpoint_operations": 193,
-        "approval_required_operations": 187,
+        "operations": 191,
+        "external_endpoint_operations": 191,
+        "approval_required_operations": 185,
         "sample_ids": [
           "15034604",
           "15060602",
@@ -2992,7 +2992,7 @@
     ]
   },
   "adapters": {
-    "generated_at": "2026-12-25T18:20:15Z",
+    "generated_at": "2026-12-25T20:00:34Z",
     "datapan_version": "0.1.0-dev",
     "adapter_count": 138,
     "host_count": 173,
