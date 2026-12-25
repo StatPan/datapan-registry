@@ -6,6 +6,9 @@ Discovers every workflow under `.github/workflows/` containing `on.schedule`
 Actions runs (or reads an offline fixture via `--runs-file`), classifies each
 workflow as `healthy`, `failing`, `stale`, or `cancelled`, and optionally exits
 with code 1 when any scheduled workflow is unhealthy so failures surface loudly.
+Schedule runs are fetched explicitly when busy workflows push them out of the
+recent all-event window, and a cancelled scheduled run that predates the latest
+commit to its workflow file is treated as superseded stale residue.
 """
 
 from __future__ import annotations
@@ -22,6 +25,10 @@ import yaml
 
 SCHEMA_VERSION = "datapan.scheduled-workflow-health.v1"
 SELF_WORKFLOW = "scheduled-workflow-health.yml"
+# GitHub Actions hourly schedules can be delayed or coalesced well beyond an
+# hour (observed ~6h median and up to ~10h gaps recently). Keep a buffer so
+# delay noise does not alert while a missed cycle is still caught promptly.
+HOURLY_MAX_AGE_HOURS = 18
 
 
 def _utc_now() -> datetime:
@@ -57,7 +64,7 @@ def classify_cadence(crons: list[str]) -> tuple[str, int]:
         if dow != "*":
             classes.append((192, "weekly"))  # 8 days buffer
         elif hour == "*" or hour.startswith("*/"):
-            classes.append((3, "hourly"))
+            classes.append((HOURLY_MAX_AGE_HOURS, "hourly"))
         elif len(crons) > 1 or "," in hour:
             classes.append((16, "multi_daily"))
         else:
@@ -100,9 +107,17 @@ def discover_scheduled_workflows(workflows_dir: pathlib.Path) -> list[dict[str, 
     return discovered
 
 
-def fetch_workflow_runs(repo: str, workflow_file: str, *, limit: int = 10) -> list[dict[str, Any]]:
-    """Fetch recent runs for one workflow via `gh api`."""
-    endpoint = f"repos/{repo}/actions/workflows/{workflow_file}/runs?per_page={limit}"
+def _fetch_workflow_run_page(
+    repo: str,
+    workflow_file: str,
+    *,
+    limit: int = 10,
+    event: str | None = None,
+) -> list[dict[str, Any]]:
+    query = f"per_page={limit}"
+    if event is not None:
+        query += f"&event={event}"
+    endpoint = f"repos/{repo}/actions/workflows/{workflow_file}/runs?{query}"
     out = subprocess.check_output(["gh", "api", endpoint], text=True, timeout=30)
     payload = json.loads(out)
     runs = payload.get("workflow_runs") or []
@@ -122,11 +137,45 @@ def fetch_workflow_runs(repo: str, workflow_file: str, *, limit: int = 10) -> li
     ]
 
 
+def fetch_workflow_runs(repo: str, workflow_file: str, *, limit: int = 10) -> list[dict[str, Any]]:
+    """Fetch recent runs, backfilling schedule runs when busy workflows hide them."""
+    runs = _fetch_workflow_run_page(repo, workflow_file, limit=limit)
+    if not any(run.get("event") == "schedule" for run in runs):
+        scheduled = _fetch_workflow_run_page(repo, workflow_file, limit=limit, event="schedule")
+        seen = {run.get("id") for run in runs if run.get("id") is not None}
+        runs.extend(run for run in scheduled if run.get("id") not in seen)
+        runs.sort(key=lambda run: str(run.get("created_at") or ""), reverse=True)
+    return runs
+
+
+def fetch_workflow_last_modified(repo: str, workflow_file: str) -> str | None:
+    """Return the latest default-branch commit timestamp for a workflow file."""
+    endpoint = f"repos/{repo}/commits?path=.github/workflows/{workflow_file}&per_page=1"
+    try:
+        out = subprocess.check_output(["gh", "api", endpoint], text=True, timeout=30)
+        commits = json.loads(out)
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return None
+    if not isinstance(commits, list) or not commits or not isinstance(commits[0], dict):
+        return None
+    commit = commits[0].get("commit")
+    if not isinstance(commit, dict):
+        return None
+    committer = commit.get("committer")
+    author = commit.get("author")
+    if isinstance(committer, dict) and isinstance(committer.get("date"), str):
+        return committer["date"]
+    if isinstance(author, dict) and isinstance(author.get("date"), str):
+        return author["date"]
+    return None
+
+
 def evaluate_workflow(
     meta: dict[str, Any],
     runs: list[dict[str, Any]],
     *,
     now: datetime,
+    workflow_last_modified_at: str | None = None,
 ) -> dict[str, Any]:
     """Compute health, staleness, and consecutive failure count for one workflow."""
     ordered = sorted(
@@ -169,11 +218,19 @@ def evaluate_workflow(
         else None
     )
 
+    workflow_modified_dt = _parse_iso_utc(workflow_last_modified_at)
+    superseded_cancelled_run = bool(
+        latest_sched_conclusion == "cancelled"
+        and last_sched_dt is not None
+        and workflow_modified_dt is not None
+        and last_sched_dt < workflow_modified_dt
+    )
+
     reasons: list[str] = []
     if consecutive_failures > 0 or latest_sched_conclusion == "failure":
         health = "failing"
         reasons.append(f"consecutive_failures={consecutive_failures}")
-    elif latest_sched_conclusion == "cancelled":
+    elif latest_sched_conclusion == "cancelled" and not superseded_cancelled_run:
         health = "cancelled"
         reasons.append("latest_schedule_cancelled")
     elif stale:
@@ -184,6 +241,8 @@ def evaluate_workflow(
             reasons.append(f"age_hours={age_hours}>{max_age_hours}")
     else:
         health = "healthy"
+        if superseded_cancelled_run:
+            reasons.append("cancelled_run_predates_workflow_update")
 
     return {
         "workflow_file": meta["workflow_file"],
@@ -198,6 +257,8 @@ def evaluate_workflow(
         "last_schedule_run_at": last_sched_at,
         "last_schedule_conclusion": latest_sched_conclusion,
         "last_schedule_url": latest_sched.get("html_url") if latest_sched else None,
+        "workflow_last_modified_at": workflow_last_modified_at,
+        "superseded_cancelled_run": superseded_cancelled_run,
         "age_hours": age_hours,
         "consecutive_failures": consecutive_failures,
         "stale": stale,
@@ -240,6 +301,7 @@ def build_report(
     workflows_dir: pathlib.Path,
     repo: str,
     runs_by_file: dict[str, list[dict[str, Any]]] | None = None,
+    workflow_last_modified_by_file: dict[str, str | None] | None = None,
     limit: int = 10,
     now: datetime | None = None,
 ) -> dict[str, Any]:
@@ -250,9 +312,40 @@ def build_report(
         wf_file = meta["workflow_file"]
         if runs_by_file is not None:
             runs = runs_by_file.get(wf_file, [])
+            workflow_last_modified_at = (
+                workflow_last_modified_by_file.get(wf_file)
+                if workflow_last_modified_by_file is not None
+                else None
+            )
         else:
             runs = fetch_workflow_runs(repo, wf_file, limit=limit)
-        results.append(evaluate_workflow(meta, runs, now=checked_at))
+            if workflow_last_modified_by_file is not None:
+                workflow_last_modified_at = workflow_last_modified_by_file.get(wf_file)
+            else:
+                scheduled = [run for run in runs if run.get("event") == "schedule"]
+                latest_sched = max(
+                    scheduled,
+                    key=lambda run: str(run.get("created_at") or ""),
+                    default=None,
+                )
+                latest_conclusion = (
+                    latest_sched.get("conclusion") or latest_sched.get("status")
+                    if latest_sched
+                    else None
+                )
+                workflow_last_modified_at = (
+                    fetch_workflow_last_modified(repo, wf_file)
+                    if latest_conclusion == "cancelled"
+                    else None
+                )
+        results.append(
+            evaluate_workflow(
+                meta,
+                runs,
+                now=checked_at,
+                workflow_last_modified_at=workflow_last_modified_at,
+            )
+        )
 
     counts = {"healthy": 0, "failing": 0, "cancelled": 0, "stale": 0}
     for row in results:
