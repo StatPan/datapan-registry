@@ -3,8 +3,8 @@
   "authority": "datapan-registry",
   "source_snapshot": {
     "path": "data/data-go-kr.registry.json",
-    "bytes": 141913353,
-    "sha256": "069ee1e73c78388883016c4b7224fee200757d083d278855f14304afa28a332c"
+    "bytes": 141921247,
+    "sha256": "0070809638738af923861d0ec0757991664f346db8feffdca106d00ac76ba718"
   },
   "identity_contract": {
     "algorithm": "sha256-length-prefixed-utf8-v1",
@@ -20,13 +20,13 @@
     ]
   },
   "summary": {
-    "api_operations": 13027,
+    "api_operations": 13028,
     "protocols": {
-      "REST": 12992,
+      "REST": 12993,
       "SOAP": 35
     },
     "eligibility": {
-      "approval_required": 12885,
+      "approval_required": 12886,
       "excluded": 142
     },
     "exclusions": {
@@ -200322,6 +200322,65 @@
           {
             "name": "pageNo",
             "label": "페이지넘버"
+          }
+        ]
+      },
+      "eligibility": {
+        "status": "approval_required",
+        "excluded_reason": "required_parameter_approval"
+      }
+    },
+    {
+      "operation_id": "3e66503c5f9eecc11fcaa585af185de4bb7dc8eb2499ba1137eb6768b91b0f5c",
+      "protocol": "REST",
+      "provenance": {
+        "provider": "data.go.kr",
+        "dataset_id": "15179676",
+        "operation_name": "야영장 대피소 현황 조회",
+        "source_system": "data.go.kr",
+        "source_url": "https://www.data.go.kr/catalog/15179676/openapi.json",
+        "upstream_operation_key": "74407"
+      },
+      "transport": {
+        "endpoint": "https://apis.data.go.kr/B553991/CampShelterService/getCampShelter",
+        "method": "GET",
+        "action": null,
+        "method_evidence": "registry_default_get"
+      },
+      "call_readiness": {
+        "status": "approval_required",
+        "reason": "non_auth_request_parameters_require_explicit_value_approval"
+      },
+      "requirements": {
+        "auth_parameter_names": [
+          "serviceKey"
+        ],
+        "approval_parameter_names": [
+          "facilityType",
+          "numOfRows",
+          "pageNo",
+          "parkId"
+        ],
+        "all_request_parameters": [
+          {
+            "name": "serviceKey",
+            "label": "공공데이터포털에서 받은 인증키"
+          },
+          {
+            "name": "pageNo",
+            "label": "페이지번호"
+          },
+          {
+            "name": "numOfRows",
+            "label": "한 페이지 결과 수"
+          },
+          {
+            "name": "parkId",
+            "label": "공원 식별자(영문)"
+          },
+          {
+            "name": "facilityType",
+            "label": "시설 종류(야영장, 대피소)"
           }
         ]
       },
