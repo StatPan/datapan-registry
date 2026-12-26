@@ -94,7 +94,7 @@ def load_registry_targets(
     return targets
 
 
-def default_http_fetch(url: str, *, timeout: float = 15.0) -> tuple[int, str]:
+def default_http_fetch(url: str, *, timeout: float = 10.0) -> tuple[int, str]:
     req = urllib.request.Request(
         url,
         headers={
@@ -124,7 +124,7 @@ def observe_single_spec(
     provider: str,
     gen: Any,
     fetcher: Callable[[str], tuple[int, str]],
-    retries: int = 4,
+    retries: int = 2,
     retry_delay: float = 0.8,
 ) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
     """Observe one data.go.kr JSON-LD endpoint.
@@ -193,14 +193,40 @@ def collect_observations(
     gen: Any,
     fetcher: Callable[[str], tuple[int, str]],
     workers: int = 6,
-    retries: int = 4,
+    retries: int = 2,
     retry_delay: float = 0.8,
+    progress_interval: int = 0,
+    progress_stream: Any | None = None,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     entries: list[dict[str, Any]] = []
     errors: list[dict[str, Any]] = []
+    started = time.monotonic()
+    stream = progress_stream if progress_stream is not None else sys.stderr
+
+    def emit_progress(completed: int) -> None:
+        if progress_interval <= 0 or completed <= 0:
+            return
+        if completed % progress_interval != 0 and completed != len(targets):
+            return
+        print(
+            json.dumps(
+                {
+                    "source_rights_progress": {
+                        "completed": completed,
+                        "total": len(targets),
+                        "observed_entries": len(entries),
+                        "fetch_errors": len(errors),
+                        "elapsed_seconds": round(time.monotonic() - started, 1),
+                    }
+                },
+                ensure_ascii=False,
+            ),
+            file=stream,
+            flush=True,
+        )
 
     if workers <= 1 or len(targets) <= 1:
-        for target in targets:
+        for completed, target in enumerate(targets, start=1):
             entry, err = observe_single_spec(
                 target,
                 observed_at=observed_at,
@@ -214,6 +240,7 @@ def collect_observations(
                 entries.append(entry)
             if err is not None:
                 errors.append(err)
+            emit_progress(completed)
     else:
         with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
             futures = [
@@ -229,12 +256,13 @@ def collect_observations(
                 )
                 for target in targets
             ]
-            for fut in concurrent.futures.as_completed(futures):
+            for completed, fut in enumerate(concurrent.futures.as_completed(futures), start=1):
                 entry, err = fut.result()
                 if entry is not None:
                     entries.append(entry)
                 if err is not None:
                     errors.append(err)
+                emit_progress(completed)
 
     entries.sort(key=lambda row: (row["provider"], row["spec_id"]))
     errors.sort(key=lambda row: row["spec_id"])
@@ -440,10 +468,13 @@ def merge_shard_outputs(
     validate: bool = False,
     max_error_rate: float = 0.05,
     generated_at: str | None = None,
+    expected_shards: int | None = None,
 ) -> tuple[int, dict[str, Any]]:
     """Merge partial shard catalogs/diffs and enforce the global fail-closed error guard."""
     gen = _load_generator_module()
     now = generated_at or _utc_now_iso()
+    if expected_shards is not None and expected_shards < 1:
+        raise ValueError(f"expected_shards must be >= 1, got {expected_shards}")
 
     baseline_catalog: dict[str, Any] | None = None
     if baseline_path is not None and baseline_path.is_file():
@@ -453,6 +484,55 @@ def merge_shard_outputs(
     diff_files = sorted(shard_root.rglob("source-rights-diff.v1.json"))
     if not catalog_files and not diff_files:
         raise ValueError(f"No shard catalog or diff files found under {shard_root}")
+
+    diff_payloads: list[dict[str, Any]] = []
+    for diff_file in diff_files:
+        diff_payload = json.loads(diff_file.read_text(encoding="utf-8"))
+        if expected_shards is not None:
+            shard = diff_payload.get("shard")
+            if not isinstance(shard, dict):
+                raise ValueError(f"Shard metadata missing in diff: {diff_file}")
+            index = shard.get("index")
+            count = shard.get("count")
+            if (
+                isinstance(index, bool)
+                or not isinstance(index, int)
+                or isinstance(count, bool)
+                or not isinstance(count, int)
+            ):
+                raise ValueError(f"Invalid shard metadata in diff: {diff_file}")
+            if count != expected_shards:
+                raise ValueError(
+                    f"Shard count mismatch in {diff_file}: expected {expected_shards}, got {count}"
+                )
+            if index < 0 or index >= expected_shards:
+                raise ValueError(
+                    f"Shard index out of range in {diff_file}: expected 0..{expected_shards - 1}, got {index}"
+                )
+        diff_payloads.append(diff_payload)
+
+    if expected_shards is not None:
+        if len(catalog_files) != expected_shards:
+            raise ValueError(
+                f"Expected {expected_shards} shard catalogs, found {len(catalog_files)}"
+            )
+        if len(diff_files) != expected_shards:
+            raise ValueError(
+                f"Expected {expected_shards} shard diffs, found {len(diff_files)}"
+            )
+        if {path.parent for path in catalog_files} != {path.parent for path in diff_files}:
+            raise ValueError("Shard catalog and diff directories do not match")
+        seen_indices: dict[int, pathlib.Path] = {}
+        for diff_file, diff_payload in zip(diff_files, diff_payloads, strict=True):
+            index = diff_payload["shard"]["index"]
+            if index in seen_indices:
+                raise ValueError(
+                    f"Duplicate shard index {index}: {seen_indices[index]} and {diff_file}"
+                )
+            seen_indices[index] = diff_file
+        missing_indices = sorted(set(range(expected_shards)) - set(seen_indices))
+        if missing_indices:
+            raise ValueError(f"Missing shard indices: {missing_indices}")
 
     merged_entries_by_key: dict[tuple[str, str], dict[str, Any]] = {}
     for catalog_file in catalog_files:
@@ -465,8 +545,7 @@ def merge_shard_outputs(
     total_targets = 0
     total_fetch_errors = 0
     collected_errors: list[dict[str, Any]] = []
-    for diff_file in diff_files:
-        diff_payload = json.loads(diff_file.read_text(encoding="utf-8"))
+    for diff_payload in diff_payloads:
         stats = diff_payload.get("observation_stats") or {}
         total_targets += int(stats.get("total_targets") or 0)
         total_fetch_errors += int(stats.get("fetch_error_count") or 0)
@@ -479,7 +558,7 @@ def merge_shard_outputs(
         entries,
         provider=provider,
         generated_at=now,
-        observation_source=f"data.go.kr catalog json-ld sharded observation (shards={len(diff_files) or len(catalog_files)})",
+        observation_source=f"data.go.kr catalog json-ld sharded observation (shards={len(diff_payloads) or len(catalog_files)})",
     )
 
     error_rate = round(total_fetch_errors / max(total_targets, 1), 6)
@@ -537,15 +616,16 @@ def run_collection_pipeline(
     schema_path: pathlib.Path | None = None,
     validate: bool = False,
     workers: int = 6,
-    retries: int = 4,
+    retries: int = 2,
     retry_delay: float = 0.8,
-    timeout: float = 15.0,
+    timeout: float = 10.0,
     max_error_rate: float = 0.05,
     limit: int | None = None,
     spec_ids: set[str] | None = None,
     shard_index: int = 0,
     shard_count: int = 1,
     write_partial_catalog: bool = False,
+    progress_interval: int = 0,
     generated_at: str | None = None,
     fetcher: Callable[[str], tuple[int, str]] | None = None,
 ) -> tuple[int, dict[str, Any]]:
@@ -584,6 +664,7 @@ def run_collection_pipeline(
             workers=workers,
             retries=retries,
             retry_delay=retry_delay,
+            progress_interval=progress_interval,
         )
         observation_source = "data.go.kr catalog json-ld live observation"
 
@@ -627,6 +708,11 @@ def run_collection_pipeline(
         max_error_rate=max_error_rate,
         last_good_preserved=last_good_preserved,
     )
+    diff["shard"] = {
+        "index": shard_index,
+        "count": shard_count,
+        "target_count": total_targets,
+    }
     output_diff.parent.mkdir(parents=True, exist_ok=True)
     output_diff.write_text(
         json.dumps(diff, ensure_ascii=False, indent=2) + "\n",
@@ -667,14 +753,16 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--validate", action="store_true")
     parser.add_argument("--workers", type=int, default=6)
-    parser.add_argument("--retries", type=int, default=4)
+    parser.add_argument("--retries", type=int, default=2)
     parser.add_argument("--retry-delay", type=float, default=0.8)
-    parser.add_argument("--timeout", type=float, default=15.0)
+    parser.add_argument("--timeout", type=float, default=10.0)
     parser.add_argument("--max-error-rate", type=float, default=0.05)
     parser.add_argument("--limit", type=int, default=None)
     parser.add_argument("--shard-index", type=int, default=0)
     parser.add_argument("--shard-count", type=int, default=1)
     parser.add_argument("--write-partial-catalog", action="store_true")
+    parser.add_argument("--progress-interval", type=int, default=0)
+    parser.add_argument("--expected-shards", type=int, default=None)
     parser.add_argument(
         "--merge-shards",
         type=pathlib.Path,
@@ -702,6 +790,7 @@ def main(argv: list[str] | None = None) -> int:
             validate=args.validate,
             max_error_rate=args.max_error_rate,
             generated_at=args.generated_at,
+            expected_shards=args.expected_shards,
         )
     else:
         exit_code, diff = run_collection_pipeline(
@@ -723,6 +812,7 @@ def main(argv: list[str] | None = None) -> int:
             shard_index=args.shard_index,
             shard_count=args.shard_count,
             write_partial_catalog=args.write_partial_catalog,
+            progress_interval=args.progress_interval,
             generated_at=args.generated_at,
         )
     print(

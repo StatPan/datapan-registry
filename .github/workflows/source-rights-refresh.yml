@@ -31,9 +31,9 @@ jobs:
     timeout-minutes: 90
     strategy:
       fail-fast: false
-      max-parallel: 2
+      max-parallel: 4
       matrix:
-        shard: ${{ fromJSON(github.event.inputs.limit != '' && '[0]' || '[0, 1, 2, 3, 4, 5, 6, 7]') }}
+        shard: ${{ fromJSON(github.event.inputs.limit != '' && '[0]' || '[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]') }}
     steps:
       - name: Checkout registry without LFS
         uses: actions/checkout@v7
@@ -70,7 +70,7 @@ jobs:
             SHARD_COUNT=1
             EXTRA_ARGS+=(--limit "${INPUT_LIMIT}")
           else
-            SHARD_COUNT=8
+            SHARD_COUNT=16
           fi
           set +e
           python scripts/collect-data-go-kr-source-rights.py \
@@ -80,7 +80,9 @@ jobs:
             --schema schemas/datapan.source-rights.v1.schema.json \
             --validate \
             --workers "${INPUT_WORKERS}" \
-            --timeout 20 \
+            --timeout 10 \
+            --retries 2 \
+            --progress-interval 50 \
             --shard-index "${SHARD_INDEX}" \
             --shard-count "${SHARD_COUNT}" \
             --write-partial-catalog \
@@ -131,16 +133,24 @@ jobs:
 
       - name: Merge shards and enforce combined fail-closed error guard
         id: merge
+        env:
+          INPUT_LIMIT: ${{ github.event.inputs.limit }}
         run: |
           . .datapan/ci/source-rights-venv/bin/activate
           mkdir -p .datapan/ci/source-rights-refresh
+          if [ -n "${INPUT_LIMIT}" ]; then
+            SHARD_COUNT=1
+          else
+            SHARD_COUNT=16
+          fi
           set +e
           python scripts/collect-data-go-kr-source-rights.py \
             --merge-shards .datapan/ci/shards \
             --output-catalog .datapan/ci/source-rights-refresh/data-go-kr.source-rights.v1.json \
             --output-diff .datapan/ci/source-rights-refresh/source-rights-diff.v1.json \
             --schema schemas/datapan.source-rights.v1.schema.json \
-            --validate
+            --validate \
+            --expected-shards "${SHARD_COUNT}"
           status="$?"
           set -e
           echo "exit_code=${status}" >> "${GITHUB_OUTPUT}"
