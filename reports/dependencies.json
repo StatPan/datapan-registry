@@ -1,13 +1,13 @@
 {
-  "generated_at": "2026-12-25T00:06:02Z",
+  "generated_at": "2026-12-26T00:06:00Z",
   "provider": "data.go.kr",
   "registry": "/home/runner/work/datapan-registry/datapan-registry/data/data-go-kr.registry.json",
   "limit": 0,
   "truncated": false,
-  "filtered_count": 21475,
+  "filtered_count": 21476,
   "summary": {
-    "operations_total": 21475,
-    "data_go_kr_gateway_operations": 12055,
+    "operations_total": 21476,
+    "data_go_kr_gateway_operations": 12056,
     "external_endpoint_operations": 9229,
     "service_root_operations": 19,
     "no_endpoint_operations": 123,
@@ -489988,6 +489988,31 @@
       "response_params_count": 2,
       "missing_params": [
         "parkId"
+      ]
+    },
+    {
+      "dataset_id": "15179676",
+      "title": "국립공원공단_국립공원 야영장 대피소 조회서비스",
+      "organization": "국립공원공단",
+      "source_category": "문화관광",
+      "operation": "야영장 대피소 현황 조회",
+      "provider": "data.go.kr",
+      "endpoint": "https://apis.data.go.kr/B553991/CampShelterService/getCampShelter",
+      "endpoint_host": "apis.data.go.kr",
+      "dependency_class": "data_go_kr_gateway",
+      "adapter_status": "builtin",
+      "provider_family": "data.go.kr",
+      "api_type": "REST",
+      "data_format": "JSON",
+      "dev_approval": "자동승인",
+      "prod_approval": "자동승인",
+      "approval_required": false,
+      "skip_reason": "missing_required_params",
+      "request_params_count": 5,
+      "response_params_count": 2,
+      "missing_params": [
+        "parkId",
+        "facilityType"
       ]
     },
     {
