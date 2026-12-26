@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import importlib.util
+import io
 import json
 import pathlib
+import shutil
 import tempfile
 import unittest
 from typing import Any
@@ -436,16 +438,80 @@ class TestPublicCatalogIndexBuilder(unittest.TestCase):
         self.assertEqual(attempts["count"], 3)
         self.assertEqual(sleeps, [0.8, 1.6])
 
-    def test_collector_defaults_reduced_workers_and_increased_retries(self) -> None:
+    def test_collector_defaults_bound_retry_timeout_and_error_guard(self) -> None:
         import inspect
 
         sig_obs = inspect.signature(COLLECTOR.observe_single_spec)
-        self.assertEqual(sig_obs.parameters["retries"].default, 4)
+        self.assertEqual(sig_obs.parameters["retries"].default, 2)
         self.assertEqual(sig_obs.parameters["retry_delay"].default, 0.8)
+
+        sig_fetch = inspect.signature(COLLECTOR.default_http_fetch)
+        self.assertEqual(sig_fetch.parameters["timeout"].default, 10.0)
 
         sig_collect = inspect.signature(COLLECTOR.collect_observations)
         self.assertEqual(sig_collect.parameters["workers"].default, 6)
-        self.assertEqual(sig_collect.parameters["retries"].default, 4)
+        self.assertEqual(sig_collect.parameters["retries"].default, 2)
+        self.assertEqual(sig_collect.parameters["progress_interval"].default, 0)
+
+        sig_pipeline = inspect.signature(COLLECTOR.run_collection_pipeline)
+        self.assertEqual(sig_pipeline.parameters["retries"].default, 2)
+        self.assertEqual(sig_pipeline.parameters["timeout"].default, 10.0)
+        self.assertEqual(sig_pipeline.parameters["max_error_rate"].default, 0.05)
+
+    def test_collect_observations_emits_periodic_progress_snapshots(self) -> None:
+        stream = io.StringIO()
+        targets = [
+            {"spec_id": f"1500000{i}", "source_url": f"https://www.data.go.kr/catalog/1500000{i}/openapi.json"}
+            for i in range(1, 4)
+        ]
+
+        def ok_fetcher(url: str) -> tuple[int, str]:
+            return 200, json.dumps({"name": "테스트 API", "license": "공공누리 제1유형"})
+
+        entries, errors = COLLECTOR.collect_observations(
+            targets,
+            observed_at="2026-12-26T00:00:00Z",
+            provider="data.go.kr",
+            gen=GENERATOR,
+            fetcher=ok_fetcher,
+            workers=2,
+            retries=0,
+            retry_delay=0.0,
+            progress_interval=2,
+            progress_stream=stream,
+        )
+
+        self.assertEqual(len(entries), 3)
+        self.assertEqual(errors, [])
+        progress = [
+            json.loads(line)["source_rights_progress"]
+            for line in stream.getvalue().splitlines()
+        ]
+        self.assertEqual([row["completed"] for row in progress], [2, 3])
+        self.assertEqual(progress[-1]["total"], 3)
+        self.assertEqual(progress[-1]["observed_entries"], 3)
+        self.assertEqual(progress[-1]["fetch_errors"], 0)
+        self.assertIn("elapsed_seconds", progress[-1])
+
+    def test_source_rights_workflow_bounds_shards_and_requires_complete_set(self) -> None:
+        workflow = (ROOT / ".github/workflows/source-rights-refresh.yml").read_text(encoding="utf-8")
+        matrix_line = next(line for line in workflow.splitlines() if "shard: ${{" in line)
+        self.assertIn(
+            "'[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]'",
+            matrix_line,
+        )
+        for fragment in (
+            "timeout-minutes: 90",
+            "max-parallel: 4",
+            "SHARD_COUNT=16",
+            "--timeout 10",
+            "--retries 2",
+            "--progress-interval 50",
+            '--expected-shards "${SHARD_COUNT}"',
+            "--write-partial-catalog",
+            "--validate",
+        ):
+            self.assertIn(fragment, workflow)
 
     def test_load_registry_targets_sharding_partitions_deterministically(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -565,6 +631,85 @@ class TestPublicCatalogIndexBuilder(unittest.TestCase):
             self.assertEqual(diff_fail["observation_stats"]["total_targets"], 4)
             self.assertEqual(diff_fail["observation_stats"]["fetch_error_count"], 2)
             self.assertFalse((root / "merged_fail" / "data-go-kr.source-rights.v1.json").exists())
+
+    def test_merge_shard_outputs_rejects_missing_or_duplicate_shards(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            reg_path = root / "registry.json"
+            reg_path.write_text(
+                json.dumps([{"id": f"1500{i:04d}", "source": {}} for i in range(4)]),
+                encoding="utf-8",
+            )
+
+            def ok_fetcher(url: str) -> tuple[int, str]:
+                return 200, json.dumps({"name": "테스트 API", "license": "공공누리 제1유형"})
+
+            shards = root / "shards"
+            for idx in range(2):
+                sdir = shards / f"shard-{idx}"
+                rc, _ = COLLECTOR.run_collection_pipeline(
+                    registry_path=reg_path,
+                    observations_input=None,
+                    baseline_path=None,
+                    output_catalog=sdir / "data-go-kr.source-rights.v1.json",
+                    output_diff=sdir / "source-rights-diff.v1.json",
+                    shard_index=idx,
+                    shard_count=2,
+                    write_partial_catalog=True,
+                    retries=0,
+                    retry_delay=0.0,
+                    generated_at="2026-12-26T00:00:00Z",
+                    fetcher=ok_fetcher,
+                )
+                self.assertEqual(rc, 0)
+
+            rc, diff = COLLECTOR.merge_shard_outputs(
+                shards,
+                baseline_path=None,
+                output_catalog=root / "merged" / "data-go-kr.source-rights.v1.json",
+                output_diff=root / "merged" / "source-rights-diff.v1.json",
+                schema_path=ROOT / "schemas" / "datapan.source-rights.v1.schema.json",
+                validate=True,
+                generated_at="2026-12-26T00:00:00Z",
+                expected_shards=2,
+            )
+            self.assertEqual(rc, 0)
+            self.assertEqual(diff["observation_stats"]["total_targets"], 4)
+
+            with self.assertRaisesRegex(ValueError, r"Shard count mismatch.*expected 3, got 2"):
+                COLLECTOR.merge_shard_outputs(
+                    shards,
+                    baseline_path=None,
+                    output_catalog=root / "missing" / "data-go-kr.source-rights.v1.json",
+                    output_diff=root / "missing" / "source-rights-diff.v1.json",
+                    generated_at="2026-12-26T00:00:00Z",
+                    expected_shards=3,
+                )
+
+            missing_root = root / "missing-root"
+            shutil.copytree(shards / "shard-0", missing_root / "shard-0")
+            with self.assertRaisesRegex(ValueError, "Expected 2 shard catalogs"):
+                COLLECTOR.merge_shard_outputs(
+                    missing_root,
+                    baseline_path=None,
+                    output_catalog=root / "missing-root-out" / "data-go-kr.source-rights.v1.json",
+                    output_diff=root / "missing-root-out" / "source-rights-diff.v1.json",
+                    generated_at="2026-12-26T00:00:00Z",
+                    expected_shards=2,
+                )
+
+            duplicate_root = root / "duplicate-root"
+            shutil.copytree(shards / "shard-0", duplicate_root / "shard-a")
+            shutil.copytree(shards / "shard-0", duplicate_root / "shard-b")
+            with self.assertRaisesRegex(ValueError, "Duplicate shard index 0"):
+                COLLECTOR.merge_shard_outputs(
+                    duplicate_root,
+                    baseline_path=None,
+                    output_catalog=root / "duplicate-out" / "data-go-kr.source-rights.v1.json",
+                    output_diff=root / "duplicate-out" / "source-rights-diff.v1.json",
+                    generated_at="2026-12-26T00:00:00Z",
+                    expected_shards=2,
+                )
 
 
 if __name__ == "__main__":
