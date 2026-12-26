@@ -68,19 +68,20 @@
     },
     {
       "id": "error_action_evidence",
-      "artifact_kinds": ["error_action_routing_rollup", "error_catalog", "failure_recovery_policy", "failure_observations", "failure_recovery_rollup"],
+      "artifact_kinds": ["error_action_catalog", "error_action_routing_rollup", "error_catalog", "failure_recovery_policy", "failure_observations", "failure_recovery_rollup"],
       "owner": "error/action routing maintainers",
-      "generated_by": ["python scripts/generate-error-action-routing-rollup.py", "python scripts/generate-failure-recovery-rollup.py"],
+      "generated_by": ["manual checked-in data.go.kr error action catalog updates validated by python scripts/validate-error-action-catalogs.py", "python scripts/generate-error-action-routing-rollup.py", "python scripts/generate-failure-recovery-rollup.py"],
       "checked_by": [
         "python scripts/validate-error-action-catalogs.py",
+        "python scripts/validate-release-report-artifacts.py",
         "python scripts/generate-error-action-routing-rollup.py --check",
         "python scripts/validate-error-action-routing-rollups.py",
         "python scripts/generate-failure-recovery-rollup.py --check",
         "python -m unittest tests/test_generate_failure_recovery_rollup.py",
         "python scripts/sync-release-manifest-artifacts.py --check"
       ],
-      "manifest_relationship": "Error catalogs, recurring failure observations, ownership policy, recovery receipts, and deduplicated work routing are manifest-bound release evidence.",
-      "schema_relationship": "Validated against error catalog, error-action-routing, failure observation, policy, recovery rollup, operation-document-evidence, and operation-observation-plan schemas.",
+      "manifest_relationship": "Error catalogs, source error action catalogs, recurring failure observations, ownership policy, recovery receipts, and deduplicated work routing are manifest-bound release evidence.",
+      "schema_relationship": "Validated against error catalog, error-action-catalog, error-action-routing, failure observation, policy, recovery rollup, operation-document-evidence, and operation-observation-plan schemas.",
       "package_relationship": "Included in release packages through manifest.json.",
       "exemption_boundary": "Source operation plans preserve unknown method, input, quota, and entitlement facts as incomplete; no Registry artifact admits a provider call by itself."
     },
@@ -207,7 +208,7 @@
       "manifest_relationship": "Source rollups, current runtime evidence projection, sustainable coverage, completeness-proof registry, input index and rollup, source refresh policies, source-bound operation denominators, credential runtime evidence, operation-document evidence, its work queue and reconciliation, observation-plan source index/shards, reviewed policies, and per-operation response assertions are top-level manifest evidence for registered public-data scopes, authoritative denominators, immutable operation-bound evidence, freshness-aware coverage, scheduled upstream observation, nested source reports, reviewed receipt collection actions, and explicit manual-review release boundaries. The repository catalog snapshot is pinned to an exact full source revision whose LFS pointer must match the indexed payload; its catalog-binding witness is identity evidence and never current-release or publication authority. Document acquisition work counts do not establish complete request plans or runtime admission.",
       "schema_relationship": "Schema-backed source, denominator expectation, current runtime projection, sustainable coverage, completeness-proof registry, input index and rollup, credential reports, operation-document evidence/reconciliation/work items, observation plans, reviewed operation policies, and response assertions are indexed through schemas/index.json and source-report-inventory.json where applicable.",
       "package_relationship": "Included in release packages through manifest.json.",
-      "exemption_boundary": "The completeness rollup is an evaluated-input evidence snapshot for registered artifacts, not a current-data completeness claim. Current-release evaluation is separate and is not publication authority. Nested source reports stay out of the top-level manifest when covered by source-report-inventory.json. Operation plans, source snapshots, policies, and assertions describe reviewed request authority only; they do not bind runtime credentials, admit calls, or prove provider health."
+      "exemption_boundary": "The completeness rollup is an evaluated-input evidence snapshot for registered artifacts, not a current-data completeness claim. Current-release evaluation is separate and is not publication authority. Nested source reports stay out of the top-level manifest when covered by source-report-inventory.json, except explicitly manifest-bound source error action catalogs. Operation plans, source snapshots, policies, and assertions describe reviewed request authority only; they do not bind runtime credentials, admit calls, or prove provider health."
     },
     {
       "id": "upstream_catalogue_health_policy",
