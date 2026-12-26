@@ -14,8 +14,10 @@ on:
         type: string
 
 permissions:
-  actions: write # Explicitly dispatch verification for the immutable candidate commit.
-  contents: write
+  actions: write # Explicitly dispatch exact verification for the immutable candidate head.
+  contents: write # Push the immutable candidate branch only; never main.
+  issues: write # Track one linked review issue per candidate.
+  pull-requests: write # Open one linked candidate PR for independent Gira review.
 
 jobs:
   import:
@@ -72,7 +74,7 @@ jobs:
         working-directory: .datapan/ci/datapan-cli
         run: go build -o "${RUNNER_TEMP}/datapan" ./cmd/datapan
 
-      - name: Verify and fast-forward the exact candidate
+      - name: Verify exact candidate and hand off linked Gira review PR
         env:
           GH_TOKEN: ${{ github.token }}
           PRODUCER_RUN_ID: ${{ github.event.workflow_run.id || inputs.producer_run_id }}
