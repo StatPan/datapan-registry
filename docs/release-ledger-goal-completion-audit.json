@@ -16,7 +16,7 @@
   "current_state_evidence": {
     "manifest": {
       "path": "manifest.json",
-      "artifact_count": 651
+      "artifact_count": 652
     },
     "schema_index": {
       "path": "schemas/index.json",
@@ -153,9 +153,9 @@
     },
     "release_distribution_footprint": {
       "path": "reports/release-distribution-footprint.json",
-      "artifact_count": 651,
+      "artifact_count": 652,
       "schema_artifacts": 128,
-      "manifest_bound_bytes_excluding_self": 376081981,
+      "manifest_bound_bytes_excluding_self": 376089335,
       "canonical_registry_path": "data/data-go-kr.registry.json",
       "canonical_registry_bytes": 141881370,
       "large_monolith_threshold_bytes": 100000000,

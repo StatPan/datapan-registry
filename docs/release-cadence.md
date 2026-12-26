@@ -243,7 +243,10 @@ check. That workflow:
   ulsan, work24, and the merged latest report;
 - regenerates and validates `reports/error-action-routing-rollup.json` from
   checked-in source error-action catalogs so provider failures remain routed to
-  bounded release, documentation, or adapter work;
+  bounded release, documentation, or adapter work; the checked-in data.go.kr
+  error action catalog is also manifest-bound with kind `error_action_catalog`
+  and verified through manifest staging instead of a distribution `--extra`
+  override;
 - runs `catalog release verify`;
 - runs `catalog release readiness`;
 - packages the current checkout as
@@ -391,6 +394,9 @@ with identical inputs and producer run identity is a byte-identical no-op.
   `scripts/validate-release-report-artifacts.py`, so new release reports cannot
   stay outside `manifest.json` or carry stale schema, bytes, or sha256 metadata
   unless they are explicit manifest-derived verification/readiness receipts;
+  it also verifies that `reports/data-go-kr/error-action-catalog.json` is
+  manifest-bound with kind `error_action_catalog` and its exact schema, bytes,
+  and sha256;
 - checks non-schema manifest artifact bytes and sha256 with
   `scripts/sync-release-manifest-artifacts.py --check`, keeping checked-in
   report digests reproducible instead of hand-maintained during release

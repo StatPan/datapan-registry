@@ -15,6 +15,8 @@ from typing import Any
 DEFAULT_MANIFEST = pathlib.Path("manifest.json")
 DEFAULT_REPORT_GLOB = "reports/*.json"
 DEFAULT_SOURCE_REPORT_INVENTORY = pathlib.Path("reports/source-report-inventory.json")
+DEFAULT_ERROR_ACTION_CATALOG = pathlib.Path("reports/data-go-kr/error-action-catalog.json")
+ERROR_ACTION_CATALOG_KIND = "error_action_catalog"
 SHA256_PATTERN = re.compile(r"^[a-f0-9]{64}$")
 EXEMPT_REPORTS = {
     "reports/latest-release-readiness.json": "release readiness receipt generated from the manifest",
@@ -128,6 +130,68 @@ def validate_release_report_artifacts(manifest_path: pathlib.Path, report_glob: 
     return covered, exempt
 
 
+def manifest_artifact_reference(manifest_path: pathlib.Path, artifact_path: pathlib.Path) -> str:
+    if not artifact_path.is_absolute():
+        return artifact_path.as_posix()
+    try:
+        return artifact_path.resolve().relative_to(manifest_path.resolve().parent).as_posix()
+    except ValueError:
+        return artifact_path.as_posix()
+
+
+def validate_error_action_catalog_binding(
+    manifest_path: pathlib.Path,
+    catalog_path: pathlib.Path,
+) -> None:
+    artifacts = manifest_artifacts(manifest_path)
+    catalog_reference = manifest_artifact_reference(manifest_path, catalog_path)
+    artifact = artifacts.get(catalog_reference)
+    if artifact is None:
+        raise ValueError(
+            f"{catalog_reference}: error action catalog is not listed in {manifest_path}"
+        )
+
+    actual_kind = artifact.get("kind")
+    if actual_kind != ERROR_ACTION_CATALOG_KIND:
+        raise ValueError(
+            f"{catalog_reference}: manifest kind expected {ERROR_ACTION_CATALOG_KIND}, got {actual_kind}"
+        )
+
+    catalog = as_dict(load_json(catalog_path), catalog_path)
+    schema_version = catalog.get("schema_version")
+    if not isinstance(schema_version, str) or not schema_version:
+        raise ValueError(f"{catalog_reference}: schema_version must be a non-empty string")
+
+    expected_schema = schema_uri(schema_version)
+    actual_schema = artifact.get("schema")
+    if actual_schema != expected_schema:
+        raise ValueError(
+            f"{catalog_reference}: manifest schema expected {expected_schema}, got {actual_schema}"
+        )
+
+    actual_bytes, actual_sha256 = file_digest(catalog_path)
+    manifest_bytes = artifact.get("bytes")
+    if not isinstance(manifest_bytes, int) or isinstance(manifest_bytes, bool) or manifest_bytes <= 0:
+        raise ValueError(
+            f"{catalog_reference}: manifest bytes must be a positive integer, got {manifest_bytes}"
+        )
+    if manifest_bytes != actual_bytes:
+        raise ValueError(
+            f"{catalog_reference}: manifest bytes expected {actual_bytes}, got {manifest_bytes}"
+        )
+
+    manifest_sha256 = artifact.get("sha256")
+    if not isinstance(manifest_sha256, str) or not SHA256_PATTERN.fullmatch(manifest_sha256):
+        raise ValueError(
+            f"{catalog_reference}: manifest sha256 must be a 64-character lowercase hex digest, "
+            f"got {manifest_sha256}"
+        )
+    if manifest_sha256 != actual_sha256:
+        raise ValueError(
+            f"{catalog_reference}: manifest sha256 expected {actual_sha256}, got {manifest_sha256}"
+        )
+
+
 def validate_source_report_inventory_coverage(
     manifest_path: pathlib.Path,
     source_report_inventory_path: pathlib.Path,
@@ -236,6 +300,12 @@ def main() -> int:
         type=pathlib.Path,
         help="manifest-bound source report inventory used to validate nested schema-backed source reports",
     )
+    parser.add_argument(
+        "--error-action-catalog",
+        default=DEFAULT_ERROR_ACTION_CATALOG,
+        type=pathlib.Path,
+        help="manifest-bound source error action catalog to verify with its dedicated kind, schema, bytes, and sha256",
+    )
     args = parser.parse_args()
 
     try:
@@ -244,6 +314,7 @@ def main() -> int:
             args.manifest,
             args.source_report_inventory,
         )
+        validate_error_action_catalog_binding(args.manifest, args.error_action_catalog)
     except Exception as exc:  # noqa: BLE001 - report all release coverage blockers
         print(f"FAIL release report artifacts: {exc}", file=sys.stderr)
         return 1
@@ -251,7 +322,7 @@ def main() -> int:
     print(
         "ok release report artifacts "
         f"(manifest_bound={covered}, source_inventory_bound={source_inventory_covered}, "
-        f"exempt_receipts={exempt})"
+        f"error_action_catalog_bound=1, exempt_receipts={exempt})"
     )
     return 0
 

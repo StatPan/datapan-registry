@@ -95,6 +95,7 @@ BOUNDED_UNITS = (
     "tests/test_validate_registry_endpoint_urls.py",
     "tests/test_check_scheduled_workflow_health.py",
     "tests/test_check_stale_base_policy.py",
+    "tests/test_validate_release_report_artifacts.py",
 )
 
 
