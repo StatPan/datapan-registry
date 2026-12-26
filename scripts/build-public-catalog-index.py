@@ -36,6 +36,9 @@ RIGHTS_BOUNDARY_NOTE = (
     "before hosted publication (see docs/source-rights.md)."
 )
 PORTAL_DETAIL_URL_TEMPLATE = "https://www.data.go.kr/data/{spec_id}/openapi.do"
+HOSTED_PACK_LICENSES = frozenset({"unrestricted", "kogl_0", "kogl_1"})
+HOSTED_VERBATIM_LICENSES = HOSTED_PACK_LICENSES | frozenset({"kogl_3"})
+PROHIBITED_HOSTED_LICENSES = frozenset({"kogl_2", "kogl_4", "cc_by_nc_sa"})
 
 
 def _utc_now_iso() -> str:
@@ -68,8 +71,14 @@ def _normalize_approval(raw_value: Any) -> str:
 
 
 def derive_distribution_policy(rights: dict[str, Any] | None) -> tuple[str, list[str]]:
-    """Fail-closed Zone A (BYO) vs Zone B (Hosted eligible) policy derivation."""
-    if rights is None:
+    """Fail-closed Zone A (BYO) vs Zone B (Hosted eligible) policy derivation.
+
+    Missing, null, empty, unknown, or unverified rights never qualify for hosted
+    publication. ``third_party_rights`` must be explicitly ``False`` for every
+    hosted policy, and each license code is checked against an explicit
+    allowlist rather than a denylist.
+    """
+    if not isinstance(rights, dict):
         return "manual_review", ["zone_a_byo"]
 
     fetch_status = str(rights.get("fetch_status") or "").strip()
@@ -78,23 +87,40 @@ def derive_distribution_policy(rights: dict[str, Any] | None) -> tuple[str, list
     if fetch_status != "ok":
         return "manual_review", ["zone_a_byo"]
 
-    license_code = str(rights.get("license_code") or "missing").strip()
+    raw_license_code = rights.get("license_code")
+    license_code = raw_license_code.strip() if isinstance(raw_license_code, str) else ""
     is_free = rights.get("is_free")
     commercial_ok = rights.get("commercial_ok")
     derivative_ok = rights.get("derivative_ok")
     third_party_rights = rights.get("third_party_rights")
 
-    if license_code in {"missing", "other"} or is_free is not True:
+    known_hosted_licenses = (
+        HOSTED_VERBATIM_LICENSES | PROHIBITED_HOSTED_LICENSES
+    )
+    if (
+        license_code not in known_hosted_licenses
+        or is_free is not True
+    ):
         return "manual_review", ["zone_a_byo"]
 
     if commercial_ok is False or third_party_rights is True:
         return "byo_local_only", ["zone_a_byo"]
+    if license_code in PROHIBITED_HOSTED_LICENSES:
+        return "byo_local_only", ["zone_a_byo"]
+    if third_party_rights is not False:
+        return "manual_review", ["zone_a_byo"]
 
-    if commercial_ok is True and derivative_ok is False:
-        return "hosted_verbatim_only", ["zone_a_byo", "zone_b_hosted_eligible"]
+    if license_code in HOSTED_PACK_LICENSES:
+        if commercial_ok is True and derivative_ok is True:
+            return "hosted_pack_ok", ["zone_a_byo", "zone_b_hosted_eligible"]
+        if commercial_ok is True and derivative_ok is False:
+            return "hosted_verbatim_only", ["zone_a_byo", "zone_b_hosted_eligible"]
+        return "manual_review", ["zone_a_byo"]
 
-    if commercial_ok is True and derivative_ok is True and third_party_rights is False:
-        return "hosted_pack_ok", ["zone_a_byo", "zone_b_hosted_eligible"]
+    if license_code == "kogl_3":
+        if commercial_ok is True and derivative_ok is False:
+            return "hosted_verbatim_only", ["zone_a_byo", "zone_b_hosted_eligible"]
+        return "manual_review", ["zone_a_byo"]
 
     return "manual_review", ["zone_a_byo"]
 

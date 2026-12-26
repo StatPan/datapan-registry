@@ -28,8 +28,9 @@ DEFAULT_SPECS_DIR = ROOT / "specs/v1"
 DEFAULT_MANIFEST = ROOT / "manifest.json"
 DEFAULT_OPERATION_MANIFEST = ROOT / "reports/data-go-kr/operation-manifest.json"
 DEFAULT_DATA_GO_KR_REGISTRY = ROOT / "data/data-go-kr.registry.json"
+DEFAULT_CLEARANCE_POLICY = ROOT / "policy/source-legal-clearance.v1.json"
 
-RESTRICTED_LICENSES = frozenset({"kogl_2", "kogl_4", "cc_by_nc_sa", "non_commercial"})
+HOSTED_PACK_LICENSES = frozenset({"unrestricted", "kogl_0", "kogl_1"})
 
 ASSEMBLY_DIALECT: dict[str, Any] = {
     "auth": {"kind": "api_key", "param_name": "KEY", "location": "query"},
@@ -119,17 +120,73 @@ def _make_validator(schema_path: pathlib.Path) -> jsonschema.Draft202012Validato
 
 
 def classify_distribution_policy(provider: str, rights: dict[str, Any] | None) -> str:
-    """Fail-closed Zone A vs Zone B classification from observed upstream rights."""
+    """Fail-closed Zone A vs Zone B classification from observed upstream rights.
+
+    Hosted eligibility requires an explicit reviewed license code from the
+    positive allowlist plus explicit commercial/derivative permission and no
+    third-party rights. Missing, null, unknown, or unverified fields stay
+    ``byo_local_only``.
+    """
     if provider == "portal.koreaconnect.kr" or not isinstance(rights, dict):
         return "byo_local_only"
-    license_code = str(rights.get("license_code") or "").strip().lower()
+    raw_license_code = rights.get("license_code")
+    license_code = raw_license_code.strip() if isinstance(raw_license_code, str) else ""
     if (
-        rights.get("commercial_ok") is True
+        license_code in HOSTED_PACK_LICENSES
+        and rights.get("commercial_ok") is True
+        and rights.get("derivative_ok") is True
         and rights.get("third_party_rights") is False
-        and license_code not in RESTRICTED_LICENSES
     ):
         return "hosted_pack_ok"
     return "byo_local_only"
+
+
+def load_hosted_cleared_sources(
+    policy_path: pathlib.Path = DEFAULT_CLEARANCE_POLICY,
+) -> frozenset[str]:
+    """Return source_ids whose checked-in legal clearance permits hosted delivery."""
+    try:
+        policy = _load_json(policy_path)
+    except (OSError, ValueError, TypeError):
+        return frozenset()
+    if not isinstance(policy, dict) or policy.get("schema_version") != "datapan.source-legal-clearance.v1":
+        return frozenset()
+    entries = policy.get("sources")
+    if not isinstance(entries, list):
+        return frozenset()
+    cleared: set[str] = set()
+    for entry in entries:
+        if not isinstance(entry, dict):
+            continue
+        source_id = entry.get("source_id")
+        modes = entry.get("allowed_delivery_modes")
+        scope = entry.get("allowed_rights_scope")
+        licences = scope.get("allowed_licenses") if isinstance(scope, dict) else None
+        if (
+            isinstance(source_id, str)
+            and source_id
+            and entry.get("clearance_status") == "cleared"
+            and isinstance(modes, list)
+            and "hosted_derived_layer" in modes
+            and isinstance(licences, list)
+            and any(isinstance(code, str) and code.strip() for code in licences)
+            and scope.get("require_third_party_rights_clear") is True
+        ):
+            cleared.add(source_id)
+    return frozenset(cleared)
+
+
+def classify_source_distribution_policy(
+    source_id: str,
+    provider: str,
+    rights: dict[str, Any] | None,
+    hosted_cleared_sources: frozenset[str],
+) -> str:
+    """Gate license-level hosted eligibility by the source-level legal clearance policy."""
+    policy = classify_distribution_policy(provider, rights)
+    if policy != "hosted_pack_ok" or source_id not in hosted_cleared_sources:
+        return "byo_local_only"
+    return "hosted_pack_ok"
 
 
 def _clean_rights_block(rights: dict[str, Any] | None) -> dict[str, Any]:
@@ -251,8 +308,15 @@ def _assembly_rights_from_ccl(ccl_nm: str | None, observed_at: str | None) -> di
     }
 
 
-def import_open_assembly(source_dir: pathlib.Path, generated_at: str) -> dict[str, Any]:
+def import_open_assembly(
+    source_dir: pathlib.Path,
+    generated_at: str,
+    *,
+    hosted_cleared_sources: frozenset[str] | None = None,
+) -> dict[str, Any]:
     """Import factual National Assembly API specs into canonical datapan.api-spec.v1."""
+    if hosted_cleared_sources is None:
+        hosted_cleared_sources = load_hosted_cleared_sources()
     all_apis_path = source_dir / "all_apis.json"
     all_apis_doc = _load_json(all_apis_path)
     rows = all_apis_doc["OPENSRVAPI"][1]["row"]
@@ -319,7 +383,12 @@ def import_open_assembly(source_dir: pathlib.Path, generated_at: str) -> dict[st
                 "organization": org,
                 "category": cat,
                 "portal_url": portal_url,
-                "distribution_policy": classify_distribution_policy("open.assembly.go.kr", rights),
+                "distribution_policy": classify_source_distribution_policy(
+                    "open_assembly",
+                    "open.assembly.go.kr",
+                    rights,
+                    hosted_cleared_sources,
+                ),
                 "rights": _clean_rights_block(rights),
                 "operations": [
                     {
@@ -481,8 +550,11 @@ def compile_data_go_kr(
     generated_at: str,
     *,
     source_rights_path: pathlib.Path | None = None,
+    hosted_cleared_sources: frozenset[str] | None = None,
 ) -> dict[str, Any]:
     """Compile data.go.kr operation manifest + registry metadata into canonical datapan.api-spec.v1."""
+    if hosted_cleared_sources is None:
+        hosted_cleared_sources = load_hosted_cleared_sources()
     manifest = _load_json(operation_manifest_path)
     registry_list = _load_json(registry_path)
     rights_map = _normalize_rights_map(source_rights_path)
@@ -605,7 +677,12 @@ def compile_data_go_kr(
                 "organization": org,
                 "category": cat,
                 "portal_url": portal_url,
-                "distribution_policy": classify_distribution_policy(effective_provider, raw_rights),
+                "distribution_policy": classify_source_distribution_policy(
+                    "data_go_kr",
+                    effective_provider,
+                    raw_rights,
+                    hosted_cleared_sources,
+                ),
                 "rights": _clean_rights_block(raw_rights),
                 "operations": ops,
             }

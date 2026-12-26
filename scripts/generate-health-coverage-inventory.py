@@ -270,14 +270,27 @@ def _load_source_rights_by_spec_id(source_rights_path: pathlib.Path | None) -> d
 
 
 def _public_scope_for_source(clearance: dict[str, Any] | None) -> str:
-    if not clearance:
+    if not isinstance(clearance, dict):
         return "unreviewed_byo_local"
-    status = str(clearance.get("clearance_status") or "unreviewed")
-    modes = clearance.get("allowed_delivery_modes") or []
-    allowed_lics = (clearance.get("allowed_rights_scope") or {}).get("allowed_licenses") or []
-    if status == "cleared" and "hosted_derived_layer" in modes:
-        return f"cleared_whitelist:{','.join(allowed_lics)}"
-    return "unreviewed_byo_local"
+    status = clearance.get("clearance_status")
+    modes = clearance.get("allowed_delivery_modes")
+    rights = clearance.get("allowed_rights_scope")
+    if status != "cleared" or not isinstance(modes, list) or "hosted_derived_layer" not in modes:
+        return "unreviewed_byo_local"
+    if not isinstance(rights, dict) or not isinstance(rights.get("allowed_licenses"), list):
+        return "unreviewed_byo_local"
+    allowed_lics: list[str] = []
+    for license_code in rights["allowed_licenses"]:
+        if not isinstance(license_code, str):
+            return "unreviewed_byo_local"
+        cleaned = license_code.strip()
+        if not cleaned:
+            return "unreviewed_byo_local"
+        if cleaned not in allowed_lics:
+            allowed_lics.append(cleaned)
+    if not allowed_lics:
+        return "unreviewed_byo_local"
+    return f"cleared_whitelist:{','.join(allowed_lics)}"
 
 
 def _is_field_empty(field: str, value: Any) -> bool:

@@ -23,7 +23,7 @@ DEFAULT_SCHEMA = ROOT / "schemas/datapan.dataset-resolver.v1.schema.json"
 DEFAULT_OUTPUT_DIR = ROOT / ".datapan/resolvers/v1"
 INDEX_SCHEMA_VERSION = "datapan.dataset-resolver-index.v1"
 RESOLVER_SCHEMA_VERSION = "datapan.dataset-resolver.v1"
-RESTRICTED_LICENSES = frozenset({"kogl_2", "kogl_4", "cc_by_nc_sa", "non_commercial"})
+HOSTED_PACK_LICENSES = frozenset({"unrestricted", "kogl_0", "kogl_1"})
 
 
 def _load_json(path: pathlib.Path) -> Any:
@@ -43,14 +43,22 @@ def _sha256_bytes(data: bytes) -> str:
 
 
 def classify_distribution_policy(provider: str, rights: dict[str, Any] | None) -> str:
-    """Fail-closed Zone A vs Zone B classification from observed upstream rights."""
+    """Fail-closed Zone A vs Zone B classification from observed upstream rights.
+
+    Hosted eligibility requires an explicit reviewed license code from the
+    positive allowlist plus explicit commercial/derivative permission and no
+    third-party rights. Missing, null, unknown, or unverified fields stay
+    ``byo_local_only``.
+    """
     if provider == "portal.koreaconnect.kr" or not isinstance(rights, dict):
         return "byo_local_only"
-    license_code = str(rights.get("license_code") or "").strip().lower()
+    raw_license_code = rights.get("license_code")
+    license_code = raw_license_code.strip() if isinstance(raw_license_code, str) else ""
     if (
-        rights.get("commercial_ok") is True
+        license_code in HOSTED_PACK_LICENSES
+        and rights.get("commercial_ok") is True
+        and rights.get("derivative_ok") is True
         and rights.get("third_party_rights") is False
-        and license_code not in RESTRICTED_LICENSES
     ):
         return "hosted_pack_ok"
     return "byo_local_only"

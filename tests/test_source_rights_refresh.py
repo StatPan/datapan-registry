@@ -510,6 +510,192 @@ class TestPublicCatalogIndexBuilder(unittest.TestCase):
         self.assertEqual(policy, "byo_local_only")
         self.assertEqual(zones, ["zone_a_byo"])
 
+    def test_missing_unverified_or_prohibited_rights_never_promote_hosted(self) -> None:
+        base = {
+            "fetch_status": "ok",
+            "license_code": "kogl_1",
+            "is_free": True,
+            "commercial_ok": True,
+            "derivative_ok": True,
+            "third_party_rights": False,
+        }
+        self.assertEqual(
+            INDEX_BUILDER.derive_distribution_policy(base),
+            ("hosted_pack_ok", ["zone_a_byo", "zone_b_hosted_eligible"]),
+        )
+
+        # Unknown third-party status must not slip through the verbatim-only path.
+        verbatim_missing_third_party = {
+            **base,
+            "derivative_ok": False,
+            "third_party_rights": None,
+        }
+        self.assertEqual(
+            INDEX_BUILDER.derive_distribution_policy(verbatim_missing_third_party),
+            ("manual_review", ["zone_a_byo"]),
+        )
+        del verbatim_missing_third_party["third_party_rights"]
+        self.assertEqual(
+            INDEX_BUILDER.derive_distribution_policy(verbatim_missing_third_party),
+            ("manual_review", ["zone_a_byo"]),
+        )
+
+        for license_code in (
+            None,
+            "",
+            "   ",
+            "missing",
+            "other",
+            "unknown",
+            "COPYRIGHT_ART7",
+            "KOGL_1",
+        ):
+            with self.subTest(license_code=license_code):
+                self.assertEqual(
+                    INDEX_BUILDER.derive_distribution_policy(
+                        {**base, "license_code": license_code}
+                    ),
+                    ("manual_review", ["zone_a_byo"]),
+                )
+
+        for field, value in (
+            ("third_party_rights", None),
+            ("commercial_ok", None),
+            ("derivative_ok", None),
+            ("is_free", None),
+            ("fetch_status", None),
+        ):
+            with self.subTest(field=field):
+                self.assertEqual(
+                    INDEX_BUILDER.derive_distribution_policy({**base, field: value}),
+                    ("manual_review", ["zone_a_byo"]),
+                )
+
+        for prohibited in ("kogl_2", "kogl_4", "cc_by_nc_sa"):
+            with self.subTest(prohibited=prohibited):
+                self.assertEqual(
+                    INDEX_BUILDER.derive_distribution_policy(
+                        {**base, "license_code": prohibited}
+                    ),
+                    ("byo_local_only", ["zone_a_byo"]),
+                )
+
+        self.assertEqual(
+            INDEX_BUILDER.derive_distribution_policy(
+                {**base, "license_code": "kogl_3", "derivative_ok": False}
+            ),
+            ("hosted_verbatim_only", ["zone_a_byo", "zone_b_hosted_eligible"]),
+        )
+        self.assertEqual(
+            INDEX_BUILDER.derive_distribution_policy(
+                {**base, "license_code": "kogl_3", "derivative_ok": True}
+            ),
+            ("manual_review", ["zone_a_byo"]),
+        )
+
+    def test_registry_rights_decision_cases_are_exact(self) -> None:
+        specs = _sample_registry_specs()
+        rights_entries = [
+            {
+                "spec_id": "15000001",
+                "provider": "data.go.kr",
+                "source_url": "https://www.data.go.kr/catalog/15000001/openapi.json",
+                "fetch_status": "ok",
+                "license_code": "kogl_1",
+                "license_raw": "공공누리 제1유형(출처표시)",
+                "license_url": "https://www.kogl.or.kr/info/licenseType1.do",
+                "third_party_rights": False,
+                "commercial_ok": True,
+                "derivative_ok": True,
+                "is_free": True,
+                "update_cycle": None,
+                "modified_at": None,
+                "observed_at": "2026-12-27T00:00:00Z",
+            },
+            {
+                "spec_id": "15000002",
+                "provider": "data.go.kr",
+                "source_url": "https://www.data.go.kr/catalog/15000002/openapi.json",
+                "fetch_status": "ok",
+                "license_code": "other",
+                "license_raw": "미확인 라이선스",
+                "license_url": "",
+                "third_party_rights": None,
+                "commercial_ok": None,
+                "derivative_ok": None,
+                "is_free": True,
+                "update_cycle": None,
+                "modified_at": None,
+                "observed_at": "2026-12-27T00:00:00Z",
+            },
+            {
+                "spec_id": "15000003",
+                "provider": "data.go.kr",
+                "source_url": "https://www.data.go.kr/catalog/15000003/openapi.json",
+                "fetch_status": "ok",
+                "license_code": "kogl_4",
+                "license_raw": "공공누리 제4유형(출처표시+상업적이용금지+변경금지)",
+                "license_url": "https://www.kogl.or.kr/info/licenseType4.do",
+                "third_party_rights": False,
+                "commercial_ok": False,
+                "derivative_ok": False,
+                "is_free": True,
+                "update_cycle": None,
+                "modified_at": None,
+                "observed_at": "2026-12-27T00:00:00Z",
+            },
+        ]
+        index_doc = INDEX_BUILDER.build_public_catalog_index(
+            specs,
+            {"generated_at": "2026-12-27T00:00:00Z", "entries": rights_entries},
+            generated_at="2026-12-27T00:00:00Z",
+        )
+        by_id = {row["id"]: row for row in index_doc["datasets"]}
+        self.assertEqual(
+            (
+                by_id["15000001"]["distribution_policy"],
+                by_id["15000001"]["available_zones"],
+            ),
+            ("hosted_pack_ok", ["zone_a_byo", "zone_b_hosted_eligible"]),
+        )
+        self.assertEqual(
+            (
+                by_id["15000002"]["distribution_policy"],
+                by_id["15000002"]["available_zones"],
+            ),
+            ("manual_review", ["zone_a_byo"]),
+        )
+        self.assertEqual(
+            (
+                by_id["15000003"]["distribution_policy"],
+                by_id["15000003"]["available_zones"],
+            ),
+            ("byo_local_only", ["zone_a_byo"]),
+        )
+        self.assertEqual(
+            (
+                by_id["15000004"]["distribution_policy"],
+                by_id["15000004"]["available_zones"],
+            ),
+            ("manual_review", ["zone_a_byo"]),
+        )
+        self.assertEqual(
+            by_id["15000004"]["rights"],
+            {
+                "fetch_status": "unobserved",
+                "license_code": "missing",
+                "license_raw": None,
+                "license_url": None,
+                "commercial_ok": None,
+                "derivative_ok": None,
+                "third_party_rights": None,
+                "is_free": None,
+                "update_cycle": None,
+                "modified_at": None,
+                "observed_at": None,
+            },
+        )
+
     def test_observe_single_spec_recovers_after_remote_disconnected_with_backoff(self) -> None:
         import http.client
         from unittest import mock

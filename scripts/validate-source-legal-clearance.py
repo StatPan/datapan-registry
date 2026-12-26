@@ -145,6 +145,16 @@ def validate_clearance(
                 f"{source_id}: required_attribution.fields missing {', '.join(missing_attr_fields)}"
             )
 
+        allowed_licenses = set(rights["allowed_licenses"])
+        invalid_attribution_licenses = sorted(
+            set(rights.get("attribution_required_licenses") or []) - allowed_licenses
+        )
+        if invalid_attribution_licenses:
+            errors.append(
+                f"{source_id}: attribution_required_licenses must be a subset of allowed_licenses: "
+                + ", ".join(invalid_attribution_licenses)
+            )
+
     missing_ids = sorted(expected_source_ids - seen_ids)
     if missing_ids:
         errors.append(

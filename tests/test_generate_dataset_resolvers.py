@@ -72,36 +72,115 @@ def _sample_manifest() -> dict:
 
 class GenerateDatasetResolversTest(unittest.TestCase):
     def test_classify_distribution_policy_is_fail_closed(self) -> None:
+        def rights(**overrides):
+            value = {
+                "commercial_ok": True,
+                "derivative_ok": True,
+                "third_party_rights": False,
+                "license_code": "kogl_1",
+            }
+            value.update(overrides)
+            return value
+
         self.assertEqual(MODULE.classify_distribution_policy("data.go.kr", None), "byo_local_only")
         self.assertEqual(
             MODULE.classify_distribution_policy(
                 "data.go.kr",
-                {"commercial_ok": True, "third_party_rights": True, "license_code": "kogl_1"},
+                rights(third_party_rights=True),
             ),
             "byo_local_only",
         )
-        for restricted in ("kogl_2", "kogl_4", "cc_by_nc_sa"):
+        for restricted in ("kogl_2", "kogl_3", "kogl_4", "cc_by_nc_sa"):
             self.assertEqual(
                 MODULE.classify_distribution_policy(
                     "data.go.kr",
-                    {"commercial_ok": True, "third_party_rights": False, "license_code": restricted},
+                    rights(license_code=restricted),
                 ),
                 "byo_local_only",
+            )
+        for missing_or_unknown in (
+            None,
+            "",
+            "   ",
+            "missing",
+            "other",
+            "unknown",
+            "COPYRIGHT_ART7",
+            "KOGL_1",
+        ):
+            self.assertEqual(
+                MODULE.classify_distribution_policy(
+                    "data.go.kr",
+                    rights(license_code=missing_or_unknown),
+                ),
+                "byo_local_only",
+                msg=missing_or_unknown,
+            )
+        for field, value in (
+            ("commercial_ok", None),
+            ("commercial_ok", "true"),
+            ("derivative_ok", None),
+            ("derivative_ok", False),
+            ("third_party_rights", None),
+        ):
+            self.assertEqual(
+                MODULE.classify_distribution_policy(
+                    "data.go.kr",
+                    rights(**{field: value}),
+                ),
+                "byo_local_only",
+                msg=f"{field}={value!r}",
             )
         self.assertEqual(
             MODULE.classify_distribution_policy(
                 "portal.koreaconnect.kr",
-                {"commercial_ok": True, "third_party_rights": False, "license_code": "kogl_1"},
+                rights(),
             ),
             "byo_local_only",
         )
-        self.assertEqual(
-            MODULE.classify_distribution_policy(
-                "data.go.kr",
-                {"commercial_ok": True, "third_party_rights": False, "license_code": "kogl_1"},
-            ),
-            "hosted_pack_ok",
+        for allowed in ("unrestricted", "kogl_0", "kogl_1"):
+            self.assertEqual(
+                MODULE.classify_distribution_policy(
+                    "data.go.kr",
+                    rights(license_code=allowed),
+                ),
+                "hosted_pack_ok",
+                msg=allowed,
+            )
+
+    def test_schema_rejects_hosted_policy_with_missing_or_unverified_rights(self) -> None:
+        schema = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
+        validator = jsonschema.Draft202012Validator(schema)
+        dataset_bytes, _ = MODULE.build_resolver_payloads(
+            _sample_manifest(),
+            rights_by_dataset={
+                "15084084": {
+                    "commercial_ok": True,
+                    "derivative_ok": True,
+                    "third_party_rights": False,
+                    "license_code": "kogl_1",
+                    "observed_at": "2026-12-27T00:00:00Z",
+                }
+            },
+            schema=schema,
         )
+        payload = json.loads(dataset_bytes["datasets/15084084.json"].decode("utf-8"))
+        self.assertEqual(payload["distribution_policy"], "hosted_pack_ok")
+        validator.validate(payload)
+        mutations = (
+            ("license_code", None),
+            ("license_code", ""),
+            ("license_code", "COPYRIGHT_ART7"),
+            ("commercial_ok", None),
+            ("derivative_ok", None),
+            ("third_party_rights", None),
+        )
+        for field, value in mutations:
+            with self.subTest(field=field, value=value):
+                bad = json.loads(json.dumps(payload))
+                bad["rights"][field] = value
+                with self.assertRaises(jsonschema.ValidationError):
+                    validator.validate(bad)
 
     def test_generate_validate_and_check_roundtrip(self) -> None:
         schema = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))

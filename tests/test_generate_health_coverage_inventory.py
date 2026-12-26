@@ -340,6 +340,56 @@ class HealthCoverageInventoryTests(unittest.TestCase):
             self.assertIn("cadence snapshot missing", stderr_buf.getvalue())
             self.assertNotIn("inventory drift", stderr_buf.getvalue())
 
+    def test_public_scope_requires_cleared_hosted_and_explicit_allowed_licenses(self) -> None:
+        self.assertEqual(MOD._public_scope_for_source(None), "unreviewed_byo_local")
+        self.assertEqual(
+            MOD._public_scope_for_source(
+                {
+                    "clearance_status": "cleared",
+                    "allowed_delivery_modes": ["byo_local", "hosted_derived_layer"],
+                    "allowed_rights_scope": {"allowed_licenses": ["unrestricted", "kogl_1"]},
+                }
+            ),
+            "cleared_whitelist:unrestricted,kogl_1",
+        )
+        for malformed in (
+            {"clearance_status": "cleared", "allowed_delivery_modes": ["hosted_derived_layer"]},
+            {
+                "clearance_status": "cleared",
+                "allowed_delivery_modes": ["hosted_derived_layer"],
+                "allowed_rights_scope": {},
+            },
+            {
+                "clearance_status": "cleared",
+                "allowed_delivery_modes": ["hosted_derived_layer"],
+                "allowed_rights_scope": {"allowed_licenses": []},
+            },
+            {
+                "clearance_status": "cleared",
+                "allowed_delivery_modes": ["hosted_derived_layer"],
+                "allowed_rights_scope": {"allowed_licenses": [""]},
+            },
+            {
+                "clearance_status": "cleared",
+                "allowed_delivery_modes": ["hosted_derived_layer"],
+                "allowed_rights_scope": {"allowed_licenses": "kogl_1"},
+            },
+            {
+                "clearance_status": "unreviewed",
+                "allowed_delivery_modes": ["byo_local", "hosted_derived_layer"],
+                "allowed_rights_scope": {"allowed_licenses": ["kogl_1"]},
+            },
+            {
+                "clearance_status": "cleared",
+                "allowed_delivery_modes": ["byo_local"],
+                "allowed_rights_scope": {"allowed_licenses": ["kogl_1"]},
+            },
+        ):
+            with self.subTest(malformed=malformed):
+                self.assertEqual(
+                    MOD._public_scope_for_source(malformed), "unreviewed_byo_local"
+                )
+
 
 if __name__ == "__main__":
     unittest.main()
