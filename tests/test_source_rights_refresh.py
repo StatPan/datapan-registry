@@ -559,9 +559,9 @@ class TestPublicCatalogIndexBuilder(unittest.TestCase):
         self.assertEqual(sig_obs.parameters["retry_delay"].default, 0.8)
 
         sig_fetch = inspect.signature(COLLECTOR.default_http_fetch)
-        self.assertEqual(sig_fetch.parameters["timeout"].default, 10.0)
+        self.assertEqual(sig_fetch.parameters["timeout"].default, 20.0)
         self.assertEqual(sig_fetch.parameters["connect_timeout"].default, 4.0)
-        self.assertEqual(sig_fetch.parameters["read_timeout"].default, 6.0)
+        self.assertEqual(sig_fetch.parameters["read_timeout"].default, 10.0)
         self.assertEqual(sig_fetch.parameters["max_response_bytes"].default, 1024 * 1024)
 
         sig_collect = inspect.signature(COLLECTOR.collect_observations)
@@ -576,9 +576,9 @@ class TestPublicCatalogIndexBuilder(unittest.TestCase):
 
         sig_pipeline = inspect.signature(COLLECTOR.run_collection_pipeline)
         self.assertEqual(sig_pipeline.parameters["retries"].default, 2)
-        self.assertEqual(sig_pipeline.parameters["timeout"].default, 10.0)
+        self.assertEqual(sig_pipeline.parameters["timeout"].default, 20.0)
         self.assertEqual(sig_pipeline.parameters["connect_timeout"].default, 4.0)
-        self.assertEqual(sig_pipeline.parameters["read_timeout"].default, 6.0)
+        self.assertEqual(sig_pipeline.parameters["read_timeout"].default, 10.0)
         self.assertEqual(
             sig_pipeline.parameters["max_response_bytes"].default, 1024 * 1024
         )
@@ -636,9 +636,9 @@ class TestPublicCatalogIndexBuilder(unittest.TestCase):
             "timeout-minutes: 90",
             "max-parallel: 4",
             "SHARD_COUNT=16",
-            "--timeout 10",
+            "--timeout 20",
             "--connect-timeout 4",
-            "--read-timeout 6",
+            "--read-timeout 10",
             "--max-response-bytes 1048576",
             "--retries 2",
             "--target-hard-timeout 40",
@@ -747,6 +747,8 @@ class TestPublicCatalogIndexBuilder(unittest.TestCase):
             self.assertEqual(diff["observation_stats"]["observed_entries"], 1)
             self.assertEqual(diff["observation_stats"]["fetch_error_count"], 2)
             self.assertEqual(diff["shard"]["status"], "complete")
+            self.assertEqual(diff["status"], "failed_error_threshold")
+            self.assertEqual(COLLECTOR.list_incomplete_shards(root, 1), [0])
             self.assertTrue(
                 any("timeout" in row["error"] or "deadline" in row["error"] for row in diff["fetch_errors"])
             )

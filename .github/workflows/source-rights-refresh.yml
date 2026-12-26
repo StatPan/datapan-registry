@@ -80,9 +80,9 @@ jobs:
             --schema schemas/datapan.source-rights.v1.schema.json \
             --validate \
             --workers "${INPUT_WORKERS}" \
-            --timeout 10 \
+            --timeout 20 \
             --connect-timeout 4 \
-            --read-timeout 6 \
+            --read-timeout 10 \
             --max-response-bytes 1048576 \
             --retries 2 \
             --target-hard-timeout 40 \
@@ -219,9 +219,9 @@ jobs:
             --schema schemas/datapan.source-rights.v1.schema.json \
             --validate \
             --workers "${INPUT_WORKERS}" \
-            --timeout 10 \
+            --timeout 20 \
             --connect-timeout 4 \
-            --read-timeout 6 \
+            --read-timeout 10 \
             --max-response-bytes 1048576 \
             --retries 2 \
             --target-hard-timeout 40 \
@@ -359,9 +359,9 @@ jobs:
             --schema schemas/datapan.source-rights.v1.schema.json \
             --validate \
             --workers "${INPUT_WORKERS}" \
-            --timeout 10 \
+            --timeout 20 \
             --connect-timeout 4 \
-            --read-timeout 6 \
+            --read-timeout 10 \
             --max-response-bytes 1048576 \
             --retries 2 \
             --target-hard-timeout 40 \
@@ -499,9 +499,9 @@ jobs:
             --schema schemas/datapan.source-rights.v1.schema.json \
             --validate \
             --workers "${INPUT_WORKERS}" \
-            --timeout 10 \
+            --timeout 20 \
             --connect-timeout 4 \
-            --read-timeout 6 \
+            --read-timeout 10 \
             --max-response-bytes 1048576 \
             --retries 2 \
             --target-hard-timeout 40 \
