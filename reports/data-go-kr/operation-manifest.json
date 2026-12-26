@@ -3,8 +3,8 @@
   "authority": "datapan-registry",
   "source_snapshot": {
     "path": "data/data-go-kr.registry.json",
-    "bytes": 141881370,
-    "sha256": "94472b5d820e6199c3d8854f6b6d68082b0773a2ebbc9c76ede8f930e194e44d"
+    "bytes": 141912938,
+    "sha256": "8f2b22953cb9ae31d43ff4bdaaa5f28956ddda81aaa14a039fd0e307373869fa"
   },
   "identity_contract": {
     "algorithm": "sha256-length-prefixed-utf8-v1",
@@ -20,13 +20,13 @@
     ]
   },
   "summary": {
-    "api_operations": 13021,
+    "api_operations": 13027,
     "protocols": {
-      "REST": 12986,
+      "REST": 12992,
       "SOAP": 35
     },
     "eligibility": {
-      "approval_required": 12879,
+      "approval_required": 12885,
       "excluded": 142
     },
     "exclusions": {
@@ -9566,6 +9566,65 @@
           {
             "name": "resultType",
             "label": "요청 데이터 타입(json, xml)"
+          }
+        ]
+      },
+      "eligibility": {
+        "status": "approval_required",
+        "excluded_reason": "required_parameter_approval"
+      }
+    },
+    {
+      "operation_id": "03017ed80d0a2b5d2e73930773c9d786c1780a70a905909f8004e9cca0da3a10",
+      "protocol": "REST",
+      "provenance": {
+        "provider": "data.go.kr",
+        "dataset_id": "15179552",
+        "operation_name": "AI 음원 캡션 조회",
+        "source_system": "data.go.kr",
+        "source_url": "https://www.data.go.kr/catalog/15179552/openapi.json",
+        "upstream_operation_key": "75255"
+      },
+      "transport": {
+        "endpoint": "https://apis.data.go.kr/1371034/GugakAudioAiService/getAudioCaption",
+        "method": "GET",
+        "action": null,
+        "method_evidence": "registry_default_get"
+      },
+      "call_readiness": {
+        "status": "approval_required",
+        "reason": "non_auth_request_parameters_require_explicit_value_approval"
+      },
+      "requirements": {
+        "auth_parameter_names": [
+          "serviceKey"
+        ],
+        "approval_parameter_names": [
+          "audioNo",
+          "numOfRows",
+          "pageNo",
+          "type"
+        ],
+        "all_request_parameters": [
+          {
+            "name": "serviceKey",
+            "label": "공공데이터포털에서 발급받은 인증키(URL 인코딩된 값)."
+          },
+          {
+            "name": "pageNo",
+            "label": "페이지 번호."
+          },
+          {
+            "name": "numOfRows",
+            "label": "한 페이지 결과 수. 최대 100 이며 넘기면 100 으로 자른다."
+          },
+          {
+            "name": "audioNo",
+            "label": "음원 식별자."
+          },
+          {
+            "name": "type",
+            "label": "응답 형식. 생략하면 JSON."
           }
         ]
       },
@@ -269172,6 +269231,100 @@
       }
     },
     {
+      "operation_id": "53eafd3b38e0446bdcef126694fec09fe807c08d57a1cb44a6879b07da42222b",
+      "protocol": "REST",
+      "provenance": {
+        "provider": "data.go.kr",
+        "dataset_id": "15154923",
+        "operation_name": "건강_의료기기판매(임대)업 데이터 이력조회",
+        "source_system": "data.go.kr",
+        "source_url": "https://www.data.go.kr/catalog/15154923/openapi.json",
+        "upstream_operation_key": "75075"
+      },
+      "transport": {
+        "endpoint": "https://apis.data.go.kr/1741000/medical_device_sales_rental_v2/history_v2",
+        "method": "GET",
+        "action": null,
+        "method_evidence": "registry_default_get"
+      },
+      "call_readiness": {
+        "status": "approval_required",
+        "reason": "non_auth_request_parameters_require_explicit_value_approval"
+      },
+      "requirements": {
+        "auth_parameter_names": [
+          "serviceKey"
+        ],
+        "approval_parameter_names": [
+          "cond[BASE_DATE::EQ]",
+          "cond[BPLC_NM::LIKE]",
+          "cond[DAT_UPDT_PNT::GTE]",
+          "cond[DAT_UPDT_PNT::LT]",
+          "cond[LCPMT_YMD::GTE]",
+          "cond[LCPMT_YMD::LT]",
+          "cond[OPN_ATMY_GRP_CD::EQ]",
+          "cond[SALS_STTS_CD::EQ]",
+          "numOfRows",
+          "pageNo",
+          "returnType"
+        ],
+        "all_request_parameters": [
+          {
+            "name": "serviceKey",
+            "label": "공공데이터포털에서 받은 인증키"
+          },
+          {
+            "name": "pageNo",
+            "label": "페이지번호"
+          },
+          {
+            "name": "numOfRows",
+            "label": "한 페이지 결과 수(max: 100)"
+          },
+          {
+            "name": "returnType",
+            "label": "응답의 데이터 타입"
+          },
+          {
+            "name": "cond[BASE_DATE::EQ]",
+            "label": "데이터기준일자(YYYYMMDD) 미만의 값(해당 일자기준의 상태값을 확인할 수 있습니다.)"
+          },
+          {
+            "name": "cond[LCPMT_YMD::GTE]",
+            "label": "인허가일자 이상의 값(YYYYMMDD)"
+          },
+          {
+            "name": "cond[LCPMT_YMD::LT]",
+            "label": "인허가일자 미만의 값(YYYYMMDD)"
+          },
+          {
+            "name": "cond[SALS_STTS_CD::EQ]",
+            "label": "영업상태코드 와 일치하는 값"
+          },
+          {
+            "name": "cond[DAT_UPDT_PNT::GTE]",
+            "label": "데이터갱신시점 이상의 값(YYYYMMDDHHMMSS)"
+          },
+          {
+            "name": "cond[DAT_UPDT_PNT::LT]",
+            "label": "데이터갱신시점 미만의 값(YYYYMMDDHHMMSS)"
+          },
+          {
+            "name": "cond[OPN_ATMY_GRP_CD::EQ]",
+            "label": "개방자치단체코드"
+          },
+          {
+            "name": "cond[BPLC_NM::LIKE]",
+            "label": "사업장명 을(를) 포함하는 값"
+          }
+        ]
+      },
+      "eligibility": {
+        "status": "approval_required",
+        "excluded_reason": "required_parameter_approval"
+      }
+    },
+    {
       "operation_id": "53fbc14e2a3fd3ad434afa4392e9e9233e19dad60496e692690a7871f7892935",
       "protocol": "REST",
       "provenance": {
@@ -317798,100 +317951,6 @@
       }
     },
     {
-      "operation_id": "63318dadb4dddd6bf351eedefa0649f3d7138dfb5edba94095f4475d8510fadd",
-      "protocol": "REST",
-      "provenance": {
-        "provider": "data.go.kr",
-        "dataset_id": "15154923",
-        "operation_name": "건강_의료기기판매(임대)업 데이터 이력조회",
-        "source_system": "data.go.kr",
-        "source_url": "https://www.data.go.kr/catalog/15154923/openapi.json",
-        "upstream_operation_key": "64592"
-      },
-      "transport": {
-        "endpoint": "https://apis.data.go.kr/1741000/medical_device_sales_rental/history",
-        "method": "GET",
-        "action": null,
-        "method_evidence": "registry_default_get"
-      },
-      "call_readiness": {
-        "status": "approval_required",
-        "reason": "non_auth_request_parameters_require_explicit_value_approval"
-      },
-      "requirements": {
-        "auth_parameter_names": [
-          "serviceKey"
-        ],
-        "approval_parameter_names": [
-          "cond[BASE_DATE::EQ]",
-          "cond[BPLC_NM::LIKE]",
-          "cond[DAT_UPDT_PNT::GTE]",
-          "cond[DAT_UPDT_PNT::LT]",
-          "cond[LCPMT_YMD::GTE]",
-          "cond[LCPMT_YMD::LT]",
-          "cond[OPN_ATMY_GRP_CD::EQ]",
-          "cond[SALS_STTS_CD::EQ]",
-          "numOfRows",
-          "pageNo",
-          "returnType"
-        ],
-        "all_request_parameters": [
-          {
-            "name": "serviceKey",
-            "label": "공공데이터포털에서 받은 인증키"
-          },
-          {
-            "name": "cond[LCPMT_YMD::LT]",
-            "label": "인허가일자 미만의 값(YYYYMMDD)"
-          },
-          {
-            "name": "cond[SALS_STTS_CD::EQ]",
-            "label": "영업상태코드 와 일치하는 값"
-          },
-          {
-            "name": "cond[DAT_UPDT_PNT::GTE]",
-            "label": "데이터갱신시점 이상의 값(YYYYMMDDHHMMSS)"
-          },
-          {
-            "name": "cond[DAT_UPDT_PNT::LT]",
-            "label": "데이터갱신시점 미만의 값(YYYYMMDDHHMMSS)"
-          },
-          {
-            "name": "pageNo",
-            "label": "페이지번호"
-          },
-          {
-            "name": "numOfRows",
-            "label": "한 페이지 결과 수(max: 100)"
-          },
-          {
-            "name": "returnType",
-            "label": "응답의 데이터 타입"
-          },
-          {
-            "name": "cond[BASE_DATE::EQ]",
-            "label": "데이터기준일자(YYYYMMDD) 미만의 값(해당 일자기준의 상태값을 확인할 수 있습니다.)"
-          },
-          {
-            "name": "cond[LCPMT_YMD::GTE]",
-            "label": "인허가일자 이상의 값(YYYYMMDD)"
-          },
-          {
-            "name": "cond[OPN_ATMY_GRP_CD::EQ]",
-            "label": "개방자치단체코드"
-          },
-          {
-            "name": "cond[BPLC_NM::LIKE]",
-            "label": "사업장명 을(를) 포함하는 값"
-          }
-        ]
-      },
-      "eligibility": {
-        "status": "approval_required",
-        "excluded_reason": "required_parameter_approval"
-      }
-    },
-    {
       "operation_id": "633373e64fe945da72c397fb9e5cf7c1d943926a31d2a7892fe3d4997f6024a0",
       "protocol": "REST",
       "provenance": {
@@ -325018,6 +325077,70 @@
           {
             "name": "numOfRows",
             "label": "한 페이지 결과 수"
+          }
+        ]
+      },
+      "eligibility": {
+        "status": "approval_required",
+        "excluded_reason": "required_parameter_approval"
+      }
+    },
+    {
+      "operation_id": "65e116dbbc2b3f2d2ce4528e2250a448144ba75598e43ebdf8aa6f9658bfcef1",
+      "protocol": "REST",
+      "provenance": {
+        "provider": "data.go.kr",
+        "dataset_id": "15179552",
+        "operation_name": "AI 음원 데이터셋 목록 조회",
+        "source_system": "data.go.kr",
+        "source_url": "https://www.data.go.kr/catalog/15179552/openapi.json",
+        "upstream_operation_key": "75247"
+      },
+      "transport": {
+        "endpoint": "https://apis.data.go.kr/1371034/GugakAudioAiService/getAudioDatasetList",
+        "method": "GET",
+        "action": null,
+        "method_evidence": "registry_default_get"
+      },
+      "call_readiness": {
+        "status": "approval_required",
+        "reason": "non_auth_request_parameters_require_explicit_value_approval"
+      },
+      "requirements": {
+        "auth_parameter_names": [
+          "serviceKey"
+        ],
+        "approval_parameter_names": [
+          "numOfRows",
+          "pageNo",
+          "status",
+          "type",
+          "version"
+        ],
+        "all_request_parameters": [
+          {
+            "name": "serviceKey",
+            "label": "공공데이터포털에서 발급받은 인증키(URL 인코딩된 값)."
+          },
+          {
+            "name": "pageNo",
+            "label": "페이지 번호."
+          },
+          {
+            "name": "numOfRows",
+            "label": "한 페이지 결과 수. 최대 100 이며 넘기면 100 으로 자른다."
+          },
+          {
+            "name": "version",
+            "label": "버전으로 거르기."
+          },
+          {
+            "name": "status",
+            "label": "상태. 생략하면 opened 만."
+          },
+          {
+            "name": "type",
+            "label": "응답 형식. 생략하면 JSON."
           }
         ]
       },
@@ -360736,6 +360859,80 @@
           {
             "name": "exmnYr",
             "label": "조사년도"
+          }
+        ]
+      },
+      "eligibility": {
+        "status": "approval_required",
+        "excluded_reason": "required_parameter_approval"
+      }
+    },
+    {
+      "operation_id": "709f78e4b93b213ded157fd68b441335a2b7aa32ca8f713cb8c778c8b69c909d",
+      "protocol": "REST",
+      "provenance": {
+        "provider": "data.go.kr",
+        "dataset_id": "15179552",
+        "operation_name": "AI 음원 라벨 조회",
+        "source_system": "data.go.kr",
+        "source_url": "https://www.data.go.kr/catalog/15179552/openapi.json",
+        "upstream_operation_key": "75253"
+      },
+      "transport": {
+        "endpoint": "https://apis.data.go.kr/1371034/GugakAudioAiService/getAudioAnnotation",
+        "method": "GET",
+        "action": null,
+        "method_evidence": "registry_default_get"
+      },
+      "call_readiness": {
+        "status": "approval_required",
+        "reason": "non_auth_request_parameters_require_explicit_value_approval"
+      },
+      "requirements": {
+        "auth_parameter_names": [
+          "serviceKey"
+        ],
+        "approval_parameter_names": [
+          "annotationType",
+          "audioNo",
+          "classIdYn",
+          "cursor",
+          "reviewStatus",
+          "segmentType",
+          "type"
+        ],
+        "all_request_parameters": [
+          {
+            "name": "serviceKey",
+            "label": "공공데이터포털에서 발급받은 인증키(URL 인코딩된 값)."
+          },
+          {
+            "name": "audioNo",
+            "label": "음원 식별자."
+          },
+          {
+            "name": "annotationType",
+            "label": "낼 라벨 종류를 콤마로. 생략하면 전부."
+          },
+          {
+            "name": "reviewStatus",
+            "label": "생략하면 승인된 것만. all 이면 거르지 않는다."
+          },
+          {
+            "name": "classIdYn",
+            "label": "N 이면 classId 를 빼고 낸다. (Y · N)"
+          },
+          {
+            "name": "segmentType",
+            "label": "구간 유형으로 거른다. 콤마로 여러 개. JANGDAN · TORI · TECH · SIGIM · VOCAL · ACCENT."
+          },
+          {
+            "name": "cursor",
+            "label": "다음 묶음을 받을 커서. 직전 응답의 nextCursor 를 그대로 보낸다. 쪽 번호 대신 쓴다."
+          },
+          {
+            "name": "type",
+            "label": "응답 형식. 생략하면 JSON."
           }
         ]
       },
@@ -442816,6 +443013,100 @@
       }
     },
     {
+      "operation_id": "896e0760196e1686ae3657e897300db0bec5c2e73b9a8352b0662c2df5f19df8",
+      "protocol": "REST",
+      "provenance": {
+        "provider": "data.go.kr",
+        "dataset_id": "15154923",
+        "operation_name": "건강_의료기기판매(임대)업 데이터 조회",
+        "source_system": "data.go.kr",
+        "source_url": "https://www.data.go.kr/catalog/15154923/openapi.json",
+        "upstream_operation_key": "75073"
+      },
+      "transport": {
+        "endpoint": "https://apis.data.go.kr/1741000/medical_device_sales_rental_v2/info_v2",
+        "method": "GET",
+        "action": null,
+        "method_evidence": "registry_default_get"
+      },
+      "call_readiness": {
+        "status": "approval_required",
+        "reason": "non_auth_request_parameters_require_explicit_value_approval"
+      },
+      "requirements": {
+        "auth_parameter_names": [
+          "serviceKey"
+        ],
+        "approval_parameter_names": [
+          "cond[BPLC_NM::LIKE]",
+          "cond[DAT_UPDT_PNT::GTE]",
+          "cond[DAT_UPDT_PNT::LT]",
+          "cond[LCPMT_YMD::GTE]",
+          "cond[LCPMT_YMD::LT]",
+          "cond[OPN_ATMY_GRP_CD::EQ]",
+          "cond[ROAD_NM_ADDR::LIKE]",
+          "cond[SALS_STTS_CD::EQ]",
+          "numOfRows",
+          "pageNo",
+          "returnType"
+        ],
+        "all_request_parameters": [
+          {
+            "name": "serviceKey",
+            "label": "공공데이터포털에서 받은 인증키"
+          },
+          {
+            "name": "pageNo",
+            "label": "페이지번호"
+          },
+          {
+            "name": "numOfRows",
+            "label": "한 페이지 결과 수(max: 100)"
+          },
+          {
+            "name": "returnType",
+            "label": "응답의 데이터 타입"
+          },
+          {
+            "name": "cond[LCPMT_YMD::GTE]",
+            "label": "인허가일자 이상의 값(YYYYMMDD)"
+          },
+          {
+            "name": "cond[LCPMT_YMD::LT]",
+            "label": "인허가일자 미만의 값(YYYYMMDD)"
+          },
+          {
+            "name": "cond[SALS_STTS_CD::EQ]",
+            "label": "영업상태코드 와 일치하는 값"
+          },
+          {
+            "name": "cond[ROAD_NM_ADDR::LIKE]",
+            "label": "도로명주소 을(를) 포함하는 값"
+          },
+          {
+            "name": "cond[DAT_UPDT_PNT::GTE]",
+            "label": "데이터갱신시점 이상의 값(YYYYMMDDHHMMSS)"
+          },
+          {
+            "name": "cond[DAT_UPDT_PNT::LT]",
+            "label": "데이터갱신시점 미만의 값(YYYYMMDDHHMMSS)"
+          },
+          {
+            "name": "cond[OPN_ATMY_GRP_CD::EQ]",
+            "label": "개방자치단체코드"
+          },
+          {
+            "name": "cond[BPLC_NM::LIKE]",
+            "label": "사업자명 을(를) 포함하는 값"
+          }
+        ]
+      },
+      "eligibility": {
+        "status": "approval_required",
+        "excluded_reason": "required_parameter_approval"
+      }
+    },
+    {
       "operation_id": "8972b5a73ac5c5f2cddd365446f89d946fc7c86d288eb5dc4751286a62de59fc",
       "protocol": "REST",
       "provenance": {
@@ -475474,6 +475765,65 @@
           {
             "name": "numOfRows",
             "label": "한 페이지 결과 수(default: 10)"
+          }
+        ]
+      },
+      "eligibility": {
+        "status": "approval_required",
+        "excluded_reason": "required_parameter_approval"
+      }
+    },
+    {
+      "operation_id": "92d287feff448230baf22aa961a2b6b8b618bab32c54763160b90e4622b28a79",
+      "protocol": "REST",
+      "provenance": {
+        "provider": "data.go.kr",
+        "dataset_id": "15179552",
+        "operation_name": "AI 음원 데이터셋 상세 조회",
+        "source_system": "data.go.kr",
+        "source_url": "https://www.data.go.kr/catalog/15179552/openapi.json",
+        "upstream_operation_key": "75249"
+      },
+      "transport": {
+        "endpoint": "https://apis.data.go.kr/1371034/GugakAudioAiService/getAudioDatasetDetail",
+        "method": "GET",
+        "action": null,
+        "method_evidence": "registry_default_get"
+      },
+      "call_readiness": {
+        "status": "approval_required",
+        "reason": "non_auth_request_parameters_require_explicit_value_approval"
+      },
+      "requirements": {
+        "auth_parameter_names": [
+          "serviceKey"
+        ],
+        "approval_parameter_names": [
+          "datasetId",
+          "include",
+          "type",
+          "version"
+        ],
+        "all_request_parameters": [
+          {
+            "name": "serviceKey",
+            "label": "공공데이터포털에서 발급받은 인증키(URL 인코딩된 값)."
+          },
+          {
+            "name": "datasetId",
+            "label": "데이터셋 식별자."
+          },
+          {
+            "name": "version",
+            "label": "특정 버전을 집어 조회."
+          },
+          {
+            "name": "include",
+            "label": "함께 실을 묶음을 콤마로. datacard · splits · instruments · classes · schema. 생략하면 datacard 를 뺀 나머지."
+          },
+          {
+            "name": "type",
+            "label": "응답 형식. 생략하면 JSON."
           }
         ]
       },
@@ -603876,6 +604226,85 @@
       }
     },
     {
+      "operation_id": "b9f055180f1be8b11ca7ec873ee918827c5b094055a0b6b74d16d4e122410086",
+      "protocol": "REST",
+      "provenance": {
+        "provider": "data.go.kr",
+        "dataset_id": "15179552",
+        "operation_name": "연계 상대 조회",
+        "source_system": "data.go.kr",
+        "source_url": "https://www.data.go.kr/catalog/15179552/openapi.json",
+        "upstream_operation_key": "75257"
+      },
+      "transport": {
+        "endpoint": "https://apis.data.go.kr/1371034/GugakAudioAiService/getAudioLinks",
+        "method": "GET",
+        "action": null,
+        "method_evidence": "registry_default_get"
+      },
+      "call_readiness": {
+        "status": "approval_required",
+        "reason": "non_auth_request_parameters_require_explicit_value_approval"
+      },
+      "requirements": {
+        "auth_parameter_names": [
+          "serviceKey"
+        ],
+        "approval_parameter_names": [
+          "audioNo",
+          "basis",
+          "linkType",
+          "numOfRows",
+          "pageNo",
+          "sharedCode",
+          "targetModality",
+          "type"
+        ],
+        "all_request_parameters": [
+          {
+            "name": "serviceKey",
+            "label": "공공데이터포털에서 발급받은 인증키(URL 인코딩된 값)."
+          },
+          {
+            "name": "pageNo",
+            "label": "페이지 번호."
+          },
+          {
+            "name": "numOfRows",
+            "label": "한 페이지 결과 수. 최대 100 이며 넘기면 100 으로 자른다."
+          },
+          {
+            "name": "audioNo",
+            "label": "음원 식별자."
+          },
+          {
+            "name": "targetModality",
+            "label": "상대 매체. A 음원 · I 이미지. 비우면 매체를 가리지 않는다."
+          },
+          {
+            "name": "linkType",
+            "label": "연계 유형. 콤마로 여러 개(OR)."
+          },
+          {
+            "name": "basis",
+            "label": "연계 근거. 콤마로 여러 개(OR)."
+          },
+          {
+            "name": "sharedCode",
+            "label": "상대와 함께 지닌 코드로 거른다."
+          },
+          {
+            "name": "type",
+            "label": "응답 형식. 생략하면 JSON."
+          }
+        ]
+      },
+      "eligibility": {
+        "status": "approval_required",
+        "excluded_reason": "required_parameter_approval"
+      }
+    },
+    {
       "operation_id": "b9f1acc86f126159f6e0978e42e82897ccb74a706104633a44b0f7b942f75bf2",
       "protocol": "REST",
       "provenance": {
@@ -659910,6 +660339,75 @@
       }
     },
     {
+      "operation_id": "cb9c07ee7a7acc06d54ea3f348ee96c30ab5585ba3d9b9a3dfc9b6c7e11492f3",
+      "protocol": "REST",
+      "provenance": {
+        "provider": "data.go.kr",
+        "dataset_id": "15179552",
+        "operation_name": "AI 음원 데이터셋 구성 조회",
+        "source_system": "data.go.kr",
+        "source_url": "https://www.data.go.kr/catalog/15179552/openapi.json",
+        "upstream_operation_key": "75251"
+      },
+      "transport": {
+        "endpoint": "https://apis.data.go.kr/1371034/GugakAudioAiService/getAudioDatasetManifest",
+        "method": "GET",
+        "action": null,
+        "method_evidence": "registry_default_get"
+      },
+      "call_readiness": {
+        "status": "approval_required",
+        "reason": "non_auth_request_parameters_require_explicit_value_approval"
+      },
+      "requirements": {
+        "auth_parameter_names": [
+          "serviceKey"
+        ],
+        "approval_parameter_names": [
+          "cursor",
+          "datasetId",
+          "instrumentCode",
+          "numOfRows",
+          "split",
+          "type"
+        ],
+        "all_request_parameters": [
+          {
+            "name": "serviceKey",
+            "label": "공공데이터포털에서 발급받은 인증키(URL 인코딩된 값)."
+          },
+          {
+            "name": "datasetId",
+            "label": "데이터셋 식별자."
+          },
+          {
+            "name": "split",
+            "label": "분할. (train · validation · test)"
+          },
+          {
+            "name": "instrumentCode",
+            "label": "대표악기 코드로 거른다(gk 코드). 정확히 일치하는 것만 남긴다."
+          },
+          {
+            "name": "cursor",
+            "label": "직전 응답 마지막 항목의 nextAfterId."
+          },
+          {
+            "name": "numOfRows",
+            "label": "한 번에 받을 수. 기본 100 · 최대 1000."
+          },
+          {
+            "name": "type",
+            "label": "응답 형식. 생략하면 JSON."
+          }
+        ]
+      },
+      "eligibility": {
+        "status": "approval_required",
+        "excluded_reason": "required_parameter_approval"
+      }
+    },
+    {
       "operation_id": "cb9cb94699d527c9a1eee62986613a46c2869e51c8cf202582c7485b2dfece8c",
       "protocol": "REST",
       "provenance": {
@@ -703175,100 +703673,6 @@
           {
             "name": "searchEdDt",
             "label": "발생시작일기준"
-          }
-        ]
-      },
-      "eligibility": {
-        "status": "approval_required",
-        "excluded_reason": "required_parameter_approval"
-      }
-    },
-    {
-      "operation_id": "d96557e4ce3176fbe66b6930f73620962d4e923c8ab231b88db938942771f42a",
-      "protocol": "REST",
-      "provenance": {
-        "provider": "data.go.kr",
-        "dataset_id": "15154923",
-        "operation_name": "건강_의료기기판매(임대)업 데이터 조회",
-        "source_system": "data.go.kr",
-        "source_url": "https://www.data.go.kr/catalog/15154923/openapi.json",
-        "upstream_operation_key": "64587"
-      },
-      "transport": {
-        "endpoint": "https://apis.data.go.kr/1741000/medical_device_sales_rental/info",
-        "method": "GET",
-        "action": null,
-        "method_evidence": "registry_default_get"
-      },
-      "call_readiness": {
-        "status": "approval_required",
-        "reason": "non_auth_request_parameters_require_explicit_value_approval"
-      },
-      "requirements": {
-        "auth_parameter_names": [
-          "serviceKey"
-        ],
-        "approval_parameter_names": [
-          "cond[BPLC_NM::LIKE]",
-          "cond[DAT_UPDT_PNT::GTE]",
-          "cond[DAT_UPDT_PNT::LT]",
-          "cond[LCPMT_YMD::GTE]",
-          "cond[LCPMT_YMD::LT]",
-          "cond[OPN_ATMY_GRP_CD::EQ]",
-          "cond[ROAD_NM_ADDR::LIKE]",
-          "cond[SALS_STTS_CD::EQ]",
-          "numOfRows",
-          "pageNo",
-          "returnType"
-        ],
-        "all_request_parameters": [
-          {
-            "name": "cond[ROAD_NM_ADDR::LIKE]",
-            "label": "도로명주소 을(를) 포함하는 값"
-          },
-          {
-            "name": "cond[DAT_UPDT_PNT::GTE]",
-            "label": "데이터갱신시점 이상의 값(YYYYMMDDHHMMSS)"
-          },
-          {
-            "name": "cond[DAT_UPDT_PNT::LT]",
-            "label": "데이터갱신시점 미만의 값(YYYYMMDDHHMMSS)"
-          },
-          {
-            "name": "serviceKey",
-            "label": "공공데이터포털에서 받은 인증키"
-          },
-          {
-            "name": "pageNo",
-            "label": "페이지번호"
-          },
-          {
-            "name": "numOfRows",
-            "label": "한 페이지 결과 수(max: 100)"
-          },
-          {
-            "name": "returnType",
-            "label": "응답의 데이터 타입"
-          },
-          {
-            "name": "cond[LCPMT_YMD::GTE]",
-            "label": "인허가일자 이상의 값(YYYYMMDD)"
-          },
-          {
-            "name": "cond[LCPMT_YMD::LT]",
-            "label": "인허가일자 미만의 값(YYYYMMDD)"
-          },
-          {
-            "name": "cond[SALS_STTS_CD::EQ]",
-            "label": "영업상태코드 와 일치하는 값"
-          },
-          {
-            "name": "cond[OPN_ATMY_GRP_CD::EQ]",
-            "label": "개방자치단체코드"
-          },
-          {
-            "name": "cond[BPLC_NM::LIKE]",
-            "label": "사업자명 을(를) 포함하는 값"
           }
         ]
       },
