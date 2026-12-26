@@ -17,18 +17,25 @@ from __future__ import annotations
 
 import argparse
 import concurrent.futures
+import http.client
 import importlib.util
 import json
 import pathlib
+import queue
 import sys
+import threading
 import time
-import urllib.error
-import urllib.request
+import urllib.parse
 from datetime import UTC, datetime
 from typing import Any, Callable
 
 DIFF_SCHEMA_VERSION = "datapan.source-rights-diff.v1"
 DEFAULT_USER_AGENT = "DatapanRegistrySourceRightsObserver/1.0 (+https://github.com/StatPan/datapan-registry)"
+DEFAULT_REQUEST_TIMEOUT = 10.0
+DEFAULT_CONNECT_TIMEOUT = 4.0
+DEFAULT_READ_TIMEOUT = 6.0
+DEFAULT_MAX_RESPONSE_BYTES = 1024 * 1024
+DEFAULT_MAX_REDIRECTS = 3
 
 
 def _load_generator_module() -> Any:
@@ -94,27 +101,124 @@ def load_registry_targets(
     return targets
 
 
-def default_http_fetch(url: str, *, timeout: float = 10.0) -> tuple[int, str]:
-    req = urllib.request.Request(
-        url,
-        headers={
-            "User-Agent": DEFAULT_USER_AGENT,
-            "Accept": "application/json, application/ld+json;q=0.9, */*;q=0.1",
-            "Connection": "close",
-        },
-    )
-    try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            status = int(getattr(resp, "status", 200) or 200)
-            body = resp.read().decode("utf-8", errors="replace")
-            return status, body
-    except urllib.error.HTTPError as exc:
-        body = ""
+def _remaining_seconds(deadline: float, phase: str) -> float:
+    remaining = deadline - time.monotonic()
+    if remaining <= 0:
+        raise TimeoutError(f"total wall-clock deadline exceeded during {phase}")
+    return remaining
+
+
+def default_http_fetch(
+    url: str,
+    *,
+    timeout: float = DEFAULT_REQUEST_TIMEOUT,
+    connect_timeout: float = DEFAULT_CONNECT_TIMEOUT,
+    read_timeout: float = DEFAULT_READ_TIMEOUT,
+    max_response_bytes: int = DEFAULT_MAX_RESPONSE_BYTES,
+) -> tuple[int, str]:
+    """Fetch one HTTP(S) URL with bounded connect, read, total deadline, and body size."""
+    if timeout <= 0:
+        raise ValueError(f"timeout must be > 0, got {timeout}")
+    if connect_timeout <= 0:
+        raise ValueError(f"connect_timeout must be > 0, got {connect_timeout}")
+    if read_timeout <= 0:
+        raise ValueError(f"read_timeout must be > 0, got {read_timeout}")
+    if max_response_bytes <= 0:
+        raise ValueError(f"max_response_bytes must be > 0, got {max_response_bytes}")
+
+    deadline = time.monotonic() + timeout
+    current_url = url
+    headers = {
+        "User-Agent": DEFAULT_USER_AGENT,
+        "Accept": "application/json, application/ld+json;q=0.9, */*;q=0.1",
+        "Connection": "close",
+    }
+
+    for redirect_count in range(DEFAULT_MAX_REDIRECTS + 1):
+        parsed = urllib.parse.urlsplit(current_url)
+        if parsed.scheme not in ("http", "https") or not parsed.hostname:
+            raise ValueError(f"Unsupported URL: {current_url}")
+        port = parsed.port or (443 if parsed.scheme == "https" else 80)
+        path = parsed.path or "/"
+        if parsed.query:
+            path = f"{path}?{parsed.query}"
+
+        remaining = _remaining_seconds(deadline, "connect")
+        connection_timeout = max(0.001, min(connect_timeout, remaining))
+        connection_cls = (
+            http.client.HTTPSConnection if parsed.scheme == "https" else http.client.HTTPConnection
+        )
+        conn = connection_cls(parsed.hostname, port, timeout=connection_timeout)
         try:
-            body = exc.read().decode("utf-8", errors="replace")
-        except Exception:
-            body = ""
-        return int(exc.code), body
+            try:
+                conn.connect()
+            except TimeoutError as exc:
+                raise TimeoutError(
+                    f"connect_timeout exceeded after {connection_timeout:.3f}s"
+                ) from exc
+
+            remaining = _remaining_seconds(deadline, "request")
+            if conn.sock is not None:
+                conn.sock.settimeout(max(0.001, min(read_timeout, remaining)))
+            conn.request("GET", path, headers=headers)
+
+            remaining = _remaining_seconds(deadline, "response headers")
+            if conn.sock is not None:
+                conn.sock.settimeout(max(0.001, min(read_timeout, remaining)))
+            try:
+                response = conn.getresponse()
+            except TimeoutError as exc:
+                raise TimeoutError(
+                    f"read_timeout exceeded waiting for response headers ({read_timeout:.3f}s)"
+                ) from exc
+
+            status = int(response.status)
+            if status in (301, 302, 303, 307, 308):
+                location = response.getheader("Location")
+                if location and redirect_count < DEFAULT_MAX_REDIRECTS:
+                    current_url = urllib.parse.urljoin(current_url, location)
+                    continue
+                raise ValueError(
+                    f"redirect limit exceeded ({DEFAULT_MAX_REDIRECTS}) for {url}"
+                )
+
+            content_length_header = response.getheader("Content-Length")
+            if content_length_header:
+                try:
+                    content_length = int(content_length_header)
+                except ValueError:
+                    content_length = None
+                if content_length is not None and content_length > max_response_bytes:
+                    raise ValueError(
+                        f"response exceeds max_response_bytes: "
+                        f"{content_length} > {max_response_bytes}"
+                    )
+
+            chunks: list[bytes] = []
+            total = 0
+            while True:
+                remaining = _remaining_seconds(deadline, "response body")
+                if conn.sock is not None:
+                    conn.sock.settimeout(max(0.001, min(read_timeout, remaining)))
+                try:
+                    chunk = response.read1(min(65536, max_response_bytes + 1 - total))
+                except TimeoutError as exc:
+                    raise TimeoutError(
+                        f"read_timeout exceeded reading response body ({read_timeout:.3f}s)"
+                    ) from exc
+                if not chunk:
+                    break
+                total += len(chunk)
+                if total > max_response_bytes:
+                    raise ValueError(
+                        f"response exceeds max_response_bytes: {total} > {max_response_bytes}"
+                    )
+                chunks.append(chunk)
+
+            return status, b"".join(chunks).decode("utf-8", errors="replace")
+        finally:
+            conn.close()
+    raise ValueError(f"redirect limit exceeded ({DEFAULT_MAX_REDIRECTS}) for {url}")
 
 
 def observe_single_spec(
@@ -185,6 +289,74 @@ def observe_single_spec(
     }
 
 
+def _observe_target_with_hard_timeout(
+    target: dict[str, str],
+    *,
+    observed_at: str,
+    provider: str,
+    gen: Any,
+    fetcher: Callable[[str], tuple[int, str]],
+    retries: int,
+    retry_delay: float,
+    target_hard_timeout: float | None,
+) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
+    if target_hard_timeout is None or target_hard_timeout <= 0:
+        return observe_single_spec(
+            target,
+            observed_at=observed_at,
+            provider=provider,
+            gen=gen,
+            fetcher=fetcher,
+            retries=retries,
+            retry_delay=retry_delay,
+        )
+
+    result_queue: queue.Queue[tuple[str, Any]] = queue.Queue(maxsize=2)
+
+    def runner() -> None:
+        try:
+            result_queue.put(
+                (
+                    "result",
+                    observe_single_spec(
+                        target,
+                        observed_at=observed_at,
+                        provider=provider,
+                        gen=gen,
+                        fetcher=fetcher,
+                        retries=retries,
+                        retry_delay=retry_delay,
+                    ),
+                )
+            )
+        except BaseException as exc:  # pragma: no cover - defensive boundary
+            result_queue.put(("exception", exc))
+
+    thread = threading.Thread(
+        target=runner,
+        name=f"source-rights-{target['spec_id']}",
+        daemon=True,
+    )
+    thread.start()
+    try:
+        kind, payload = result_queue.get(timeout=target_hard_timeout)
+    except queue.Empty:
+        return None, {
+            "spec_id": target["spec_id"],
+            "source_url": target["source_url"],
+            "http_status": None,
+            "error": f"target_hard_timeout: exceeded {target_hard_timeout}s",
+        }
+    if kind == "exception":
+        return None, {
+            "spec_id": target["spec_id"],
+            "source_url": target["source_url"],
+            "http_status": None,
+            "error": f"{type(payload).__name__}: {payload}",
+        }
+    return payload
+
+
 def collect_observations(
     targets: list[dict[str, str]],
     *,
@@ -196,38 +368,95 @@ def collect_observations(
     retries: int = 2,
     retry_delay: float = 0.8,
     progress_interval: int = 0,
+    progress_interval_seconds: float = 0.0,
     progress_stream: Any | None = None,
+    target_hard_timeout: float | None = None,
+    connectivity_failure_min_samples: int = 0,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     entries: list[dict[str, Any]] = []
     errors: list[dict[str, Any]] = []
     started = time.monotonic()
     stream = progress_stream if progress_stream is not None else sys.stderr
+    state_lock = threading.Lock()
+    print_lock = threading.Lock()
+    state: dict[str, Any] = {
+        "completed": 0,
+        "observed_entries": 0,
+        "fetch_errors": 0,
+        "active": {},
+        "last_error": None,
+        "aborted": False,
+    }
 
-    def emit_progress(completed: int) -> None:
-        if progress_interval <= 0 or completed <= 0:
-            return
-        if completed % progress_interval != 0 and completed != len(targets):
-            return
-        print(
-            json.dumps(
-                {
-                    "source_rights_progress": {
-                        "completed": completed,
-                        "total": len(targets),
-                        "observed_entries": len(entries),
-                        "fetch_errors": len(errors),
-                        "elapsed_seconds": round(time.monotonic() - started, 1),
-                    }
-                },
-                ensure_ascii=False,
-            ),
-            file=stream,
-            flush=True,
+    def emit_progress(force: bool = False) -> None:
+        with state_lock:
+            completed = int(state["completed"])
+            observed = int(state["observed_entries"])
+            fetch_error_count = int(state["fetch_errors"])
+            active_snapshot = {
+                spec_id: dict(info) for spec_id, info in state["active"].items()
+            }
+            last_error = state["last_error"]
+            aborted = bool(state["aborted"])
+        if not force:
+            if progress_interval <= 0 or completed <= 0:
+                return
+            if completed % progress_interval != 0 and completed != len(targets):
+                return
+        now = time.monotonic()
+        active_rows = [
+            {
+                "spec_id": spec_id,
+                "source_url": info["source_url"],
+                "elapsed_seconds": round(now - info["started"], 1),
+            }
+            for spec_id, info in active_snapshot.items()
+        ]
+        active_rows.sort(key=lambda row: row["elapsed_seconds"], reverse=True)
+        payload: dict[str, Any] = {
+            "completed": completed,
+            "total": len(targets),
+            "observed_entries": observed,
+            "fetch_errors": fetch_error_count,
+            "elapsed_seconds": round(now - started, 1),
+            "active_targets": active_rows[:5],
+            "last_error": last_error,
+        }
+        if aborted:
+            payload["aborted"] = "connectivity_failure"
+        with print_lock:
+            print(
+                json.dumps({"source_rights_progress": payload}, ensure_ascii=False),
+                file=stream,
+                flush=True,
+            )
+
+    heartbeat_stop = threading.Event()
+    heartbeat_thread: threading.Thread | None = None
+    if progress_interval_seconds > 0:
+
+        def heartbeat_loop() -> None:
+            while not heartbeat_stop.wait(progress_interval_seconds):
+                emit_progress(force=True)
+
+        heartbeat_thread = threading.Thread(
+            target=heartbeat_loop,
+            name="source-rights-progress",
+            daemon=True,
         )
+        heartbeat_thread.start()
 
-    if workers <= 1 or len(targets) <= 1:
-        for completed, target in enumerate(targets, start=1):
-            entry, err = observe_single_spec(
+    def execute_target(
+        target: dict[str, str],
+    ) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
+        spec_id = target["spec_id"]
+        with state_lock:
+            state["active"][spec_id] = {
+                "started": time.monotonic(),
+                "source_url": target["source_url"],
+            }
+        try:
+            return _observe_target_with_hard_timeout(
                 target,
                 observed_at=observed_at,
                 provider=provider,
@@ -235,34 +464,70 @@ def collect_observations(
                 fetcher=fetcher,
                 retries=retries,
                 retry_delay=retry_delay,
+                target_hard_timeout=target_hard_timeout,
             )
+        finally:
+            with state_lock:
+                state["active"].pop(spec_id, None)
+
+    def record_result(
+        entry: dict[str, Any] | None,
+        err: dict[str, Any] | None,
+    ) -> int:
+        with state_lock:
             if entry is not None:
                 entries.append(entry)
+                state["observed_entries"] = len(entries)
             if err is not None:
                 errors.append(err)
-            emit_progress(completed)
-    else:
-        with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
-            futures = [
-                pool.submit(
-                    observe_single_spec,
-                    target,
-                    observed_at=observed_at,
-                    provider=provider,
-                    gen=gen,
-                    fetcher=fetcher,
-                    retries=retries,
-                    retry_delay=retry_delay,
-                )
-                for target in targets
-            ]
-            for completed, fut in enumerate(concurrent.futures.as_completed(futures), start=1):
-                entry, err = fut.result()
-                if entry is not None:
-                    entries.append(entry)
-                if err is not None:
-                    errors.append(err)
-                emit_progress(completed)
+                state["fetch_errors"] = len(errors)
+                state["last_error"] = dict(err)
+            state["completed"] = int(state["completed"]) + 1
+            completed = int(state["completed"])
+        emit_progress()
+        return completed
+
+    def should_abort(completed: int) -> bool:
+        return (
+            connectivity_failure_min_samples > 0
+            and completed >= connectivity_failure_min_samples
+            and len(entries) == 0
+            and len(errors) == completed
+        )
+
+    aborted = False
+    try:
+        if workers <= 1 or len(targets) <= 1:
+            for target in targets:
+                entry, err = execute_target(target)
+                completed = record_result(entry, err)
+                if should_abort(completed):
+                    aborted = True
+                    with state_lock:
+                        state["aborted"] = True
+                    break
+        else:
+            pool = concurrent.futures.ThreadPoolExecutor(max_workers=workers)
+            futures = [pool.submit(execute_target, target) for target in targets]
+            try:
+                for future in concurrent.futures.as_completed(futures):
+                    entry, err = future.result()
+                    completed = record_result(entry, err)
+                    if should_abort(completed):
+                        aborted = True
+                        with state_lock:
+                            state["aborted"] = True
+                        for pending in futures:
+                            pending.cancel()
+                        break
+            finally:
+                pool.shutdown(wait=True, cancel_futures=aborted)
+    finally:
+        heartbeat_stop.set()
+        if heartbeat_thread is not None:
+            heartbeat_thread.join(timeout=5)
+    if aborted or progress_interval_seconds > 0:
+        emit_progress(force=True)
 
     entries.sort(key=lambda row: (row["provider"], row["spec_id"]))
     errors.sort(key=lambda row: row["spec_id"])
@@ -457,6 +722,66 @@ def compute_source_rights_diff(
     }
 
 
+def list_incomplete_shards(shard_root: pathlib.Path, expected_shards: int) -> list[int]:
+    """Return shard indices whose downloaded artifact is missing, malformed, or aborted."""
+    if expected_shards < 1:
+        raise ValueError(f"expected_shards must be >= 1, got {expected_shards}")
+    valid_by_index: dict[int, list[pathlib.Path]] = {
+        index: [] for index in range(expected_shards)
+    }
+    if shard_root.is_dir():
+        for diff_file in sorted(shard_root.rglob("source-rights-diff.v1.json")):
+            try:
+                payload = json.loads(diff_file.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError):
+                continue
+            if not isinstance(payload, dict):
+                continue
+            shard = payload.get("shard")
+            if not isinstance(shard, dict):
+                continue
+            index = shard.get("index")
+            count = shard.get("count")
+            target_count = shard.get("target_count")
+            if (
+                isinstance(index, bool)
+                or not isinstance(index, int)
+                or index < 0
+                or index >= expected_shards
+                or count != expected_shards
+                or shard.get("status") != "complete"
+                or isinstance(target_count, bool)
+                or not isinstance(target_count, int)
+                or target_count < 0
+            ):
+                continue
+            stats = payload.get("observation_stats") or {}
+            try:
+                total_targets = int(stats.get("total_targets") or 0)
+                observed = int(stats.get("observed_entries") or 0)
+                fetch_errors = int(stats.get("fetch_error_count") or 0)
+            except (TypeError, ValueError):
+                continue
+            if total_targets != target_count or observed + fetch_errors != total_targets:
+                continue
+            catalog_file = diff_file.parent / "data-go-kr.source-rights.v1.json"
+            if not catalog_file.is_file():
+                continue
+            try:
+                catalog = json.loads(catalog_file.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError):
+                continue
+            entries = catalog.get("entries") if isinstance(catalog, dict) else None
+            if (
+                not isinstance(entries, list)
+                or len(entries) != observed
+                or catalog.get("entry_count") != observed
+            ):
+                continue
+            valid_by_index[index].append(diff_file)
+    return [index for index in range(expected_shards) if len(valid_by_index[index]) != 1]
+
+
 def merge_shard_outputs(
     shard_root: pathlib.Path,
     *,
@@ -494,11 +819,15 @@ def merge_shard_outputs(
                 raise ValueError(f"Shard metadata missing in diff: {diff_file}")
             index = shard.get("index")
             count = shard.get("count")
+            target_count = shard.get("target_count")
             if (
                 isinstance(index, bool)
                 or not isinstance(index, int)
                 or isinstance(count, bool)
                 or not isinstance(count, int)
+                or isinstance(target_count, bool)
+                or not isinstance(target_count, int)
+                or target_count < 0
             ):
                 raise ValueError(f"Invalid shard metadata in diff: {diff_file}")
             if count != expected_shards:
@@ -508,6 +837,24 @@ def merge_shard_outputs(
             if index < 0 or index >= expected_shards:
                 raise ValueError(
                     f"Shard index out of range in {diff_file}: expected 0..{expected_shards - 1}, got {index}"
+                )
+            if shard.get("status") != "complete":
+                raise ValueError(
+                    f"Shard status is not complete in {diff_file}: {shard.get('status')!r}"
+                )
+            stats = diff_payload.get("observation_stats") or {}
+            stats_total = int(stats.get("total_targets") or 0)
+            observed = int(stats.get("observed_entries") or 0)
+            fetch_errors = int(stats.get("fetch_error_count") or 0)
+            if stats_total != target_count:
+                raise ValueError(
+                    f"Shard target count mismatch in {diff_file}: "
+                    f"metadata {target_count}, stats {stats_total}"
+                )
+            if observed + fetch_errors != stats_total:
+                raise ValueError(
+                    f"Incomplete shard counts in {diff_file}: "
+                    f"observed {observed} + errors {fetch_errors} != {stats_total}"
                 )
         diff_payloads.append(diff_payload)
 
@@ -618,7 +965,12 @@ def run_collection_pipeline(
     workers: int = 6,
     retries: int = 2,
     retry_delay: float = 0.8,
-    timeout: float = 10.0,
+    timeout: float = DEFAULT_REQUEST_TIMEOUT,
+    connect_timeout: float = DEFAULT_CONNECT_TIMEOUT,
+    read_timeout: float = DEFAULT_READ_TIMEOUT,
+    max_response_bytes: int = DEFAULT_MAX_RESPONSE_BYTES,
+    target_hard_timeout: float | None = None,
+    connectivity_failure_min_samples: int = 20,
     max_error_rate: float = 0.05,
     limit: int | None = None,
     spec_ids: set[str] | None = None,
@@ -626,11 +978,20 @@ def run_collection_pipeline(
     shard_count: int = 1,
     write_partial_catalog: bool = False,
     progress_interval: int = 0,
+    progress_interval_seconds: float = 0.0,
+    progress_stream: Any | None = None,
     generated_at: str | None = None,
     fetcher: Callable[[str], tuple[int, str]] | None = None,
 ) -> tuple[int, dict[str, Any]]:
     gen = _load_generator_module()
     now = generated_at or _utc_now_iso()
+    if target_hard_timeout is not None and target_hard_timeout <= 0:
+        raise ValueError(f"target_hard_timeout must be > 0, got {target_hard_timeout}")
+    if target_hard_timeout is None:
+        backoff = sum(
+            min(retry_delay * (2**attempt), 8.0) for attempt in range(max(retries, 0))
+        )
+        target_hard_timeout = round((retries + 1) * timeout + backoff + 5.0, 3)
 
     baseline_catalog: dict[str, Any] | None = None
     if baseline_path is not None and baseline_path.is_file():
@@ -654,7 +1015,15 @@ def run_collection_pipeline(
             shard_count=shard_count,
         )
         total_targets = len(targets)
-        http_fn = fetcher or (lambda url: default_http_fetch(url, timeout=timeout))
+        http_fn = fetcher or (
+            lambda url: default_http_fetch(
+                url,
+                timeout=timeout,
+                connect_timeout=connect_timeout,
+                read_timeout=read_timeout,
+                max_response_bytes=max_response_bytes,
+            )
+        )
         entries, fetch_errors = collect_observations(
             targets,
             observed_at=now,
@@ -665,6 +1034,10 @@ def run_collection_pipeline(
             retries=retries,
             retry_delay=retry_delay,
             progress_interval=progress_interval,
+            progress_interval_seconds=progress_interval_seconds,
+            progress_stream=progress_stream,
+            target_hard_timeout=target_hard_timeout,
+            connectivity_failure_min_samples=connectivity_failure_min_samples,
         )
         observation_source = "data.go.kr catalog json-ld live observation"
 
@@ -675,7 +1048,9 @@ def run_collection_pipeline(
         observation_source=observation_source,
     )
 
-    error_rate = len(fetch_errors) / max(total_targets, 1)
+    unprocessed_targets = max(total_targets - (len(entries) + len(fetch_errors)), 0)
+    effective_error_count = len(fetch_errors) + unprocessed_targets
+    error_rate = effective_error_count / max(total_targets, 1)
     threshold_exceeded = error_rate > max_error_rate
     last_good_preserved = False
 
@@ -708,10 +1083,19 @@ def run_collection_pipeline(
         max_error_rate=max_error_rate,
         last_good_preserved=last_good_preserved,
     )
+    if effective_error_count != len(fetch_errors):
+        diff["observation_stats"]["fetch_error_count"] = effective_error_count
+        diff["observation_stats"]["error_rate"] = round(error_rate, 6)
+        diff["status"] = "failed_error_threshold" if threshold_exceeded else "ok"
+        diff["requires_review"] = bool(
+            diff["requires_review"] or effective_error_count
+        )
     diff["shard"] = {
         "index": shard_index,
         "count": shard_count,
         "target_count": total_targets,
+        "status": "aborted_connectivity" if unprocessed_targets > 0 else "complete",
+        "unprocessed_targets": unprocessed_targets,
     }
     output_diff.parent.mkdir(parents=True, exist_ok=True)
     output_diff.write_text(
@@ -743,8 +1127,8 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="Optional previous datapan.source-rights.v1 catalog JSON for diffing",
     )
-    parser.add_argument("--output-catalog", required=True, type=pathlib.Path)
-    parser.add_argument("--output-diff", required=True, type=pathlib.Path)
+    parser.add_argument("--output-catalog", type=pathlib.Path)
+    parser.add_argument("--output-diff", type=pathlib.Path)
     parser.add_argument("--provider", default="data.go.kr")
     parser.add_argument(
         "--schema",
@@ -755,14 +1139,31 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--workers", type=int, default=6)
     parser.add_argument("--retries", type=int, default=2)
     parser.add_argument("--retry-delay", type=float, default=0.8)
-    parser.add_argument("--timeout", type=float, default=10.0)
+    parser.add_argument(
+        "--timeout",
+        type=float,
+        default=DEFAULT_REQUEST_TIMEOUT,
+        help="Total wall-clock deadline per HTTP request in seconds",
+    )
+    parser.add_argument("--connect-timeout", type=float, default=DEFAULT_CONNECT_TIMEOUT)
+    parser.add_argument("--read-timeout", type=float, default=DEFAULT_READ_TIMEOUT)
+    parser.add_argument("--max-response-bytes", type=int, default=DEFAULT_MAX_RESPONSE_BYTES)
+    parser.add_argument("--target-hard-timeout", type=float, default=None)
+    parser.add_argument("--connectivity-failure-min-samples", type=int, default=20)
     parser.add_argument("--max-error-rate", type=float, default=0.05)
     parser.add_argument("--limit", type=int, default=None)
     parser.add_argument("--shard-index", type=int, default=0)
     parser.add_argument("--shard-count", type=int, default=1)
     parser.add_argument("--write-partial-catalog", action="store_true")
     parser.add_argument("--progress-interval", type=int, default=0)
+    parser.add_argument("--progress-interval-seconds", type=float, default=0.0)
     parser.add_argument("--expected-shards", type=int, default=None)
+    parser.add_argument(
+        "--list-incomplete-shards",
+        type=pathlib.Path,
+        default=None,
+        help="List shard indices whose downloaded artifact is missing, malformed, or aborted",
+    )
     parser.add_argument(
         "--merge-shards",
         type=pathlib.Path,
@@ -778,6 +1179,18 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--generated-at", default=None)
     args = parser.parse_args(argv)
+
+    if args.list_incomplete_shards is not None:
+        if args.expected_shards is None:
+            parser.error("--expected-shards is required with --list-incomplete-shards")
+        incomplete = list_incomplete_shards(
+            args.list_incomplete_shards, args.expected_shards
+        )
+        print(json.dumps({"incomplete_shards": incomplete}, ensure_ascii=False))
+        return 0
+
+    if args.output_catalog is None or args.output_diff is None:
+        parser.error("--output-catalog and --output-diff are required")
 
     if args.merge_shards is not None:
         exit_code, diff = merge_shard_outputs(
@@ -806,6 +1219,11 @@ def main(argv: list[str] | None = None) -> int:
             retries=args.retries,
             retry_delay=args.retry_delay,
             timeout=args.timeout,
+            connect_timeout=args.connect_timeout,
+            read_timeout=args.read_timeout,
+            max_response_bytes=args.max_response_bytes,
+            target_hard_timeout=args.target_hard_timeout,
+            connectivity_failure_min_samples=args.connectivity_failure_min_samples,
             max_error_rate=args.max_error_rate,
             limit=args.limit,
             spec_ids=set(args.spec_ids) if args.spec_ids else None,
@@ -813,6 +1231,7 @@ def main(argv: list[str] | None = None) -> int:
             shard_count=args.shard_count,
             write_partial_catalog=args.write_partial_catalog,
             progress_interval=args.progress_interval,
+            progress_interval_seconds=args.progress_interval_seconds,
             generated_at=args.generated_at,
         )
     print(

@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
+import contextlib
+import http.server
 import importlib.util
 import io
 import json
 import pathlib
 import shutil
 import tempfile
+import threading
+import time
 import unittest
 from typing import Any
 
@@ -26,6 +30,115 @@ def _load_script(name: str) -> Any:
 COLLECTOR = _load_script("collect-data-go-kr-source-rights.py")
 INDEX_BUILDER = _load_script("build-public-catalog-index.py")
 GENERATOR = _load_script("generate-source-rights-catalog.py")
+
+
+class _MockSourceRightsHandler(http.server.BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+
+    def log_message(self, format: str, *args: Any) -> None:
+        return
+
+    def do_GET(self) -> None:
+        if self.path == "/ok":
+            body = json.dumps(
+                {"name": "테스트 API", "license": "공공누리 제1유형"},
+                ensure_ascii=False,
+            ).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
+        if self.path == "/slow":
+            self.server.release_event.wait(5)
+            return
+        if self.path == "/trickle":
+            body_len = 4000
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(body_len))
+            self.end_headers()
+            try:
+                for _ in range(body_len):
+                    if self.server.release_event.is_set():
+                        return
+                    self.wfile.write(b"x")
+                    self.wfile.flush()
+                    time.sleep(0.02)
+            except (BrokenPipeError, ConnectionResetError):
+                return
+            return
+        if self.path == "/chunked-trickle":
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Transfer-Encoding", "chunked")
+            self.end_headers()
+            try:
+                for _ in range(200):
+                    if self.server.release_event.is_set():
+                        return
+                    self.wfile.write(b"1\r\nx\r\n")
+                    self.wfile.flush()
+                    time.sleep(0.02)
+                self.wfile.write(b"0\r\n\r\n")
+                self.wfile.flush()
+            except (BrokenPipeError, ConnectionResetError):
+                return
+            return
+        if self.path == "/large":
+            body = b'{"x":"' + b"a" * 4096 + b'"}'
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
+        if self.path == "/large-chunked":
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Transfer-Encoding", "chunked")
+            self.end_headers()
+            chunk = b"a" * 320
+            try:
+                for _ in range(10):
+                    self.wfile.write(f"{len(chunk):x}\r\n".encode("ascii") + chunk + b"\r\n")
+                    self.wfile.flush()
+                self.wfile.write(b"0\r\n\r\n")
+                self.wfile.flush()
+            except (BrokenPipeError, ConnectionResetError):
+                return
+            return
+        self.send_response(404)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+
+class _MockSourceRightsServer(http.server.ThreadingHTTPServer):
+    daemon_threads = True
+    allow_reuse_address = True
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self.release_event = threading.Event()
+
+
+@contextlib.contextmanager
+def _mock_source_rights_server():
+    server = _MockSourceRightsServer(("127.0.0.1", 0), _MockSourceRightsHandler)
+    thread = threading.Thread(
+        target=server.serve_forever,
+        kwargs={"poll_interval": 0.05},
+        daemon=True,
+    )
+    thread.start()
+    try:
+        yield f"http://127.0.0.1:{server.server_address[1]}"
+    finally:
+        server.release_event.set()
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=2)
 
 
 def _sample_registry_specs() -> list[dict[str, Any]]:
@@ -447,15 +560,32 @@ class TestPublicCatalogIndexBuilder(unittest.TestCase):
 
         sig_fetch = inspect.signature(COLLECTOR.default_http_fetch)
         self.assertEqual(sig_fetch.parameters["timeout"].default, 10.0)
+        self.assertEqual(sig_fetch.parameters["connect_timeout"].default, 4.0)
+        self.assertEqual(sig_fetch.parameters["read_timeout"].default, 6.0)
+        self.assertEqual(sig_fetch.parameters["max_response_bytes"].default, 1024 * 1024)
 
         sig_collect = inspect.signature(COLLECTOR.collect_observations)
         self.assertEqual(sig_collect.parameters["workers"].default, 6)
         self.assertEqual(sig_collect.parameters["retries"].default, 2)
         self.assertEqual(sig_collect.parameters["progress_interval"].default, 0)
+        self.assertEqual(sig_collect.parameters["progress_interval_seconds"].default, 0.0)
+        self.assertIsNone(sig_collect.parameters["target_hard_timeout"].default)
+        self.assertEqual(
+            sig_collect.parameters["connectivity_failure_min_samples"].default, 0
+        )
 
         sig_pipeline = inspect.signature(COLLECTOR.run_collection_pipeline)
         self.assertEqual(sig_pipeline.parameters["retries"].default, 2)
         self.assertEqual(sig_pipeline.parameters["timeout"].default, 10.0)
+        self.assertEqual(sig_pipeline.parameters["connect_timeout"].default, 4.0)
+        self.assertEqual(sig_pipeline.parameters["read_timeout"].default, 6.0)
+        self.assertEqual(
+            sig_pipeline.parameters["max_response_bytes"].default, 1024 * 1024
+        )
+        self.assertIsNone(sig_pipeline.parameters["target_hard_timeout"].default)
+        self.assertEqual(
+            sig_pipeline.parameters["connectivity_failure_min_samples"].default, 20
+        )
         self.assertEqual(sig_pipeline.parameters["max_error_rate"].default, 0.05)
 
     def test_collect_observations_emits_periodic_progress_snapshots(self) -> None:
@@ -492,6 +622,8 @@ class TestPublicCatalogIndexBuilder(unittest.TestCase):
         self.assertEqual(progress[-1]["observed_entries"], 3)
         self.assertEqual(progress[-1]["fetch_errors"], 0)
         self.assertIn("elapsed_seconds", progress[-1])
+        self.assertIn("active_targets", progress[-1])
+        self.assertIn("last_error", progress[-1])
 
     def test_source_rights_workflow_bounds_shards_and_requires_complete_set(self) -> None:
         workflow = (ROOT / ".github/workflows/source-rights-refresh.yml").read_text(encoding="utf-8")
@@ -505,13 +637,311 @@ class TestPublicCatalogIndexBuilder(unittest.TestCase):
             "max-parallel: 4",
             "SHARD_COUNT=16",
             "--timeout 10",
+            "--connect-timeout 4",
+            "--read-timeout 6",
+            "--max-response-bytes 1048576",
             "--retries 2",
+            "--target-hard-timeout 40",
+            "--connectivity-failure-min-samples 20",
             "--progress-interval 50",
+            "--progress-interval-seconds 30",
             '--expected-shards "${SHARD_COUNT}"',
+            "--list-incomplete-shards",
             "--write-partial-catalog",
             "--validate",
+            "overwrite: true",
+            "plan-shard-retries-1",
+            "retry-observe-shard-1",
+            "plan-shard-retries-2",
+            "retry-observe-shard-2",
+            "plan-shard-retries-3",
+            "retry-observe-shard-3",
         ):
             self.assertIn(fragment, workflow)
+
+    def test_bounded_http_fetch_enforces_deadlines_and_byte_cap(self) -> None:
+        with _mock_source_rights_server() as base:
+            status, body = COLLECTOR.default_http_fetch(
+                f"{base}/ok",
+                timeout=1.0,
+                connect_timeout=0.2,
+                read_timeout=0.2,
+                max_response_bytes=4096,
+            )
+            self.assertEqual(status, 200)
+            self.assertIn("테스트 API", body)
+
+            for path in ("/slow", "/trickle", "/chunked-trickle"):
+                started = time.monotonic()
+                with self.assertRaisesRegex(
+                    TimeoutError, r"timeout|deadline|timed out"
+                ):
+                    COLLECTOR.default_http_fetch(
+                        f"{base}{path}",
+                        timeout=0.4,
+                        connect_timeout=0.2,
+                        read_timeout=0.2,
+                        max_response_bytes=10000,
+                    )
+                self.assertLess(
+                    time.monotonic() - started,
+                    2.0,
+                    f"{path} did not time out promptly",
+                )
+
+            for path in ("/large", "/large-chunked"):
+                started = time.monotonic()
+                with self.assertRaisesRegex(ValueError, "max_response_bytes"):
+                    COLLECTOR.default_http_fetch(
+                        f"{base}{path}",
+                        timeout=1.0,
+                        connect_timeout=0.2,
+                        read_timeout=0.2,
+                        max_response_bytes=1024,
+                    )
+                self.assertLess(time.monotonic() - started, 1.5)
+
+    def test_collection_pipeline_accounts_mock_hanging_and_trickling_errors(self) -> None:
+        with _mock_source_rights_server() as base, tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            reg_path = root / "registry.json"
+            reg_path.write_text(
+                json.dumps(
+                    [
+                        {"id": "15000001", "source": {"url": f"{base}/ok"}},
+                        {"id": "15000002", "source": {"url": f"{base}/slow"}},
+                        {
+                            "id": "15000003",
+                            "source": {"url": f"{base}/chunked-trickle"},
+                        },
+                    ]
+                ),
+                encoding="utf-8",
+            )
+            started = time.monotonic()
+            code, diff = COLLECTOR.run_collection_pipeline(
+                registry_path=reg_path,
+                observations_input=None,
+                baseline_path=None,
+                output_catalog=root / "shard" / "data-go-kr.source-rights.v1.json",
+                output_diff=root / "shard" / "source-rights-diff.v1.json",
+                schema_path=ROOT / "schemas" / "datapan.source-rights.v1.schema.json",
+                validate=True,
+                workers=3,
+                retries=0,
+                retry_delay=0.0,
+                timeout=0.5,
+                connect_timeout=0.2,
+                read_timeout=0.2,
+                max_response_bytes=10000,
+                target_hard_timeout=0.8,
+                connectivity_failure_min_samples=20,
+                write_partial_catalog=True,
+                max_error_rate=0.05,
+                generated_at="2026-12-26T00:00:00Z",
+            )
+            elapsed = time.monotonic() - started
+            self.assertLess(elapsed, 3.0)
+            self.assertEqual(code, 2)
+            self.assertEqual(diff["observation_stats"]["total_targets"], 3)
+            self.assertEqual(diff["observation_stats"]["observed_entries"], 1)
+            self.assertEqual(diff["observation_stats"]["fetch_error_count"], 2)
+            self.assertEqual(diff["shard"]["status"], "complete")
+            self.assertTrue(
+                any("timeout" in row["error"] or "deadline" in row["error"] for row in diff["fetch_errors"])
+            )
+
+    def test_single_slow_mock_target_does_not_block_shard_and_guard_passes(self) -> None:
+        with _mock_source_rights_server() as base, tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            reg_path = root / "registry.json"
+            specs = [
+                {"id": f"1500{i:04d}", "source": {"url": f"{base}/ok"}}
+                for i in range(25)
+            ]
+            specs.append({"id": "15009999", "source": {"url": f"{base}/slow"}})
+            reg_path.write_text(json.dumps(specs), encoding="utf-8")
+            started = time.monotonic()
+            code, diff = COLLECTOR.run_collection_pipeline(
+                registry_path=reg_path,
+                observations_input=None,
+                baseline_path=None,
+                output_catalog=root / "shard" / "data-go-kr.source-rights.v1.json",
+                output_diff=root / "shard" / "source-rights-diff.v1.json",
+                schema_path=ROOT / "schemas" / "datapan.source-rights.v1.schema.json",
+                validate=True,
+                workers=4,
+                retries=0,
+                retry_delay=0.0,
+                timeout=0.5,
+                connect_timeout=0.2,
+                read_timeout=0.2,
+                target_hard_timeout=0.8,
+                write_partial_catalog=True,
+                max_error_rate=0.05,
+                generated_at="2026-12-26T00:00:00Z",
+            )
+            elapsed = time.monotonic() - started
+        self.assertLess(elapsed, 3.0)
+        self.assertEqual(code, 0)
+        self.assertEqual(diff["observation_stats"]["total_targets"], 26)
+        self.assertEqual(diff["observation_stats"]["observed_entries"], 25)
+        self.assertEqual(diff["observation_stats"]["fetch_error_count"], 1)
+        self.assertEqual(diff["status"], "ok")
+
+    def test_worker_hard_timeout_unblocks_blocking_fetcher(self) -> None:
+        stream = io.StringIO()
+        targets = [
+            {"spec_id": f"1500000{i}", "source_url": f"https://example.invalid/{i}"}
+            for i in range(1, 3)
+        ]
+
+        def hanging_fetcher(url: str) -> tuple[int, str]:
+            time.sleep(2.0)
+            return 200, "{}"
+
+        started = time.monotonic()
+        entries, errors = COLLECTOR.collect_observations(
+            targets,
+            observed_at="2026-12-26T00:00:00Z",
+            provider="data.go.kr",
+            gen=GENERATOR,
+            fetcher=hanging_fetcher,
+            workers=2,
+            retries=0,
+            retry_delay=0.0,
+            target_hard_timeout=0.2,
+            progress_interval=1,
+            progress_interval_seconds=0.05,
+            progress_stream=stream,
+        )
+        self.assertLess(time.monotonic() - started, 1.5)
+        self.assertEqual(entries, [])
+        self.assertEqual(len(errors), 2)
+        self.assertTrue(
+            all("target_hard_timeout" in row["error"] for row in errors)
+        )
+        progress = [
+            json.loads(line)["source_rights_progress"]
+            for line in stream.getvalue().splitlines()
+        ]
+        self.assertTrue(
+            any(
+                row.get("last_error")
+                and "target_hard_timeout" in row["last_error"].get("error", "")
+                for row in progress
+            )
+        )
+
+    def test_progress_heartbeat_reports_active_target_identity(self) -> None:
+        stream = io.StringIO()
+
+        def slow_fetcher(url: str) -> tuple[int, str]:
+            time.sleep(0.25)
+            return 200, json.dumps({"name": "테스트 API", "license": "공공누리 제1유형"})
+
+        COLLECTOR.collect_observations(
+            [
+                {
+                    "spec_id": "15000001",
+                    "source_url": "https://www.data.go.kr/catalog/15000001/openapi.json",
+                }
+            ],
+            observed_at="2026-12-26T00:00:00Z",
+            provider="data.go.kr",
+            gen=GENERATOR,
+            fetcher=slow_fetcher,
+            workers=1,
+            retries=0,
+            retry_delay=0.0,
+            target_hard_timeout=1.0,
+            progress_interval_seconds=0.05,
+            progress_stream=stream,
+        )
+        progress = [
+            json.loads(line)["source_rights_progress"]
+            for line in stream.getvalue().splitlines()
+        ]
+        self.assertTrue(
+            any(
+                active["spec_id"] == "15000001"
+                for row in progress
+                for active in row.get("active_targets", [])
+            )
+        )
+
+    def test_connectivity_abort_marks_shard_incomplete_and_merge_rejects(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            reg_path = root / "registry.json"
+            reg_path.write_text(
+                json.dumps(
+                    [
+                        {"id": f"1500{i:04d}", "source": {}}
+                        for i in range(25)
+                    ]
+                ),
+                encoding="utf-8",
+            )
+
+            def failing_fetcher(url: str) -> tuple[int, str]:
+                return 503, "unavailable"
+
+            started = time.monotonic()
+            code, diff = COLLECTOR.run_collection_pipeline(
+                registry_path=reg_path,
+                observations_input=None,
+                baseline_path=None,
+                output_catalog=root / "shards" / "shard-0" / "data-go-kr.source-rights.v1.json",
+                output_diff=root / "shards" / "shard-0" / "source-rights-diff.v1.json",
+                schema_path=ROOT / "schemas" / "datapan.source-rights.v1.schema.json",
+                validate=True,
+                workers=1,
+                retries=0,
+                retry_delay=0.0,
+                connectivity_failure_min_samples=3,
+                write_partial_catalog=True,
+                max_error_rate=0.05,
+                progress_stream=io.StringIO(),
+                generated_at="2026-12-26T00:00:00Z",
+                fetcher=failing_fetcher,
+            )
+            self.assertLess(time.monotonic() - started, 1.0)
+            self.assertEqual(code, 2)
+            self.assertEqual(diff["shard"]["status"], "aborted_connectivity")
+            self.assertEqual(diff["shard"]["unprocessed_targets"], 22)
+            self.assertEqual(diff["observation_stats"]["total_targets"], 25)
+            self.assertEqual(diff["observation_stats"]["fetch_error_count"], 25)
+            self.assertEqual(
+                COLLECTOR.list_incomplete_shards(root / "shards", 1),
+                [0],
+            )
+            output = io.StringIO()
+            with contextlib.redirect_stdout(output):
+                list_code = COLLECTOR.main(
+                    [
+                        "--list-incomplete-shards",
+                        str(root / "shards"),
+                        "--expected-shards",
+                        "1",
+                    ]
+                )
+            self.assertEqual(list_code, 0)
+            self.assertEqual(
+                json.loads(output.getvalue()),
+                {"incomplete_shards": [0]},
+            )
+            with self.assertRaisesRegex(ValueError, "Shard status is not complete"):
+                COLLECTOR.merge_shard_outputs(
+                    root / "shards",
+                    baseline_path=None,
+                    output_catalog=root / "merged" / "data-go-kr.source-rights.v1.json",
+                    output_diff=root / "merged" / "source-rights-diff.v1.json",
+                    schema_path=ROOT / "schemas" / "datapan.source-rights.v1.schema.json",
+                    validate=True,
+                    generated_at="2026-12-26T00:00:00Z",
+                    expected_shards=1,
+                )
 
     def test_load_registry_targets_sharding_partitions_deterministically(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -662,6 +1092,7 @@ class TestPublicCatalogIndexBuilder(unittest.TestCase):
                     fetcher=ok_fetcher,
                 )
                 self.assertEqual(rc, 0)
+            self.assertEqual(COLLECTOR.list_incomplete_shards(shards, 2), [])
 
             rc, diff = COLLECTOR.merge_shard_outputs(
                 shards,
