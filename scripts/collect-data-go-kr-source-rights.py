@@ -31,9 +31,9 @@ from typing import Any, Callable
 
 DIFF_SCHEMA_VERSION = "datapan.source-rights-diff.v1"
 DEFAULT_USER_AGENT = "DatapanRegistrySourceRightsObserver/1.0 (+https://github.com/StatPan/datapan-registry)"
-DEFAULT_REQUEST_TIMEOUT = 10.0
+DEFAULT_REQUEST_TIMEOUT = 20.0
 DEFAULT_CONNECT_TIMEOUT = 4.0
-DEFAULT_READ_TIMEOUT = 6.0
+DEFAULT_READ_TIMEOUT = 10.0
 DEFAULT_MAX_RESPONSE_BYTES = 1024 * 1024
 DEFAULT_MAX_REDIRECTS = 3
 
@@ -736,6 +736,8 @@ def list_incomplete_shards(shard_root: pathlib.Path, expected_shards: int) -> li
             except (OSError, json.JSONDecodeError):
                 continue
             if not isinstance(payload, dict):
+                continue
+            if payload.get("status") != "ok":
                 continue
             shard = payload.get("shard")
             if not isinstance(shard, dict):
