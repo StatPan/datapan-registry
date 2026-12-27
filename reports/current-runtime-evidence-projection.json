@@ -3,9 +3,9 @@
   "generated_at": "2026-12-27T00:45:53.281336Z",
   "inputs": {
     "registry": "data/data-go-kr.registry.json",
-    "registry_source_sha256": "069ee1e73c78388883016c4b7224fee200757d083d278855f14304afa28a332c",
+    "registry_source_sha256": "25a6a39d3b99d2e5f2ee83faff61d5f690f964db95643606df3591b852d6f0fb",
     "operation_manifest": "reports/data-go-kr/operation-manifest.json",
-    "operation_manifest_sha256": "47bd346ad1f54204182232a59986d24221310515973b1f51d5b3d016c22ec470",
+    "operation_manifest_sha256": "adf80f0e942365e9510f95e4a9abee0d8fb354c3fe6d664ac6285f347aa3db50",
     "latest_verification": "reports/latest-verification.json",
     "latest_verification_sha256": "6e5291b4435b530c6b6e53226534412e322ff75a0c6a07d50994ff31f90504a8"
   },
@@ -15,9 +15,9 @@
     "expire_days": 90
   },
   "current_contracts": {
-    "operation_count": 21481,
-    "complete_operation_count": 12842,
-    "contract_set_sha256": "637f662c5d4b5516ee0d67c718b0136ceaccd6629b5bd26066539fe086ae602d"
+    "operation_count": 21482,
+    "complete_operation_count": 12843,
+    "contract_set_sha256": "b4fbae9b25d857fbc179cc6cc5b2ef69987ed42271bd17b218a656046836b55f"
   },
   "provenance": {
     "admitted_runs": 27,
@@ -463802,6 +463802,28 @@
       "method_action_sha256": "6766a3d792011035875d365b039c2990b06eb1b7384c92f4d8934c7fe5794a0c",
       "parameter_contract_sha256": "feb6c488e44b82104f7f5c133a6181313686652cf61071db2e0a5784a4d89faf",
       "contract_sha256": "9ea364ade9a2239810e50973fcb8e7e074fe1db599cf80c47a66208638a5d089",
+      "contract_complete": true,
+      "incomplete_reasons": []
+    },
+    {
+      "source_id": "data_go_kr",
+      "identity_key": "data_go_kr:15179676:74407",
+      "dataset_id": "15179676",
+      "operation": "야영장 대피소 현황 조회",
+      "operation_seq": "74407",
+      "upstream_api_id": "uddi:084283a3-a8fa-4cf1-adad-f438a67b8226",
+      "operation_manifest_id": "3e66503c5f9eecc11fcaa585af185de4bb7dc8eb2499ba1137eb6768b91b0f5c",
+      "upstream_operation_key": "74407",
+      "source_identity_sha256": "da43cb2c8f5ffe7464e5bb7a455204239311cd3c807b55508808c8fb1e394ed1",
+      "endpoint": {
+        "scheme": "https",
+        "host": "apis.data.go.kr",
+        "path": "/B553991/CampShelterService/getCampShelter",
+        "query_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "method_action_sha256": "020bb011a64c06fd3bb355a7c0663717b8a12fe71ba5d5e00411693bcfd8c49b",
+      "parameter_contract_sha256": "53d26b3cb204e8cc97bf1d1b5a48b4826192e4f8bf5b1b917038483f8da1d00b",
+      "contract_sha256": "717d754771f9055fa7647ae4cc783330f9bc68973ccab5759c9cc1abcf59b84b",
       "contract_complete": true,
       "incomplete_reasons": []
     }

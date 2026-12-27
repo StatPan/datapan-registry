@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-26T12:06:05Z",
+  "generated_at": "2026-12-27T00:06:02Z",
   "provider": "data.go.kr",
   "old": "/home/runner/work/datapan-registry/datapan-registry/.datapan/catalogue-release-baseline.json",
   "new": "/home/runner/work/datapan-registry/datapan-registry/data/data-go-kr.registry.json",
@@ -7,27 +7,43 @@
   "truncated": false,
   "counts": {
     "old": 12512,
-    "new": 12512
+    "new": 12513
   },
   "summary": {
-    "added": 0,
+    "added": 1,
     "removed": 0,
     "changed": 1,
     "stable": 12511
   },
-  "added": [],
+  "added": [
+    {
+      "id": "15179676",
+      "title": "국립공원공단_국립공원 야영장 대피소 조회서비스",
+      "provider": "data.go.kr",
+      "organization": "국립공원공단",
+      "source_category": "문화관광",
+      "priority": "P2",
+      "operations_count": 1,
+      "source_keywords": [
+        "국립공원",
+        "야영장",
+        "대피소",
+        "수용인원"
+      ],
+      "description": "국립공원 야영장과 대피소 정보를 조회하는 서비스입니다. 수용 규모가 확인된 야영장 54곳과 대피소 27곳의 시설 이름, 주소, 설치 연도, 수용 규모를 제공합니다. 수용 규모는 단위와 함께 해석해야 하며 야영장은 동, 대피소는 명을 단위로 합니다. 공원 식별자(parkId)와 \r\n시설 종류(facilityType)로 원하는 시설만 검색할 수 있습니다. \r\n캠핑과 종주 산행 일정을 세우거나 숙영 가능한 시설을 안내하는 서비스, 아웃도어 여행 서비스 개발 등에 활용할 수 있습니다.\r\n예약 가능 여부는 제공하지 않습니다"
+    }
+  ],
   "removed": [],
   "changed": [
     {
-      "id": "15179548",
-      "old_title": "성평등가족부_인공지능 위기청소년 복합추론 지시·선호 데이터 서비스",
-      "new_title": "성평등가족부_인공지능 위기청소년 복합추론 지시·선호 데이터 서비스",
+      "id": "15101971",
+      "old_title": "한국관광공사_관광지 오디오 가이드정보_GW",
+      "new_title": "한국관광공사_관광지 오디오 가이드정보_GW",
       "fields": [
-        "source",
-        "description"
+        "source"
       ],
-      "old_digest": "0bab6300c340ebb9acfb22e2b45141b930fd69ff128c186b474b4d0ffdb129fd",
-      "new_digest": "c714c89ad6cd569a35e44111ac2a985c1c78b4b7ea28ce752d9944a26cd6e0b0"
+      "old_digest": "51fd34a5974b7787f5afafd5e44f1d8a1a47a746ba05f2ff4bf71413be1f52d6",
+      "new_digest": "58d6094551bddd58ddd6a54c817b719e87af7f80b480aa6f7788519c34165fe6"
     }
   ]
 }

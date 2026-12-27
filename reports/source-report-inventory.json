@@ -104,25 +104,25 @@
           "name": "adapter-targets.json",
           "path": "reports/adapter-targets.json",
           "bytes": 15979,
-          "sha256": "aa53da93dab5413d76961ffd3394e724821b70c65ffc0b15c33cb943010caf82"
+          "sha256": "7137d647b181b6f07b8e7834fad421005112f4fe410ca167c043c6e66cf815d5"
         },
         {
           "name": "catalog-audit.json",
           "path": "reports/catalog-audit.json",
           "bytes": 16230,
-          "sha256": "ec8d3894311d9b6cce3724b22c6f062947a1cfb1465422b0131e44b45c2b5191"
+          "sha256": "198875b7ea324dfc4918827fb240679fa7a8e28b5e3016b8343422aabb899b80"
         },
         {
           "name": "catalog-diff.json",
           "path": "reports/catalog-diff.json",
-          "bytes": 1020,
-          "sha256": "d7b0ebd7c472fd56b5e61255fb18f6036c82a11d76513ae885154cdfb5b46bd2"
+          "bytes": 2031,
+          "sha256": "3455ae636ab3dac14f6b6e9747c46bc3a1d526fcd195c8221a170cdacbbf0030"
         },
         {
           "name": "coverage.json",
           "path": "reports/coverage.json",
           "bytes": 103555,
-          "sha256": "ca93056d2bf65e77905bd99616ac0ebe380c18ccd0f0b0e044a178d3c9040598"
+          "sha256": "c9a36e98c516659770f1e86024b84b539e4ecfc3b3f97b43b9250b84aca7eb28"
         },
         {
           "name": "acrc-verification-summary.json",
@@ -688,7 +688,7 @@
           "name": "operation-denominator.json",
           "path": "reports/data-go-kr/operation-denominator.json",
           "bytes": 816,
-          "sha256": "79b09f5ccf523234f25a007126022019261ac2c97373806c643519659ebae0b4",
+          "sha256": "a0bc56d95eb99ca6915a7e9749929cf36e32fca85cae78ca650161d428fb34f9",
           "schema_version": "datapan.operation-denominator.v1",
           "expected_schema_id": "https://schemas.datapan.dev/datapan.operation-denominator.v1.schema.json",
           "expected_schema_path": "schemas/datapan.operation-denominator.v1.schema.json",
@@ -697,8 +697,8 @@
         {
           "name": "operation-manifest.json",
           "path": "reports/data-go-kr/operation-manifest.json",
-          "bytes": 25250423,
-          "sha256": "47bd346ad1f54204182232a59986d24221310515973b1f51d5b3d016c22ec470",
+          "bytes": 25252205,
+          "sha256": "adf80f0e942365e9510f95e4a9abee0d8fb354c3fe6d664ac6285f347aa3db50",
           "schema_version": "datapan.data-go-kr-operation-manifest.v1",
           "expected_schema_id": "https://schemas.datapan.dev/datapan.data-go-kr-operation-manifest.v1.schema.json",
           "expected_schema_path": "schemas/datapan.data-go-kr-operation-manifest.v1.schema.json",
@@ -752,7 +752,7 @@
           "name": "runtime-evidence-growth.json",
           "path": "reports/data-go-kr/runtime-evidence-growth.json",
           "bytes": 13152,
-          "sha256": "65e45256c264f5b425d352376b0fc40a292dee92d4d0fc19b18619c116c35564",
+          "sha256": "95c904ea0853bf4c8e0f93ecd7156189d4e5d62195a235b5dbbe13df4a98b5d1",
           "schema_version": "datapan.runtime-evidence-growth.v1",
           "expected_schema_id": "https://schemas.datapan.dev/datapan.runtime-evidence-growth.v1.schema.json",
           "expected_schema_path": "schemas/datapan.runtime-evidence-growth.v1.schema.json",
@@ -911,14 +911,14 @@
         {
           "name": "dependencies.json",
           "path": "reports/dependencies.json",
-          "bytes": 19147887,
-          "sha256": "085436cef210c8e0b7b8f89750c79401cfa01b7e48abf3e19d21e7422e37811d"
+          "bytes": 19148798,
+          "sha256": "6c138e508a1d3463b7435711998babddab0e58df53084450d4fa90f70ab2f53b"
         },
         {
           "name": "error-catalog.json",
           "path": "reports/error-catalog.json",
           "bytes": 3298819,
-          "sha256": "91dde96217916e1f13f27518b388aea4e7b86299497790c89de7531f72b996ad"
+          "sha256": "4173ae896d545f16d6c8bb670e153d2ae0848e9927f600e6a8a75e866adf529e"
         },
         {
           "name": "latest-verification-summary.json",
@@ -936,19 +936,19 @@
           "name": "provider-backlog.json",
           "path": "reports/provider-backlog.json",
           "bytes": 108576,
-          "sha256": "29b689b11abe49579adeb267d61271aece51e88862cdc0ee35c3ba8d75d7f173"
+          "sha256": "2a4fe55caaf308a133f6e80c56617d04f653b9027928c71516a5cede9ecd1b01"
         },
         {
           "name": "route-disposition.json",
           "path": "reports/route-disposition.json",
           "bytes": 22918,
-          "sha256": "610cb98ff55f0a3af6e04dae4cd57b6500c8f9b22692758ad345302d56040259"
+          "sha256": "e80524a1e00218ad0f150a3307d761fe33da769c89cb2a5e0067ab2b4010f06f"
         },
         {
           "name": "verification-plan.json",
           "path": "reports/verification-plan.json",
           "bytes": 26862,
-          "sha256": "ae77259b1a4a73307202395d3c1cef870eec06e17267a1d26698dd70ae52a69b"
+          "sha256": "22d44722c5b2d35c16b40a6a80a7039845cff2cca44cc3a6d78f61cd5a945c00"
         }
       ],
       "present_recommended_reports": [

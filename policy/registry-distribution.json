@@ -3,14 +3,14 @@
   "canonical_registry": {
     "provider": "huggingface-dataset",
     "repository": "StatPan/datapan-registry",
-    "revision": "a112b19fa26d120a5aa37f0abe60edf5a2212c7f",
+    "revision": "b1176cb6bf9553757a7a3c9062cd28d6291e4c58",
     "path": "data/data-go-kr.registry.json",
-    "manifest_sha256": "069ee1e73c78388883016c4b7224fee200757d083d278855f14304afa28a332c"
+    "manifest_sha256": "25a6a39d3b99d2e5f2ee83faff61d5f690f964db95643606df3591b852d6f0fb"
   },
   "preparation_backend": {
     "provider": "huggingface-dataset",
     "repository": "StatPan/datapan-registry",
-    "revision": "a112b19fa26d120a5aa37f0abe60edf5a2212c7f",
+    "revision": "b1176cb6bf9553757a7a3c9062cd28d6291e4c58",
     "path": "data/data-go-kr.registry.json",
     "manifest_binding": "release-manifest-sha256",
     "upload": "immutable-hf-commit",
