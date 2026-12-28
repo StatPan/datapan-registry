@@ -427,6 +427,56 @@ class SingleSourceClearanceAlignmentTests(unittest.TestCase):
                     repack(FIXED_NOW + timedelta(seconds=1))
                 self.assertEqual({p: p.read_bytes() for p in out.iterdir()}, before)
 
+    def test_repackaging_checks_original_snapshot_clock(self):
+        module = UNIFIED_SPECS
+        key = "15157820"
+        stamp = FIXED_NOW.isoformat()
+        boundary = FIXED_NOW - timedelta(days=14)
+        tick = timedelta(seconds=1)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            manifest, reg, rights = (root / name for name in ("manifest", "registry", "rights"))
+            manifest.write_text(json.dumps(_sample_manifest_for_ids([key])))
+            reg.write_text(json.dumps(_sample_registry_for_ids([key])))
+            bind_registry(manifest, reg)
+            spec = root / "data_go_kr.spec.json"
+            out = root / "archives"
+            doc = snapshot([_make_rights()], stamp)
+
+            def compile_at(now):
+                rights.write_text(json.dumps(doc))
+                return module.compile_data_go_kr(manifest, reg, now.isoformat(), source_rights_path=rights, now=now)
+
+            def repack(now):
+                return module.build_archives(
+                    root, out, spec_validator=module._make_validator(module.DEFAULT_SPEC_SCHEMA),
+                    index_validator=module._make_validator(module.DEFAULT_INDEX_SCHEMA), generated_at=now.isoformat(),
+                    operation_manifest=root / "absent", registry_path=reg, now=now,
+                )
+
+            doc["generated_at"] = boundary.isoformat()
+            spec.write_text(json.dumps(compile_at(FIXED_NOW)))
+            self.assertEqual(repack(FIXED_NOW)["sources"][0]["hosted_pack_ok_count"], 1)
+            with tarfile.open(out / "data_go_kr.spec.tar.gz") as tar:
+                archived = json.load(tar.extractfile(spec.name))
+            before = {p: p.read_bytes() for p in out.iterdir()}
+            for operation in (compile_at, repack):
+                with self.subTest(operation=operation.__name__), self.assertRaisesRegex(ValueError, "generated_at"):
+                    operation(FIXED_NOW + tick)
+            self.assertEqual({p: p.read_bytes() for p in out.iterdir()}, before)
+            self.assertEqual(archived["rights_snapshot"]["generated_at"], boundary.isoformat())
+            for metadata in (None, {}, {"generated_at": "invalid"}, {"generated_at": (FIXED_NOW + tick).isoformat()},
+                             {"generated_at": stamp, "expires_at": stamp}):
+                candidate = archived.copy()
+                if metadata is None:
+                    del candidate["rights_snapshot"]
+                else:
+                    candidate["rights_snapshot"] = metadata
+                spec.write_text(json.dumps(candidate))
+                with self.subTest(metadata=metadata), self.assertRaises(ValueError):
+                    repack(FIXED_NOW)
+                self.assertEqual({p: p.read_bytes() for p in out.iterdir()}, before)
+
     def test_repackaging_cannot_relax_rights(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = pathlib.Path(tmp)

@@ -30,6 +30,15 @@
       "type": "string",
       "minLength": 1
     },
+    "rights_snapshot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["generated_at"],
+      "properties": {
+        "generated_at": {"type": "string", "format": "date-time"},
+        "expires_at": {"type": "string", "format": "date-time"}
+      }
+    },
     "generated_at": {
       "type": "string",
       "format": "date-time"

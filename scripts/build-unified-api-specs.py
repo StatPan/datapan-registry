@@ -501,9 +501,13 @@ def compile_data_go_kr(
     """Compile data.go.kr operation manifest + registry metadata into canonical datapan.api-spec.v1."""
     manifest = load_unique_json(operation_manifest_path)
     reg_by_id = registry_index(load_registry(registry_path, manifest))
-    rights_map = {} if source_rights_path is None else validated_rights(
-        load_unique_json(source_rights_path), reg_by_id, now
-    )
+    rights_map = {}
+    provenance = {}
+    if source_rights_path is not None:
+        snapshot = load_unique_json(source_rights_path)
+        rights_map = validated_rights(snapshot, reg_by_id, now)
+        # Package generation time is not evidence of a fresh source snapshot.
+        provenance["rights_snapshot"] = {k: snapshot[k] for k in ("generated_at", "expires_at") if k in snapshot}
     grouped: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for op, ds_id, _, op_reg in validate_source_identities(manifest, reg_by_id):
         prov = op["provenance"]
@@ -602,6 +606,7 @@ def compile_data_go_kr(
         "provider": "data.go.kr",
         "display_name": "공공데이터포털 Open API",
         "generated_at": generated_at,
+        **provenance,
         "dialect": DATA_GO_KR_DIALECT,
         "datasets": datasets,
     }
@@ -676,6 +681,12 @@ def _enforce_spec_clearance(
     provider_consistent = canonicalize_source_id(provider) == canonicalize_source_id(source_id)
     if not provider_consistent and "data_go_kr" in (canonicalize_source_id(provider), canonicalize_source_id(source_id)):
         raise ValueError("conflicting embedded provider")
+    is_data_go_kr = canonicalize_source_id(source_id) == "data_go_kr"
+    if is_data_go_kr and "rights_snapshot" in payload:
+        snapshot = payload["rights_snapshot"]
+        if not isinstance(snapshot, dict):
+            raise ValueError("invalid rights snapshot")
+        check_time(snapshot, "generated_at", now)
     updated_datasets: list[dict[str, Any]] = []
     for ds in payload.get("datasets") or []:
         if not isinstance(ds, dict):
@@ -683,7 +694,7 @@ def _enforce_spec_clearance(
         # Repackaging may narrow, never grant, distribution rights. Older
         # archives can lack the evidence that originally required BYO.
         rights = ds.get("rights") or {}
-        evidence_complete = canonicalize_source_id(source_id) != "data_go_kr" or (
+        evidence_complete = not is_data_go_kr or (
             rights.get("is_free") is True and rights.get("fetch_status") == "ok"
         )
         if provider_consistent and evidence_complete and ds.get("distribution_policy") == "hosted_pack_ok":
@@ -699,8 +710,10 @@ def _enforce_spec_clearance(
             policy = "byo_local_only"
         # Historical BYO-only sources may carry date-only or null observations.
         unobserved_byo = ds.get("distribution_policy") == "byo_local_only" and rights == _clean_rights_block(None)
-        if policy == "hosted_pack_ok" or (canonicalize_source_id(source_id) == "data_go_kr" and not unobserved_byo):
+        if policy == "hosted_pack_ok" or (is_data_go_kr and not unobserved_byo):
             check_time(rights, "observed_at", now)
+        if is_data_go_kr and not unobserved_byo and "rights_snapshot" not in payload:
+            raise ValueError("missing rights snapshot generated_at")
         updated_datasets.append({**ds, "distribution_policy": policy})
     return {**payload, "datasets": updated_datasets}
 
