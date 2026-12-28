@@ -33,11 +33,13 @@ class ScheduledWorkflowHealthTests(unittest.TestCase):
         self.assertIn("canonical-update-publication-ack.yml", names)
         self.assertIn("source-rights-refresh.yml", names)
         self.assertGreaterEqual(len(discovered), 11)
+        limits = {w["workflow_file"]: w["max_age_hours"] for w in discovered}
+        self.assertEqual(limits["canonical-update-publication-ack.yml"], 6)
+        self.assertEqual(limits["source-rights-refresh.yml"], 192)
 
     def test_ack_stale_after_six_hours_without_rounding(self):
-        workflows = MOD.discover_scheduled_workflows(ROOT / ".github/workflows")
-        ack = next(w for w in workflows if w["workflow_file"] == "canonical-update-publication-ack.yml")
-        self.assertEqual(ack["max_age_hours"], 6)
+        ack = {"workflow_file": "canonical-update-publication-ack.yml", "workflow_name": "ack",
+                  "max_age_hours": 6, "cadence_class": "hourly", "crons": ["57 * * * *"]}
         run = {"event": "schedule", "status": "completed", "conclusion": "success",
                "created_at": "2026-12-23T02:00:00Z"}
         for seconds, expected in [(0, "healthy"), (1, "stale")]:
@@ -47,9 +49,8 @@ class ScheduledWorkflowHealthTests(unittest.TestCase):
         self.assertEqual(MOD.evaluate_workflow(ack, [run], now=now)["health"], "failing")
 
     def test_non_ack_still_uses_rounded_hours(self):
-        workflows = MOD.discover_scheduled_workflows(ROOT / ".github/workflows")
-        weekly = next(w for w in workflows if w["workflow_file"] == "source-rights-refresh.yml")
-        self.assertEqual(weekly["max_age_hours"], 192)
+        weekly = {"workflow_file": "source-rights-refresh.yml", "workflow_name": "weekly",
+                  "max_age_hours": 192, "cadence_class": "weekly", "crons": ["17 21 * * 2"]}
         run = {"event": "schedule", "status": "completed", "conclusion": "success",
                "created_at": "2026-12-20T02:00:00Z"}
         for seconds, expected in [(1, "healthy"), (19, "stale")]:

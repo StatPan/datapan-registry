@@ -25,7 +25,7 @@ if str(SCRIPTS_DIR) not in sys.path:
 
 from rights_snapshot import (
     check_endpoint, check_portal, check_time, load_registry, load_unique_json, operation_name,
-    parameter_index, registry_index, required_id, unique_index, validate_source_identities, validated_rights,
+    parameter_index, registry_index, required_id, restrict_expiry, unique_index, validate_source_identities, validated_rights,
 )
 from source_legal_clearance import (  # noqa: E402
     DEFAULT_CLEARANCE_PATH,
@@ -569,6 +569,8 @@ def compile_data_go_kr(
         meta = reg_by_id[ds_id]
         portal_url = meta["source"]["url"]
         raw_rights = rights_map.get(ds_id)
+        if raw_rights is not None:
+            raw_rights = restrict_expiry(raw_rights, meta)
         title = str(meta.get("title") or "").strip() or ops[0]["operation_name"] or ds_id
         desc = str(meta.get("description") or "").strip() or None
         org = str(meta.get("organization") or "").strip() or None

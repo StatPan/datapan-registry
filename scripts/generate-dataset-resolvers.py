@@ -174,6 +174,7 @@ def build_resolver_payloads(
                 raw_rights,
                 clearance_policy=clearance_policy,
                 clearance_path=clearance_path,
+                dataset=rows[ds_id] if rows is not None else None,
                 now=now,
             ),
             "rights": _clean_rights_block(raw_rights),

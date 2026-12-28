@@ -448,12 +448,17 @@ def validated_rights(snapshot, registry, now=None):
     now = datetime.now(UTC) if now is None else now
     check_time(snapshot, "generated_at", now)
     check_observations(rights, registry, now)
-    for row in rights.values():
-        # An archived entry must not outlive its enclosing snapshot.
-        if "expires_at" in snapshot and (
-            "expires_at" not in row
-            or parse_utc_timestamp(snapshot["expires_at"]) < parse_utc_timestamp(row["expires_at"])
-        ):
-            rights[row["spec_id"]] = row | {"expires_at": snapshot["expires_at"]}
     # Optional on the wire, but an unknown price cannot grant hosted access.
-    return {key: {"is_free": None} | row for key, row in rights.items()}
+    return {key: {"is_free": None} | restrict_expiry(row, snapshot) for key, row in rights.items()}
+
+
+def restrict_expiry(row, container):
+    """Carry the earliest deadline into a detached observation without changing the source."""
+    if "expires_at" not in container:
+        return row
+    deadline = parse_utc_timestamp(container["expires_at"])
+    if deadline is None:
+        raise ValueError("invalid container expiry")
+    if "expires_at" in row and parse_utc_timestamp(row["expires_at"]) <= deadline:
+        return row
+    return row | {"expires_at": container["expires_at"]}

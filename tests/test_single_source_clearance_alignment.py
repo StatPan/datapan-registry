@@ -369,6 +369,64 @@ class SingleSourceClearanceAlignmentTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "observed_at"):
                     UNIFIED_SPECS.main(args)
 
+    def test_resolver_checks_dataset_expiry_at_join(self):
+        key = "15157820"
+        doc = snapshot([_make_rights()], FIXED_NOW.isoformat())
+        for expiry, expected in (("2026-12-28T13:00:01+09:00", "hosted_pack_ok"),
+                                 (FIXED_NOW.isoformat(), "byo_local_only"),
+                                 (None, "byo_local_only"), ("invalid", "byo_local_only")):
+            manifest = _sample_manifest_for_ids([key])
+            rows = _sample_registry_for_ids([key])
+            rows[0]["expires_at"] = expiry
+            registry = registry_bytes(manifest, rows)
+            for inputs in ({"rights_snapshot": doc}, {"rights_by_dataset": {key: doc["entries"][0]}}):
+                with self.subTest(expiry=expiry, source=next(iter(inputs))):
+                    _, index = RESOLVERS.build_resolver_payloads(manifest, registry=registry, now=FIXED_NOW, **inputs)
+                    self.assertEqual(index["datasets"][key]["distribution_policy"], expected)
+
+    def test_repackaging_retains_earliest_dataset_or_rights_expiry(self):
+        key = "15157820"
+        stamp = FIXED_NOW.isoformat()
+        early = "2026-12-28T13:00:01+09:00"
+        late = "2026-12-28T04:00:02Z"
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            manifest, reg, rights = (root / name for name in ("manifest", "registry", "rights"))
+            spec = root / "data_go_kr.spec.json"
+            out = root / "archives"
+            module = UNIFIED_SPECS
+
+            def repack(now):
+                module.build_archives(
+                    root, out, spec_validator=module._make_validator(module.DEFAULT_SPEC_SCHEMA),
+                    index_validator=module._make_validator(module.DEFAULT_INDEX_SCHEMA), generated_at=stamp,
+                    operation_manifest=root / "absent", registry_path=reg, now=now,
+                )
+
+            for dataset_expiry, row_expiry in ((early, None), (early, late), (late, early)):
+                rows = _sample_registry_for_ids([key])
+                rows[0]["expires_at"] = dataset_expiry
+                manifest.write_text(json.dumps(_sample_manifest_for_ids([key])))
+                reg.write_text(json.dumps(rows))
+                bind_registry(manifest, reg)
+                doc = snapshot([_make_rights()], stamp)
+                if row_expiry is not None:
+                    doc["entries"][0]["expires_at"] = row_expiry
+                rights.write_text(json.dumps(doc))
+                payload = module.compile_data_go_kr(manifest, reg, stamp, source_rights_path=rights, now=FIXED_NOW)
+                spec.write_text(json.dumps(payload))
+                repack(FIXED_NOW)
+                with tarfile.open(out / "data_go_kr.spec.tar.gz") as tar:
+                    archived = json.load(tar.extractfile(spec.name))
+                dataset = archived["datasets"][0]
+                self.assertEqual(dataset["distribution_policy"], "hosted_pack_ok")
+                self.assertEqual(dataset["rights"]["expires_at"], early)
+                spec.write_text(json.dumps(archived))
+                before = {p: p.read_bytes() for p in out.iterdir()}
+                with self.assertRaisesRegex(ValueError, "expired source rights"):
+                    repack(FIXED_NOW + timedelta(seconds=1))
+                self.assertEqual({p: p.read_bytes() for p in out.iterdir()}, before)
+
     def test_repackaging_cannot_relax_rights(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = pathlib.Path(tmp)
