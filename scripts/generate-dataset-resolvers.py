@@ -22,7 +22,7 @@ if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
 from rights_snapshot import (
-    check_observations, load_registry, load_unique_json, registry_index, validate_source_identities, validated_rights,
+    check_direct_observations, load_registry, load_unique_json, registry_index, validate_source_identities, validated_rights,
 )
 from source_legal_clearance import (  # noqa: E402
     DEFAULT_CLEARANCE_PATH,
@@ -119,7 +119,7 @@ def build_resolver_payloads(
         rights_map = validated_rights(rights_snapshot, rows, now)
     else:
         rights_map = rights_by_dataset or {}
-        check_observations(rights_map, rows, now)
+        check_direct_observations(rights_map, rows, now)
     admitted = validate_source_identities(manifest, rows)
     source_sha = manifest["source_snapshot"]["sha256"]
 

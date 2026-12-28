@@ -159,10 +159,17 @@ class SingleSourceClearanceAlignmentTests(unittest.TestCase):
                 manifest, registry=registry, rights_by_dataset={key: row}, dataset_filter=selected, now=FIXED_NOW
             )[1]
 
-        fresh = _make_rights() | {"observed_at": (FIXED_NOW - timedelta(days=14)).isoformat()}
+        fresh = snapshot([_make_rights()], (FIXED_NOW - timedelta(days=14)).isoformat())["entries"][0]
         self.assertEqual(build(fresh)["datasets"][key]["distribution_policy"], "hosted_pack_ok")
         for row in (
-            {k: v for k, v in fresh.items() if k != "observed_at"},
+            *({k: v for k, v in fresh.items() if k != field} for field in (
+                "observed_at", "fetch_status", "is_free", "provider", "source_url", "license_raw", "license_url",
+            )),
+            {k: v for k, v in fresh.items() if k not in ("provider", "source_url")},
+            fresh | {"dataset_id": "other"},
+            fresh | {"source_id": "other"},
+            fresh | {"is_free": 1},
+            fresh | {"fetch_status": " ok "},
             fresh | {"observed_at": (FIXED_NOW - timedelta(days=15)).isoformat()},
             fresh | {"observed_at": (FIXED_NOW + timedelta(seconds=1)).isoformat()},
             fresh | {"expires_at": FIXED_NOW.isoformat()},
@@ -171,6 +178,10 @@ class SingleSourceClearanceAlignmentTests(unittest.TestCase):
             for selected in (None, {"other"}):
                 with self.subTest(row=row, selected=selected), self.assertRaises(ValueError):
                     build(row, selected)
+
+        for change in ({"fetch_status": "error"}, {"is_free": False}, {"is_free": None}):
+            with self.subTest(change=change):
+                self.assertNotEqual(build(fresh | change)["datasets"][key]["distribution_policy"], "hosted_pack_ok")
 
         manifest["source_snapshot"]["sha256"] = "0" * 64
         with self.assertRaisesRegex(ValueError, "source_snapshot"):
@@ -666,7 +677,7 @@ class SingleSourceClearanceAlignmentTests(unittest.TestCase):
 
         # 2) Dataset resolvers generator (including real operation-manifest entry for 15157820)
         manifest = _sample_manifest_for_ids(all_ids)
-        rights_by_id = {e["spec_id"]: e for e in entries}
+        rights_by_id = {e["spec_id"]: e for e in snapshot(entries, FIXED_NOW.isoformat())["entries"]}
         ds_bytes, resolver_index = RESOLVERS.build_resolver_payloads(
             manifest,
             registry=registry_bytes(manifest, registry),
@@ -885,7 +896,9 @@ class SingleSourceClearanceAlignmentTests(unittest.TestCase):
             sr_path.write_text(json.dumps(snapshot([valid_rights], FIXED_NOW.isoformat())), encoding="utf-8")
 
             _, res_idx = RESOLVERS.build_resolver_payloads(
-                manifest, registry=registry_bytes(manifest, registry), rights_by_dataset={"15084084": valid_rights}, clearance_path=missing_path, now=FIXED_NOW
+                manifest, registry=registry_bytes(manifest, registry),
+                rights_by_dataset={"15084084": snapshot([valid_rights], FIXED_NOW.isoformat())["entries"][0]},
+                clearance_path=missing_path, now=FIXED_NOW
             )
             self.assertEqual(res_idx["datasets"]["15084084"]["distribution_policy"], "byo_local_only")
 
@@ -1060,7 +1073,7 @@ class SingleSourceClearanceAlignmentTests(unittest.TestCase):
         _, res_idx = RESOLVERS.build_resolver_payloads(
             manifest,
             registry=registry_bytes(manifest, registry),
-            rights_by_dataset={e["spec_id"]: e for e in entries},
+            rights_by_dataset={e["spec_id"]: e for e in snapshot(entries, FIXED_NOW.isoformat())["entries"]},
             schema=RESOLVER_SCHEMA,
             clearance_policy=policy_future,
             now=FIXED_NOW,

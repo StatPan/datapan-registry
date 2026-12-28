@@ -97,15 +97,15 @@ def catalog_url(dataset_id):
     return f"https://www.data.go.kr/catalog/{dataset_id}/openapi.json"
 
 
-def check_aliases(row, dataset_id):
+def check_aliases(row, dataset_id, *, context=""):
     if not isinstance(row, dict):
         raise ValueError("invalid source metadata")
     for field in ("provider", "source_id"):
         if field in row and canonicalize_source_id(required_id(row, field)) != "data_go_kr":
-            raise ValueError(f"conflicting {field}")
+            raise ValueError(f"conflicting {context}{field}")
     for field in ("spec_id", "dataset_id"):
         if field in row and required_id(row, field) != dataset_id:
-            raise ValueError(f"conflicting {field}")
+            raise ValueError(f"conflicting {context}{field}")
 
 
 @lru_cache(maxsize=1)
@@ -308,19 +308,33 @@ def check_observations(rights, registry, now=None):
     for key, row in rights.items():
         if required_id(row, "spec_id") != key or key not in registry:
             raise ValueError("inconsistent observation identity")
-        if "provider" in row and canonicalize_source_id(required_id(row, "provider")) != "data_go_kr":
-            raise ValueError("conflicting rights provider")
-        if "source_url" in row and row["source_url"] != catalog_url(key):
+        check_aliases(row, key, context="rights ")
+        if row.get("source_url") != catalog_url(key):
             raise ValueError("conflicting rights source_url")
         check_time(row, "observed_at", clock)
 
 
-def validated_rights(snapshot, registry, now=None):
+def _rights_schema():
     schema = json.loads(SCHEMA.read_text(encoding="utf-8"))
     # Accept only the optional expiry extension on top of the v1 contract.
     for node in (schema, schema["$defs"]["entry"]):
         node["properties"]["expires_at"] = {"type": "string", "format": "date-time"}
-    validator = jsonschema.Draft202012Validator(schema, format_checker=jsonschema.FormatChecker())
+    return schema
+
+
+def check_direct_observations(rights, registry, now=None):
+    # Direct maps lack the snapshot envelope and its unknown-price normalization.
+    entry = _rights_schema()["$defs"]["entry"]
+    entry["required"].append("is_free")
+    entry["properties"].update(dataset_id={"type": "string"}, source_id={"type": "string"})
+    validator = jsonschema.Draft202012Validator(entry, format_checker=jsonschema.FormatChecker())
+    if any(not validator.is_valid(row) for row in rights.values()):
+        raise ValueError("invalid direct source-rights observation")
+    check_observations(rights, registry, now)
+
+
+def validated_rights(snapshot, registry, now=None):
+    validator = jsonschema.Draft202012Validator(_rights_schema(), format_checker=jsonschema.FormatChecker())
     if not validator.is_valid(snapshot):
         raise ValueError("invalid source-rights v1 snapshot")
     for field in ("observation_source", "rights_boundary_note", "provider"):
