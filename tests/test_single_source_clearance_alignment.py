@@ -106,6 +106,7 @@ def _sample_manifest_for_ids(dataset_ids: list[str], provider: str = "data.go.kr
                 "provenance": {
                     "provider": provider,
                     "dataset_id": ds_id,
+                    "source_system": "data.go.kr",
                     "upstream_operation_key": f"key-{idx}",
                     "operation_name": f"op_{ds_id}",
                 },
@@ -227,6 +228,16 @@ class SingleSourceClearanceAlignmentTests(unittest.TestCase):
                         self.assertEqual(files(), prior)
                     spec.unlink()
 
+    def test_upstream_keys_are_scoped_to_dataset_and_not_portal(self):
+        manifest = _sample_manifest_for_ids(["1001", "1002"])
+        registry = _sample_registry_for_ids(["1001", "1002"])
+        for op, row, system in zip(manifest["operations"], registry, ("data.go.kr", "safetydata.go.kr"), strict=True):
+            op["provenance"].update(source_system=system, upstream_operation_key="shared")
+            row["source"]["system"] = "data.go.kr"
+            row["operations"][0]["source"] = {"system": system}
+        _, index = RESOLVERS.build_resolver_payloads(manifest, registry={row["id"]: row for row in registry})
+        self.assertEqual(index["operation_count"], 2)
+
     def test_invalid_inputs_rejected_before_replacing_any_output(self):
         old = "2000-01-01T00:00:00Z"
         good = snapshot([_make_rights()])
@@ -262,7 +273,7 @@ class SingleSourceClearanceAlignmentTests(unittest.TestCase):
             out = root / "outputs"
             out.mkdir()
             commands = [
-                (PUBLIC_INDEX, ["--output", str(out / "catalog")]),
+                (PUBLIC_INDEX, ops + ["--output", str(out / "catalog")]),
                 (RESOLVERS, ops + ["--output-dir", str(out / "resolvers")]),
                 (UNIFIED_SPECS, ops + ["--specs-dir", str(root / "empty"), "--archive-dir", str(out / "specs")]),
             ]
@@ -298,10 +309,11 @@ class SingleSourceClearanceAlignmentTests(unittest.TestCase):
             spec.unlink()
             original = manifest.read_bytes()
             invalid_manifests = {}
-            for field in ("provider", "upstream_operation_key"):
+            for field in ("provider", "upstream_operation_key", "source_system", "dataset_id", "operation_id"):
                 for value in (None, "  ", 42):
                     broken = json.loads(original)
-                    provenance = broken["operations"][0]["provenance"]
+                    op = broken["operations"][0]
+                    provenance = op if field == "operation_id" else op["provenance"]
                     if value is None:
                         del provenance[field]
                     else:
@@ -315,14 +327,33 @@ class SingleSourceClearanceAlignmentTests(unittest.TestCase):
             conflict["operations"].append(second)
             invalid_manifests["conflicting providers"] = conflict
             invalid_manifests["reversed conflict"] = conflict | {"operations": conflict["operations"][::-1]}
+            for label, changes in (
+                ("duplicate upstream key", {}),
+                ("conflicting systems", {"source_system": "safetydata.go.kr", "upstream_operation_key": "other"}),
+            ):
+                pair = json.loads(original)
+                duplicate = copy.deepcopy(pair["operations"][0])
+                duplicate["operation_id"] = "f" * 64
+                duplicate["provenance"].update(changes)
+                duplicate["transport"]["endpoint"] = ""  # Must reject before filtering.
+                pair["operations"].append(duplicate)
+                invalid_manifests[label] = pair
+                invalid_manifests[label + " reversed"] = pair | {"operations": pair["operations"][::-1]}
             for case, broken in invalid_manifests.items():
                 manifest.write_text(json.dumps(broken))
-                for module, args in commands[1:]:
+                for module, args in commands:
                     with self.subTest(case=case, generator=module.__name__):
                         with self.assertRaises(ValueError):
                             module.main(common + args)
                         self.assertEqual(outputs(), previous)
             manifest.write_bytes(original)
+            cases["missing registry provider"] = ([{k: v for k, v in specs[0].items() if k != "provider"}], good)
+            for field, value in (("provider", "ecos"), ("provider", " "), ("source_id", "ecos"),
+                                 ("source_system", "safetydata.go.kr")):
+                cases[f"registry {field}={value}"] = ([specs[0] | {field: value}], good)
+            cases["operation system conflict"] = ([specs[0] | {
+                "operations": [{"source": {"system": "safetydata.go.kr"}}]
+            }], good)
             cases["blank registry id"] = ([specs[0] | {"id": " "}], good)
             cases["blank rights id"] = (specs, good | {"entries": [row | {"spec_id": " "}]})
             cases["provider conflict"] = (specs, good | {"entries": [row | {"provider": "ecos"}]})
@@ -468,7 +499,7 @@ class SingleSourceClearanceAlignmentTests(unittest.TestCase):
                 encoding="utf-8",
             )
             registry_file = tmp_path / "registry.json"
-            registry_file.write_text(json.dumps([{"id": "15157820"}]), encoding="utf-8")
+            registry_file.write_text(json.dumps(_sample_registry_for_ids(["15157820"])), encoding="utf-8")
             rc = RESOLVERS.main(
                 [
                     "--operation-manifest",
@@ -962,6 +993,7 @@ class SingleSourceClearanceAlignmentTests(unittest.TestCase):
                         "protocol": "REST",
                         "provenance": {
                             "provider": "ecos", "dataset_id": "2001",
+                            "source_system": "data.go.kr",
                             "upstream_operation_key": "op1", "operation_name": "op1",
                         },
                         "transport": {"endpoint": "https://apis.data.go.kr/test/2001", "method": "GET"},
@@ -972,6 +1004,7 @@ class SingleSourceClearanceAlignmentTests(unittest.TestCase):
                         "protocol": "REST",
                         "provenance": {
                             "provider": "data.go.kr", "dataset_id": "2002",
+                            "source_system": "data.go.kr",
                             "upstream_operation_key": "op2", "operation_name": "op2",
                         },
                         "transport": {"endpoint": "https://apis.data.go.kr/test/2002", "method": "GET"},
@@ -982,6 +1015,7 @@ class SingleSourceClearanceAlignmentTests(unittest.TestCase):
                         "protocol": "REST",
                         "provenance": {
                             "provider": "data.go.kr", "dataset_id": "2003",
+                            "source_system": "data.go.kr",
                             "upstream_operation_key": "op3", "operation_name": "op3",
                         },
                         "transport": {"endpoint": "https://apis.data.go.kr/test/2003", "method": "GET"},
@@ -1009,13 +1043,21 @@ class SingleSourceClearanceAlignmentTests(unittest.TestCase):
             r_path.write_text(json.dumps(spoof_registry), encoding="utf-8")
             sr_path.write_text(json.dumps(snapshot(spoof_rights["entries"], FIXED_NOW.isoformat())), encoding="utf-8")
 
-            compiled_spoof = UNIFIED_SPECS.compile_data_go_kr(
-                m_path, r_path, "2026-12-28T04:00:00Z", source_rights_path=sr_path, now=FIXED_NOW
-            )
-            by_id_spoof = {ds["dataset_id"]: ds for ds in compiled_spoof["datasets"]}
-            self.assertEqual(by_id_spoof["2001"]["distribution_policy"], "byo_local_only")
-            self.assertEqual(by_id_spoof["2002"]["distribution_policy"], "byo_local_only")
-            self.assertEqual(by_id_spoof["2003"]["distribution_policy"], "hosted_pack_ok")
+            def compile_sample():
+                return UNIFIED_SPECS.compile_data_go_kr(
+                    m_path, r_path, "2026-12-28T04:00:00Z", source_rights_path=sr_path, now=FIXED_NOW
+                )
+
+            with self.assertRaises(ValueError):
+                compile_sample()
+            spoof_registry[1]["source_id"] = "data_go_kr"
+            r_path.write_text(json.dumps(spoof_registry))
+            with self.assertRaises(ValueError):
+                compile_sample()
+            spoof_manifest["operations"][0]["provenance"]["provider"] = "data.go.kr"
+            m_path.write_text(json.dumps(spoof_manifest))
+            self.assertEqual([ds["distribution_policy"] for ds in compile_sample()["datasets"]],
+                             ["hosted_pack_ok"] * 3)
 
         # (c) Paid or unknown is_free fails closed.
         for bad_free in (False, None):

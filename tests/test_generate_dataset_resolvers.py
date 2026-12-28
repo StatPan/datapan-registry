@@ -40,6 +40,7 @@ def _sample_manifest() -> dict:
                 "provenance": {
                     "provider": "data.go.kr",
                     "dataset_id": "15084084",
+                    "source_system": "data.go.kr",
                     "upstream_operation_key": "단기예보조회",
                     "operation_name": "단기예보조회",
                 },
@@ -58,6 +59,7 @@ def _sample_manifest() -> dict:
                 "provenance": {
                     "provider": "data.go.kr",
                     "dataset_id": "15000001",
+                    "source_system": "data.go.kr",
                     "upstream_operation_key": "비상업조회",
                     "operation_name": "비상업조회",
                 },
@@ -117,7 +119,7 @@ class GenerateDatasetResolversTest(unittest.TestCase):
 
             manifest_path.write_text(json.dumps(_sample_manifest()), encoding="utf-8")
             registry = tmp_path / "registry.json"
-            registry.write_text(json.dumps([{"id": "15084084"}, {"id": "15000001"}]))
+            registry.write_text(json.dumps([{"id": key, "provider": "data.go.kr"} for key in ("15084084", "15000001")]))
             rights_path.write_text(
                 json.dumps(snapshot([
                     {

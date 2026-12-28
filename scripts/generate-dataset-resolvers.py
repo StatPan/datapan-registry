@@ -21,9 +21,8 @@ SCRIPTS_DIR = pathlib.Path(__file__).resolve().parent
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
-from rights_snapshot import load_unique_json, manifest_operations, registry_index, validated_rights
+from rights_snapshot import load_unique_json, registry_index, validate_source_identities, validated_rights
 from source_legal_clearance import (  # noqa: E402
-    canonicalize_source_id,
     DEFAULT_CLEARANCE_PATH,
     UNSET as CLEARANCE_UNSET,
     classify_distribution_policy as evaluate_distribution_policy,
@@ -98,6 +97,7 @@ def _clean_rights_block(rights: dict[str, Any] | None) -> dict[str, Any]:
 def build_resolver_payloads(
     manifest: dict[str, Any],
     *,
+    registry: dict[str, dict[str, Any]] | None = None,
     rights_by_dataset: dict[str, dict[str, Any]] | None = None,
     dataset_filter: set[str] | None = None,
     schema: dict[str, Any] | None = None,
@@ -114,7 +114,7 @@ def build_resolver_payloads(
     rights_map = rights_by_dataset or {}
     grouped: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
 
-    for op, ds_id, provider in manifest_operations(manifest):
+    for op, ds_id, provider in validate_source_identities(manifest, registry or {}):
         if dataset_filter is not None and ds_id not in dataset_filter:
             continue
         transport = op.get("transport") or {}
@@ -377,21 +377,18 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     manifest = load_unique_json(args.operation_manifest)
+    registry = {}
     rights_map = {}
     if args.registry or args.source_rights:
         registry = registry_index(load_unique_json(args.registry or ROOT / "data/data-go-kr.registry.json"))
         if args.source_rights:
             rights_map = validated_rights(load_unique_json(args.source_rights), registry)
-            for key in rights_map:
-                for field in ("provider", "source_id"):
-                    ref = registry[key].get(field)
-                    if ref and canonicalize_source_id(ref) != "data_go_kr":
-                        raise ValueError("conflicting registry provider")
     dataset_filter = {item.strip() for item in args.dataset_id if item.strip()} or None
     schema = _load_json(args.schema) if args.validate else None
 
     dataset_bytes, index_payload = build_resolver_payloads(
         manifest,
+        registry=registry,
         rights_by_dataset=rights_map,
         dataset_filter=dataset_filter,
         schema=schema,

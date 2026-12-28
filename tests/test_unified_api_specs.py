@@ -125,6 +125,7 @@ class UnifiedApiSpecsTest(unittest.TestCase):
                     "protocol": "REST",
                     "provenance": {
                         "provider": "data.go.kr", "dataset_id": "15084084",
+                        "source_system": "data.go.kr",
                         "upstream_operation_key": "단기예보조회", "operation_name": "단기예보조회",
                     },
                     "transport": {"endpoint": "https://apis.data.go.kr/1360000/VilageFcstInfoService_2.0/getVilageFcst", "method": "GET"},
@@ -135,6 +136,7 @@ class UnifiedApiSpecsTest(unittest.TestCase):
                     "protocol": "SOAP",
                     "provenance": {
                         "provider": "data.go.kr", "dataset_id": "15084085",
+                        "source_system": "data.go.kr",
                         "upstream_operation_key": "비누조회", "operation_name": "비누조회",
                     },
                     "transport": {"endpoint": "https://apis.data.go.kr/soap/Service", "method": None},
@@ -232,6 +234,7 @@ class UnifiedApiSpecsTest(unittest.TestCase):
                     "protocol": "REST",
                     "provenance": {
                         "provider": "data.go.kr", "dataset_id": ds_id,
+                        "source_system": "data.go.kr",
                         "upstream_operation_key": f"key-{idx}", "operation_name": f"op_{idx}",
                     },
                     "transport": {"endpoint": f"https://apis.data.go.kr/test/{ds_id}", "method": "GET"},

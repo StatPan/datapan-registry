@@ -46,27 +46,62 @@ def unique_index(rows, field):
     return result
 
 
-def manifest_operations(manifest):
-    """Validate identities before filtering by dataset, protocol or endpoint."""
-    operations = manifest.get("operations")
+def validate_source_identities(manifest, registry):
+    """Admit the complete data.go.kr join before filtering or emitting any operation."""
+    systems = {}
+
+    def register_system(dataset_id, system):
+        if system not in ("data.go.kr", "safetydata.go.kr"):
+            raise ValueError("unexpected operation source_system")
+        if systems.setdefault(dataset_id, system) != system:
+            raise ValueError("conflicting operation source_system for dataset")
+
+    def check_source(row):
+        provider = required_id(row, "provider")
+        if canonicalize_source_id(provider) != "data_go_kr":
+            raise ValueError("conflicting provider")
+        if "source_id" in row and canonicalize_source_id(required_id(row, "source_id")) != "data_go_kr":
+            raise ValueError("conflicting source_id")
+        return provider
+
+    for dataset_id, row in registry.items():
+        check_source(row)
+        if "source_system" in row:
+            register_system(dataset_id, required_id(row, "source_system"))
+        # The dataset's source.system identifies the portal, not the upstream
+        # operation. A data.go.kr dataset may legitimately use safetydata.go.kr.
+        source = row.get("source") or {}
+        if "system" in source and required_id(source, "system") != "data.go.kr":
+            raise ValueError("conflicting registry portal")
+        for operation in row.get("operations") or []:
+            if not isinstance(operation, dict):
+                raise ValueError("invalid registry operation")
+            if "provider" in operation:
+                check_source(operation)
+            source = operation.get("source") or {}
+            if "system" in source:
+                register_system(dataset_id, required_id(source, "system"))
+            if "source_system" in operation:
+                register_system(dataset_id, required_id(operation, "source_system"))
+
+    operations = manifest.get("operations") if isinstance(manifest, dict) else None
     if not isinstance(operations, list) or not operations:
         raise ValueError("missing manifest operations")
-    providers = {}
+    admitted = []
+    upstream = set()
     for op in unique_index(operations, "operation_id").values():
         provenance = op.get("provenance")
         dataset_id = required_id(provenance, "dataset_id")
-        required_id(provenance, "upstream_operation_key")
-        provider = operation_provider(provenance)
-        if providers.setdefault(dataset_id, provider) != provider:
-            raise ValueError("conflicting operation providers for dataset")
-        yield op, dataset_id, provider
-
-
-def operation_provider(provenance):
-    provider = provenance.get("provider") if isinstance(provenance, dict) else None
-    if not isinstance(provider, str) or not provider.strip():
-        raise ValueError("missing operation provider")
-    return provider.strip()
+        provider = check_source(provenance)
+        if provider != "data.go.kr":
+            raise ValueError("unexpected manifest provider")
+        register_system(dataset_id, required_id(provenance, "source_system"))
+        key = (dataset_id, provider, required_id(provenance, "upstream_operation_key"))
+        if key in upstream:
+            raise ValueError("duplicate upstream_operation_key for dataset")
+        upstream.add(key)
+        admitted.append((op, dataset_id, provider))
+    return admitted
 
 
 def check_time(record, field, now):

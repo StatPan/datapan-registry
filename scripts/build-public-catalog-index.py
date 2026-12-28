@@ -31,14 +31,14 @@ SCRIPTS_DIR = pathlib.Path(__file__).resolve().parent
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
-from rights_snapshot import load_unique_json, registry_index, validated_rights
+from rights_snapshot import load_unique_json, registry_index, validate_source_identities, validated_rights
 from source_legal_clearance import (  # noqa: E402
     DEFAULT_CLEARANCE_PATH,
     UNSET as CLEARANCE_UNSET,
-    canonicalize_source_id,
     classify_distribution_policy,
 )
 
+DEFAULT_MANIFEST = SCRIPTS_DIR.parent / "reports/data-go-kr/operation-manifest.json"
 DEFAULT_CLEARANCE = DEFAULT_CLEARANCE_PATH
 PUBLIC_INDEX_SCHEMA_VERSION = "datapan.public-catalog-index.v1"
 RIGHTS_BOUNDARY_NOTE = (
@@ -159,6 +159,7 @@ def build_public_catalog_index(
     registry_specs: list[dict[str, Any]],
     source_rights_catalog: dict[str, Any],
     *,
+    operation_manifest_path: pathlib.Path = DEFAULT_MANIFEST,
     extra_routes_by_spec_id: dict[str, list[dict[str, Any]]] | None = None,
     generated_at: str | None = None,
     description_max_len: int = 280,
@@ -167,6 +168,7 @@ def build_public_catalog_index(
     now: datetime | str | None = None,
 ) -> dict[str, Any]:
     registry = registry_index(registry_specs)
+    validate_source_identities(load_unique_json(operation_manifest_path), registry)
     rights_by_id = validated_rights(source_rights_catalog, registry, now)
 
     extra_routes = extra_routes_by_spec_id or {}
@@ -206,19 +208,9 @@ def build_public_catalog_index(
                 break
 
         rights = rights_by_id.get(spec_id)
-        raw_provider = str(spec.get("provider") or "").strip()
-        raw_source_id = str(spec.get("source_id") or "").strip()
-        if (
-            raw_source_id
-            and raw_provider
-            and canonicalize_source_id(raw_source_id) != canonicalize_source_id(raw_provider)
-        ):
-            source_ref = ""
-        else:
-            source_ref = raw_source_id or raw_provider or "data.go.kr"
         policy, zones = derive_distribution_policy(
             rights,
-            provider=source_ref,
+            provider=spec["provider"],
             clearance_policy=clearance_policy,
             clearance_path=clearance_path,
             now=now,
@@ -247,7 +239,7 @@ def build_public_catalog_index(
         datasets.append(
             {
                 "id": spec_id,
-                "provider": str(spec.get("provider") or "data.go.kr"),
+                "provider": spec["provider"],
                 "title": _clean_text(spec.get("title") or raw_source.get("list_title") or spec_id),
                 "description": _clean_text(spec.get("description") or raw_source.get("desc") or "", max_len=description_max_len),
                 "organization": _clean_text(spec.get("organization") or raw_source.get("org_nm") or "") or None,
@@ -332,6 +324,7 @@ def main(argv: list[str] | None = None) -> int:
         help="Optional compact top-N live datasets JSON for initial SEO SSG/sitemap",
     )
     parser.add_argument("--top-seo-limit", type=int, default=1000)
+    parser.add_argument("--operation-manifest", type=pathlib.Path, default=DEFAULT_MANIFEST)
     parser.add_argument("--generated-at", default=None)
     parser.add_argument("--compact", action="store_true", help="Write minified JSON for smaller CDN payload")
     args = parser.parse_args(argv)
@@ -354,6 +347,7 @@ def main(argv: list[str] | None = None) -> int:
     index_doc = build_public_catalog_index(
         registry_specs,
         source_rights,
+        operation_manifest_path=args.operation_manifest,
         extra_routes_by_spec_id=extra_routes,
         generated_at=args.generated_at,
         clearance_path=args.clearance,

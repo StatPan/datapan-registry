@@ -24,7 +24,8 @@ if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
 from rights_snapshot import (
-    check_time, load_unique_json, manifest_operations, registry_index, required_id, unique_index, validated_rights,
+    check_time, load_unique_json, registry_index, required_id, unique_index,
+    validate_source_identities, validated_rights,
 )
 from source_legal_clearance import (  # noqa: E402
     DEFAULT_CLEARANCE_PATH,
@@ -511,8 +512,7 @@ def compile_data_go_kr(
                     op_meta_by_key[(ds_id, op_name)] = op
 
     grouped: dict[str, list[dict[str, Any]]] = defaultdict(list)
-    prov_refs_by_ds: dict[str, set[str]] = defaultdict(set)
-    for op, ds_id, provider in manifest_operations(manifest):
+    for op, ds_id, _ in validate_source_identities(manifest, reg_by_id):
         prov = op["provenance"]
         protocol = str(op.get("protocol") or "").strip()
         if protocol not in {"REST", "SOAP"}:
@@ -521,9 +521,6 @@ def compile_data_go_kr(
         endpoint = str(transport.get("endpoint") or "").strip()
         if not endpoint.startswith(("http://", "https://")):
             continue
-        prov_refs_by_ds[ds_id].add(provider)
-        if prov.get("source_id"):
-            prov_refs_by_ds[ds_id].add(str(prov["source_id"]).strip())
         op_id = op["operation_id"]
         op_name = str(prov.get("operation_name") or "").strip() or op_id
         raw_method = str(transport.get("method") or "").strip().upper()
@@ -599,18 +596,6 @@ def compile_data_go_kr(
         if not portal_url.startswith(("http://", "https://")):
             portal_url = f"https://www.data.go.kr/data/{ds_id}/openapi.do" if ds_id.isdigit() else None
         raw_rights = rights_map.get(ds_id)
-        declared_refs = set(prov_refs_by_ds.get(ds_id, set()))
-        for meta_key in ("provider", "source_id"):
-            raw_meta_ref = str(meta.get(meta_key) or "").strip()
-            if raw_meta_ref:
-                declared_refs.add(raw_meta_ref)
-        canonical_refs = {canonicalize_source_id(ref) for ref in declared_refs}
-        if not canonical_refs:
-            effective_source_ref = "data.go.kr"
-        elif len(canonical_refs) == 1 and None not in canonical_refs:
-            effective_source_ref = next(iter(canonical_refs)) or ""
-        else:
-            effective_source_ref = ""
         title = str(meta.get("title") or "").strip() or ops[0]["operation_name"] or ds_id
         desc = str(meta.get("description") or "").strip() or None
         org = str(meta.get("organization") or "").strip() or None
@@ -624,7 +609,7 @@ def compile_data_go_kr(
                 "category": cat,
                 "portal_url": portal_url,
                 "distribution_policy": classify_distribution_policy(
-                    effective_source_ref,
+                    "data.go.kr",
                     raw_rights,
                     clearance_policy=clearance_policy,
                     clearance_path=clearance_path,
@@ -683,12 +668,11 @@ def _enforce_spec_clearance(
     now: datetime | str | None = None,
 ) -> dict[str, Any]:
     """Re-evaluate every dataset's distribution_policy against canonical clearance."""
-    source_id = str(payload.get("source_id") or "").strip()
-    provider = str(payload.get("provider") or "").strip()
-    provider_consistent = (
-        not provider
-        or canonicalize_source_id(provider) == canonicalize_source_id(source_id)
-    )
+    source_id = required_id(payload, "source_id")
+    provider = required_id(payload, "provider")
+    provider_consistent = canonicalize_source_id(provider) == canonicalize_source_id(source_id)
+    if not provider_consistent and "data_go_kr" in (canonicalize_source_id(provider), canonicalize_source_id(source_id)):
+        raise ValueError("conflicting embedded provider")
     updated_datasets: list[dict[str, Any]] = []
     for ds in payload.get("datasets") or []:
         if not isinstance(ds, dict):
