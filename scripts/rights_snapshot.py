@@ -1,4 +1,5 @@
 """Validate the complete join before any generator writes output."""
+import hashlib
 import json
 import re
 import runpy
@@ -17,6 +18,22 @@ SCHEMA = Path(__file__).resolve().parents[1] / "schemas/datapan.source-rights.v1
 
 
 def load_unique_json(path: Path):
+    return _parse_unique_json(path.read_bytes())
+
+
+def load_registry(source_input: Path | bytes, manifest: dict):
+    """Hash and parse one read; JSON reserialization cannot prove file identity."""
+    raw = source_input.read_bytes() if isinstance(source_input, Path) else source_input
+    if not isinstance(raw, bytes):
+        raise ValueError("original registry bytes required for provenance")
+    source = manifest.get("source_snapshot") if isinstance(manifest, dict) else None
+    if (not isinstance(source, dict) or source.get("bytes") != len(raw)
+            or source.get("sha256") != hashlib.sha256(raw).hexdigest()):
+        raise ValueError("registry bytes do not match manifest source_snapshot")
+    return _parse_unique_json(raw)
+
+
+def _parse_unique_json(raw: bytes):
     """Reject repeated members at any depth before dict conversion loses evidence."""
     def unique_object(pairs):
         obj = dict(pairs)
@@ -24,7 +41,7 @@ def load_unique_json(path: Path):
             raise ValueError("duplicate JSON member")
         return obj
 
-    return json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_object)
+    return json.loads(raw.decode("utf-8"), object_pairs_hook=unique_object)
 
 
 def registry_index(rows: list) -> dict[str, dict]:
@@ -285,6 +302,19 @@ def check_time(record, field, now):
             raise ValueError("expired source rights")
 
 
+def check_observations(rights, registry, now=None):
+    """Check every observation, even for direct map callers and filtered datasets."""
+    clock = datetime.now(UTC) if now is None else now
+    for key, row in rights.items():
+        if required_id(row, "spec_id") != key or key not in registry:
+            raise ValueError("inconsistent observation identity")
+        if "provider" in row and canonicalize_source_id(required_id(row, "provider")) != "data_go_kr":
+            raise ValueError("conflicting rights provider")
+        if "source_url" in row and row["source_url"] != catalog_url(key):
+            raise ValueError("conflicting rights source_url")
+        check_time(row, "observed_at", clock)
+
+
 def validated_rights(snapshot, registry, now=None):
     schema = json.loads(SCHEMA.read_text(encoding="utf-8"))
     # Accept only the optional expiry extension on top of the v1 contract.
@@ -296,18 +326,14 @@ def validated_rights(snapshot, registry, now=None):
     for field in ("observation_source", "rights_boundary_note", "provider"):
         required_id(snapshot, field)
     rights = unique_index(snapshot["entries"], "spec_id")
-    if snapshot["entry_count"] != len(rights) or not rights.keys() <= registry.keys():
-        raise ValueError("inconsistent rights count or missing registry identity")
+    if snapshot["entry_count"] != len(rights):
+        raise ValueError("inconsistent rights count")
     if canonicalize_source_id(snapshot["provider"]) != "data_go_kr":
         raise ValueError("unexpected rights source")
     now = datetime.now(UTC) if now is None else now
     check_time(snapshot, "generated_at", now)
+    check_observations(rights, registry, now)
     for row in rights.values():
-        if required_id(row, "source_url") != catalog_url(row["spec_id"]):
-            raise ValueError("conflicting rights source_url")
-        if canonicalize_source_id(required_id(row, "provider")) != "data_go_kr":
-            raise ValueError("missing or conflicting rights provider")
-        check_time(row, "observed_at", now)
         # An archived entry must not outlive its enclosing snapshot.
         if "expires_at" in snapshot and (
             "expires_at" not in row

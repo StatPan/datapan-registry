@@ -31,7 +31,7 @@ SCRIPTS_DIR = pathlib.Path(__file__).resolve().parent
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
-from rights_snapshot import load_unique_json, registry_index, validate_source_identities, validated_rights
+from rights_snapshot import load_registry, load_unique_json, registry_index, validate_source_identities, validated_rights
 from source_legal_clearance import (  # noqa: E402
     DEFAULT_CLEARANCE_PATH,
     UNSET as CLEARANCE_UNSET,
@@ -156,7 +156,7 @@ def _build_primary_route(
 
 
 def build_public_catalog_index(
-    registry_specs: list[dict[str, Any]],
+    registry_specs: list[dict[str, Any]] | pathlib.Path,
     source_rights_catalog: dict[str, Any],
     *,
     operation_manifest_path: pathlib.Path = DEFAULT_MANIFEST,
@@ -167,8 +167,13 @@ def build_public_catalog_index(
     clearance_path: pathlib.Path | str | None = None,
     now: datetime | str | None = None,
 ) -> dict[str, Any]:
+    manifest = load_unique_json(operation_manifest_path)
+    if isinstance(registry_specs, pathlib.Path):
+        registry_specs = load_registry(registry_specs, manifest)
+        if isinstance(registry_specs, dict):
+            registry_specs = registry_specs.get("specs") or registry_specs.get("services") or []
     registry = registry_index(registry_specs)
-    validate_source_identities(load_unique_json(operation_manifest_path), registry)
+    validate_source_identities(manifest, registry)
     rights_by_id = validated_rights(source_rights_catalog, registry, now)
 
     extra_routes = extra_routes_by_spec_id or {}
@@ -329,14 +334,6 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--compact", action="store_true", help="Write minified JSON for smaller CDN payload")
     args = parser.parse_args(argv)
 
-    registry_raw = load_unique_json(args.registry)
-    if isinstance(registry_raw, dict):
-        registry_specs = registry_raw.get("specs") or registry_raw.get("services") or []
-    elif isinstance(registry_raw, list):
-        registry_specs = registry_raw
-    else:
-        raise ValueError(f"Unsupported registry format in {args.registry}")
-
     source_rights = load_unique_json(args.source_rights)
     extra_routes = (
         load_unique_json(args.extra_routes)
@@ -345,7 +342,7 @@ def main(argv: list[str] | None = None) -> int:
     )
 
     index_doc = build_public_catalog_index(
-        registry_specs,
+        args.registry,
         source_rights,
         operation_manifest_path=args.operation_manifest,
         extra_routes_by_spec_id=extra_routes,

@@ -22,8 +22,8 @@ import tarfile
 import tempfile
 import unittest
 
-from tests.rights_fixture import complete_manifest, manifest_path, snapshot
-from datetime import UTC, datetime
+from tests.rights_fixture import bind_registry, complete_manifest, manifest_path, registry_bytes, snapshot
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import jsonschema
@@ -149,6 +149,33 @@ def _sample_registry_for_ids(dataset_ids: list[str], provider: str = "data.go.kr
 
 
 class SingleSourceClearanceAlignmentTests(unittest.TestCase):
+    def test_direct_resolver_checks_observation_before_filtering(self):
+        key = "15157820"
+        manifest = _sample_manifest_for_ids([key])
+        registry = registry_bytes(manifest, _sample_registry_for_ids([key]))
+
+        def build(row, selected=None):
+            return RESOLVERS.build_resolver_payloads(
+                manifest, registry=registry, rights_by_dataset={key: row}, dataset_filter=selected, now=FIXED_NOW
+            )[1]
+
+        fresh = _make_rights() | {"observed_at": (FIXED_NOW - timedelta(days=14)).isoformat()}
+        self.assertEqual(build(fresh)["datasets"][key]["distribution_policy"], "hosted_pack_ok")
+        for row in (
+            {k: v for k, v in fresh.items() if k != "observed_at"},
+            fresh | {"observed_at": (FIXED_NOW - timedelta(days=15)).isoformat()},
+            fresh | {"observed_at": (FIXED_NOW + timedelta(seconds=1)).isoformat()},
+            fresh | {"expires_at": FIXED_NOW.isoformat()},
+            fresh | {"spec_id": "other"},
+        ):
+            for selected in (None, {"other"}):
+                with self.subTest(row=row, selected=selected), self.assertRaises(ValueError):
+                    build(row, selected)
+
+        manifest["source_snapshot"]["sha256"] = "0" * 64
+        with self.assertRaisesRegex(ValueError, "source_snapshot"):
+            build(fresh)
+
     def test_manifest_and_embedded_identities_before_write(self):
         with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()):
             root = pathlib.Path(tmp)
@@ -157,6 +184,7 @@ class SingleSourceClearanceAlignmentTests(unittest.TestCase):
             original = _sample_manifest_for_ids(ids)
             manifest.write_text(json.dumps(original))
             reg.write_text(json.dumps(_sample_registry_for_ids(ids)))
+            bind_registry(manifest, reg)
             good = snapshot([_make_rights()])
             rights.write_text(json.dumps(good))
             embedded = UNIFIED_SPECS.compile_data_go_kr(
@@ -220,6 +248,7 @@ class SingleSourceClearanceAlignmentTests(unittest.TestCase):
                     if field == "dataset_id" and value == "duplicate":
                         broken = complete_manifest(broken)
                     manifest.write_text(json.dumps(broken))
+                    bind_registry(manifest, reg)
                     for module, args in commands:
                         with self.subTest(field=field, value=value, module=module.__name__):
                             if field == "dataset_id" and value == "duplicate":
@@ -250,6 +279,7 @@ class SingleSourceClearanceAlignmentTests(unittest.TestCase):
             reg, manifest = root / "registry", root / "manifest"
             reg.write_text(json.dumps(_sample_registry_for_ids(["15157820"])))
             manifest.write_text(json.dumps(_sample_manifest_for_ids(["15157820"])))
+            bind_registry(manifest, reg)
             payload = UNIFIED_SPECS.compile_data_go_kr(manifest, reg, FIXED_NOW.isoformat())
             ds = payload["datasets"][0]
             self.assertEqual(ds["distribution_policy"], "byo_local_only")
@@ -273,6 +303,7 @@ class SingleSourceClearanceAlignmentTests(unittest.TestCase):
             manifest, reg, rights = (root / name for name in ("manifest", "registry", "rights"))
             manifest.write_text(json.dumps(_sample_manifest_for_ids(["15157820"])))
             reg.write_text(json.dumps(_sample_registry_for_ids(["15157820"])))
+            bind_registry(manifest, reg)
             spec = root / "data_go_kr.spec.json"
             archive = root / "archives" / "data_go_kr.spec.tar.gz"
             for restriction in ({"is_free": False}, {"is_free": None}, {"fetch_status": "error"},
@@ -320,6 +351,7 @@ class SingleSourceClearanceAlignmentTests(unittest.TestCase):
             def compile_ops(rows):
                 registry[0]["operations"] = rows
                 r.write_text(json.dumps(registry))
+                bind_registry(m, r)
                 return UNIFIED_SPECS.compile_data_go_kr(m, r, FIXED_NOW.isoformat())["datasets"][0]["operations"]
             with self.assertRaises(ValueError):
                 compile_ops(operations[:1])
@@ -346,13 +378,14 @@ class SingleSourceClearanceAlignmentTests(unittest.TestCase):
                 url = "https://www.safetydata.go.kr/disaster-data/view?dataSn=100"
             row["operations"][0].update(source={"system": system, "url": url, "raw": raw},
                                         endpoint=op["transport"]["endpoint"], request_params=[{"name": "serviceKey"}])
-        _, index = RESOLVERS.build_resolver_payloads(complete_manifest(manifest), registry={row["id"]: row for row in registry})
+        manifest = complete_manifest(manifest)
+        _, index = RESOLVERS.build_resolver_payloads(manifest, registry=registry_bytes(manifest, registry))
         self.assertEqual(index["operation_count"], 2)
         for field in ("source", "endpoint"):
             broken = copy.deepcopy(registry)
             del broken[0]["operations"][0][field]
             with self.subTest(field=field), self.assertRaises(ValueError):
-                RESOLVERS.build_resolver_payloads(complete_manifest(manifest), registry={r["id"]: r for r in broken})
+                RESOLVERS.build_resolver_payloads(manifest, registry=registry_bytes(manifest, broken))
 
     def test_invalid_inputs_rejected_before_replacing_any_output(self):
         old = "2000-01-01T00:00:00Z"
@@ -398,6 +431,7 @@ class SingleSourceClearanceAlignmentTests(unittest.TestCase):
                 return {p: p.read_bytes() for p in out.rglob("*") if p.is_file()}
 
             reg.write_text(json.dumps(specs))
+            bind_registry(manifest, reg)
             rights.write_text(json.dumps(good))
             with contextlib.redirect_stdout(io.StringIO()):
                 for module, args in commands:
@@ -425,6 +459,10 @@ class SingleSourceClearanceAlignmentTests(unittest.TestCase):
             spec.unlink()
             original = manifest.read_bytes()
             invalid_manifests = {}
+            for field, value in (("sha256", "0" * 64), ("bytes", reg.stat().st_size + 1)):
+                broken = json.loads(original)
+                broken["source_snapshot"][field] = value
+                invalid_manifests[field] = broken
             for field in ("operation_name", "provider", "upstream_operation_key", "source_system", "dataset_id", "operation_id"):
                 for value in (None, "  ", 42):
                     broken = json.loads(original)
@@ -525,6 +563,7 @@ class SingleSourceClearanceAlignmentTests(unittest.TestCase):
                 encoded[f"duplicate member {key}"] = inputs
             for case, (registry, payload) in encoded.items():
                 reg.write_text(registry)
+                bind_registry(manifest, reg)
                 rights.write_text(payload)
                 for module, args in commands:
                     with self.subTest(case=case, generator=module.__name__):
@@ -630,7 +669,7 @@ class SingleSourceClearanceAlignmentTests(unittest.TestCase):
         rights_by_id = {e["spec_id"]: e for e in entries}
         ds_bytes, resolver_index = RESOLVERS.build_resolver_payloads(
             manifest,
-            registry={row["id"]: row for row in registry},
+            registry=registry_bytes(manifest, registry),
             rights_by_dataset=rights_by_id,
             schema=RESOLVER_SCHEMA,
             now=FIXED_NOW,
@@ -668,6 +707,7 @@ class SingleSourceClearanceAlignmentTests(unittest.TestCase):
             rows = _sample_registry_for_ids(["15157820"])
             rows[0]["operations"] = [{"name": op["provenance"]["operation_name"]} for op in real]
             registry_file.write_text(json.dumps(rows))
+            bind_registry(subset, registry_file)
             rc = RESOLVERS.main(
                 [
                     "--operation-manifest",
@@ -696,6 +736,7 @@ class SingleSourceClearanceAlignmentTests(unittest.TestCase):
             sr_path = tmp_path / "rights.json"
             m_path.write_text(json.dumps(manifest), encoding="utf-8")
             r_path.write_text(json.dumps(_sample_registry_for_ids(all_ids)), encoding="utf-8")
+            bind_registry(m_path, r_path)
             sr_path.write_text(json.dumps(snapshot(entries, FIXED_NOW.isoformat())), encoding="utf-8")
 
             compiled = UNIFIED_SPECS.compile_data_go_kr(
@@ -840,10 +881,11 @@ class SingleSourceClearanceAlignmentTests(unittest.TestCase):
             sr_path = pathlib.Path(tmp) / "sr.json"
             m_path.write_text(json.dumps(manifest), encoding="utf-8")
             r_path.write_text(json.dumps(registry), encoding="utf-8")
+            bind_registry(m_path, r_path)
             sr_path.write_text(json.dumps(snapshot([valid_rights], FIXED_NOW.isoformat())), encoding="utf-8")
 
             _, res_idx = RESOLVERS.build_resolver_payloads(
-                manifest, registry={row["id"]: row for row in registry}, rights_by_dataset={"15084084": valid_rights}, clearance_path=missing_path, now=FIXED_NOW
+                manifest, registry=registry_bytes(manifest, registry), rights_by_dataset={"15084084": valid_rights}, clearance_path=missing_path, now=FIXED_NOW
             )
             self.assertEqual(res_idx["datasets"]["15084084"]["distribution_policy"], "byo_local_only")
 
@@ -1017,7 +1059,7 @@ class SingleSourceClearanceAlignmentTests(unittest.TestCase):
 
         _, res_idx = RESOLVERS.build_resolver_payloads(
             manifest,
-            registry={row["id"]: row for row in registry},
+            registry=registry_bytes(manifest, registry),
             rights_by_dataset={e["spec_id"]: e for e in entries},
             schema=RESOLVER_SCHEMA,
             clearance_policy=policy_future,
@@ -1034,6 +1076,7 @@ class SingleSourceClearanceAlignmentTests(unittest.TestCase):
             sr_path = root / "rights.json"
             m_path.write_text(json.dumps(manifest), encoding="utf-8")
             r_path.write_text(json.dumps(registry), encoding="utf-8")
+            bind_registry(m_path, r_path)
             sr_path.write_text(json.dumps(snapshot(entries, FIXED_NOW.isoformat())), encoding="utf-8")
 
             compiled = UNIFIED_SPECS.compile_data_go_kr(
@@ -1214,6 +1257,7 @@ class SingleSourceClearanceAlignmentTests(unittest.TestCase):
             sr_path = root / "rights.json"
             m_path.write_text(json.dumps(complete_manifest(spoof_manifest)), encoding="utf-8")
             r_path.write_text(json.dumps(spoof_registry), encoding="utf-8")
+            bind_registry(m_path, r_path)
             sr_path.write_text(json.dumps(snapshot(spoof_rights["entries"], FIXED_NOW.isoformat())), encoding="utf-8")
 
             def compile_sample():
@@ -1225,10 +1269,12 @@ class SingleSourceClearanceAlignmentTests(unittest.TestCase):
                 compile_sample()
             spoof_registry[1]["source_id"] = "data_go_kr"
             r_path.write_text(json.dumps(spoof_registry))
+            bind_registry(m_path, r_path)
             with self.assertRaises(ValueError):
                 compile_sample()
             spoof_manifest["operations"][0]["provenance"]["provider"] = "data.go.kr"
             m_path.write_text(json.dumps(complete_manifest(spoof_manifest)))
+            bind_registry(m_path, r_path)
             self.assertEqual([ds["distribution_policy"] for ds in compile_sample()["datasets"]],
                              ["hosted_pack_ok"] * 3)
 
@@ -1290,6 +1336,7 @@ class SingleSourceClearanceAlignmentTests(unittest.TestCase):
 
             reg_path.write_text(json.dumps(_sample_registry_for_ids(["15084084", "15157820"])), encoding="utf-8")
             m_path.write_text(json.dumps(_sample_manifest_for_ids(["15084084", "15157820"])), encoding="utf-8")
+            bind_registry(m_path, reg_path)
             sr_path.write_text(
                 json.dumps(snapshot([
                     _make_rights(spec_id="15084084", license_code="kogl_1"),

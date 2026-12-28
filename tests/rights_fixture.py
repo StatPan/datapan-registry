@@ -1,4 +1,5 @@
 """Build complete v1 inputs before injecting individual faults."""
+import hashlib
 import json
 import runpy
 import tempfile
@@ -65,3 +66,16 @@ def manifest_path(test, specs):
     ]} for row in specs]
     path.write_text(json.dumps(_generate(rows)))
     return path
+
+
+def bind_registry(manifest_path, registry_path):
+    """Bind the fixture to the exact input, including malformed JSON under test."""
+    manifest = json.loads(manifest_path.read_bytes())
+    registry_bytes(manifest, registry_path.read_bytes())
+    manifest_path.write_text(json.dumps(manifest))
+
+
+def registry_bytes(manifest, rows):
+    raw = rows if isinstance(rows, bytes) else json.dumps(rows).encode()
+    manifest["source_snapshot"].update(bytes=len(raw), sha256=hashlib.sha256(raw).hexdigest())
+    return raw

@@ -9,7 +9,7 @@ import pathlib
 import tempfile
 import unittest
 
-from tests.rights_fixture import complete_manifest, snapshot
+from tests.rights_fixture import bind_registry, complete_manifest, snapshot
 from typing import Any
 
 import jsonschema
@@ -178,6 +178,7 @@ class UnifiedApiSpecsTest(unittest.TestCase):
             manifest = complete_manifest(manifest)
             m_path.write_text(json.dumps(manifest), encoding="utf-8")
             r_path.write_text(json.dumps(registry), encoding="utf-8")
+            bind_registry(m_path, r_path)
 
             archive_dir = root / "archives"
             index_payload = MODULE.build_archives(
@@ -311,6 +312,7 @@ class UnifiedApiSpecsTest(unittest.TestCase):
             manifest = complete_manifest(manifest)
             m_path.write_text(json.dumps(manifest), encoding="utf-8")
             r_path.write_text(json.dumps(registry), encoding="utf-8")
+            bind_registry(m_path, r_path)
             sr_path.write_text(json.dumps(snapshot(source_rights["entries"])), encoding="utf-8")
 
             with self.assertRaisesRegex(ValueError, "conflicting rights provider"):
