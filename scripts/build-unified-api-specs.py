@@ -10,6 +10,7 @@ import io
 import json
 import pathlib
 import re
+import urllib.parse
 import sys
 import tarfile
 import urllib.parse
@@ -24,7 +25,7 @@ if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
 from rights_snapshot import (
-    check_time, load_registry, load_unique_json, registry_index, required_id, unique_index,
+    check_portal, check_time, load_registry, load_unique_json, registry_index, required_id, unique_index,
     operation_name, validate_source_identities, validated_rights,
 )
 from source_legal_clearance import (  # noqa: E402
@@ -582,11 +583,8 @@ def compile_data_go_kr(
     datasets: list[dict[str, Any]] = []
     for ds_id in sorted(grouped):
         ops = sorted(grouped[ds_id], key=lambda item: item["operation_id"])
-        meta = reg_by_id.get(ds_id, {})
-        source_meta = meta.get("source") if isinstance(meta.get("source"), dict) else {}
-        portal_url = str(source_meta.get("url") or "").strip()
-        if not portal_url.startswith(("http://", "https://")):
-            portal_url = f"https://www.data.go.kr/data/{ds_id}/openapi.do" if ds_id.isdigit() else None
+        meta = reg_by_id[ds_id]
+        portal_url = meta["source"]["url"]
         raw_rights = rights_map.get(ds_id)
         title = str(meta.get("title") or "").strip() or ops[0]["operation_name"] or ds_id
         desc = str(meta.get("description") or "").strip() or None
@@ -654,16 +652,23 @@ def validate_spec_ids(payload):
         raise ValueError("conflicting embedded provider")
     operation_name(payload, "display_name")
     datasets = unique_index(payload["datasets"], "dataset_id")
-    for dataset in datasets.values():
+    for dataset_id, dataset in datasets.items():
         operation_name(dataset, "title")
+        if source == "data_go_kr":
+            check_portal(dataset_id, dataset.get("portal_url"))
     operations = unique_index((op for ds in datasets.values() for op in ds["operations"]), "operation_id")
     for op in operations.values():
         operation_name(op)
-        required_id(op, "endpoint")
+        endpoint = required_id(op, "endpoint")
         for field in ("request_params", "response_fields"):
             for item in op.get(field, []):
                 operation_name(item, "name")
         if source == "data_go_kr":
+            if not re.fullmatch(r"[0-9a-f]{64}", op["operation_id"]):
+                raise ValueError("invalid embedded operation ID")
+            parsed = urllib.parse.urlsplit(endpoint)
+            if not parsed.hostname or parsed.scheme not in ("http", "https") or parsed.username is not None:
+                raise ValueError("invalid embedded operation endpoint")
             if (op.get("protocol"), op.get("method")) not in (("REST", "GET"), ("SOAP", "POST")):
                 raise ValueError("conflicting embedded transport")
 
@@ -855,10 +860,13 @@ def main(argv: list[str] | None = None) -> int:
         print(f"wrote {out} (datasets={len(payload['datasets'])}, operations={op_count})")
 
     if args.validate:
-        checked = 0
+        checked = set()
         for spec_path in sorted(args.specs_dir.glob("*.spec.json")):
             payload = load_unique_json(spec_path)
             validate_spec_ids(payload)
+            if payload["source_id"] in checked:
+                raise ValueError("duplicate source_id")
+            checked.add(payload["source_id"])
             spec_validator.validate(payload)
             enforced = _enforce_spec_clearance(payload, clearance_path=args.clearance)
             drifted = [
@@ -875,8 +883,7 @@ def main(argv: list[str] | None = None) -> int:
                 return 1
             op_count = sum(len(ds["operations"]) for ds in payload["datasets"])
             print(f"ok {spec_path} (source_id={payload['source_id']}, datasets={len(payload['datasets'])}, ops={op_count})")
-            checked += 1
-        if checked == 0:
+        if not checked:
             print(f"no *.spec.json files found in {args.specs_dir}", file=sys.stderr)
             return 1
 

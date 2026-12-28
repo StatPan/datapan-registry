@@ -135,6 +135,7 @@ def _sample_registry_for_ids(dataset_ids: list[str], provider: str = "data.go.kr
             "source_category": "산업고용",
             "provider": provider,
             "source": {
+                "system": "data.go.kr",
                 "url": f"https://www.data.go.kr/data/{ds_id}/openapi.do",
                 "raw": {
                     "api_type": "REST",
@@ -191,6 +192,54 @@ class SingleSourceClearanceAlignmentTests(unittest.TestCase):
         manifest["source_snapshot"]["sha256"] = "0" * 64
         with self.assertRaisesRegex(ValueError, "source_snapshot"):
             build(fresh)
+
+    def test_embedded_portals_are_bound_before_validation_or_replacement(self):
+        with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()):
+            root = pathlib.Path(tmp)
+            ids = ["15157820", "15157821"]
+            manifest, reg, rights = (root / name for name in ("manifest", "registry", "rights"))
+            manifest.write_text(json.dumps(_sample_manifest_for_ids(ids)))
+            reg.write_text(json.dumps(_sample_registry_for_ids(ids)))
+            bind_registry(manifest, reg)
+            good = snapshot([_make_rights(spec_id=k) for k in ids])
+            rights.write_text(json.dumps(good))
+            payload = UNIFIED_SPECS.compile_data_go_kr(manifest, reg, good["generated_at"], source_rights_path=rights)
+            first, second = payload["datasets"]
+            first["portal_url"] = catalog_url(ids[0])
+            self.assertTrue(all(d["distribution_policy"] == "hosted_pack_ok" for d in (first, second)))
+            spec = root / "input.spec.json"
+            out = root / "out"
+            common = ["--specs-dir", str(root), "--operation-manifest", str(root / "absent")]
+            modes = [["--validate"], ["--archive-dir", str(out)]]
+            spec.write_text(json.dumps(payload))
+            for mode in modes:
+                self.assertEqual(UNIFIED_SPECS.main(common + mode), 0)
+
+            def files():
+                return {p: p.read_bytes() for p in out.rglob("*") if p.is_file()}
+
+            prior = files()
+            self.assertTrue(prior)
+            url = first["portal_url"]
+            duplicate = second | {"portal_url": url}
+            cases = [[first | {"dataset_id": ids[1]}], [first, duplicate], [duplicate, first],
+                     [{k: v for k, v in first.items() if k != "portal_url"}]]
+            for bad in (None, "", " ", url + " ", url + "?x", url + "#x", url + "/extra",
+                        url.replace("www.data.go.kr", "example.org"), second["portal_url"]):
+                cases.append([first | {"portal_url": bad}])
+            for change in ({"operation_id": "invalid"}, {"endpoint": "https:///missing-host"}):
+                cases.append([first | {"operations": [first["operations"][0] | change]}])
+            for bad_id in ("../123", "１２３", "0123", "123?x"):
+                cases.append([first | {"dataset_id": bad_id, "portal_url": catalog_url(bad_id)}])
+            for n, datasets in enumerate(cases + [payload["datasets"]]):
+                spec.write_text(json.dumps(payload | {"datasets": datasets}))
+                if n == len(cases):
+                    (root / "duplicate.spec.json").write_bytes(spec.read_bytes())
+                for mode in modes:
+                    with self.subTest(case=n, mode=mode[0]):
+                        with self.assertRaises(ValueError):
+                            UNIFIED_SPECS.main(common + mode)
+                        self.assertEqual(files(), prior)
 
     def test_manifest_and_embedded_identities_before_write(self):
         with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()):
@@ -397,6 +446,10 @@ class SingleSourceClearanceAlignmentTests(unittest.TestCase):
         manifest = complete_manifest(manifest)
         _, index = RESOLVERS.build_resolver_payloads(manifest, registry=registry_bytes(manifest, registry))
         self.assertEqual(index["operation_count"], 2)
+        conflict = copy.deepcopy(registry)
+        conflict[1]["operations"][0]["source"]["raw"]["data_sn"] = "101"
+        with self.assertRaisesRegex(ValueError, "safetydata operation URL"):
+            RESOLVERS.build_resolver_payloads(manifest, registry=registry_bytes(manifest, conflict))
         for field in ("source", "endpoint"):
             broken = copy.deepcopy(registry)
             del broken[0]["operations"][0][field]
@@ -563,6 +616,18 @@ class SingleSourceClearanceAlignmentTests(unittest.TestCase):
                 cases[f"registry operation {key}={value}"] = (broken, good)
             for value in (" ", "https://www.data.go.kr/catalog/other/openapi.json"):
                 cases[f"rights URL {value}"] = (specs, good | {"entries": [row | {"source_url": value}]})
+            for field in ("url", "system", "source"):
+                broken = copy.deepcopy(specs)
+                parent = broken[0] if field == "source" else broken[0]["source"]
+                parent.pop(field, None)
+                cases[f"missing portal {field}"] = (broken, good)
+            for level in ("dataset", "operation"):
+                for field, value in (("list_id", "999"), ("meta_url", catalog_url("999")),
+                                     ("source_url", catalog_url("999")), ("portal_url", catalog_url("999"))):
+                    broken = copy.deepcopy(specs)
+                    target = broken[0] if level == "dataset" else broken[0]["operations"][0]
+                    target["source"]["raw"][field] = value
+                    cases[f"{level} raw {field}"] = (broken, good)
             for field in ("source", "system", "url", "raw", "operation_seq"):
                 broken = copy.deepcopy(specs)
                 op = broken[0]["operations"][0]

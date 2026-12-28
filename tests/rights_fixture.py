@@ -41,7 +41,9 @@ def registry_rows(sample):
             url = "https://www.safetydata.go.kr/disaster-data/view?dataSn=100"
         req = op["requirements"]
         names = req["auth_parameter_names"] + req["approval_parameter_names"]
-        rows.append({"id": key, "provider": "data.go.kr", "source": {"raw": {"api_type": op["protocol"]}}, "operations": [{
+        rows.append({"id": key, "provider": "data.go.kr",
+                     "source": {"system": "data.go.kr", "url": catalog_url(key), "raw": {"api_type": op["protocol"]}},
+                     "operations": [{
             "name": prov["operation_name"], "endpoint": op["transport"]["endpoint"],
             "source": {"system": system, "url": url, "raw": raw},
             "request_params": [{"name": name} for name in names],
@@ -65,6 +67,9 @@ def manifest_path(test, specs):
     """Pair abbreviated catalog fixtures with their own operation manifest."""
     path = Path(test.enterContext(tempfile.TemporaryDirectory())) / "manifest.json"
     for row in specs:
+        source = row.setdefault("source", {})
+        source.setdefault("system", "data.go.kr")
+        source.setdefault("url", catalog_url(row["id"]))
         for i, op in enumerate(row["operations"], 1):
             op.setdefault("endpoint", op.get("url", "https://example.org/query"))
             op.setdefault("source", {"system": "data.go.kr", "url": catalog_url(row["id"]),

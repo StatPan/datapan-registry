@@ -98,16 +98,42 @@ _MANIFEST = jsonschema.Draft202012Validator(json.loads(
 
 
 def catalog_url(dataset_id):
+    if not re.fullmatch(r"[1-9][0-9]*", dataset_id):
+        raise ValueError("invalid data.go.kr dataset ID")
     return f"https://www.data.go.kr/catalog/{dataset_id}/openapi.json"
+
+
+def check_portal(dataset_id, url):
+    # Both spellings identify exactly one dataset. Unique IDs plus this binding
+    # also rule out duplicate portals, without restricting shared API endpoints.
+    if url not in (catalog_url(dataset_id), f"https://www.data.go.kr/data/{dataset_id}/openapi.do"):
+        raise ValueError("conflicting or missing data.go.kr portal URL")
+
+
+def check_operation_url(dataset_id, system, url, raw):
+    catalog = catalog_url(dataset_id)
+    if system == "data.go.kr":
+        if url != catalog:
+            raise ValueError("conflicting operation source_url")
+    elif system == "safetydata.go.kr":
+        match = re.fullmatch(r"https://www[.]safetydata[.]go[.]kr/disaster-data/view[?]dataSn=([0-9]+)", url)
+        if not match or raw.get("data_sn", match[1]) != match[1]:
+            raise ValueError("conflicting safetydata operation URL")
+    else:
+        raise ValueError("unexpected operation source_system")
 
 
 def check_aliases(row, dataset_id, *, context=""):
     if not isinstance(row, dict):
         raise ValueError("invalid source metadata")
+    if "portal_url" in row:
+        check_portal(dataset_id, row["portal_url"])
+    if "meta_url" in row and row["meta_url"] != catalog_url(dataset_id):
+        raise ValueError("conflicting meta_url")
     for field in ("provider", "source_id"):
         if field in row and canonicalize_source_id(required_id(row, field)) != "data_go_kr":
             raise ValueError(f"conflicting {context}{field}")
-    for field in ("spec_id", "dataset_id"):
+    for field in ("spec_id", "dataset_id", "list_id"):
         if field in row and required_id(row, field) != dataset_id:
             raise ValueError(f"conflicting {context}{field}")
 
@@ -130,11 +156,7 @@ def validate_contract(serialized):
     for op in ops:
         prov, transport = op["provenance"], op["transport"]
         url = required_id(prov, "source_url")
-        if prov["source_system"] == "data.go.kr":
-            if url != catalog_url(prov["dataset_id"]):
-                raise ValueError("conflicting operation source_url")
-        elif not re.fullmatch(r"https://www[.]safetydata[.]go[.]kr/disaster-data/view[?]dataSn=[0-9]+", url):
-            raise ValueError("invalid safetydata source_url")
+        check_operation_url(prov["dataset_id"], prov["source_system"], url, {})
         endpoint = transport["endpoint"]
         if endpoint is not None:
             required_id(transport, "endpoint")
@@ -194,13 +216,15 @@ def validate_source_identities(manifest, registry):
         # operation. A data.go.kr dataset may legitimately use safetydata.go.kr.
         source = row.get("source", {})
         check_aliases(source, dataset_id)
-        if "url" in source and source["url"] not in (catalog_url(dataset_id), f"https://www.data.go.kr/data/{dataset_id}/openapi.do"):
-            raise ValueError("conflicting registry URL")
-        if "system" in source and required_id(source, "system") != "data.go.kr":
+        check_portal(dataset_id, source.get("url"))
+        if required_id(source, "system") != "data.go.kr":
             raise ValueError("conflicting registry portal")
-        for field, expected in (("source_system", "data.go.kr"), ("source_url", catalog_url(dataset_id))):
-            if source.get(field, expected) != expected:
-                raise ValueError(f"conflicting registry {field}")
+        raw = source.get("raw", {})
+        check_aliases(raw, dataset_id)
+        for record in (source, raw):
+            if (record.get("source_system", "data.go.kr") != "data.go.kr"
+                    or record.get("source_url", catalog_url(dataset_id)) != catalog_url(dataset_id)):
+                raise ValueError("conflicting registry portal metadata")
         operations = row.get("operations", [])
         if not isinstance(operations, list):
             raise ValueError("invalid registry operations")
@@ -210,7 +234,15 @@ def validate_source_identities(manifest, registry):
             check_aliases(operation, dataset_id)
             source = operation.get("source", {})
             check_aliases(source, dataset_id)
-            check_aliases(source.get("raw", {}), dataset_id)
+            raw = source.get("raw", {})
+            check_aliases(raw, dataset_id)
+            system = required_id(source, "system")
+            url = required_id(source, "url")
+            register_system(dataset_id, system)
+            check_operation_url(dataset_id, system, url, raw)
+            if any(r.get("source_url", url) != url or r.get("source_system", system) != system
+                   for r in (operation, source, raw)):
+                raise ValueError("conflicting registry operation source")
             for field in ("source_url", "endpoint", "protocol", "operation_id", "upstream_operation_key"):
                 if field in operation:
                     required_id(operation, field)
@@ -228,10 +260,6 @@ def validate_source_identities(manifest, registry):
                 keyed_names.add(name)
             else:
                 unkeyed.add(name)
-            if "system" in source:
-                register_system(dataset_id, required_id(source, "system"))
-            if "source_system" in operation:
-                register_system(dataset_id, required_id(operation, "source_system"))
 
     # Rebuild keyed operations from the actual registry, not the supplied digest.
     if registry is not None:
