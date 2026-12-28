@@ -15,31 +15,37 @@ PROVIDERS = """qnet epost ekape emuseum forest folk garak gblib airport andong c
     myhome naqs ncpms nfqs nongsaro oneclick-law pqis seoul-bus seoul-open-data sisul
     tour uiryeong ulsan work24 latest""".split()
 UNSAFE = re.compile(
-    r"(?:^|[\s='\"(,])(?:/|[a-z]:/|~/)|\bfile:|:/(?!/)|"
-    r"(?<![\w./])/(?:home|users|tmp|private|root|var|mnt|volumes)/|"
+    r"(?<![\w./:#|)])/|(?<![\w./])/(?:home|users|tmp|private|root|var|mnt|volumes)/|"
+    r"(?<![\w.])[a-z]:/|\bfile:|:/(?!/)|"
+    r"(?:service|api)[_-]?key[\s\x22\x27]*[:=](?!redacted(?:[&#]|$))|"
     r"github_pat_|gh[pousr]_[a-z0-9]{20,}|bearer\s+\S+|"
-    r"(?:password|token|secret|api[_-]?key)\s*[:=]\s*\S+", re.I,
+    r"(?:password|token|secret)\s*[:=]\s*\S+", re.I,
 )
+
+
+def checked_text(value):
+    # Inspect every layer so decoding cannot erase a delimiter. Provider URLs
+    # can contain hash routes and pipe-separated endpoints; operations use )/.
+    for _ in range(4):
+        if UNSAFE.search(value.replace('\\', '/')):
+            raise ValueError
+        decoded = unquote(value, errors='strict')
+        if decoded == value:
+            return value
+        value = decoded
+    raise ValueError
 
 
 def check(value):
     if isinstance(value, str):
-        for _ in range(4):
-            decoded = unquote(value)
-            if decoded == value:
-                break
-            value = decoded
-        else:
-            raise ValueError
-        if UNSAFE.search(value.replace('\\', '/')):
-            raise ValueError
+        checked_text(value)
     elif isinstance(value, list):
         for item in value:
             check(item)
     elif isinstance(value, dict):
         for key, item in value.items():
-            check(key)
-            if key.lower() in {'token', 'password', 'secret', 'api_key', 'authorization'} and item:
+            field = checked_text(key).strip().lower().replace('_', '').replace('-', '')
+            if field in {'token', 'password', 'secret', 'apikey', 'servicekey', 'authorization'} and item != 'REDACTED':
                 raise ValueError
             check(item)
 
@@ -55,6 +61,10 @@ def load(path):
     if path.is_symlink() or not path.is_file():
         raise ValueError
     obj = json.loads(path.read_bytes(), object_pairs_hook=unique)
+    # Provenance labels are relative filenames, not arbitrary diagnostic text.
+    for field in ('registry', 'source'):
+        if field in obj and not re.fullmatch(r'[\w.-][\w./\\-]*', obj[field]):
+            raise ValueError
     check(obj)
     return obj
 

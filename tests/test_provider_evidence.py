@@ -21,22 +21,32 @@ class ProviderEvidenceTests(unittest.TestCase):
                 evidence.check({'results': [value]})
         evidence.check(['reports/example.json', 'https://example.org/home/api', r'data\sample.json'])
 
+    def test_embedded_paths_and_service_keys(self):
+        cases = ['[' + '/example/report]', '[Z:' + r'\example]', '<%2Fexample%2Freport>',
+                 'serviceKey' + '=example', {'service_key': 'example'}, {'service%4Bey': 'example'},
+                 'https://example.org/?SERVICEKEY' + '%3Dexample', 'serviceKey' + '=REDACTEDsuffix']
+        for index, value in enumerate(cases):
+            with self.subTest(index=index), self.assertRaises(ValueError):
+                evidence.check(value)
+        evidence.check('https://example.org/?serviceKey=REDACTED&ok=1')
+
     def test_bad_json_and_escaped_paths(self):
         with tempfile.TemporaryDirectory() as tmp, contextlib.chdir(tmp):
             path = Path('input.json')
-            for raw in [r'{"registry":"\u002fopt\u002fexample"}', '{"x":1,"x":2}', '{']:
+            for raw in [r'{"registry":"\u002fopt\u002fexample"}', '{"x":1,"x":2}',
+                        '{"registry":"label|/example/report"}', '{']:
                 path.write_text(raw)
                 with self.assertRaises(ValueError):
                     evidence.load(path)
 
-    def run_stage(self, mode):
+    def run_stage(self, mode, marker=None):
         schemas = Path('schemas').resolve()
         with tempfile.TemporaryDirectory() as tmp, contextlib.chdir(tmp):
             Path('schemas').symlink_to(schemas)
             Path('reports').mkdir()
             for name in ('first', 'latest', 'other'):
                 source = Path(f'reports/{name}-verification.json')
-                source.write_text(json.dumps({'registry': tmp if mode == 'input' and name == 'other' else 'data/x'}))
+                source.write_text(json.dumps({'registry': marker if mode == 'input' and name == 'other' else 'data/x'}))
             def fake_cli(args, *, stdout, stderr, check):
                 self.assertEqual((stdout, stderr, check), (subprocess.DEVNULL, subprocess.DEVNULL, True))
                 if mode == 'failure':
@@ -46,7 +56,7 @@ class ProviderEvidenceTests(unittest.TestCase):
                 obj = json.loads((schemas.parent / 'reports/latest-verification-summary.json').read_bytes())
                 obj['source'] = source
                 if mode == 'output' and 'latest' in source:
-                    obj['registry'] = tmp
+                    obj['registry'] = marker
                 output.write_text(json.dumps(obj))
 
             with (patch.object(evidence, 'PROVIDERS', ['first', 'latest']),
@@ -62,6 +72,11 @@ class ProviderEvidenceTests(unittest.TestCase):
             self.assertEqual(len(list(Path('.datapan/ci').rglob('*.json'))), 2 if mode == 'ok' else 0)
 
     def test_suppress_child_streams_and_stage_before_upload(self):
-        for mode in ('ok', 'failure', 'input', 'output'):
+        for mode in ('ok', 'failure'):
             with self.subTest(mode=mode):
                 self.run_stage(mode)
+        for mode in ('input', 'output'):
+            for index, marker in enumerate(['/' + 'example/file', '[' + '/example/file]',
+                                            'serviceKey' + '=example']):
+                with self.subTest(mode=mode, index=index):
+                    self.run_stage(mode, marker)
