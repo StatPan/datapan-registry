@@ -661,14 +661,20 @@ class SingleSourceClearanceAlignmentTests(unittest.TestCase):
                 self.assertEqual(row["distribution_policy"], "manual_review")
                 self.assertEqual(row["available_zones"], ["zone_a_byo"])
 
-    def test_catalog_missing_derivative_cannot_promote_manual_review(self) -> None:
+    def test_catalog_incomplete_permissions_remain_manual(self) -> None:
         for license_code in ("unrestricted", "kogl_1"):
-            rights = _make_rights(spec_id="15084084", license_code=license_code)
-            del rights["derivative_ok"]
-            self.assertEqual(
-                PUBLIC_INDEX.derive_distribution_policy(rights, now=FIXED_NOW),
-                ("manual_review", ["zone_a_byo"]),
-            )
+            for field in ("commercial_ok", "third_party_rights", "derivative_ok"):
+                for missing in (False, True):
+                    with self.subTest(license_code=license_code, field=field, missing=missing):
+                        rights = _make_rights(spec_id="15084084", license_code=license_code)
+                        if missing:
+                            del rights[field]
+                        else:
+                            rights[field] = None
+                        self.assertEqual(
+                            PUBLIC_INDEX.derive_distribution_policy(rights, now=FIXED_NOW),
+                            ("manual_review", ["zone_a_byo"]),
+                        )
 
     def test_additional_fail_closed_invariants_and_cli_clearance_flag(self) -> None:
         valid_rights = _make_rights(spec_id="15084084", license_code="kogl_1")

@@ -102,6 +102,14 @@ def derive_distribution_policy(
     if fetch_status != "ok" or license_code in {"", "missing", "other"} or rights.get("is_free") is not True:
         return "manual_review", ["zone_a_byo"]
 
+    # Explicit restrictions still take precedence over incomplete evidence.
+    commercial = rights.get("commercial_ok")
+    third_party = rights.get("third_party_rights")
+    if commercial is False or third_party is True:
+        return "byo_local_only", ["zone_a_byo"]
+    if commercial is not True or (third_party is not False and rights.get("derivative_ok") is not False):
+        return "manual_review", ["zone_a_byo"]
+
     policy = classify_distribution_policy(
         provider,
         rights,
