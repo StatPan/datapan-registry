@@ -113,6 +113,10 @@ def derive_distribution_policy(
         dataset=dataset,
     )
     if policy == "hosted_pack_ok":
+        # Clearance is necessary, but cannot replace the catalog's observed
+        # affirmative derivative permission for admission to Zone B.
+        if rights.get("derivative_ok") is not True:
+            return "manual_review", ["zone_a_byo"]
         return "hosted_pack_ok", ["zone_a_byo", "zone_b_hosted_eligible"]
     return "byo_local_only", ["zone_a_byo"]
 

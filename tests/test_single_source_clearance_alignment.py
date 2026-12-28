@@ -600,9 +600,14 @@ class SingleSourceClearanceAlignmentTests(unittest.TestCase):
                     UNIFIED_SPECS.classify_distribution_policy(source_ref, entry, clearance_policy=policy_future, now=FIXED_NOW),
                     "hosted_pack_ok",
                 )
+                # The catalog must not promote a previously manual observation.
+                expected = (
+                    ("hosted_pack_ok", ["zone_a_byo", "zone_b_hosted_eligible"])
+                    if entry["derivative_ok"] is True else ("manual_review", ["zone_a_byo"])
+                )
                 self.assertEqual(
                     PUBLIC_INDEX.derive_distribution_policy(entry, provider=source_ref, clearance_policy=policy_future, now=FIXED_NOW),
-                    ("hosted_pack_ok", ["zone_a_byo", "zone_b_hosted_eligible"]),
+                    expected,
                 )
 
         # End-to-end across all 3 generators
@@ -646,11 +651,24 @@ class SingleSourceClearanceAlignmentTests(unittest.TestCase):
             clearance_policy=policy_future,
             now=FIXED_NOW,
         )
-        self.assertEqual(pub_idx["summary"]["zone_b_hosted_eligible"], len(ids))
+        self.assertEqual(pub_idx["summary"]["zone_b_hosted_eligible"], 2)
         self.assertEqual(pub_idx["summary"]["byo_local_only"], 0)
         for row in pub_idx["datasets"]:
-            self.assertEqual(row["distribution_policy"], "hosted_pack_ok")
-            self.assertEqual(row["available_zones"], ["zone_a_byo", "zone_b_hosted_eligible"])
+            if row["rights"]["derivative_ok"] is True:
+                self.assertEqual(row["distribution_policy"], "hosted_pack_ok")
+                self.assertEqual(row["available_zones"], ["zone_a_byo", "zone_b_hosted_eligible"])
+            else:
+                self.assertEqual(row["distribution_policy"], "manual_review")
+                self.assertEqual(row["available_zones"], ["zone_a_byo"])
+
+    def test_catalog_missing_derivative_cannot_promote_manual_review(self) -> None:
+        for license_code in ("unrestricted", "kogl_1"):
+            rights = _make_rights(spec_id="15084084", license_code=license_code)
+            del rights["derivative_ok"]
+            self.assertEqual(
+                PUBLIC_INDEX.derive_distribution_policy(rights, now=FIXED_NOW),
+                ("manual_review", ["zone_a_byo"]),
+            )
 
     def test_additional_fail_closed_invariants_and_cli_clearance_flag(self) -> None:
         valid_rights = _make_rights(spec_id="15084084", license_code="kogl_1")
