@@ -4,6 +4,9 @@ import datetime as dt
 import importlib
 import io
 import json
+import multiprocessing
+import os
+import signal
 from pathlib import Path
 import subprocess
 import sys
@@ -20,6 +23,168 @@ from catalogue_verified_promotion import (  # noqa: E402
 
 promotion = importlib.import_module("catalogue_verified_promotion")
 shadow = importlib.import_module("reconcile-catalogue-shadow")
+
+
+class DryPreparationTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name).resolve()
+        self.output = self.root / "out"
+        self.output.mkdir()
+        self.registry = self.root / promotion.REGISTRY
+        self.registry.parent.mkdir()
+        self.registry.write_bytes(b"baseline")
+        self.members = {"evidence.json": b'{"observation":{"observed_at":"now"}}',
+                        "promotion-diff.json": b"[]", "holds.md": b"new holds"}
+        self.expected = self.members | {
+            "release-diff-stat.txt": b"--stat", "release-diff-numstat.txt": b"--numstat",
+            "release-sha256.txt": (f"{promotion.digest(b'manifest')}  manifest.json\n"
+                                   f"{promotion.digest(b'candidate')}  {promotion.REGISTRY}\n").encode(),
+        }
+        self.old = {name: b"old" for name in self.expected}
+        for name, raw in self.old.items():
+            (self.output / name).write_bytes(raw)
+        with zipfile.ZipFile(self.root / "input.zip", "w") as bundle:
+            for name, raw in self.members.items():
+                bundle.writestr(name, raw)
+
+    def prepare(self, stop=None, candidate=b"candidate"):
+        import atomic_output
+        activate = atomic_output.activate_directory
+        write = atomic_output.atomic_write
+        read = promotion.member
+        if stop:  # Child-only scratch; the parent removes it even after SIGKILL.
+            tempfile.tempdir = str(self.root)
+
+        def stage_write(path, data):
+            write(path, data)
+            cut("staged:" + path.name)
+
+        def cut(point):
+            if stop == point:
+                os.kill(os.getpid(), signal.SIGKILL)
+
+        def member(archive, name, limit):
+            cut(name)
+            return read(archive, name, limit)
+
+        def git(*args, **kwargs):
+            if args[0] == "clone":
+                (Path(args[-1]) / "data").mkdir(parents=True)
+            if args[0] == "diff":
+                cut(args[1])
+                return args[1]
+            return "base"
+
+        def switch(stage, target):
+            cut("before")
+            activate(stage, target)
+            cut("after")
+
+        with (contextlib.chdir(self.root), zipfile.ZipFile("input.zip") as bundle,
+              mock.patch.object(atomic_output, "activate_directory", switch),
+              mock.patch.object(atomic_output, "atomic_write", stage_write),
+              mock.patch.object(promotion, "member", member), mock.patch.object(promotion, "git", git),
+              mock.patch.object(promotion, "compose", return_value=("id", candidate, {})),
+              mock.patch.object(promotion, "prepare_release", return_value=("head", b"manifest"))):
+            promotion.dry_prepare(bundle, self.output)
+
+    def contents(self):
+        return {path.name: path.read_bytes() for path in self.output.iterdir()}
+
+    def test_killed_preparation_never_mixes_generations(self):
+        for point in ("promotion-diff.json", "holds.md", "--numstat", "staged:evidence.json",
+                      "staged:release-diff-stat.txt", "before", "after"):
+            with self.subTest(point=point):
+                for name, raw in self.old.items():
+                    (self.output / name).write_bytes(raw)
+                self.interrupt(point)
+                self.assertEqual(self.contents(), self.expected if point == "after" else self.old)
+                self.assertEqual(self.registry.read_bytes(), b"baseline")
+                self.prepare()
+                self.assertEqual(self.contents(), self.expected)
+                self.assertEqual(list(self.root.glob(".out.*")), [])
+
+    def interrupt(self, point):
+        child = multiprocessing.get_context("fork").Process(target=self.prepare, args=(point,))
+        child.start()
+        child.join(10)
+        if child.is_alive():
+            child.kill()
+            child.join()
+            self.fail("preparation did not finish")
+        self.assertEqual(child.exitcode, -signal.SIGKILL)
+
+    def test_retry_after_checkpoint_advance_and_detail_pruning(self):
+        checkpoint = self.output / "checkpoint.json"
+        detail = self.output / "details" / ("a" * 64 + ".json")
+        detail.parent.mkdir()
+        for point in ("staged:evidence.json", "after"):
+            checkpoint.write_bytes(b"old")
+            detail.write_bytes(b"old")
+            self.interrupt(point)
+            shadow.write(checkpoint, {"progress": 1})
+            detail.unlink()
+            self.prepare()
+            self.assertEqual(json.loads(checkpoint.read_bytes()), {"progress": 1})
+            self.assertFalse(detail.exists())
+            self.assertEqual(list(self.root.glob(".out.*")), [])
+
+    def test_first_generation_and_unsafe_stage(self):
+        self.output = self.root / "new"
+        self.interrupt("staged:evidence.json")
+        self.assertFalse(self.output.exists())
+        self.prepare()
+        self.assertEqual(self.contents(), self.expected)
+        stage = self.root / ".new.datapan-stage"
+        stage.mkdir()
+        foreign = stage / "foreign"
+        foreign.write_bytes(b"keep")
+        with self.assertRaises(ValueError):
+            self.prepare(candidate=None)
+        self.assertEqual(foreign.read_bytes(), b"keep")
+        self.assertEqual(self.contents(), self.expected)
+
+    def test_real_checkout_isolated_on_regeneration_error(self):
+        def fail(*args):
+            self.assertNotEqual(Path.cwd(), self.root)
+            self.assertEqual(Path(promotion.REGISTRY).read_bytes(), b"candidate")
+            self.assertEqual(Path(".datapan/catalogue-release-baseline.json").read_bytes(), b"baseline")
+            raise RuntimeError("regeneration failed")
+
+        with (contextlib.chdir(self.root), zipfile.ZipFile("input.zip") as bundle,
+              mock.patch.object(promotion, "compose", return_value=("id", b"candidate", {})),
+              mock.patch.object(promotion, "prepare_release", fail)):
+            promotion.git("init", "-q")
+            promotion.git("add", promotion.REGISTRY)
+            promotion.git("-c", "user.name=test", "-c", "user.email=test", "commit", "-qm", "fixture")
+            with self.assertRaisesRegex(RuntimeError, "regeneration failed"):
+                promotion.dry_prepare(bundle, self.output)
+            self.assertEqual(promotion.git("diff", "HEAD"), "")
+            self.assertEqual(self.contents(), self.old)
+
+    def test_no_patch_replay_binds_candidate_to_evidence(self):
+        name = "candidate.registry.json"
+        (self.output / name).write_bytes(b"old")
+        report = json.loads(self.members["evidence.json"])
+        report["candidate_sha256"] = promotion.digest(b"new")
+        for raw in (b"wrong", b"new"):
+            members = self.members | {name: raw, "evidence.json": json.dumps(report).encode()}
+            with zipfile.ZipFile(self.root / "input.zip", "w") as bundle:
+                for key, data in members.items():
+                    bundle.writestr(key, data)
+            if raw == b"wrong":
+                with self.assertRaisesRegex(promotion.GateError, "candidate_digest_mismatch"):
+                    self.prepare(candidate=None)
+                self.assertEqual(self.contents(), self.old | {name: b"old"})
+            else:
+                self.prepare(candidate=None)
+                self.assertEqual(self.contents(), members)
+
+    def test_no_candidate_retires_old_release_files(self):
+        self.prepare(candidate=None)
+        self.assertEqual(self.contents(), self.members)
 
 
 class CataloguePromotionTests(unittest.TestCase):

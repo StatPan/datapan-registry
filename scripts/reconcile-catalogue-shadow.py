@@ -19,6 +19,8 @@ import unicodedata
 from urllib.parse import urlsplit
 import zipfile
 
+import atomic_output
+
 from catalogue_shadow_detail import (
     LINK_INVALID, LINK_UNKNOWN_HOST, Budget, LinkHold, OutOfBudget, Throttled, Transient, Unverified,
     fetch_detail, gateway_https, link_hold_diagnostic, probe_url_allowed, validate_link_url,
@@ -893,7 +895,7 @@ def list_is_usable(observed, evidence):
 
 def reconcile(root, base, observed, evidence, proof, base_digest, maximum, fetch=fetch_detail, *,
               fresh=False, link_hosts=frozenset(), deadline=None, progress=None,
-              rotate=False, rotation_reserve=0, requiredness=None):
+              rotate=False, rotation_reserve=0, requiredness=None, previous_report=None):
     started = time.monotonic()
     requiredness = requiredness or {}
     declared_ids = declared_portal_dataset_ids()
@@ -1098,15 +1100,8 @@ def reconcile(root, base, observed, evidence, proof, base_digest, maximum, fetch
     # Preserve canonical row ordering; new rows follow in deterministic ID order.
     order = [*base, *sorted(candidate.keys() - base.keys())] if fresh else sorted(candidate)
     rows = [candidate[key] for key in order]
-    if fresh:
-        # Match the tracked canonical format so the LFS candidate does not
-        # obtain a new object ID solely from a whitespace rewrite.
-        with (root / "candidate.registry.json.tmp").open("w", encoding="utf-8") as output:
-            json.dump(rows, output, ensure_ascii=False, indent=2, sort_keys=True)
-            output.write("\n")
-        (root / "candidate.registry.json.tmp").replace(root / "candidate.registry.json")
-    else:
-        write(root / "candidate.registry.json", rows)
+    # Preserve canonical candidate formatting; expose it only with its evidence.
+    payload = (json.dumps(rows, ensure_ascii=False, indent=2, sort_keys=True) + "\n").encode() if fresh else encode(rows)
     dispositions = Counter(item["disposition"] for item in results.values())
     pending = dispositions["retry_pending"]
     observed_at = dt.datetime.fromisoformat(proof["observed_at"])
@@ -1164,7 +1159,7 @@ def reconcile(root, base, observed, evidence, proof, base_digest, maximum, fetch
               "retry_pending_backlog": retry_pending_backlog,
               "transport_errors_by_class": transport_errors_by_class,
               "stable_not_revalidated": len(observed) - sum(kind != "possibly_removed" for kind in changes.values()),
-              "candidate_sha256": digest((root / "candidate.registry.json").read_bytes()),
+              "candidate_sha256": digest(payload),
               "counts": dict(Counter(changes.values())), "pending": pending,
               "errors": sum(item.get("error", False) for item in results.values()),
               "errors_by_class": dict(Counter(item["reason"] for item in results.values() if item.get("error"))),
@@ -1174,7 +1169,10 @@ def reconcile(root, base, observed, evidence, proof, base_digest, maximum, fetch
                                    for item in results.values()),
               "requests_used": budget.used, "requests_total": state["requests"], "request_budget": maximum,
               "consumer_impact": dict(impacts), "per_id": results}
-    write(root / "evidence.json", report)
+    if fresh:
+        promotion_report(root, report, base, previous_report, payload=payload)
+    else:
+        atomic_output.publish_catalogue(root, {"candidate.registry.json": payload, "evidence.json": encode(report)})
     if rotate:
         # Keep stable audit requests out of the promotion checkpoint while reusing
         # the deadline, per-host pacing and throttle history from its delta pass.
@@ -1224,7 +1222,7 @@ def hold_class(reason, list_action):
     return "Unproven detail"
 
 
-def promotion_report(root, report, baseline, previous_report=None):
+def promotion_report(root, report, baseline, previous_report=None, *, payload=None):
     holds = {}
     changed = set()
     for identity, item in report["per_id"].items():
@@ -1232,7 +1230,9 @@ def promotion_report(root, report, baseline, previous_report=None):
             holds.setdefault((hold_class(item["reason"], item["list_diff"]), item["reason"]), []).append(identity)
         elif item["disposition"] == "verified_update":
             changed.add(identity)
-    candidate = rows_by_id(json.loads((root / "candidate.registry.json").read_bytes()))
+    if payload is None:
+        payload = (root / "candidate.registry.json").read_bytes()
+    candidate = rows_by_id(json.loads(payload))
     actual = {key for key, row in candidate.items() if row != baseline.get(key)}
     if baseline.keys() - candidate.keys() or actual != changed:
         raise ValueError("promotion_changed_unverified_rows")
@@ -1240,13 +1240,13 @@ def promotion_report(root, report, baseline, previous_report=None):
                        "after": digest(encode(candidate[identity])),
                        "detail": report["per_id"][identity]["detail_sha256"],
                        "verified_at": report["per_id"][identity]["verified_at"]} for identity in sorted(changed)}
-    write(root / "promotion-diff.json", diff)
+    diff_bytes = encode(diff)
     prior = {key for key, item in (previous_report or {}).get("per_id", {}).items()
              if item["disposition"] == "retry_pending"}
     still_pending = {key for key, item in report["per_id"].items() if item["disposition"] == "retry_pending"}
     if previous_report and previous_report.get("key", {}).get("observation_id") == report["key"]["observation_id"]:
         report["pending_unchanged"] = bool(prior) and prior == still_pending
-    report.update(promotion_rows=len(diff), promotion_diff_bytes=(root / "promotion-diff.json").stat().st_size,
+    report.update(promotion_rows=len(diff), promotion_diff_bytes=len(diff_bytes),
                   previous_pending=len(prior), drained_previous_pending=len((prior & report["per_id"].keys()) - still_pending),
                   holds_by_class=dict(Counter(hold_class(item["reason"], item["list_diff"]) for item in report["per_id"].values()
                                               if item["disposition"] == "needs_review")))
@@ -1280,8 +1280,10 @@ def promotion_report(root, report, baseline, previous_report=None):
         if len(convergences) > 200:
             table.extend(["", f"Showing 200 of {len(convergences)} convergences."])
         table.extend(["", "Full before/after URLs: `evidence.json` (`per_id.*.link_convergence`)."])
-    (root / "holds.md").write_text("\n".join(table) + "\n", encoding="utf-8")
-    write(root / "evidence.json", report)
+    atomic_output.publish_catalogue(root, {
+        "candidate.registry.json": payload, "promotion-diff.json": diff_bytes,
+        "holds.md": ("\n".join(table) + "\n").encode(), "evidence.json": encode(report),
+    })
 
 
 def main():
@@ -1360,10 +1362,8 @@ def main():
             report = reconcile(args.output, baseline, observed, evidence, proof, base_digest,
                                args.budget, fetch, fresh=True, link_hosts=hosts,
                                deadline=deadline, progress=progress, rotate=args.rotate_details,
-                               rotation_reserve=OUTPUT_RESERVE_SECONDS, requiredness=requiredness)
-            stage = "assemble_promotion_diff"
-            previous = json.loads(args.previous_report.read_bytes()) if args.previous_report else None
-            promotion_report(args.output, report, baseline, previous)
+                               rotation_reserve=OUTPUT_RESERVE_SECONDS, requiredness=requiredness,
+                               previous_report=json.loads(args.previous_report.read_bytes()) if args.previous_report else None)
         else:
             report = reconcile(args.output, baseline, rows_by_id(observed), evidence, proof, base_digest,
                                180 if args.budget is None else args.budget, progress=progress,
@@ -1386,7 +1386,11 @@ def main():
             report["pending"] = sum(report["counts"].values()) - len(results) + report["dispositions"].get("retry_pending", 0)
             report["errors"] = sum(item.get("error", False) for item in results.values())
         print(f"Catalogue reconciliation failed [{report['reason']}]", flush=True)
-        write(args.output / "evidence.json", report)
+        # A failure is a standalone diagnostic only before the first generation.
+        # Serialize the existence check with the directory exchange.
+        with atomic_output.locked_directory(args.output.parent):
+            if not (args.output / "evidence.json").exists() and not args.output.samefile(args.output.parent):
+                atomic_output.atomic_write(args.output / "evidence.json", encode(report))
     counts = report.get("counts", {})
     zero = 0
     line = (f"catalogue-shadow status={report['status']} added={counts.get('added', zero)} "
@@ -1403,7 +1407,7 @@ def main():
         with Path(summary).open("a", encoding="utf-8") as output:
             output.write(f"## Shadow catalogue (verified candidate, not yet landed)\n\n`{line}`\n\n```json\n"
                          f"{json.dumps(summary_fields, indent=2, sort_keys=True)}\n```\n")
-            if (args.output / "holds.md").exists():
+            if report["status"] != "failed" and (args.output / "holds.md").exists():
                 output.write("\n" + (args.output / "holds.md").read_text(encoding="utf-8"))
     return int("reason" in report)
 

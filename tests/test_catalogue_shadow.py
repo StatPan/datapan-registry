@@ -1206,6 +1206,20 @@ class ShadowTests(unittest.TestCase):
         self.assertEqual(shadow.repair_unicode(damaged), {"title": "한국�"})
         self.assertIn("한국�".encode(), shadow.encode(shadow.repair_unicode(damaged)))
 
+    def test_failed_exchange_and_failed_refresh_preserve_prior_promotion(self):
+        self.run_shadow([row("1")], [row("1")], fresh=True)
+        names = ("candidate.registry.json", "evidence.json", "promotion-diff.json", "holds.md")
+        prior = {name: (self.root / name).read_bytes() for name in names}
+        with patch.object(shadow.atomic_output, "activate_directory", side_effect=OSError("unsupported")):
+            with self.assertRaisesRegex(OSError, "unsupported"):
+                self.run_shadow([row("1")], [row("1", "new")], observation="b", fresh=True)
+        self.assertEqual(prior, {name: (self.root / name).read_bytes() for name in names})
+        args = ["reconcile", "--repository", "StatPan/datapan-registry", "--default-branch", "main",
+                "--output", str(self.root), "--dry-promotion"]
+        with patch.object(sys, "argv", args), patch.object(shadow, "CANONICAL", Path("data/missing.json")):
+            self.assertEqual(shadow.main(), 1)
+        self.assertEqual(prior, {name: (self.root / name).read_bytes() for name in names})
+
     def test_failed_input_emits_numeric_counts_and_named_stage(self):
         from contextlib import redirect_stdout
         from io import StringIO
