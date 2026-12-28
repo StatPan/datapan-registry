@@ -22,7 +22,7 @@ import tarfile
 import tempfile
 import unittest
 
-from tests.rights_fixture import complete_manifest, snapshot
+from tests.rights_fixture import complete_manifest, manifest_path, snapshot
 from datetime import UTC, datetime
 from typing import Any
 
@@ -227,8 +227,8 @@ class SingleSourceClearanceAlignmentTests(unittest.TestCase):
                                     _, index = RESOLVERS.build_resolver_payloads(broken)
                                     self.assertEqual(index["operation_count"], 2)
                                 else:
-                                    result = UNIFIED_SPECS.compile_data_go_kr(manifest, reg, good["generated_at"])
-                                    self.assertEqual(len(result["datasets"][0]["operations"]), 2)
+                                    with self.assertRaisesRegex(ValueError, "ambiguous"):
+                                        UNIFIED_SPECS.compile_data_go_kr(manifest, reg, good["generated_at"])
                                 continue
                             with self.assertRaises(ValueError):
                                 module.main(common + args)
@@ -241,6 +241,31 @@ class SingleSourceClearanceAlignmentTests(unittest.TestCase):
                             UNIFIED_SPECS.main(["--specs-dir", str(folder), "--validate"])
                         self.assertEqual(files(), prior)
                     spec.unlink()
+
+    def test_unobserved_byo_round_trip(self):
+        import tarfile
+
+        with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()):
+            root = pathlib.Path(tmp)
+            reg, manifest = root / "registry", root / "manifest"
+            reg.write_text(json.dumps(_sample_registry_for_ids(["15157820"])))
+            manifest.write_text(json.dumps(_sample_manifest_for_ids(["15157820"])))
+            payload = UNIFIED_SPECS.compile_data_go_kr(manifest, reg, FIXED_NOW.isoformat())
+            ds = payload["datasets"][0]
+            self.assertEqual(ds["distribution_policy"], "byo_local_only")
+            spec = root / "data_go_kr.spec.json"
+            spec.write_text(json.dumps(payload))
+            args = ["--specs-dir", tmp, "--operation-manifest", str(root / "absent"), "--validate"]
+            out = root / "archives"
+            self.assertEqual(UNIFIED_SPECS.main(args + ["--archive-dir", str(out)]), 0)
+            with tarfile.open(out / "data_go_kr.spec.tar.gz") as archive:
+                self.assertEqual(json.load(archive.extractfile(spec.name)), payload)
+            self.assertEqual(UNIFIED_SPECS.main(args + ["--check-archives", str(out)]), 0)
+            for patch in ({"distribution_policy": "hosted_pack_ok"},
+                          {"rights": ds["rights"] | {"commercial_ok": True}}):
+                spec.write_text(json.dumps(payload | {"datasets": [ds | patch]}))
+                with self.assertRaisesRegex(ValueError, "observed_at"):
+                    UNIFIED_SPECS.main(args)
 
     def test_repackaging_cannot_relax_rights(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -296,6 +321,8 @@ class SingleSourceClearanceAlignmentTests(unittest.TestCase):
                 registry[0]["operations"] = rows
                 r.write_text(json.dumps(registry))
                 return UNIFIED_SPECS.compile_data_go_kr(m, r, FIXED_NOW.isoformat())["datasets"][0]["operations"]
+            with self.assertRaises(ValueError):
+                compile_ops(operations[:1])
             result = compile_ops(operations)
             self.assertEqual(result, compile_ops(operations[::-1]))
             expected = {op["operation_id"]: field for op, field in zip(manifest["operations"], ("a", "b"), strict=True)}
@@ -482,6 +509,13 @@ class SingleSourceClearanceAlignmentTests(unittest.TestCase):
                 cases[f"registry operation {key}={value}"] = (broken, good)
             for value in (" ", "https://www.data.go.kr/catalog/other/openapi.json"):
                 cases[f"rights URL {value}"] = (specs, good | {"entries": [row | {"source_url": value}]})
+            cases["missing dataset"] = ([], snapshot([]))
+            cases["other dataset"] = (_sample_registry_for_ids(["other"]), snapshot([]))
+            incomplete = copy.deepcopy(specs)
+            del incomplete[0]["operations"]
+            cases["missing operations"] = (incomplete, good)
+            for ops in ([], [{"name": "other"}]):
+                cases[f"unmatched {ops}"] = ([specs[0] | {"operations": ops}], good)
             encoded = {k: (json.dumps(r), json.dumps(v)) for k, (r, v) in cases.items()}
             # Inject duplicate members before parsing; a dict would lose the first value.
             for index, key in enumerate(("id", "spec_id")):
@@ -569,10 +603,12 @@ class SingleSourceClearanceAlignmentTests(unittest.TestCase):
             ),
         ]
 
+        registry = _sample_registry_for_ids(all_ids)
         # 1) Public catalog index generator
         idx = PUBLIC_INDEX.build_public_catalog_index(
-            _sample_registry_for_ids(all_ids),
+            registry,
             snapshot(entries, FIXED_NOW.isoformat()),
+            operation_manifest_path=manifest_path(self, registry),
             generated_at="2026-12-28T04:00:00Z",
             now=FIXED_NOW,
         )
@@ -594,6 +630,7 @@ class SingleSourceClearanceAlignmentTests(unittest.TestCase):
         rights_by_id = {e["spec_id"]: e for e in entries}
         ds_bytes, resolver_index = RESOLVERS.build_resolver_payloads(
             manifest,
+            registry={row["id"]: row for row in registry},
             rights_by_dataset=rights_by_id,
             schema=RESOLVER_SCHEMA,
             now=FIXED_NOW,
@@ -624,11 +661,17 @@ class SingleSourceClearanceAlignmentTests(unittest.TestCase):
                 encoding="utf-8",
             )
             registry_file = tmp_path / "registry.json"
-            registry_file.write_text(json.dumps(_sample_registry_for_ids(["15157820"])), encoding="utf-8")
+            real = [op for op in json.loads(MANIFEST_PATH.read_bytes())["operations"]
+                    if op["provenance"]["dataset_id"] == "15157820"]
+            subset = tmp_path / "subset.json"
+            subset.write_text(json.dumps(complete_manifest({"operations": real})))
+            rows = _sample_registry_for_ids(["15157820"])
+            rows[0]["operations"] = [{"name": op["provenance"]["operation_name"]} for op in real]
+            registry_file.write_text(json.dumps(rows))
             rc = RESOLVERS.main(
                 [
                     "--operation-manifest",
-                    str(MANIFEST_PATH),
+                    str(subset),
                     "--registry", str(registry_file),
                     "--source-rights",
                     str(rights_file),
@@ -800,7 +843,7 @@ class SingleSourceClearanceAlignmentTests(unittest.TestCase):
             sr_path.write_text(json.dumps(snapshot([valid_rights], FIXED_NOW.isoformat())), encoding="utf-8")
 
             _, res_idx = RESOLVERS.build_resolver_payloads(
-                manifest, rights_by_dataset={"15084084": valid_rights}, clearance_path=missing_path, now=FIXED_NOW
+                manifest, registry={row["id"]: row for row in registry}, rights_by_dataset={"15084084": valid_rights}, clearance_path=missing_path, now=FIXED_NOW
             )
             self.assertEqual(res_idx["datasets"]["15084084"]["distribution_policy"], "byo_local_only")
 
@@ -810,7 +853,8 @@ class SingleSourceClearanceAlignmentTests(unittest.TestCase):
             self.assertEqual(compiled["datasets"][0]["distribution_policy"], "byo_local_only")
 
             pub_idx = PUBLIC_INDEX.build_public_catalog_index(
-                registry, snapshot([valid_rights], FIXED_NOW.isoformat()), clearance_path=missing_path, now=FIXED_NOW
+                registry, snapshot([valid_rights], FIXED_NOW.isoformat()), operation_manifest_path=m_path,
+                clearance_path=missing_path, now=FIXED_NOW
             )
             self.assertEqual(pub_idx["datasets"][0]["distribution_policy"], "byo_local_only")
             self.assertEqual(pub_idx["summary"]["zone_b_hosted_eligible"], 0)
@@ -973,6 +1017,7 @@ class SingleSourceClearanceAlignmentTests(unittest.TestCase):
 
         _, res_idx = RESOLVERS.build_resolver_payloads(
             manifest,
+            registry={row["id"]: row for row in registry},
             rights_by_dataset={e["spec_id"]: e for e in entries},
             schema=RESOLVER_SCHEMA,
             clearance_policy=policy_future,
@@ -1005,6 +1050,7 @@ class SingleSourceClearanceAlignmentTests(unittest.TestCase):
         pub_idx = PUBLIC_INDEX.build_public_catalog_index(
             registry,
             snapshot(entries, FIXED_NOW.isoformat()),
+            operation_manifest_path=manifest_path(self, registry),
             generated_at="2026-12-28T04:00:00Z",
             clearance_policy=policy_future,
             now=FIXED_NOW,
@@ -1153,6 +1199,8 @@ class SingleSourceClearanceAlignmentTests(unittest.TestCase):
                 {"id": "2002", "title": "Spoofed meta source_id", "provider": "data.go.kr", "source_id": "ecos"},
                 {"id": "2003", "title": "Valid data.go.kr", "provider": "data.go.kr", "source_id": "data_go_kr"},
             ]
+            for i, row in enumerate(spoof_registry, 1):
+                row["operations"] = [{"name": f"op{i}"}]
             spoof_rights = {
                 "schema_version": "datapan.source-rights.v1",
                 "entries": [
@@ -1254,6 +1302,7 @@ class SingleSourceClearanceAlignmentTests(unittest.TestCase):
             self.assertEqual(
                 PUBLIC_INDEX.main(
                     [
+                        "--operation-manifest", str(m_path),
                         "--registry", str(reg_path),
                         "--source-rights", str(sr_path),
                         "--clearance", str(missing_clearance),

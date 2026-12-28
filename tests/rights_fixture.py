@@ -1,5 +1,7 @@
 """Build complete v1 inputs before injecting individual faults."""
+import json
 import runpy
+import tempfile
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -51,3 +53,15 @@ def complete_manifest(sample):
     for original, op in zip(sample["operations"], result["operations"], strict=True):
         op["provenance"]["provider"] = original["provenance"]["provider"]
     return result
+
+
+def manifest_path(test, specs):
+    """Pair abbreviated catalog fixtures with their own operation manifest."""
+    path = Path(test.enterContext(tempfile.TemporaryDirectory())) / "manifest.json"
+    rows = [{"id": row["id"], "source": {"raw": {"api_type": "REST"}}, "operations": [
+        {"name": op["name"], "endpoint": op.get("url", "https://example.org/query"),
+         "source": {"system": "data.go.kr", "url": catalog_url(row["id"]), "raw": {"operation_seq": str(i)}}}
+        for i, op in enumerate(row["operations"], 1)
+    ]} for row in specs]
+    path.write_text(json.dumps(_generate(rows)))
+    return path

@@ -119,7 +119,10 @@ class GenerateDatasetResolversTest(unittest.TestCase):
 
             manifest_path.write_text(json.dumps(complete_manifest(_sample_manifest())), encoding="utf-8")
             registry = tmp_path / "registry.json"
-            registry.write_text(json.dumps([{"id": key, "provider": "data.go.kr"} for key in ("15084084", "15000001")]))
+            registry.write_text(json.dumps([
+                {"id": "15084084", "provider": "data.go.kr", "operations": [{"name": "단기예보조회"}]},
+                {"id": "15000001", "provider": "data.go.kr", "operations": [{"name": "비상업조회"}]},
+            ]))
             rights_path.write_text(
                 json.dumps(snapshot([
                     {

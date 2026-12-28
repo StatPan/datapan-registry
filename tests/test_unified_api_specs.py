@@ -164,7 +164,8 @@ class UnifiedApiSpecsTest(unittest.TestCase):
                         "response_params": [{"name": "fcstValue", "label": "예보 값"}],
                     }
                 ],
-            }
+            },
+            {"id": "15084085", "provider": "data.go.kr", "operations": [{"name": "비누조회"}]},
         ]
         with tempfile.TemporaryDirectory() as tmp:
             root = pathlib.Path(tmp)
@@ -247,7 +248,8 @@ class UnifiedApiSpecsTest(unittest.TestCase):
                 )
             ],
         }
-        registry = [{"id": str(i), "title": f"ds-{i}", "provider": "data.go.kr"} for i in range(1001, 1007)]
+        registry = [{"id": str(i), "title": f"ds-{i}", "provider": "data.go.kr",
+                     "operations": [{"name": f"op_{i - 1000}"}]} for i in range(1001, 1007)]
         source_rights = {
             "schema_version": "datapan.source-rights.v1",
             "entries": [

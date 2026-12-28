@@ -11,7 +11,7 @@ import sys
 import tempfile
 import unittest
 
-from tests.rights_fixture import snapshot
+from tests.rights_fixture import manifest_path, snapshot
 import urllib.error
 from contextlib import redirect_stdout
 from unittest.mock import Mock, patch
@@ -495,6 +495,7 @@ class TestKoreaconnectCatalog(unittest.TestCase):
         index_doc = index_builder.build_public_catalog_index(
             self.registry_specs[:2],
             snapshot(source_rights["entries"]),
+            operation_manifest_path=manifest_path(self, self.registry_specs[:2]),
             extra_routes_by_spec_id=extra_routes,
             generated_at="2026-12-09T14:00:00Z",
         )
@@ -509,6 +510,7 @@ class TestKoreaconnectCatalog(unittest.TestCase):
         self.assertEqual(ds_by_id["15081808"]["distribution_policy"], "hosted_pack_ok")
         no_rights_index = index_builder.build_public_catalog_index(
             self.registry_specs[1:2], snapshot([]), extra_routes_by_spec_id=extra_routes,
+            operation_manifest_path=manifest_path(self, self.registry_specs[1:2]),
         )
         self.assertEqual(no_rights_index["datasets"][0]["distribution_policy"], "manual_review")
         self.assertEqual(no_rights_index["summary"]["zone_b_hosted_eligible"], 0)

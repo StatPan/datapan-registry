@@ -163,7 +163,7 @@ def validate_source_identities(manifest, registry):
     unkeyed = {}
     keyed_names = set()
     projection_ids = set()
-    for dataset_id, row in registry.items():
+    for dataset_id, row in (registry or {}).items():
         required_id(row, "provider")
         check_aliases(row, dataset_id)
         if "source_url" in row and row["source_url"] != catalog_url(dataset_id):
@@ -244,7 +244,14 @@ def validate_source_identities(manifest, registry):
             raise ValueError("registry operation name conflicts with manifest")
         if metadata is None and (dataset_id in projection_ids or name in keyed_names):
             raise ValueError("registry operation key conflicts with manifest")
-        metadata = metadata or unkeyed.get(name, {})
+        if metadata is None:
+            if registry is None:  # Manifest-only resolver (no rights supplied).
+                metadata = {}
+            else:
+                # A name-only record can identify at most one manifest operation.
+                metadata = unkeyed.pop(name, None)
+                if metadata is None:
+                    raise ValueError("missing or ambiguous registry operation for manifest dataset")
         expected = projected.pop((dataset_id, upstream_key), None)
         if (dataset_id, upstream_key) in keyed and expected is None:
             raise ValueError("registry operation has no matching protocol")

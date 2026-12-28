@@ -703,8 +703,9 @@ def _enforce_spec_clearance(
         else:
             policy = "byo_local_only"
         # Historical BYO-only sources may carry date-only or null observations.
-        if policy == "hosted_pack_ok" or canonicalize_source_id(source_id) == "data_go_kr":
-            check_time(ds.get("rights") or {}, "observed_at", now)
+        unobserved_byo = ds.get("distribution_policy") == "byo_local_only" and rights == _clean_rights_block(None)
+        if policy == "hosted_pack_ok" or (canonicalize_source_id(source_id) == "data_go_kr" and not unobserved_byo):
+            check_time(rights, "observed_at", now)
         updated_datasets.append({**ds, "distribution_policy": policy})
     return {**payload, "datasets": updated_datasets}
 

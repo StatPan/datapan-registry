@@ -15,6 +15,8 @@ import time
 import unittest
 from typing import Any
 
+from tests.rights_fixture import manifest_path
+
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
 
@@ -460,6 +462,7 @@ class TestPublicCatalogIndexBuilder(unittest.TestCase):
         index_doc = INDEX_BUILDER.build_public_catalog_index(
             specs,
             rights_catalog,
+            operation_manifest_path=manifest_path(self, specs),
             now="2026-12-09T09:00:00Z",
             extra_routes_by_spec_id=extra_routes,
             generated_at="2026-12-09T09:00:00Z",

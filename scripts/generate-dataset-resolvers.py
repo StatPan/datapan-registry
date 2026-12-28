@@ -106,7 +106,9 @@ def build_resolver_payloads(
     now: datetime | str | None = None,
 ) -> tuple[dict[str, bytes], dict[str, Any]]:
     """Build deterministic compact per-dataset JSON payloads and index metadata."""
-    admitted = validate_source_identities(manifest, registry or {})
+    if registry is None and rights_by_dataset:
+        raise ValueError("rights require a registry")
+    admitted = validate_source_identities(manifest, registry)
     source_sha = manifest["source_snapshot"]["sha256"]
 
     rights_map = rights_by_dataset or {}
@@ -375,7 +377,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     manifest = load_unique_json(args.operation_manifest)
-    registry = {}
+    registry = None
     rights_map = {}
     if args.registry or args.source_rights:
         registry = registry_index(load_unique_json(args.registry or ROOT / "data/data-go-kr.registry.json"))
