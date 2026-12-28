@@ -114,7 +114,7 @@ def build_resolver_payloads(
     rights_map = rights_by_dataset or {}
     grouped: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
 
-    for op, ds_id, provider in validate_source_identities(manifest, registry or {}):
+    for op, ds_id, provider, _ in validate_source_identities(manifest, registry or {}):
         if dataset_filter is not None and ds_id not in dataset_filter:
             continue
         transport = op.get("transport") or {}
@@ -128,7 +128,7 @@ def build_resolver_payloads(
         grouped[(ds_id, provider)].append(
             {
                 "operation_id": str(op["operation_id"]),
-                "operation_name": str(op["provenance"].get("operation_name") or ""),
+                "operation_name": op["provenance"]["operation_name"],
                 "protocol": protocol,
                 "method": transport.get("method"),
                 "endpoint": endpoint,

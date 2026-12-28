@@ -18,6 +18,7 @@ import io
 import json
 import pathlib
 import sys
+import tarfile
 import tempfile
 import unittest
 
@@ -228,6 +229,61 @@ class SingleSourceClearanceAlignmentTests(unittest.TestCase):
                         self.assertEqual(files(), prior)
                     spec.unlink()
 
+    def test_repackaging_cannot_relax_rights(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            manifest, reg, rights = (root / name for name in ("manifest", "registry", "rights"))
+            manifest.write_text(json.dumps(_sample_manifest_for_ids(["15157820"])))
+            reg.write_text(json.dumps(_sample_registry_for_ids(["15157820"])))
+            spec = root / "data_go_kr.spec.json"
+            archive = root / "archives" / "data_go_kr.spec.tar.gz"
+            for restriction in ({"is_free": False}, {"is_free": None}, {"fetch_status": "error"},
+                                {"commercial_ok": False}, {"derivative_ok": False},
+                                {"third_party_rights": True}, {"license_code": "kogl_3"}, {}, {"is_free": True}):
+                with self.subTest(restriction=restriction):
+                    doc = snapshot([_make_rights(**restriction)])
+                    doc["expires_at"] = "2998-01-01T00:00:00Z"
+                    doc["entries"][0]["expires_at"] = "2999-01-01T00:00:00Z"
+                    rights.write_text(json.dumps(doc))
+                    payload = UNIFIED_SPECS.compile_data_go_kr(manifest, reg, doc["generated_at"], source_rights_path=rights)
+                    dataset = payload["datasets"][0]
+                    if not restriction:
+                        dataset["distribution_policy"] = "byo_local_only"  # Explicit ceiling despite free pricing.
+                    expected = "hosted_pack_ok" if restriction == {"is_free": True} else "byo_local_only"
+                    self.assertEqual(dataset["distribution_policy"], expected)
+                    for _ in range(2):
+                        spec.write_text(json.dumps(payload))
+                        with contextlib.redirect_stdout(io.StringIO()):
+                            UNIFIED_SPECS.main(["--specs-dir", str(root), "--archive-dir", str(archive.parent),
+                                                "--operation-manifest", str(root / "absent")])
+                        with tarfile.open(archive) as tar:
+                            payload = json.load(tar.extractfile(spec.name))
+                        dataset = payload["datasets"][0]
+                        self.assertEqual(dataset["distribution_policy"], expected)
+                        self.assertEqual(dataset["rights"]["expires_at"], doc["expires_at"])
+                        for field, value in restriction.items():
+                            self.assertEqual(dataset["rights"][field], value)
+
+    def test_duplicate_names_use_distinct_upstream_keys(self):
+        ids = ["15157820"]
+        manifest = _sample_manifest_for_ids(ids * 2)
+        registry = _sample_registry_for_ids(ids)
+        operations = [{"name": op["provenance"]["operation_name"],
+                       "source": {"raw": {"operation_seq": op["provenance"]["upstream_operation_key"]}},
+                       "request_params": [{"name": field}]} for op, field in zip(manifest["operations"], ("a", "b"), strict=True)]
+        with tempfile.TemporaryDirectory() as tmp:
+            m, r = (pathlib.Path(tmp) / name for name in ("manifest", "registry"))
+            m.write_text(json.dumps(manifest))
+            def compile_ops(rows):
+                registry[0]["operations"] = rows
+                r.write_text(json.dumps(registry))
+                return UNIFIED_SPECS.compile_data_go_kr(m, r, FIXED_NOW.isoformat())["datasets"][0]["operations"]
+            result = compile_ops(operations)
+            self.assertEqual(result, compile_ops(operations[::-1]))
+            self.assertEqual([op["request_params"][0]["name"] for op in result], ["a", "b"])
+            with self.assertRaises(ValueError):
+                compile_ops(operations[:1] * 2)
+
     def test_upstream_keys_are_scoped_to_dataset_and_not_portal(self):
         manifest = _sample_manifest_for_ids(["1001", "1002"])
         registry = _sample_registry_for_ids(["1001", "1002"])
@@ -309,7 +365,7 @@ class SingleSourceClearanceAlignmentTests(unittest.TestCase):
             spec.unlink()
             original = manifest.read_bytes()
             invalid_manifests = {}
-            for field in ("provider", "upstream_operation_key", "source_system", "dataset_id", "operation_id"):
+            for field in ("operation_name", "provider", "upstream_operation_key", "source_system", "dataset_id", "operation_id"):
                 for value in (None, "  ", 42):
                     broken = json.loads(original)
                     op = broken["operations"][0]
@@ -347,12 +403,15 @@ class SingleSourceClearanceAlignmentTests(unittest.TestCase):
                             module.main(common + args)
                         self.assertEqual(outputs(), previous)
             manifest.write_bytes(original)
+            pair = [{"name": "same", "request_params": [{"name": field}]} for field in ("a", "b")]
+            for i, operations in enumerate((pair, pair[::-1], pair[:1] * 2)):
+                cases[f"duplicate registry operation {i}"] = ([specs[0] | {"operations": operations}], good)
             cases["missing registry provider"] = ([{k: v for k, v in specs[0].items() if k != "provider"}], good)
             for field, value in (("provider", "ecos"), ("provider", " "), ("source_id", "ecos"),
                                  ("source_system", "safetydata.go.kr")):
                 cases[f"registry {field}={value}"] = ([specs[0] | {field: value}], good)
             cases["operation system conflict"] = ([specs[0] | {
-                "operations": [{"source": {"system": "safetydata.go.kr"}}]
+                "operations": [{"name": "op", "source": {"system": "safetydata.go.kr"}}]
             }], good)
             cases["blank registry id"] = ([specs[0] | {"id": " "}], good)
             cases["blank rights id"] = (specs, good | {"entries": [row | {"spec_id": " "}]})

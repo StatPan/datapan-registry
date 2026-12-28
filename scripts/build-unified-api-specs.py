@@ -25,7 +25,7 @@ if str(SCRIPTS_DIR) not in sys.path:
 
 from rights_snapshot import (
     check_time, load_unique_json, registry_index, required_id, unique_index,
-    validate_source_identities, validated_rights,
+    operation_name, validate_source_identities, validated_rights,
 )
 from source_legal_clearance import (  # noqa: E402
     DEFAULT_CLEARANCE_PATH,
@@ -163,6 +163,7 @@ def _clean_rights_block(rights: dict[str, Any] | None) -> dict[str, Any]:
             "observed_at": None,
         }
     return {
+        **{key: rights[key] for key in ("is_free", "fetch_status", "expires_at") if key in rights},
         "commercial_ok": rights["commercial_ok"] if isinstance(rights.get("commercial_ok"), bool) else None,
         "derivative_ok": rights["derivative_ok"] if isinstance(rights.get("derivative_ok"), bool) else None,
         "third_party_rights": (
@@ -503,16 +504,8 @@ def compile_data_go_kr(
     rights_map = {} if source_rights_path is None else validated_rights(
         load_unique_json(source_rights_path), reg_by_id, now
     )
-    op_meta_by_key: dict[tuple[str, str], dict[str, Any]] = {}
-    for ds_id, entry in reg_by_id.items():
-        for op in entry.get("operations") or []:
-            if isinstance(op, dict):
-                op_name = str(op.get("name") or "").strip()
-                if op_name and (ds_id, op_name) not in op_meta_by_key:
-                    op_meta_by_key[(ds_id, op_name)] = op
-
     grouped: dict[str, list[dict[str, Any]]] = defaultdict(list)
-    for op, ds_id, _ in validate_source_identities(manifest, reg_by_id):
+    for op, ds_id, _, op_reg in validate_source_identities(manifest, reg_by_id):
         prov = op["provenance"]
         protocol = str(op.get("protocol") or "").strip()
         if protocol not in {"REST", "SOAP"}:
@@ -522,7 +515,7 @@ def compile_data_go_kr(
         if not endpoint.startswith(("http://", "https://")):
             continue
         op_id = op["operation_id"]
-        op_name = str(prov.get("operation_name") or "").strip() or op_id
+        op_name = prov["operation_name"].strip()
         raw_method = str(transport.get("method") or "").strip().upper()
         method = raw_method if raw_method in {"GET", "POST", "PUT", "DELETE"} else ("POST" if protocol == "SOAP" else "GET")
 
@@ -530,7 +523,6 @@ def compile_data_go_kr(
         auth_params = [str(x) for x in (reqs.get("auth_parameter_names") or []) if str(x).strip()]
         approval_params = set(str(x) for x in (reqs.get("approval_parameter_names") or []) if str(x).strip())
 
-        op_reg = op_meta_by_key.get((ds_id, op_name), {})
         req_params: list[dict[str, Any]] = []
         seen_req: set[str] = set()
         for rp in op_reg.get("request_params") or []:
@@ -657,7 +649,9 @@ def _write_if_changed(path: pathlib.Path, content: bytes) -> None:
 
 def validate_spec_ids(payload):
     datasets = unique_index(payload["datasets"], "dataset_id")
-    unique_index((op for ds in datasets.values() for op in ds["operations"]), "operation_id")
+    operations = unique_index((op for ds in datasets.values() for op in ds["operations"]), "operation_id")
+    for op in operations.values():
+        operation_name(op)
 
 
 def _enforce_spec_clearance(
@@ -677,7 +671,13 @@ def _enforce_spec_clearance(
     for ds in payload.get("datasets") or []:
         if not isinstance(ds, dict):
             continue
-        if provider_consistent:
+        # Repackaging may narrow, never grant, distribution rights. Older
+        # archives can lack the evidence that originally required BYO.
+        rights = ds.get("rights") or {}
+        evidence_complete = canonicalize_source_id(source_id) != "data_go_kr" or (
+            rights.get("is_free") is True and rights.get("fetch_status") == "ok"
+        )
+        if provider_consistent and evidence_complete and ds.get("distribution_policy") == "hosted_pack_ok":
             policy = classify_distribution_policy(
                 source_id or provider,
                 ds.get("rights"),

@@ -46,6 +46,26 @@ def unique_index(rows, field):
     return result
 
 
+def operation_name(row, field="operation_name"):
+    name = row.get(field)
+    if not isinstance(name, str) or not name.strip():
+        raise ValueError(f"missing or blank {field}")
+    return name.strip()
+
+
+def registry_operation_key(source):
+    # Same identity as generate-data-go-kr-operation-manifest. Non-API rows
+    # can lack an upstream key; never treat the empty string as an identity.
+    raw = source.get("raw") or {}
+    if source.get("system") == "safetydata.go.kr":
+        value = raw.get("source_interface_id") or raw.get("data_sn")
+    elif raw.get("operation_declaration_id") is not None:
+        value = raw.get("operation_declaration_key")
+    else:
+        value = raw.get("operation_seq")
+    return str(value or "").strip()
+
+
 def validate_source_identities(manifest, registry):
     """Admit the complete data.go.kr join before filtering or emitting any operation."""
     systems = {}
@@ -64,6 +84,9 @@ def validate_source_identities(manifest, registry):
             raise ValueError("conflicting source_id")
         return provider
 
+    keyed = {}
+    unkeyed = {}
+    named_keys = {}
     for dataset_id, row in registry.items():
         check_source(row)
         if "source_system" in row:
@@ -79,6 +102,18 @@ def validate_source_identities(manifest, registry):
             if "provider" in operation:
                 check_source(operation)
             source = operation.get("source") or {}
+            name = (dataset_id, operation_name(operation, "name"))
+            upstream_key = registry_operation_key(source)
+            if name in unkeyed or (not upstream_key and name in named_keys):
+                raise ValueError("ambiguous registry operation name")
+            if upstream_key:
+                identity = (dataset_id, upstream_key)
+                if identity in keyed:
+                    raise ValueError("duplicate registry operation key")
+                keyed[identity] = operation
+                named_keys.setdefault(name, set()).add(upstream_key)
+            else:
+                unkeyed[name] = operation
             if "system" in source:
                 register_system(dataset_id, required_id(source, "system"))
             if "source_system" in operation:
@@ -96,11 +131,21 @@ def validate_source_identities(manifest, registry):
         if provider != "data.go.kr":
             raise ValueError("unexpected manifest provider")
         register_system(dataset_id, required_id(provenance, "source_system"))
-        key = (dataset_id, provider, required_id(provenance, "upstream_operation_key"))
+        upstream_key = required_id(provenance, "upstream_operation_key")
+        key = (dataset_id, provider, upstream_key)
         if key in upstream:
             raise ValueError("duplicate upstream_operation_key for dataset")
         upstream.add(key)
-        admitted.append((op, dataset_id, provider))
+        name = (dataset_id, operation_name(provenance))
+        metadata = keyed.get((dataset_id, upstream_key))
+        if metadata is not None and operation_name(metadata, "name") != name[1]:
+            raise ValueError("registry operation name conflicts with manifest")
+        if metadata is None and name in named_keys:
+            raise ValueError("registry operation key conflicts with manifest")
+        admitted.append((op, dataset_id, provider, metadata or unkeyed.get(name, {})))
+    for (dataset_id, _), keys in named_keys.items():
+        if len(keys) > 1 and any((dataset_id, "data.go.kr", k) not in upstream for k in keys):
+            raise ValueError("unresolved duplicate registry operation name")
     return admitted
 
 
@@ -136,5 +181,11 @@ def validated_rights(snapshot, registry, now=None):
         if canonicalize_source_id(row["provider"]) != "data_go_kr":
             raise ValueError("missing or conflicting rights provider")
         check_time(row, "observed_at", now)
+        # An archived entry must not outlive its enclosing snapshot.
+        if "expires_at" in snapshot and (
+            "expires_at" not in row
+            or parse_utc_timestamp(snapshot["expires_at"]) < parse_utc_timestamp(row["expires_at"])
+        ):
+            rights[row["spec_id"]] = row | {"expires_at": snapshot["expires_at"]}
     # Optional on the wire, but an unknown price cannot grant hosted access.
     return {key: {"is_free": None} | row for key, row in rights.items()}
