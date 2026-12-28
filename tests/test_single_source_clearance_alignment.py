@@ -633,6 +633,42 @@ class SingleSourceClearanceAlignmentTests(unittest.TestCase):
             with self.subTest(field=field), self.assertRaises(ValueError):
                 RESOLVERS.build_resolver_payloads(manifest, registry=registry_bytes(manifest, broken))
 
+    def test_catalog_registry_sections_are_alternatives(self):
+        good = snapshot([_make_rights()])
+        key = good["entries"][0]["spec_id"]
+        rows = _sample_registry_for_ids([key])
+        changed = [rows[0] | {"title": "Changed title"}]
+        conflict = [rows[0] | {"provider": "open_assembly"}]
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            reg, rights, manifest, catalog, seo = (root / n for n in ("reg", "rights", "manifest", "catalog", "seo"))
+            rights.write_text(json.dumps(good))
+            manifest.write_text(json.dumps(_sample_manifest_for_ids([key])))
+
+            def build(document):
+                reg.write_text(json.dumps(document))
+                bind_registry(manifest, reg)
+                return PUBLIC_INDEX.main([
+                    "--registry", str(reg), "--operation-manifest", str(manifest), "--source-rights", str(rights),
+                    "--output", str(catalog), "--top-seo-output", str(seo),
+                ])
+
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(build(rows), 0)
+                self.assertEqual(json.loads(catalog.read_bytes())["summary"]["zone_b_hosted_eligible"], 1)
+                before = catalog.read_bytes(), seo.read_bytes()
+                for name, sibling in (("specs", "services"), ("services", "specs")):
+                    self.assertEqual(build({name: rows}), 0)
+                    self.assertEqual((catalog.read_bytes(), seo.read_bytes()), before)
+                    for case in ({name: changed, sibling: conflict}, {sibling: conflict, name: changed},
+                                 {name: changed, sibling: changed}, {name: changed, sibling: []},
+                                 {name: changed, sibling: None}, {name: changed, "datasets": conflict},
+                                 {name: changed + conflict}):
+                        with self.subTest(section=name, keys=list(case)):
+                            with self.assertRaises(ValueError):
+                                build(case)
+                            self.assertEqual((catalog.read_bytes(), seo.read_bytes()), before)
+
     def test_invalid_inputs_rejected_before_replacing_any_output(self):
         old = "2000-01-01T00:00:00Z"
         good = snapshot([_make_rights()])
@@ -658,6 +694,7 @@ class SingleSourceClearanceAlignmentTests(unittest.TestCase):
             cases[f"rights {n}"] = (specs, good | {"entries": pair, "entry_count": 2})
         for n, pair in enumerate((specs + [other], [other] + specs, specs * 2)):
             cases[f"registry {n}"] = (pair, good)
+            cases[f"split registry {n}"] = ({"specs": pair[:1], "services": pair[1:]}, good)
 
         with tempfile.TemporaryDirectory() as tmp:
             root = pathlib.Path(tmp)

@@ -171,7 +171,10 @@ def build_public_catalog_index(
     if isinstance(registry_specs, pathlib.Path):
         registry_specs = load_registry(registry_specs, manifest)
         if isinstance(registry_specs, dict):
-            registry_specs = registry_specs.get("specs") or registry_specs.get("services") or []
+            # Legacy wrappers are alternatives. Never discard a sibling before ID validation.
+            if registry_specs.keys() not in ({"specs"}, {"services"}):
+                raise ValueError("expected exactly one registry section: specs or services")
+            registry_specs = next(iter(registry_specs.values()))
     registry = registry_index(registry_specs)
     executable = {key for _, key, _, _ in validate_source_identities(manifest, registry)}
     rights_by_id = validated_rights(source_rights_catalog, registry, now)
