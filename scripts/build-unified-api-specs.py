@@ -23,7 +23,7 @@ SCRIPTS_DIR = pathlib.Path(__file__).resolve().parent
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
-from rights_snapshot import load_unique_json, registry_index, validated_rights
+from rights_snapshot import check_time, load_unique_json, operation_provider, registry_index, validated_rights
 from source_legal_clearance import (  # noqa: E402
     DEFAULT_CLEARANCE_PATH,
     UNSET as CLEARANCE_UNSET,
@@ -515,6 +515,8 @@ def compile_data_go_kr(
     for op in manifest.get("operations") or []:
         if not isinstance(op, dict):
             continue
+        prov = op.get("provenance") or {}
+        operation_provider(prov)
         protocol = str(op.get("protocol") or "").strip()
         if protocol not in {"REST", "SOAP"}:
             continue
@@ -522,7 +524,6 @@ def compile_data_go_kr(
         endpoint = str(transport.get("endpoint") or "").strip()
         if not endpoint.startswith(("http://", "https://")):
             continue
-        prov = op.get("provenance") or {}
         ds_id = str(prov.get("dataset_id") or "").strip()
         if not ds_id:
             continue
@@ -705,6 +706,9 @@ def _enforce_spec_clearance(
             )
         else:
             policy = "byo_local_only"
+        # Historical BYO-only sources may carry date-only or null observations.
+        if policy == "hosted_pack_ok" or canonicalize_source_id(source_id) == "data_go_kr":
+            check_time(ds.get("rights") or {}, "observed_at", now)
         updated_datasets.append({**ds, "distribution_policy": policy})
     return {**payload, "datasets": updated_datasets}
 
@@ -727,7 +731,7 @@ def build_archives(
     """Validate, package deterministic per-source .spec.tar.gz + index.json, or byte-check existing output."""
     specs: list[dict[str, Any]] = []
     for spec_path in sorted(specs_dir.glob("*.spec.json")):
-        payload = _load_json(spec_path)
+        payload = load_unique_json(spec_path)
         payload = _enforce_spec_clearance(
             payload,
             clearance_policy=clearance_policy,
@@ -851,7 +855,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.validate:
         checked = 0
         for spec_path in sorted(args.specs_dir.glob("*.spec.json")):
-            payload = _load_json(spec_path)
+            payload = load_unique_json(spec_path)
             spec_validator.validate(payload)
             enforced = _enforce_spec_clearance(payload, clearance_path=args.clearance)
             drifted = [

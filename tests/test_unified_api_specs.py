@@ -297,6 +297,11 @@ class UnifiedApiSpecsTest(unittest.TestCase):
             r_path.write_text(json.dumps(registry), encoding="utf-8")
             sr_path.write_text(json.dumps(snapshot(source_rights["entries"])), encoding="utf-8")
 
+            with self.assertRaisesRegex(ValueError, "conflicting rights provider"):
+                MODULE.compile_data_go_kr(m_path, r_path, "2026-12-16T00:00:00Z", source_rights_path=sr_path)
+            # Retry with consistent provenance but an explicitly restricted license.
+            source_rights["entries"][-1].update(provider="data.go.kr", license_code="kogl_3")
+            sr_path.write_text(json.dumps(snapshot(source_rights["entries"])), encoding="utf-8")
             compiled = MODULE.compile_data_go_kr(
                 m_path, r_path, "2026-12-16T00:00:00Z", source_rights_path=sr_path
             )

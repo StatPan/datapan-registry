@@ -39,6 +39,26 @@ def _unique(rows, field):
     return result
 
 
+def operation_provider(provenance):
+    provider = provenance.get("provider") if isinstance(provenance, dict) else None
+    if not isinstance(provider, str) or not provider.strip():
+        raise ValueError("missing operation provider")
+    return provider.strip()
+
+
+def check_time(record, field, now):
+    clock = datetime.now(UTC) if now is None else parse_utc_timestamp(now)
+    if clock is None:
+        raise ValueError("invalid validation clock")
+    stamp = parse_utc_timestamp(record.get(field))
+    if stamp is None or not clock - MAX_AGE <= stamp <= clock:
+        raise ValueError(f"stale or invalid {field}")
+    if "expires_at" in record:
+        expiry = parse_utc_timestamp(record["expires_at"])
+        if expiry is None or expiry <= clock:
+            raise ValueError("expired source rights")
+
+
 def validated_rights(snapshot, registry, now=None):
     schema = json.loads(SCHEMA.read_text(encoding="utf-8"))
     # Accept only the optional expiry extension on top of the v1 contract.
@@ -52,23 +72,11 @@ def validated_rights(snapshot, registry, now=None):
         raise ValueError("inconsistent rights count or missing registry identity")
     if canonicalize_source_id(snapshot["provider"]) != "data_go_kr":
         raise ValueError("unexpected rights source")
-    clock = datetime.now(UTC) if now is None else parse_utc_timestamp(now)
-    if clock is None:
-        raise ValueError("invalid validation clock")
-
-    def check_time(record, field):
-        stamp = parse_utc_timestamp(record[field])
-        if stamp is None or not clock - MAX_AGE <= stamp <= clock:
-            raise ValueError(f"stale or invalid {field}")
-        if "expires_at" in record:
-            expiry = parse_utc_timestamp(record["expires_at"])
-            if expiry is None or expiry <= clock:
-                raise ValueError("expired source rights")
-
-    check_time(snapshot, "generated_at")
+    now = datetime.now(UTC) if now is None else now
+    check_time(snapshot, "generated_at", now)
     for row in rights.values():
-        if not row["provider"].strip():
-            raise ValueError("blank rights provider")
-        check_time(row, "observed_at")
+        if canonicalize_source_id(row["provider"]) != "data_go_kr":
+            raise ValueError("missing or conflicting rights provider")
+        check_time(row, "observed_at", now)
     # Optional on the wire, but an unknown price cannot grant hosted access.
     return {key: {"is_free": None} | row for key, row in rights.items()}

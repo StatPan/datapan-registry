@@ -198,6 +198,39 @@ class SingleSourceClearanceAlignmentTests(unittest.TestCase):
             self.assertEqual(catalog["generated_at"], good["generated_at"])
             self.assertEqual(catalog["summary"]["zone_b_hosted_eligible"], 1)
             previous = outputs()
+            embedded = UNIFIED_SPECS.compile_data_go_kr(
+                manifest, reg, good["generated_at"], source_rights_path=rights
+            )
+            dataset = embedded["datasets"][0]
+            self.assertEqual(dataset["distribution_policy"], "hosted_pack_ok")
+            folder = root / "empty"
+            folder.mkdir()
+            spec = folder / "data_go_kr.spec.json"
+            for stamp in (old, None, "2999-01-01T00:00:00Z"):
+                dataset["rights"]["observed_at"] = stamp
+                spec.write_text(json.dumps(embedded))
+                with self.subTest(observed_at=stamp):
+                    with self.assertRaisesRegex(ValueError, "observed_at"):
+                        UNIFIED_SPECS.main(["--specs-dir", str(folder), "--archive-dir", str(out / "specs"),
+                                            "--operation-manifest", str(root / "absent")])
+                    self.assertEqual(outputs(), previous)
+            spec.unlink()
+            original = manifest.read_bytes()
+            for provider in (None, "  ", 42):
+                broken = json.loads(original)
+                provenance = broken["operations"][0]["provenance"]
+                if provider is None:
+                    del provenance["provider"]
+                else:
+                    provenance["provider"] = provider
+                manifest.write_text(json.dumps(broken))
+                for module, args in commands[1:]:
+                    with self.subTest(provider=provider, generator=module.__name__):
+                        with self.assertRaises(ValueError):
+                            module.main(common + args)
+                        self.assertEqual(outputs(), previous)
+            manifest.write_bytes(original)
+            cases["provider conflict"] = (specs, good | {"entries": [row | {"provider": "ecos"}]})
             encoded = {k: (json.dumps(r), json.dumps(v)) for k, (r, v) in cases.items()}
             # Inject duplicate members before parsing; a dict would lose the first value.
             for index, key in enumerate(("id", "spec_id")):

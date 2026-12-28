@@ -21,7 +21,7 @@ SCRIPTS_DIR = pathlib.Path(__file__).resolve().parent
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
-from rights_snapshot import load_unique_json, registry_index, validated_rights
+from rights_snapshot import load_unique_json, operation_provider, registry_index, validated_rights
 from source_legal_clearance import (  # noqa: E402
     canonicalize_source_id,
     DEFAULT_CLEARANCE_PATH,
@@ -118,8 +118,8 @@ def build_resolver_payloads(
         if not isinstance(op, dict):
             continue
         prov = op.get("provenance") or {}
+        provider = operation_provider(prov)
         ds_id = str(prov.get("dataset_id") or "").strip()
-        provider = str(prov.get("provider") or "data.go.kr").strip() or "data.go.kr"
         if not ds_id:
             continue
         if dataset_filter is not None and ds_id not in dataset_filter:
