@@ -12,18 +12,29 @@ import pathlib
 import sys
 import tarfile
 from collections import defaultdict
+from datetime import datetime
 from typing import Any
 
 import jsonschema
+
+SCRIPTS_DIR = pathlib.Path(__file__).resolve().parent
+if str(SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS_DIR))
+
+from source_legal_clearance import (  # noqa: E402
+    DEFAULT_CLEARANCE_PATH,
+    UNSET as CLEARANCE_UNSET,
+    classify_distribution_policy as evaluate_distribution_policy,
+)
 
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 DEFAULT_MANIFEST = ROOT / "reports/data-go-kr/operation-manifest.json"
 DEFAULT_SCHEMA = ROOT / "schemas/datapan.dataset-resolver.v1.schema.json"
 DEFAULT_OUTPUT_DIR = ROOT / ".datapan/resolvers/v1"
+DEFAULT_CLEARANCE = DEFAULT_CLEARANCE_PATH
 INDEX_SCHEMA_VERSION = "datapan.dataset-resolver-index.v1"
 RESOLVER_SCHEMA_VERSION = "datapan.dataset-resolver.v1"
-RESTRICTED_LICENSES = frozenset({"kogl_2", "kogl_4", "cc_by_nc_sa", "non_commercial"})
 
 
 def _load_json(path: pathlib.Path) -> Any:
@@ -42,18 +53,24 @@ def _sha256_bytes(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def classify_distribution_policy(provider: str, rights: dict[str, Any] | None) -> str:
-    """Fail-closed Zone A vs Zone B classification from observed upstream rights."""
-    if provider == "portal.koreaconnect.kr" or not isinstance(rights, dict):
-        return "byo_local_only"
-    license_code = str(rights.get("license_code") or "").strip().lower()
-    if (
-        rights.get("commercial_ok") is True
-        and rights.get("third_party_rights") is False
-        and license_code not in RESTRICTED_LICENSES
-    ):
-        return "hosted_pack_ok"
-    return "byo_local_only"
+def classify_distribution_policy(
+    provider: str,
+    rights: dict[str, Any] | None,
+    *,
+    clearance_policy: dict[str, Any] | None | object = CLEARANCE_UNSET,
+    clearance_path: pathlib.Path | str | None = None,
+    now: datetime | str | None = None,
+    dataset: dict[str, Any] | None = None,
+) -> str:
+    """Fail-closed Zone A vs Zone B classification via policy/source-legal-clearance.v1.json."""
+    return evaluate_distribution_policy(
+        provider,
+        rights,
+        clearance_policy=clearance_policy,
+        clearance_path=clearance_path,
+        now=now,
+        dataset=dataset,
+    )
 
 
 def _normalize_rights_map(source_rights_path: pathlib.Path | None) -> dict[str, dict[str, Any]]:
@@ -107,6 +124,9 @@ def build_resolver_payloads(
     rights_by_dataset: dict[str, dict[str, Any]] | None = None,
     dataset_filter: set[str] | None = None,
     schema: dict[str, Any] | None = None,
+    clearance_policy: dict[str, Any] | None | object = CLEARANCE_UNSET,
+    clearance_path: pathlib.Path | str | None = None,
+    now: datetime | str | None = None,
 ) -> tuple[dict[str, bytes], dict[str, Any]]:
     """Build deterministic compact per-dataset JSON payloads and index metadata."""
     source_snapshot = manifest.get("source_snapshot") or {}
@@ -166,7 +186,13 @@ def build_resolver_payloads(
             "dataset_id": ds_id,
             "provider": effective_provider,
             "source_registry_sha256": source_sha,
-            "distribution_policy": classify_distribution_policy(effective_provider, raw_rights),
+            "distribution_policy": classify_distribution_policy(
+                provider,
+                raw_rights,
+                clearance_policy=clearance_policy,
+                clearance_path=clearance_path,
+                now=now,
+            ),
             "rights": _clean_rights_block(raw_rights),
             "operations": ops,
         }
@@ -358,6 +384,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--operation-manifest", type=pathlib.Path, default=DEFAULT_MANIFEST)
     parser.add_argument("--source-rights", type=pathlib.Path, default=None)
+    parser.add_argument("--clearance", type=pathlib.Path, default=DEFAULT_CLEARANCE)
     parser.add_argument("--output-dir", type=pathlib.Path, default=DEFAULT_OUTPUT_DIR)
     parser.add_argument("--schema", type=pathlib.Path, default=DEFAULT_SCHEMA)
     parser.add_argument("--dataset-id", action="append", default=[])
@@ -386,6 +413,7 @@ def main(argv: list[str] | None = None) -> int:
         rights_by_dataset=rights_map,
         dataset_filter=dataset_filter,
         schema=schema,
+        clearance_path=args.clearance,
     )
     write_or_check(args.output_dir, dataset_bytes, index_payload, check_only=args.check)
     verb = "ok" if args.check else "wrote"

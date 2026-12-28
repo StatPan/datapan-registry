@@ -509,6 +509,8 @@ class TestKoreaconnectCatalog(unittest.TestCase):
             self.registry_specs[1:2], {}, extra_routes_by_spec_id=extra_routes,
         )
         self.assertEqual(no_rights_index["datasets"][0]["distribution_policy"], "manual_review")
+        self.assertEqual(no_rights_index["summary"]["zone_b_hosted_eligible"], 0)
+        self.assertEqual(no_rights_index["datasets"][0]["available_zones"], ["zone_a_byo"])
 
     def test_cli_fail_closed_preserves_last_good_on_error_rate_breach(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:

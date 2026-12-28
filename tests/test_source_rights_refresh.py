@@ -481,7 +481,8 @@ class TestPublicCatalogIndexBuilder(unittest.TestCase):
         self.assertEqual(len(by_id["15000002"]["routes"]), 2)
         self.assertEqual(by_id["15000002"]["routes"][1]["provider"], "portal.koreaconnect.kr")
 
-        self.assertEqual(by_id["15000003"]["distribution_policy"], "hosted_verbatim_only")
+        self.assertEqual(by_id["15000003"]["distribution_policy"], "byo_local_only")
+        self.assertEqual(by_id["15000003"]["available_zones"], ["zone_a_byo"])
         self.assertEqual(by_id["15000003"]["routes"][0]["access_mode"], "byo_external_link")
         self.assertEqual(
             by_id["15000003"]["routes"][0]["external_link_url"],
@@ -493,8 +494,9 @@ class TestPublicCatalogIndexBuilder(unittest.TestCase):
         self.assertEqual(index_doc["summary"]["total_datasets"], 4)
         self.assertEqual(index_doc["summary"]["live_datasets"], 3)
         self.assertEqual(index_doc["summary"]["deleted_404"], 1)
-        self.assertEqual(index_doc["summary"]["zone_b_hosted_eligible"], 2)
-        self.assertEqual(index_doc["summary"]["byo_local_only"], 1)
+        self.assertEqual(index_doc["summary"]["zone_b_hosted_eligible"], 1)
+        self.assertEqual(index_doc["summary"]["byo_local_only"], 2)
+        self.assertNotIn("hosted_verbatim_only", index_doc["summary"]["by_distribution_policy"])
 
     def test_third_party_rights_forces_byo_local_only(self) -> None:
         policy, zones = INDEX_BUILDER.derive_distribution_policy(

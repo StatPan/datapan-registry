@@ -14,9 +14,21 @@ import sys
 import tarfile
 import urllib.parse
 from collections import defaultdict
+from datetime import datetime
 from typing import Any
 
 import jsonschema
+
+SCRIPTS_DIR = pathlib.Path(__file__).resolve().parent
+if str(SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS_DIR))
+
+from source_legal_clearance import (  # noqa: E402
+    DEFAULT_CLEARANCE_PATH,
+    UNSET as CLEARANCE_UNSET,
+    canonicalize_source_id,
+    classify_distribution_policy as evaluate_distribution_policy,
+)
 
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -28,8 +40,7 @@ DEFAULT_SPECS_DIR = ROOT / "specs/v1"
 DEFAULT_MANIFEST = ROOT / "manifest.json"
 DEFAULT_OPERATION_MANIFEST = ROOT / "reports/data-go-kr/operation-manifest.json"
 DEFAULT_DATA_GO_KR_REGISTRY = ROOT / "data/data-go-kr.registry.json"
-
-RESTRICTED_LICENSES = frozenset({"kogl_2", "kogl_4", "cc_by_nc_sa", "non_commercial"})
+DEFAULT_CLEARANCE = DEFAULT_CLEARANCE_PATH
 
 ASSEMBLY_DIALECT: dict[str, Any] = {
     "auth": {"kind": "api_key", "param_name": "KEY", "location": "query"},
@@ -118,18 +129,24 @@ def _make_validator(schema_path: pathlib.Path) -> jsonschema.Draft202012Validato
     return jsonschema.Draft202012Validator(schema, format_checker=jsonschema.FormatChecker())
 
 
-def classify_distribution_policy(provider: str, rights: dict[str, Any] | None) -> str:
-    """Fail-closed Zone A vs Zone B classification from observed upstream rights."""
-    if provider == "portal.koreaconnect.kr" or not isinstance(rights, dict):
-        return "byo_local_only"
-    license_code = str(rights.get("license_code") or "").strip().lower()
-    if (
-        rights.get("commercial_ok") is True
-        and rights.get("third_party_rights") is False
-        and license_code not in RESTRICTED_LICENSES
-    ):
-        return "hosted_pack_ok"
-    return "byo_local_only"
+def classify_distribution_policy(
+    provider: str,
+    rights: dict[str, Any] | None,
+    *,
+    clearance_policy: dict[str, Any] | None | object = CLEARANCE_UNSET,
+    clearance_path: pathlib.Path | str | None = None,
+    now: datetime | str | None = None,
+    dataset: dict[str, Any] | None = None,
+) -> str:
+    """Fail-closed Zone A vs Zone B classification via policy/source-legal-clearance.v1.json."""
+    return evaluate_distribution_policy(
+        provider,
+        rights,
+        clearance_policy=clearance_policy,
+        clearance_path=clearance_path,
+        now=now,
+        dataset=dataset,
+    )
 
 
 def _clean_rights_block(rights: dict[str, Any] | None) -> dict[str, Any]:
@@ -251,7 +268,14 @@ def _assembly_rights_from_ccl(ccl_nm: str | None, observed_at: str | None) -> di
     }
 
 
-def import_open_assembly(source_dir: pathlib.Path, generated_at: str) -> dict[str, Any]:
+def import_open_assembly(
+    source_dir: pathlib.Path,
+    generated_at: str,
+    *,
+    clearance_policy: dict[str, Any] | None | object = CLEARANCE_UNSET,
+    clearance_path: pathlib.Path | str | None = None,
+    now: datetime | str | None = None,
+) -> dict[str, Any]:
     """Import factual National Assembly API specs into canonical datapan.api-spec.v1."""
     all_apis_path = source_dir / "all_apis.json"
     all_apis_doc = _load_json(all_apis_path)
@@ -319,7 +343,13 @@ def import_open_assembly(source_dir: pathlib.Path, generated_at: str) -> dict[st
                 "organization": org,
                 "category": cat,
                 "portal_url": portal_url,
-                "distribution_policy": classify_distribution_policy("open.assembly.go.kr", rights),
+                "distribution_policy": classify_distribution_policy(
+                    "open_assembly",
+                    rights,
+                    clearance_policy=clearance_policy,
+                    clearance_path=clearance_path,
+                    now=now,
+                ),
                 "rights": _clean_rights_block(rights),
                 "operations": [
                     {
@@ -481,6 +511,9 @@ def compile_data_go_kr(
     generated_at: str,
     *,
     source_rights_path: pathlib.Path | None = None,
+    clearance_policy: dict[str, Any] | None | object = CLEARANCE_UNSET,
+    clearance_path: pathlib.Path | str | None = None,
+    now: datetime | str | None = None,
 ) -> dict[str, Any]:
     """Compile data.go.kr operation manifest + registry metadata into canonical datapan.api-spec.v1."""
     manifest = _load_json(operation_manifest_path)
@@ -503,6 +536,7 @@ def compile_data_go_kr(
                     op_meta_by_key[(ds_id, op_name)] = op
 
     grouped: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    prov_refs_by_ds: dict[str, set[str]] = defaultdict(set)
     for op in manifest.get("operations") or []:
         if not isinstance(op, dict):
             continue
@@ -517,6 +551,10 @@ def compile_data_go_kr(
         ds_id = str(prov.get("dataset_id") or "").strip()
         if not ds_id:
             continue
+        for prov_key in ("provider", "source_id"):
+            raw_ref = str(prov.get(prov_key) or "").strip()
+            if raw_ref:
+                prov_refs_by_ds[ds_id].add(raw_ref)
         op_id = str(op.get("operation_id") or "").strip()
         op_name = str(prov.get("operation_name") or "").strip() or op_id
         raw_method = str(transport.get("method") or "").strip().upper()
@@ -592,7 +630,18 @@ def compile_data_go_kr(
         if not portal_url.startswith(("http://", "https://")):
             portal_url = f"https://www.data.go.kr/data/{ds_id}/openapi.do" if ds_id.isdigit() else None
         raw_rights = rights_map.get(ds_id)
-        effective_provider = str((raw_rights or {}).get("provider") or meta.get("provider") or "data.go.kr")
+        declared_refs = set(prov_refs_by_ds.get(ds_id, set()))
+        for meta_key in ("provider", "source_id"):
+            raw_meta_ref = str(meta.get(meta_key) or "").strip()
+            if raw_meta_ref:
+                declared_refs.add(raw_meta_ref)
+        canonical_refs = {canonicalize_source_id(ref) for ref in declared_refs}
+        if not canonical_refs:
+            effective_source_ref = "data.go.kr"
+        elif len(canonical_refs) == 1 and None not in canonical_refs:
+            effective_source_ref = next(iter(canonical_refs)) or ""
+        else:
+            effective_source_ref = ""
         title = str(meta.get("title") or "").strip() or ops[0]["operation_name"] or ds_id
         desc = str(meta.get("description") or "").strip() or None
         org = str(meta.get("organization") or "").strip() or None
@@ -605,7 +654,14 @@ def compile_data_go_kr(
                 "organization": org,
                 "category": cat,
                 "portal_url": portal_url,
-                "distribution_policy": classify_distribution_policy(effective_provider, raw_rights),
+                "distribution_policy": classify_distribution_policy(
+                    effective_source_ref,
+                    raw_rights,
+                    clearance_policy=clearance_policy,
+                    clearance_path=clearance_path,
+                    now=now,
+                    dataset=meta if meta else None,
+                ),
                 "rights": _clean_rights_block(raw_rights),
                 "operations": ops,
             }
@@ -645,6 +701,39 @@ def _write_if_changed(path: pathlib.Path, content: bytes) -> None:
     path.write_bytes(content)
 
 
+def _enforce_spec_clearance(
+    payload: dict[str, Any],
+    *,
+    clearance_policy: dict[str, Any] | None | object = CLEARANCE_UNSET,
+    clearance_path: pathlib.Path | str | None = None,
+    now: datetime | str | None = None,
+) -> dict[str, Any]:
+    """Re-evaluate every dataset's distribution_policy against canonical clearance."""
+    source_id = str(payload.get("source_id") or "").strip()
+    provider = str(payload.get("provider") or "").strip()
+    provider_consistent = (
+        not provider
+        or canonicalize_source_id(provider) == canonicalize_source_id(source_id)
+    )
+    updated_datasets: list[dict[str, Any]] = []
+    for ds in payload.get("datasets") or []:
+        if not isinstance(ds, dict):
+            continue
+        if provider_consistent:
+            policy = classify_distribution_policy(
+                source_id or provider,
+                ds.get("rights"),
+                clearance_policy=clearance_policy,
+                clearance_path=clearance_path,
+                now=now,
+                dataset=ds,
+            )
+        else:
+            policy = "byo_local_only"
+        updated_datasets.append({**ds, "distribution_policy": policy})
+    return {**payload, "datasets": updated_datasets}
+
+
 def build_archives(
     specs_dir: pathlib.Path,
     archive_dir: pathlib.Path,
@@ -655,12 +744,21 @@ def build_archives(
     operation_manifest: pathlib.Path,
     registry_path: pathlib.Path,
     source_rights: pathlib.Path | None = None,
+    clearance_policy: dict[str, Any] | None | object = CLEARANCE_UNSET,
+    clearance_path: pathlib.Path | str | None = None,
+    now: datetime | str | None = None,
     check_only: bool = False,
 ) -> dict[str, Any]:
     """Validate, package deterministic per-source .spec.tar.gz + index.json, or byte-check existing output."""
     specs: list[dict[str, Any]] = []
     for spec_path in sorted(specs_dir.glob("*.spec.json")):
         payload = _load_json(spec_path)
+        payload = _enforce_spec_clearance(
+            payload,
+            clearance_policy=clearance_policy,
+            clearance_path=clearance_path,
+            now=now,
+        )
         spec_validator.validate(payload)
         specs.append(payload)
 
@@ -670,6 +768,9 @@ def build_archives(
             registry_path,
             generated_at,
             source_rights_path=source_rights,
+            clearance_policy=clearance_policy,
+            clearance_path=clearance_path,
+            now=now,
         )
         spec_validator.validate(data_go_kr_spec)
         specs.append(data_go_kr_spec)
@@ -731,7 +832,7 @@ def build_archives(
     return index_payload
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--specs-dir", type=pathlib.Path, default=DEFAULT_SPECS_DIR)
     parser.add_argument("--spec-schema", type=pathlib.Path, default=DEFAULT_SPEC_SCHEMA)
@@ -746,14 +847,19 @@ def main() -> int:
     parser.add_argument("--operation-manifest", type=pathlib.Path, default=DEFAULT_OPERATION_MANIFEST)
     parser.add_argument("--registry", type=pathlib.Path, default=DEFAULT_DATA_GO_KR_REGISTRY)
     parser.add_argument("--source-rights", type=pathlib.Path, default=None)
-    args = parser.parse_args()
+    parser.add_argument("--clearance", type=pathlib.Path, default=DEFAULT_CLEARANCE)
+    args = parser.parse_args(argv)
 
     spec_validator = _make_validator(args.spec_schema)
     index_validator = _make_validator(args.index_schema)
     generated_at = args.generated_at or _default_generated_at(args.manifest)
 
     if args.import_open_assembly is not None:
-        payload = import_open_assembly(args.import_open_assembly, generated_at)
+        payload = import_open_assembly(
+            args.import_open_assembly,
+            generated_at,
+            clearance_path=args.clearance,
+        )
         spec_validator.validate(payload)
         out = args.specs_dir / "open_assembly.spec.json"
         _write_if_changed(out, _pretty_json_bytes(payload))
@@ -772,6 +878,19 @@ def main() -> int:
         for spec_path in sorted(args.specs_dir.glob("*.spec.json")):
             payload = _load_json(spec_path)
             spec_validator.validate(payload)
+            enforced = _enforce_spec_clearance(payload, clearance_path=args.clearance)
+            drifted = [
+                ds["dataset_id"]
+                for ds, exp in zip(payload["datasets"], enforced["datasets"], strict=True)
+                if ds["distribution_policy"] != exp["distribution_policy"]
+            ]
+            if drifted:
+                print(
+                    f"clearance policy mismatch in {spec_path}: {len(drifted)} dataset(s) "
+                    f"(first={drifted[0]}) disagree with {args.clearance}",
+                    file=sys.stderr,
+                )
+                return 1
             op_count = sum(len(ds["operations"]) for ds in payload["datasets"])
             print(f"ok {spec_path} (source_id={payload['source_id']}, datasets={len(payload['datasets'])}, ops={op_count})")
             checked += 1
@@ -789,6 +908,7 @@ def main() -> int:
             operation_manifest=args.operation_manifest,
             registry_path=args.registry,
             source_rights=args.source_rights,
+            clearance_path=args.clearance,
             check_only=False,
         )
         print(f"archived {len(index_payload['sources'])} sources into {args.archive_dir}")
@@ -803,6 +923,7 @@ def main() -> int:
             operation_manifest=args.operation_manifest,
             registry_path=args.registry,
             source_rights=args.source_rights,
+            clearance_path=args.clearance,
             check_only=True,
         )
         print(f"ok archives verified ({len(index_payload['sources'])} sources) in {args.check_archives}")
