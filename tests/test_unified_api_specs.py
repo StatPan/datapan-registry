@@ -80,8 +80,12 @@ class UnifiedApiSpecsTest(unittest.TestCase):
         self.assertEqual(len(datasets), 274)
         hosted = [d for d in datasets if d["distribution_policy"] == "hosted_pack_ok"]
         byo = [d for d in datasets if d["distribution_policy"] == "byo_local_only"]
-        self.assertEqual(len(hosted), 273)
-        self.assertEqual(len(byo), 1)
+        # open_assembly is clearance_status=unreviewed in policy/source-legal-clearance.v1.json,
+        # so all 274 datasets resolve fail-closed to byo_local_only while preserving observed rights.
+        self.assertEqual(len(hosted), 0)
+        self.assertEqual(len(byo), 274)
+        self.assertEqual(sum(1 for d in datasets if d["rights"]["license_code"] == "kogl_1"), 273)
+        self.assertEqual(sum(1 for d in datasets if d["rights"]["license_code"] == "kogl_2"), 1)
         for ds in datasets:
             op = ds["operations"][0]
             self.assertEqual(op["response_hint"]["item_key"], "row")

@@ -1,0 +1,898 @@
+#!/usr/bin/env python3
+"""Regression tests aligning all 3 registry generators
+to the single canonical policy/source-legal-clearance.v1.json helper.
+
+Covers all 5 regression cases across:
+- scripts/source_legal_clearance.py
+- scripts/generate-dataset-resolvers.py
+- scripts/build-unified-api-specs.py
+- scripts/build-public-catalog-index.py
+"""
+
+from __future__ import annotations
+
+import copy
+import importlib.util
+import json
+import pathlib
+import sys
+import tempfile
+import unittest
+from datetime import UTC, datetime
+from typing import Any
+
+import jsonschema
+
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+SCRIPTS_DIR = ROOT / "scripts"
+if str(SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS_DIR))
+
+import source_legal_clearance as CLEARANCE  # noqa: E402
+
+
+def _load_script(name: str, module_name: str):
+    spec = importlib.util.spec_from_file_location(module_name, SCRIPTS_DIR / name)
+    assert spec and spec.loader
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+RESOLVERS = _load_script("generate-dataset-resolvers.py", "resolvers_clearance_test")
+UNIFIED_SPECS = _load_script("build-unified-api-specs.py", "unified_specs_clearance_test")
+PUBLIC_INDEX = _load_script("build-public-catalog-index.py", "public_index_clearance_test")
+
+POLICY_PATH = ROOT / "policy/source-legal-clearance.v1.json"
+MANIFEST_PATH = ROOT / "reports/data-go-kr/operation-manifest.json"
+SPEC_SCHEMA = json.loads((ROOT / "schemas/datapan.api-spec.v1.schema.json").read_text(encoding="utf-8"))
+INDEX_SCHEMA = json.loads((ROOT / "schemas/datapan.api-spec-index.v1.schema.json").read_text(encoding="utf-8"))
+RESOLVER_SCHEMA = json.loads((ROOT / "schemas/datapan.dataset-resolver.v1.schema.json").read_text(encoding="utf-8"))
+
+FIXED_NOW = datetime(2026, 12, 28, 4, 0, 0, tzinfo=UTC)
+
+
+def _base_policy() -> dict[str, Any]:
+    return json.loads(POLICY_PATH.read_text(encoding="utf-8"))
+
+
+def _make_rights(
+    *,
+    spec_id: str = "15157820",
+    license_code: str | None = "kogl_1",
+    commercial_ok: Any = True,
+    derivative_ok: Any = True,
+    third_party_rights: Any = False,
+    fetch_status: str = "ok",
+    is_free: Any = True,
+    provider: str | None = None,
+    expires_at: Any = None,
+    include_expires_at: bool = False,
+) -> dict[str, Any]:
+    row: dict[str, Any] = {
+        "spec_id": spec_id,
+        "fetch_status": fetch_status,
+        "license_code": license_code,
+        "commercial_ok": commercial_ok,
+        "derivative_ok": derivative_ok,
+        "third_party_rights": third_party_rights,
+        "is_free": is_free,
+        "observed_at": "2026-12-23T02:20:00Z",
+    }
+    if provider is not None:
+        row["provider"] = provider
+    if include_expires_at:
+        row["expires_at"] = expires_at
+    return row
+
+
+def _sample_manifest_for_ids(dataset_ids: list[str], provider: str = "data.go.kr") -> dict[str, Any]:
+    return {
+        "schema_version": "datapan.data-go-kr-operation-manifest.v1",
+        "source_snapshot": {
+            "path": "data/data-go-kr.registry.json",
+            "bytes": 123,
+            "sha256": "a" * 64,
+        },
+        "operations": [
+            {
+                "operation_id": f"{idx:064x}",
+                "protocol": "REST",
+                "provenance": {
+                    "provider": provider,
+                    "dataset_id": ds_id,
+                    "operation_name": f"op_{ds_id}",
+                },
+                "transport": {
+                    "endpoint": f"https://apis.data.go.kr/test/{ds_id}",
+                    "method": "GET",
+                },
+                "requirements": {
+                    "auth_parameter_names": ["serviceKey"],
+                    "approval_parameter_names": [],
+                },
+            }
+            for idx, ds_id in enumerate(dataset_ids, start=1)
+        ],
+    }
+
+
+def _sample_registry_for_ids(dataset_ids: list[str], provider: str = "data.go.kr") -> list[dict[str, Any]]:
+    return [
+        {
+            "id": ds_id,
+            "title": f"Dataset {ds_id}",
+            "description": f"Description for {ds_id}",
+            "organization": "중소벤처기업부",
+            "source_category": "산업고용",
+            "provider": provider,
+            "source": {
+                "url": f"https://www.data.go.kr/data/{ds_id}/openapi.do",
+                "raw": {
+                    "api_type": "REST",
+                    "request_cnt": 1000 - idx,
+                    "updated_at": "2026-12-23",
+                },
+            },
+            "operations": [{"name": f"op_{ds_id}"}],
+        }
+        for idx, ds_id in enumerate(dataset_ids)
+    ]
+
+
+class SingleSourceClearanceAlignmentTests(unittest.TestCase):
+    # ------------------------------------------------------------------
+    # Case (1): kogl_3 (synthetic cohort including 15157820)
+    # ------------------------------------------------------------------
+    def test_case1_kogl3_including_15157820_and_synthetic_entries_across_all_generators(self) -> None:
+        # Even if commercial_ok=True, third_party_rights=False, and even if derivative_ok
+        # were erroneously True or None, kogl_3 must NEVER be hosted_pack_ok or hosted_verbatim_only.
+        for deriv_val in (False, None, True):
+            rights = _make_rights(
+                spec_id="15157820",
+                license_code="kogl_3",
+                commercial_ok=True,
+                derivative_ok=deriv_val,
+                third_party_rights=False,
+            )
+            decision = CLEARANCE.evaluate_hosted_clearance("data.go.kr", rights, now=FIXED_NOW)
+            self.assertEqual(decision.distribution_policy, "byo_local_only")
+            self.assertFalse(decision.hosted_eligible)
+            self.assertEqual(RESOLVERS.classify_distribution_policy("data.go.kr", rights, now=FIXED_NOW), "byo_local_only")
+            self.assertEqual(UNIFIED_SPECS.classify_distribution_policy("data.go.kr", rights, now=FIXED_NOW), "byo_local_only")
+            policy, zones = PUBLIC_INDEX.derive_distribution_policy(rights, provider="data.go.kr", now=FIXED_NOW)
+            self.assertEqual(policy, "byo_local_only")
+            self.assertEqual(zones, ["zone_a_byo"])
+
+        # Also test derivative_ok=False on an otherwise whitelisted kogl_1 -> fail-closed byo_local_only.
+        kogl1_no_deriv = _make_rights(
+            spec_id="15157820",
+            license_code="kogl_1",
+            commercial_ok=True,
+            derivative_ok=False,
+            third_party_rights=False,
+        )
+        self.assertEqual(RESOLVERS.classify_distribution_policy("data.go.kr", kogl1_no_deriv, now=FIXED_NOW), "byo_local_only")
+        self.assertEqual(UNIFIED_SPECS.classify_distribution_policy("data.go.kr", kogl1_no_deriv, now=FIXED_NOW), "byo_local_only")
+        self.assertEqual(
+            PUBLIC_INDEX.derive_distribution_policy(kogl1_no_deriv, provider="data.go.kr", now=FIXED_NOW),
+            ("byo_local_only", ["zone_a_byo"]),
+        )
+
+        # Simulate 15157820 + 80 additional kogl_3 entries + 2 valid entries (unrestricted + kogl_1).
+        kogl3_ids = ["15157820"] + [f"159000{i:02d}" for i in range(1, 81)]
+        self.assertEqual(len(kogl3_ids), 81)
+        valid_ids = ["15084084", "15081808"]
+        all_ids = kogl3_ids + valid_ids
+
+        entries = [
+            _make_rights(
+                spec_id=ds_id,
+                license_code="kogl_3",
+                commercial_ok=True,
+                derivative_ok=False,
+                third_party_rights=False,
+            )
+            for ds_id in kogl3_ids
+        ] + [
+            _make_rights(
+                spec_id="15084084",
+                license_code="kogl_1",
+                commercial_ok=True,
+                derivative_ok=True,
+                third_party_rights=False,
+            ),
+            _make_rights(
+                spec_id="15081808",
+                license_code="unrestricted",
+                commercial_ok=True,
+                derivative_ok=True,
+                third_party_rights=False,
+            ),
+        ]
+
+        # 1) Public catalog index generator
+        idx = PUBLIC_INDEX.build_public_catalog_index(
+            _sample_registry_for_ids(all_ids),
+            {"schema_version": "datapan.source-rights.v1", "generated_at": "2026-12-23T02:20:00Z", "entries": entries},
+            generated_at="2026-12-28T04:00:00Z",
+            now=FIXED_NOW,
+        )
+        self.assertEqual(idx["summary"]["total_datasets"], len(all_ids))
+        self.assertEqual(idx["summary"]["zone_b_hosted_eligible"], 2)
+        self.assertEqual(idx["summary"]["byo_local_only"], len(kogl3_ids))
+        self.assertNotIn("hosted_verbatim_only", idx["summary"]["by_distribution_policy"])
+        self.assertEqual(idx["summary"]["by_distribution_policy"].get("hosted_pack_ok"), 2)
+        by_id_pub = {row["id"]: row for row in idx["datasets"]}
+        for ds_id in kogl3_ids:
+            self.assertEqual(by_id_pub[ds_id]["distribution_policy"], "byo_local_only")
+            self.assertEqual(by_id_pub[ds_id]["available_zones"], ["zone_a_byo"])
+        for ds_id in valid_ids:
+            self.assertEqual(by_id_pub[ds_id]["distribution_policy"], "hosted_pack_ok")
+            self.assertEqual(by_id_pub[ds_id]["available_zones"], ["zone_a_byo", "zone_b_hosted_eligible"])
+
+        # 2) Dataset resolvers generator (including real operation-manifest entry for 15157820)
+        manifest = _sample_manifest_for_ids(all_ids)
+        rights_by_id = {e["spec_id"]: e for e in entries}
+        ds_bytes, resolver_index = RESOLVERS.build_resolver_payloads(
+            manifest,
+            rights_by_dataset=rights_by_id,
+            schema=RESOLVER_SCHEMA,
+            now=FIXED_NOW,
+        )
+        self.assertEqual(resolver_index["dataset_count"], len(all_ids))
+        for ds_id in kogl3_ids:
+            self.assertEqual(resolver_index["datasets"][ds_id]["distribution_policy"], "byo_local_only")
+            payload = json.loads(ds_bytes[f"datasets/{ds_id}.json"].decode("utf-8"))
+            self.assertEqual(payload["distribution_policy"], "byo_local_only")
+        for ds_id in valid_ids:
+            self.assertEqual(resolver_index["datasets"][ds_id]["distribution_policy"], "hosted_pack_ok")
+
+        # Real operation-manifest targeted check for 15157820 with kogl_3 rights
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = pathlib.Path(tmp)
+            rights_file = tmp_path / "rights.json"
+            out_dir = tmp_path / "resolvers"
+            rights_file.write_text(
+                json.dumps(
+                    {
+                        "schema_version": "datapan.source-rights.v1",
+                        "entries": [
+                            _make_rights(
+                                spec_id="15157820",
+                                license_code="kogl_3",
+                                commercial_ok=True,
+                                derivative_ok=False,
+                                third_party_rights=False,
+                            )
+                        ],
+                    }
+                ),
+                encoding="utf-8",
+            )
+            rc = RESOLVERS.main(
+                [
+                    "--operation-manifest",
+                    str(MANIFEST_PATH),
+                    "--source-rights",
+                    str(rights_file),
+                    "--output-dir",
+                    str(out_dir),
+                    "--dataset-id",
+                    "15157820",
+                    "--validate",
+                ]
+            )
+            self.assertEqual(rc, 0)
+            real_15157820 = json.loads((out_dir / "datasets/15157820.json").read_text(encoding="utf-8"))
+            self.assertEqual(real_15157820["dataset_id"], "15157820")
+            self.assertEqual(real_15157820["distribution_policy"], "byo_local_only")
+            self.assertEqual(real_15157820["rights"]["license_code"], "kogl_3")
+
+        # 3) Unified API specs generator
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = pathlib.Path(tmp)
+            m_path = tmp_path / "manifest.json"
+            r_path = tmp_path / "registry.json"
+            sr_path = tmp_path / "rights.json"
+            m_path.write_text(json.dumps(manifest), encoding="utf-8")
+            r_path.write_text(json.dumps(_sample_registry_for_ids(all_ids)), encoding="utf-8")
+            sr_path.write_text(json.dumps({"schema_version": "datapan.source-rights.v1", "entries": entries}), encoding="utf-8")
+
+            compiled = UNIFIED_SPECS.compile_data_go_kr(
+                m_path, r_path, "2026-12-28T04:00:00Z", source_rights_path=sr_path, now=FIXED_NOW
+            )
+            jsonschema.Draft202012Validator(SPEC_SCHEMA, format_checker=jsonschema.FormatChecker()).validate(compiled)
+            by_id_spec = {ds["dataset_id"]: ds for ds in compiled["datasets"]}
+            for ds_id in kogl3_ids:
+                self.assertEqual(by_id_spec[ds_id]["distribution_policy"], "byo_local_only")
+            for ds_id in valid_ids:
+                self.assertEqual(by_id_spec[ds_id]["distribution_policy"], "hosted_pack_ok")
+
+    # ------------------------------------------------------------------
+    # Case (2): expires_at expired / at-boundary / invalid format -> fail-closed
+    # ------------------------------------------------------------------
+    def test_case2_expires_at_expired_or_invalid_format_fails_closed(self) -> None:
+        valid_rights = _make_rights(spec_id="15084084", license_code="kogl_1")
+        bad_expiry_values = [
+            None,  # explicit expires_at: null must fail closed
+            "2026-12-27T23:59:59Z",  # past
+            "2026-12-28T04:00:00Z",  # exact boundary == FIXED_NOW (expired)
+            "2026-12-28T13:00:00+09:00",  # exact boundary in +09:00 == FIXED_NOW
+            "not-a-timestamp",
+            "2027-01-01",  # date-only (missing time & tz)
+            "2027-01-01T00:00:00",  # naive timestamp (missing tz)
+            "",
+            1234567890,
+            True,
+        ]
+
+        # Test expires_at across all 5 levels: policy root, source entry, tos_evidence,
+        # allowed_rights_scope, and dataset rights.
+        for bad_val in bad_expiry_values:
+            # (a) Policy-level expires_at
+            p_root = _base_policy()
+            p_root["expires_at"] = bad_val
+            self._assert_all_generators_deny("data.go.kr", valid_rights, clearance_policy=p_root, now=FIXED_NOW)
+
+            # (b) Source-level expires_at
+            p_source = _base_policy()
+            p_source["sources"][0]["expires_at"] = bad_val
+            self._assert_all_generators_deny("data.go.kr", valid_rights, clearance_policy=p_source, now=FIXED_NOW)
+
+            # (c) tos_evidence-level expires_at
+            p_tos = _base_policy()
+            p_tos["sources"][0]["tos_evidence"]["expires_at"] = bad_val
+            self._assert_all_generators_deny("data.go.kr", valid_rights, clearance_policy=p_tos, now=FIXED_NOW)
+
+            # (d) allowed_rights_scope-level expires_at
+            p_scope = _base_policy()
+            p_scope["sources"][0]["allowed_rights_scope"]["expires_at"] = bad_val
+            self._assert_all_generators_deny("data.go.kr", valid_rights, clearance_policy=p_scope, now=FIXED_NOW)
+
+            # (e) Dataset rights-level expires_at
+            r_bad = _make_rights(
+                spec_id="15084084",
+                license_code="kogl_1",
+                include_expires_at=True,
+                expires_at=bad_val,
+            )
+            self._assert_all_generators_deny("data.go.kr", r_bad, clearance_policy=_base_policy(), now=FIXED_NOW)
+
+            # (f) Dataset container-level expires_at via evaluate_hosted_clearance(dataset=...)
+            ds_decision = CLEARANCE.evaluate_hosted_clearance(
+                "data.go.kr",
+                valid_rights,
+                clearance_policy=_base_policy(),
+                now=FIXED_NOW,
+                dataset={"id": "15084084", "expires_at": bad_val},
+            )
+            self.assertEqual(ds_decision.distribution_policy, "byo_local_only")
+            self.assertFalse(ds_decision.hosted_eligible)
+
+        # Strictly future expires_at across all levels must succeed across all 3 generators.
+        p_future = _base_policy()
+        p_future["expires_at"] = "2026-12-28T04:00:01Z"
+        p_future["sources"][0]["expires_at"] = "2027-01-15T00:00:00+09:00"
+        p_future["sources"][0]["tos_evidence"]["expires_at"] = "2027-02-01T00:00:00Z"
+        p_future["sources"][0]["allowed_rights_scope"]["expires_at"] = "2027-03-01T00:00:00Z"
+        r_future = _make_rights(
+            spec_id="15084084",
+            license_code="kogl_1",
+            include_expires_at=True,
+            expires_at="2027-04-01T00:00:00Z",
+        )
+        self.assertEqual(
+            RESOLVERS.classify_distribution_policy("data.go.kr", r_future, clearance_policy=p_future, now=FIXED_NOW),
+            "hosted_pack_ok",
+        )
+        self.assertEqual(
+            UNIFIED_SPECS.classify_distribution_policy("data.go.kr", r_future, clearance_policy=p_future, now=FIXED_NOW),
+            "hosted_pack_ok",
+        )
+        self.assertEqual(
+            PUBLIC_INDEX.derive_distribution_policy(r_future, provider="data.go.kr", clearance_policy=p_future, now=FIXED_NOW),
+            ("hosted_pack_ok", ["zone_a_byo", "zone_b_hosted_eligible"]),
+        )
+
+    # ------------------------------------------------------------------
+    # Case (3): missing clearance file / missing policy_version / missing license_code / missing rights
+    # ------------------------------------------------------------------
+    def test_case3_missing_clearance_policy_version_license_or_rights_fails_closed(self) -> None:
+        valid_rights = _make_rights(spec_id="15084084", license_code="kogl_1")
+
+        # (a) Missing clearance file path & None policy
+        with tempfile.TemporaryDirectory() as tmp:
+            missing_path = pathlib.Path(tmp) / "does-not-exist.json"
+            self.assertEqual(
+                RESOLVERS.classify_distribution_policy("data.go.kr", valid_rights, clearance_path=missing_path, now=FIXED_NOW),
+                "byo_local_only",
+            )
+            self.assertEqual(
+                UNIFIED_SPECS.classify_distribution_policy("data.go.kr", valid_rights, clearance_path=missing_path, now=FIXED_NOW),
+                "byo_local_only",
+            )
+            self.assertEqual(
+                PUBLIC_INDEX.derive_distribution_policy(valid_rights, provider="data.go.kr", clearance_path=missing_path, now=FIXED_NOW),
+                ("byo_local_only", ["zone_a_byo"]),
+            )
+
+            # Corrupt JSON clearance file
+            corrupt_path = pathlib.Path(tmp) / "corrupt.json"
+            corrupt_path.write_text("{not valid json", encoding="utf-8")
+            self.assertEqual(
+                RESOLVERS.classify_distribution_policy("data.go.kr", valid_rights, clearance_path=corrupt_path, now=FIXED_NOW),
+                "byo_local_only",
+            )
+            self.assertEqual(
+                UNIFIED_SPECS.classify_distribution_policy("data.go.kr", valid_rights, clearance_path=corrupt_path, now=FIXED_NOW),
+                "byo_local_only",
+            )
+            self.assertEqual(
+                PUBLIC_INDEX.derive_distribution_policy(valid_rights, provider="data.go.kr", clearance_path=corrupt_path, now=FIXED_NOW),
+                ("byo_local_only", ["zone_a_byo"]),
+            )
+
+            # End-to-end generator execution with missing clearance file
+            manifest = _sample_manifest_for_ids(["15084084"])
+            registry = _sample_registry_for_ids(["15084084"])
+            m_path = pathlib.Path(tmp) / "m.json"
+            r_path = pathlib.Path(tmp) / "r.json"
+            sr_path = pathlib.Path(tmp) / "sr.json"
+            m_path.write_text(json.dumps(manifest), encoding="utf-8")
+            r_path.write_text(json.dumps(registry), encoding="utf-8")
+            sr_path.write_text(json.dumps({"entries": [valid_rights]}), encoding="utf-8")
+
+            _, res_idx = RESOLVERS.build_resolver_payloads(
+                manifest, rights_by_dataset={"15084084": valid_rights}, clearance_path=missing_path, now=FIXED_NOW
+            )
+            self.assertEqual(res_idx["datasets"]["15084084"]["distribution_policy"], "byo_local_only")
+
+            compiled = UNIFIED_SPECS.compile_data_go_kr(
+                m_path, r_path, "2026-12-28T04:00:00Z", source_rights_path=sr_path, clearance_path=missing_path, now=FIXED_NOW
+            )
+            self.assertEqual(compiled["datasets"][0]["distribution_policy"], "byo_local_only")
+
+            pub_idx = PUBLIC_INDEX.build_public_catalog_index(
+                registry, {"entries": [valid_rights]}, clearance_path=missing_path, now=FIXED_NOW
+            )
+            self.assertEqual(pub_idx["datasets"][0]["distribution_policy"], "byo_local_only")
+            self.assertEqual(pub_idx["summary"]["zone_b_hosted_eligible"], 0)
+
+        # (b) Explicit None clearance policy
+        self._assert_all_generators_deny("data.go.kr", valid_rights, clearance_policy=None, now=FIXED_NOW)
+
+        # (c) Missing policy_version
+        no_ver = _base_policy()
+        del no_ver["policy_version"]
+        self._assert_all_generators_deny("data.go.kr", valid_rights, clearance_policy=no_ver, now=FIXED_NOW)
+
+        # (d) Missing / empty / "missing" license_code
+        for bad_lic in (None, "", "   ", "missing"):
+            r_missing_lic = _make_rights(spec_id="15084084", license_code=bad_lic)
+            self._assert_all_generators_deny(
+                "data.go.kr", r_missing_lic, clearance_policy=_base_policy(), now=FIXED_NOW,
+                expected_catalog_policy="manual_review",
+            )
+
+        # (e) Missing rights (None)
+        self._assert_all_generators_deny(
+            "data.go.kr", None, clearance_policy=_base_policy(), now=FIXED_NOW,
+            expected_catalog_policy="manual_review",
+        )
+
+    # ------------------------------------------------------------------
+    # Case (4): policy_version mismatch / unreviewed sources / non-whitelisted licenses
+    # ------------------------------------------------------------------
+    def test_case4_version_mismatch_unreviewed_sources_and_restricted_licenses_fail_closed(self) -> None:
+        valid_rights = _make_rights(spec_id="15084084", license_code="kogl_1")
+
+        # (a) policy_version mismatch
+        for bad_version in ("2026.12.22-whitelist", "2026.12.24-whitelist", "", "latest"):
+            bad_policy = _base_policy()
+            bad_policy["policy_version"] = bad_version
+            self._assert_all_generators_deny("data.go.kr", valid_rights, clearance_policy=bad_policy, now=FIXED_NOW)
+
+        # (b) Unreviewed and unknown sources (even with valid kogl_1 rights)
+        for source in (
+            "ecos",
+            "ecos.bok.or.kr",
+            "kosis",
+            "kosis.kr",
+            "open_assembly",
+            "open.assembly.go.kr",
+            "seoul_open_data",
+            "data.seoul.go.kr",
+            "law_go_kr",
+            "www.law.go.kr",
+            "portal.koreaconnect.kr",
+            "unknown_agency",
+            "",
+        ):
+            self._assert_all_generators_deny(source, valid_rights, clearance_policy=_base_policy(), now=FIXED_NOW)
+
+        # (c) Restricted / non-whitelisted licenses on data_go_kr (even if commercial_ok=True, third_party_rights=False)
+        for bad_license in ("kogl_2", "kogl_3", "kogl_4", "cc_by_nc_sa", "other", "kogl_0", "cc_by_4_0"):
+            r_bad_lic = _make_rights(
+                spec_id="15084084",
+                license_code=bad_license,
+                commercial_ok=True,
+                derivative_ok=True,
+                third_party_rights=False,
+            )
+            self._assert_all_generators_deny(
+                "data.go.kr", r_bad_lic, clearance_policy=_base_policy(), now=FIXED_NOW,
+                expected_catalog_policy="manual_review" if bad_license == "other" else "byo_local_only",
+            )
+
+        # (d) Build archives re-enforces clearance even if a checked-in *.spec.json claims hosted_pack_ok for unreviewed source.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            specs_dir = root / "specs"
+            specs_dir.mkdir()
+            open_asm = json.loads((ROOT / "specs/v1/open_assembly.spec.json").read_text(encoding="utf-8"))
+            tampered = copy.deepcopy(open_asm)
+            tampered["datasets"][0]["distribution_policy"] = "hosted_pack_ok"
+            (specs_dir / "open_assembly.spec.json").write_text(json.dumps(tampered), encoding="utf-8")
+
+            # --validate must reject the drifted spec
+            rc = UNIFIED_SPECS.main(["--specs-dir", str(specs_dir), "--validate"])
+            self.assertNotEqual(rc, 0)
+
+            # build_archives must fail-closed to 0 hosted_pack_ok_count
+            spec_validator = jsonschema.Draft202012Validator(SPEC_SCHEMA, format_checker=jsonschema.FormatChecker())
+            index_validator = jsonschema.Draft202012Validator(INDEX_SCHEMA, format_checker=jsonschema.FormatChecker())
+            idx = UNIFIED_SPECS.build_archives(
+                specs_dir,
+                root / "archives",
+                spec_validator=spec_validator,
+                index_validator=index_validator,
+                generated_at="2026-12-28T04:00:00Z",
+                operation_manifest=root / "absent-manifest.json",
+                registry_path=root / "absent-registry.json",
+                now=FIXED_NOW,
+            )
+            asm_entry = next(s for s in idx["sources"] if s["source_id"] == "open_assembly")
+            self.assertEqual(asm_entry["hosted_pack_ok_count"], 0)
+            self.assertEqual(asm_entry["byo_local_only_count"], len(tampered["datasets"]))
+
+    # ------------------------------------------------------------------
+    # Case (5): valid data_go_kr unrestricted and kogl_1 -> hosted_pack_ok + zone_b_hosted_eligible
+    # ------------------------------------------------------------------
+    def test_case5_valid_data_go_kr_unrestricted_and_kogl1_admitted_across_all_generators(self) -> None:
+        cases = [
+            ("15081808", "unrestricted", True),
+            ("15084084", "kogl_1", True),
+            ("15084085", "kogl_1", None),  # derivative_ok not False
+            ("15084086", "unrestricted", None),
+        ]
+        policy_future = _base_policy()
+        policy_future["expires_at"] = "2027-06-01T00:00:00Z"
+
+        entries = [
+            _make_rights(
+                spec_id=ds_id,
+                license_code=lic,
+                commercial_ok=True,
+                derivative_ok=deriv,
+                third_party_rights=False,
+                fetch_status="ok",
+                is_free=True,
+            )
+            for ds_id, lic, deriv in cases
+        ]
+        ids = [ds_id for ds_id, _, _ in cases]
+
+        # Direct helper + direct generator classifiers
+        for entry in entries:
+            for source_ref in ("data_go_kr", "data.go.kr"):
+                decision = CLEARANCE.evaluate_hosted_clearance(
+                    source_ref, entry, clearance_policy=policy_future, now=FIXED_NOW
+                )
+                self.assertEqual(decision.distribution_policy, "hosted_pack_ok")
+                self.assertTrue(decision.hosted_eligible)
+                self.assertEqual(
+                    RESOLVERS.classify_distribution_policy(source_ref, entry, clearance_policy=policy_future, now=FIXED_NOW),
+                    "hosted_pack_ok",
+                )
+                self.assertEqual(
+                    UNIFIED_SPECS.classify_distribution_policy(source_ref, entry, clearance_policy=policy_future, now=FIXED_NOW),
+                    "hosted_pack_ok",
+                )
+                self.assertEqual(
+                    PUBLIC_INDEX.derive_distribution_policy(entry, provider=source_ref, clearance_policy=policy_future, now=FIXED_NOW),
+                    ("hosted_pack_ok", ["zone_a_byo", "zone_b_hosted_eligible"]),
+                )
+
+        # End-to-end across all 3 generators
+        manifest = _sample_manifest_for_ids(ids)
+        registry = _sample_registry_for_ids(ids)
+
+        _, res_idx = RESOLVERS.build_resolver_payloads(
+            manifest,
+            rights_by_dataset={e["spec_id"]: e for e in entries},
+            schema=RESOLVER_SCHEMA,
+            clearance_policy=policy_future,
+            now=FIXED_NOW,
+        )
+        for ds_id in ids:
+            self.assertEqual(res_idx["datasets"][ds_id]["distribution_policy"], "hosted_pack_ok")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            m_path = root / "manifest.json"
+            r_path = root / "registry.json"
+            sr_path = root / "rights.json"
+            m_path.write_text(json.dumps(manifest), encoding="utf-8")
+            r_path.write_text(json.dumps(registry), encoding="utf-8")
+            sr_path.write_text(json.dumps({"schema_version": "datapan.source-rights.v1", "entries": entries}), encoding="utf-8")
+
+            compiled = UNIFIED_SPECS.compile_data_go_kr(
+                m_path,
+                r_path,
+                "2026-12-28T04:00:00Z",
+                source_rights_path=sr_path,
+                clearance_policy=policy_future,
+                now=FIXED_NOW,
+            )
+            jsonschema.Draft202012Validator(SPEC_SCHEMA, format_checker=jsonschema.FormatChecker()).validate(compiled)
+            self.assertTrue(all(ds["distribution_policy"] == "hosted_pack_ok" for ds in compiled["datasets"]))
+
+        pub_idx = PUBLIC_INDEX.build_public_catalog_index(
+            registry,
+            {"schema_version": "datapan.source-rights.v1", "generated_at": "2026-12-23T02:20:00Z", "entries": entries},
+            generated_at="2026-12-28T04:00:00Z",
+            clearance_policy=policy_future,
+            now=FIXED_NOW,
+        )
+        self.assertEqual(pub_idx["summary"]["zone_b_hosted_eligible"], len(ids))
+        self.assertEqual(pub_idx["summary"]["byo_local_only"], 0)
+        for row in pub_idx["datasets"]:
+            self.assertEqual(row["distribution_policy"], "hosted_pack_ok")
+            self.assertEqual(row["available_zones"], ["zone_a_byo", "zone_b_hosted_eligible"])
+
+    def test_additional_fail_closed_invariants_and_cli_clearance_flag(self) -> None:
+        valid_rights = _make_rights(spec_id="15084084", license_code="kogl_1")
+
+        # (a) Per-source gate tampering: clearance_status != cleared, missing hosted_derived_layer,
+        # require_third_party_rights_clear != True, or license only in source (not global).
+        p_unreviewed = _base_policy()
+        p_unreviewed["sources"][0]["clearance_status"] = "unreviewed"
+        self._assert_all_generators_deny("data.go.kr", valid_rights, clearance_policy=p_unreviewed, now=FIXED_NOW)
+
+        p_no_hosted = _base_policy()
+        p_no_hosted["sources"][0]["allowed_delivery_modes"] = ["byo_local"]
+        self._assert_all_generators_deny("data.go.kr", valid_rights, clearance_policy=p_no_hosted, now=FIXED_NOW)
+
+        p_no_tp_gate = _base_policy()
+        p_no_tp_gate["sources"][0]["allowed_rights_scope"]["require_third_party_rights_clear"] = False
+        self._assert_all_generators_deny("data.go.kr", valid_rights, clearance_policy=p_no_tp_gate, now=FIXED_NOW)
+
+        p_source_only_kogl3 = _base_policy()
+        p_source_only_kogl3["sources"][0]["allowed_rights_scope"]["allowed_licenses"].append("kogl_3")
+        r_kogl3 = _make_rights(spec_id="15157820", license_code="kogl_3", derivative_ok=True)
+        self._assert_all_generators_deny("data.go.kr", r_kogl3, clearance_policy=p_source_only_kogl3, now=FIXED_NOW)
+
+        # Non-dict tos_evidence when key is present must fail closed.
+        for bad_tos in (None, "https://www.data.go.kr/tos", [], 123):
+            p_bad_tos = _base_policy()
+            p_bad_tos["sources"][0]["tos_evidence"] = bad_tos
+            self._assert_all_generators_deny("data.go.kr", valid_rights, clearance_policy=p_bad_tos, now=FIXED_NOW)
+
+        # Cache immutability: mutating load_source_legal_clearance() return value must not pollute cache.
+        loaded_a = CLEARANCE.load_source_legal_clearance(POLICY_PATH)
+        assert loaded_a is not None
+        loaded_a["policy_version"] = "mutated-by-caller"
+        loaded_a["sources"][0]["clearance_status"] = "unreviewed"
+        loaded_b = CLEARANCE.load_source_legal_clearance(POLICY_PATH)
+        assert loaded_b is not None
+        self.assertEqual(loaded_b["policy_version"], CLEARANCE.EXPECTED_POLICY_VERSION)
+        self.assertEqual(loaded_b["sources"][0]["clearance_status"], "cleared")
+        self.assertEqual(
+            CLEARANCE.classify_distribution_policy("data.go.kr", valid_rights, clearance_path=POLICY_PATH, now=FIXED_NOW),
+            "hosted_pack_ok",
+        )
+
+        # (b) Provider/source spoofing fails closed in both directions, including compile_data_go_kr.
+        spoofed_rights = _make_rights(spec_id="15084084", license_code="kogl_1", provider="data.go.kr")
+        self._assert_all_generators_deny("ecos", spoofed_rights, clearance_policy=_base_policy(), now=FIXED_NOW)
+        spoofed_kc = _make_rights(spec_id="15084084", license_code="kogl_1", provider="portal.koreaconnect.kr")
+        self._assert_all_generators_deny("data.go.kr", spoofed_kc, clearance_policy=_base_policy(), now=FIXED_NOW)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            spoof_manifest = {
+                "schema_version": "datapan.data-go-kr-operation-manifest.v1",
+                "source_snapshot": {"path": "data/data-go-kr.registry.json", "bytes": 1, "sha256": "a" * 64},
+                "operations": [
+                    {
+                        "operation_id": "op-prov-ecos",
+                        "protocol": "REST",
+                        "provenance": {"provider": "ecos", "dataset_id": "2001", "operation_name": "op1"},
+                        "transport": {"endpoint": "https://apis.data.go.kr/test/2001", "method": "GET"},
+                        "requirements": {"auth_parameter_names": ["serviceKey"], "approval_parameter_names": []},
+                    },
+                    {
+                        "operation_id": "op-meta-source-ecos",
+                        "protocol": "REST",
+                        "provenance": {"provider": "data.go.kr", "dataset_id": "2002", "operation_name": "op2"},
+                        "transport": {"endpoint": "https://apis.data.go.kr/test/2002", "method": "GET"},
+                        "requirements": {"auth_parameter_names": ["serviceKey"], "approval_parameter_names": []},
+                    },
+                    {
+                        "operation_id": "op-valid",
+                        "protocol": "REST",
+                        "provenance": {"provider": "data.go.kr", "dataset_id": "2003", "operation_name": "op3"},
+                        "transport": {"endpoint": "https://apis.data.go.kr/test/2003", "method": "GET"},
+                        "requirements": {"auth_parameter_names": ["serviceKey"], "approval_parameter_names": []},
+                    },
+                ],
+            }
+            spoof_registry = [
+                {"id": "2001", "title": "Spoofed op provenance", "provider": "data.go.kr"},
+                {"id": "2002", "title": "Spoofed meta source_id", "provider": "data.go.kr", "source_id": "ecos"},
+                {"id": "2003", "title": "Valid data.go.kr", "provider": "data.go.kr", "source_id": "data_go_kr"},
+            ]
+            spoof_rights = {
+                "schema_version": "datapan.source-rights.v1",
+                "entries": [
+                    _make_rights(spec_id="2001", license_code="kogl_1"),
+                    _make_rights(spec_id="2002", license_code="kogl_1"),
+                    _make_rights(spec_id="2003", license_code="kogl_1"),
+                ],
+            }
+            m_path = root / "manifest.json"
+            r_path = root / "registry.json"
+            sr_path = root / "rights.json"
+            m_path.write_text(json.dumps(spoof_manifest), encoding="utf-8")
+            r_path.write_text(json.dumps(spoof_registry), encoding="utf-8")
+            sr_path.write_text(json.dumps(spoof_rights), encoding="utf-8")
+
+            compiled_spoof = UNIFIED_SPECS.compile_data_go_kr(
+                m_path, r_path, "2026-12-28T04:00:00Z", source_rights_path=sr_path, now=FIXED_NOW
+            )
+            by_id_spoof = {ds["dataset_id"]: ds for ds in compiled_spoof["datasets"]}
+            self.assertEqual(by_id_spoof["2001"]["distribution_policy"], "byo_local_only")
+            self.assertEqual(by_id_spoof["2002"]["distribution_policy"], "byo_local_only")
+            self.assertEqual(by_id_spoof["2003"]["distribution_policy"], "hosted_pack_ok")
+
+        # (c) Paid or unknown is_free fails closed.
+        for bad_free in (False, None):
+            r_paid = _make_rights(spec_id="15084084", license_code="kogl_1", is_free=bad_free)
+            self._assert_all_generators_deny(
+                "data.go.kr", r_paid, clearance_policy=_base_policy(), now=FIXED_NOW,
+                expected_catalog_policy="manual_review",
+            )
+
+        # (d) import_open_assembly produces 0 hosted_pack_ok even for CCL_NM="출처표시" (kogl_1).
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            asm_dir = root / "asm"
+            asm_dir.mkdir()
+            (asm_dir / "all_apis.json").write_text(
+                json.dumps(
+                    {
+                        "OPENSRVAPI": [
+                            {"head": []},
+                            {
+                                "row": [
+                                    {
+                                        "INF_ID": "O01TEST001",
+                                        "INF_NM": "테스트 의안정보",
+                                        "CCL_NM": "출처표시",
+                                        "LOAD_DTTM": "2026-12-23",
+                                    }
+                                ]
+                            },
+                        ]
+                    }
+                ),
+                encoding="utf-8",
+            )
+            (asm_dir / "O01TEST001.json").write_text(
+                json.dumps(
+                    {
+                        "endpoint": "TESTBILL",
+                        "endpoint_url": "https://open.assembly.go.kr/portal/openapi/TESTBILL",
+                        "request_params": [],
+                        "response_fields": [],
+                    }
+                ),
+                encoding="utf-8",
+            )
+            asm_spec = UNIFIED_SPECS.import_open_assembly(asm_dir, "2026-12-28T04:00:00Z", now=FIXED_NOW)
+            self.assertEqual(asm_spec["datasets"][0]["rights"]["license_code"], "kogl_1")
+            self.assertEqual(asm_spec["datasets"][0]["distribution_policy"], "byo_local_only")
+
+            # (e) CLI --clearance flag across build-public-catalog-index.py and generate-dataset-resolvers.py
+            reg_path = root / "registry.json"
+            sr_path = root / "source-rights.json"
+            m_path = root / "manifest.json"
+            out_pub = root / "public-index.json"
+            out_res = root / "resolvers"
+            missing_clearance = root / "missing-clearance.json"
+
+            reg_path.write_text(json.dumps(_sample_registry_for_ids(["15084084", "15157820"])), encoding="utf-8")
+            m_path.write_text(json.dumps(_sample_manifest_for_ids(["15084084", "15157820"])), encoding="utf-8")
+            sr_path.write_text(
+                json.dumps(
+                    {
+                        "schema_version": "datapan.source-rights.v1",
+                        "generated_at": "2026-12-23T02:20:00Z",
+                        "entries": [
+                            _make_rights(spec_id="15084084", license_code="kogl_1"),
+                            _make_rights(spec_id="15157820", license_code="kogl_3", derivative_ok=False),
+                        ],
+                    }
+                ),
+                encoding="utf-8",
+            )
+
+            # With missing clearance file -> both CLI generators fail-closed for all datasets.
+            self.assertEqual(
+                PUBLIC_INDEX.main(
+                    [
+                        "--registry", str(reg_path),
+                        "--source-rights", str(sr_path),
+                        "--clearance", str(missing_clearance),
+                        "--output", str(out_pub),
+                    ]
+                ),
+                0,
+            )
+            pub_missing = json.loads(out_pub.read_text(encoding="utf-8"))
+            self.assertEqual(pub_missing["summary"]["zone_b_hosted_eligible"], 0)
+            self.assertEqual(pub_missing["summary"]["byo_local_only"], 2)
+
+            self.assertEqual(
+                RESOLVERS.main(
+                    [
+                        "--operation-manifest", str(m_path),
+                        "--source-rights", str(sr_path),
+                        "--clearance", str(missing_clearance),
+                        "--output-dir", str(out_res),
+                        "--validate",
+                    ]
+                ),
+                0,
+            )
+            res_missing_idx = json.loads((out_res / "index.json").read_text(encoding="utf-8"))
+            self.assertEqual(res_missing_idx["datasets"]["15084084"]["distribution_policy"], "byo_local_only")
+            self.assertEqual(res_missing_idx["datasets"]["15157820"]["distribution_policy"], "byo_local_only")
+
+    def _assert_all_generators_deny(
+        self,
+        source_or_provider: str,
+        rights: dict[str, Any] | None,
+        *,
+        clearance_policy: dict[str, Any] | None,
+        now: datetime,
+        expected_catalog_policy: str = "byo_local_only",
+    ) -> None:
+        decision = CLEARANCE.evaluate_hosted_clearance(
+            source_or_provider, rights, clearance_policy=clearance_policy, now=now
+        )
+        self.assertEqual(decision.distribution_policy, "byo_local_only")
+        self.assertFalse(decision.hosted_eligible)
+        self.assertEqual(
+            RESOLVERS.classify_distribution_policy(
+                source_or_provider, rights, clearance_policy=clearance_policy, now=now
+            ),
+            "byo_local_only",
+        )
+        self.assertEqual(
+            UNIFIED_SPECS.classify_distribution_policy(
+                source_or_provider, rights, clearance_policy=clearance_policy, now=now
+            ),
+            "byo_local_only",
+        )
+        policy, zones = PUBLIC_INDEX.derive_distribution_policy(
+            rights, provider=source_or_provider, clearance_policy=clearance_policy, now=now
+        )
+        self.assertEqual(policy, expected_catalog_policy)
+        self.assertEqual(zones, ["zone_a_byo"])
+
+
+if __name__ == "__main__":
+    unittest.main()

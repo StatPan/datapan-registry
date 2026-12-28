@@ -27,6 +27,18 @@ from collections import Counter
 from datetime import UTC, datetime
 from typing import Any
 
+SCRIPTS_DIR = pathlib.Path(__file__).resolve().parent
+if str(SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS_DIR))
+
+from source_legal_clearance import (  # noqa: E402
+    DEFAULT_CLEARANCE_PATH,
+    UNSET as CLEARANCE_UNSET,
+    canonicalize_source_id,
+    classify_distribution_policy,
+)
+
+DEFAULT_CLEARANCE = DEFAULT_CLEARANCE_PATH
 PUBLIC_INDEX_SCHEMA_VERSION = "datapan.public-catalog-index.v1"
 RIGHTS_BOUNDARY_NOTE = (
     "Observed upstream license metadata only; does not relicense upstream "
@@ -67,36 +79,42 @@ def _normalize_approval(raw_value: Any) -> str:
     return "unknown"
 
 
-def derive_distribution_policy(rights: dict[str, Any] | None) -> tuple[str, list[str]]:
-    """Fail-closed Zone A (BYO) vs Zone B (Hosted eligible) policy derivation."""
-    if rights is None:
-        return "manual_review", ["zone_a_byo"]
+def derive_distribution_policy(
+    rights: dict[str, Any] | None,
+    *,
+    provider: str = "data.go.kr",
+    clearance_policy: dict[str, Any] | None | object = CLEARANCE_UNSET,
+    clearance_path: pathlib.Path | str | None = None,
+    now: datetime | str | None = None,
+    dataset: dict[str, Any] | None = None,
+) -> tuple[str, list[str]]:
+    """Fail-closed Zone A (BYO) vs Zone B (Hosted eligible) policy derivation.
 
+    Keep incomplete observations distinct from known BYO-only rights.
+    Only canonical clearance can admit a dataset to Zone B.
+    """
+    if not isinstance(rights, dict):
+        return "manual_review", ["zone_a_byo"]
     fetch_status = str(rights.get("fetch_status") or "").strip()
     if fetch_status == "not_found":
         return "upstream_deleted", []
-    if fetch_status != "ok":
+    license_code = str(rights.get("license_code") or "").strip().lower()
+    if fetch_status != "ok" or license_code in {"", "missing", "other"} or rights.get("is_free") is not True:
         return "manual_review", ["zone_a_byo"]
 
-    license_code = str(rights.get("license_code") or "missing").strip()
-    is_free = rights.get("is_free")
-    commercial_ok = rights.get("commercial_ok")
-    derivative_ok = rights.get("derivative_ok")
-    third_party_rights = rights.get("third_party_rights")
-
-    if license_code in {"missing", "other"} or is_free is not True:
-        return "manual_review", ["zone_a_byo"]
-
-    if commercial_ok is False or third_party_rights is True:
-        return "byo_local_only", ["zone_a_byo"]
-
-    if commercial_ok is True and derivative_ok is False:
-        return "hosted_verbatim_only", ["zone_a_byo", "zone_b_hosted_eligible"]
-
-    if commercial_ok is True and derivative_ok is True and third_party_rights is False:
+    policy = classify_distribution_policy(
+        provider,
+        rights,
+        clearance_policy=clearance_policy,
+        clearance_path=clearance_path,
+        now=now,
+        require_fetch_ok=True,
+        require_is_free=True,
+        dataset=dataset,
+    )
+    if policy == "hosted_pack_ok":
         return "hosted_pack_ok", ["zone_a_byo", "zone_b_hosted_eligible"]
-
-    return "manual_review", ["zone_a_byo"]
+    return "byo_local_only", ["zone_a_byo"]
 
 
 def _build_primary_route(
@@ -136,6 +154,9 @@ def build_public_catalog_index(
     extra_routes_by_spec_id: dict[str, list[dict[str, Any]]] | None = None,
     generated_at: str | None = None,
     description_max_len: int = 280,
+    clearance_policy: dict[str, Any] | None | object = CLEARANCE_UNSET,
+    clearance_path: pathlib.Path | str | None = None,
+    now: datetime | str | None = None,
 ) -> dict[str, Any]:
     rights_by_id: dict[str, dict[str, Any]] = {}
     for entry in source_rights_catalog.get("entries", []):
@@ -187,7 +208,24 @@ def build_public_catalog_index(
                 break
 
         rights = rights_by_id.get(spec_id)
-        policy, zones = derive_distribution_policy(rights)
+        raw_provider = str(spec.get("provider") or "").strip()
+        raw_source_id = str(spec.get("source_id") or "").strip()
+        if (
+            raw_source_id
+            and raw_provider
+            and canonicalize_source_id(raw_source_id) != canonicalize_source_id(raw_provider)
+        ):
+            source_ref = ""
+        else:
+            source_ref = raw_source_id or raw_provider or "data.go.kr"
+        policy, zones = derive_distribution_policy(
+            rights,
+            provider=source_ref,
+            clearance_policy=clearance_policy,
+            clearance_path=clearance_path,
+            now=now,
+            dataset=spec,
+        )
 
         rights_summary: dict[str, Any] = {
             "fetch_status": (rights or {}).get("fetch_status", "unobserved"),
@@ -277,6 +315,12 @@ def main(argv: list[str] | None = None) -> int:
         help="Path to datapan.source-rights.v1 catalog JSON",
     )
     parser.add_argument(
+        "--clearance",
+        type=pathlib.Path,
+        default=DEFAULT_CLEARANCE,
+        help="Path to canonical policy/source-legal-clearance.v1.json",
+    )
+    parser.add_argument(
         "--extra-routes",
         type=pathlib.Path,
         default=None,
@@ -314,6 +358,7 @@ def main(argv: list[str] | None = None) -> int:
         source_rights,
         extra_routes_by_spec_id=extra_routes,
         generated_at=args.generated_at,
+        clearance_path=args.clearance,
     )
 
     dump_kwargs: dict[str, Any] = (
