@@ -15,19 +15,35 @@ PROVIDERS = """qnet epost ekape emuseum forest folk garak gblib airport andong c
     myhome naqs ncpms nfqs nongsaro oneclick-law pqis seoul-bus seoul-open-data sisul
     tour uiryeong ulsan work24 latest""".split()
 UNSAFE = re.compile(
-    r"(?<![\w./:#|)])/|(?<![\w./])/(?:home|users|tmp|private|root|var|mnt|volumes)/|"
+    r"(?<![\w./:])/|(?<![\w./])/(?:home|users|tmp|private|root|var|mnt|volumes)/|"
     r"(?<![\w.])[a-z]:/|\bfile:|:/(?!/)|"
     r"(?:service|api)[_-]?key[\s\x22\x27]*[:=](?!redacted(?:[&#]|$))|"
-    r"github_pat_|gh[pousr]_[a-z0-9]{20,}|bearer\s+\S+|"
-    r"(?:password|token|secret)\s*[:=]\s*\S+", re.I,
+    r"(?:AKIA|ASIA)[A-Z0-9]{16}|BEGIN [A-Z ]*PRIVATE KEY|"
+    r"github_pat_|gh[pousr]_[a-z0-9]{20,}|\b(?:basic|bearer|digest)\s+\S+|"
+    r"://[^/\s?#]*@|(?:auth|pwd|authorization|cookie|credential|signature|passwd|access[_-]?key)[\s\x22\x27]*[:=]|"
+    r"(?:password|token|secret)[\s\x22\x27]*[:=]\s*\S+", re.I,
 )
 
 
-def checked_text(value):
-    # Inspect every layer so decoding cannot erase a delimiter. Provider URLs
-    # can contain hash routes and pipe-separated endpoints; operations use )/.
+# Only these complete provider-specific forms use slash after punctuation.
+# Never exempt an arbitrary diagnostic merely because it contains a URL.
+ROUTE = re.compile(r'https?://[\w.-]+/[\w.]+(?:/#/|#\w+\|\w+\|/comm/\w+\.\w+\|\w+)')
+OPERATION = re.compile(r'\w+\(\w+\)/\w+ \w+')
+SENSITIVE_FIELDS = {
+    'pwd', 'auth', 'token', 'accesstoken', 'refreshtoken', 'idtoken', 'password', 'passwd', 'secret',
+    'clientsecret', 'apikey', 'xapikey', 'servicekey', 'authorization', 'proxyauthorization',
+    'cookie', 'setcookie', 'credential', 'signature', 'accesskey', 'privatekey',
+}
+
+
+def checked_text(value, field=None):
     for _ in range(4):
-        if UNSAFE.search(value.replace('\\', '/')):
+        text = value.replace('\\', '/')
+        if field == 'url' and ROUTE.fullmatch(value):
+            text = text.replace('|/', '|').replace('#/', '#')
+        elif field == 'operation' and OPERATION.fullmatch(value):
+            text = text.replace(')/', ')')
+        if UNSAFE.search(text):
             raise ValueError
         decoded = unquote(value, errors='strict')
         if decoded == value:
@@ -36,18 +52,18 @@ def checked_text(value):
     raise ValueError
 
 
-def check(value):
+def check(value, field=None):
     if isinstance(value, str):
-        checked_text(value)
+        checked_text(value, field)
     elif isinstance(value, list):
         for item in value:
             check(item)
     elif isinstance(value, dict):
         for key, item in value.items():
-            field = checked_text(key).strip().lower().replace('_', '').replace('-', '')
-            if field in {'token', 'password', 'secret', 'apikey', 'servicekey', 'authorization'} and item != 'REDACTED':
+            normalized = checked_text(key).strip().lower().replace('_', '').replace('-', '')
+            if normalized in SENSITIVE_FIELDS and item != 'REDACTED':
                 raise ValueError
-            check(item)
+            check(item, key)
 
 
 def unique(pairs):
@@ -61,6 +77,8 @@ def load(path):
     if path.is_symlink() or not path.is_file():
         raise ValueError
     obj = json.loads(path.read_bytes(), object_pairs_hook=unique)
+    if 'provider' in obj and not re.fullmatch(r'[\w.-]*', obj['provider']):
+        raise ValueError
     # Provenance labels are relative filenames, not arbitrary diagnostic text.
     for field in ('registry', 'source'):
         if field in obj and not re.fullmatch(r'[\w.-][\w./\\-]*', obj[field]):

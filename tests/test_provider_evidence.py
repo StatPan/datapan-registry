@@ -24,11 +24,26 @@ class ProviderEvidenceTests(unittest.TestCase):
     def test_embedded_paths_and_service_keys(self):
         cases = ['[' + '/example/report]', '[Z:' + r'\example]', '<%2Fexample%2Freport>',
                  'serviceKey' + '=example', {'service_key': 'example'}, {'service%4Bey': 'example'},
-                 'https://example.org/?SERVICEKEY' + '%3Dexample', 'serviceKey' + '=REDACTEDsuffix']
+                 'https://example.org/?SERVICEKEY' + '%3Dexample', 'serviceKey' + '=REDACTEDsuffix',
+                 'prefix|/example/report', 'prefix#/example/report', 'prefix)/example/report',
+                 'Authorization: ' + 'Basic ' + 'example', 'https://user' + ':example' + '@' + 'example.org',
+                 {'access_token': 'example'}, 'x-api-key' + ': example']
         for index, value in enumerate(cases):
             with self.subTest(index=index), self.assertRaises(ValueError):
                 evidence.check(value)
         evidence.check('https://example.org/?serviceKey=REDACTED&ok=1')
+
+    def test_route_exceptions_are_field_specific(self):
+        route = 'https://example.org/app#x|y|' + '/comm/example.do|z'
+        for key, value in [('url', route), ('url', 'https://example.org/app/#/'),
+                           ('operation', 'group(name)/read item')]:
+            evidence.check({key: value})
+            with self.assertRaises(ValueError):
+                evidence.check({'note': value})
+        for value in [route.replace('comm', 'home'), route + '%7C%2Fexample',
+                      {'pwd': 'example'}, 'auth' + '=example', 'AKIA' + 'X' * 16]:
+            with self.assertRaises(ValueError):
+                evidence.check({'url': value})
 
     def test_bad_json_and_escaped_paths(self):
         with tempfile.TemporaryDirectory() as tmp, contextlib.chdir(tmp):
@@ -46,7 +61,7 @@ class ProviderEvidenceTests(unittest.TestCase):
             Path('reports').mkdir()
             for name in ('first', 'latest', 'other'):
                 source = Path(f'reports/{name}-verification.json')
-                source.write_text(json.dumps({'registry': marker if mode == 'input' and name == 'other' else 'data/x'}))
+                source.write_text(json.dumps({'provider': marker if mode == 'input' and name == 'other' else 'example.org'}))
             def fake_cli(args, *, stdout, stderr, check):
                 self.assertEqual((stdout, stderr, check), (subprocess.DEVNULL, subprocess.DEVNULL, True))
                 if mode == 'failure':
@@ -56,7 +71,7 @@ class ProviderEvidenceTests(unittest.TestCase):
                 obj = json.loads((schemas.parent / 'reports/latest-verification-summary.json').read_bytes())
                 obj['source'] = source
                 if mode == 'output' and 'latest' in source:
-                    obj['registry'] = marker
+                    obj['provider'] = marker
                 output.write_text(json.dumps(obj))
 
             with (patch.object(evidence, 'PROVIDERS', ['first', 'latest']),
@@ -77,6 +92,7 @@ class ProviderEvidenceTests(unittest.TestCase):
                 self.run_stage(mode)
         for mode in ('input', 'output'):
             for index, marker in enumerate(['/' + 'example/file', '[' + '/example/file]',
-                                            'serviceKey' + '=example']):
+                                            'serviceKey' + '=example', 'note|/example/file',
+                                            'Basic ' + 'example']):
                 with self.subTest(mode=mode, index=index):
                     self.run_stage(mode, marker)
