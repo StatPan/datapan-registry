@@ -348,6 +348,68 @@ class IncidentGitHub:
         return run
 
 
+@unittest.skipUnless(sys.platform == "linux", "Linux atomic directory exchange")
+class AtomicRetryTests(unittest.TestCase):
+    def interrupt(self, operation, function, count):
+        original = getattr(os, function)
+        pid = os.fork()
+        if pid == 0:
+            def cut(*args):
+                nonlocal count
+                result = original(*args)
+                count -= 1
+                if count == 0:
+                    os._exit(137)
+                return result
+
+            try:
+                with mock.patch.object(os, function, cut):
+                    operation()
+            finally:
+                os._exit(1)
+        self.assertEqual(os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1]), 137)
+
+    def test_summary_preserves_last_complete_file_and_cleans_residue(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = pathlib.Path(tmp) / "summary.json"
+            RECOVERY.write_summary(path, {"old": True})
+            old = path.read_bytes()
+
+            def write():
+                RECOVERY.write_summary(path, {"new": True})
+
+            self.interrupt(write, "fsync", 1)
+            self.assertEqual(path.read_bytes(), old)
+            self.assertEqual(len(list(path.parent.iterdir())), 2)
+            write()
+            self.assertEqual(json.loads(path.read_bytes()), {"new": True})
+            self.assertEqual(list(path.parent.iterdir()), [path])
+
+    def test_generation_never_partially_switched(self):
+        names = ("semantic-diff.json", "regeneration-queue.json", "quarantine.json", "composition-receipt.json")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+
+            def write():
+                return RUNNER.update_registry_review_artifacts(root, "generation", root)
+
+            for name in names:
+                (root / name).write_bytes(b"[0]")
+            target = write()
+            for name in names:
+                (root / name).write_bytes(b"[12345]")
+            self.interrupt(write, "replace", 2)
+            self.assertEqual({(target / n).read_bytes() for n in names}, {b"[0]"})
+            self.interrupt(write, "fsync", 9)  # four file/directory pairs, then activation
+            self.assertEqual({(target / n).read_bytes() for n in names}, {b"[12345]"})
+            write()
+            self.assertEqual(list(target.parent.iterdir()), [target])
+            (target / "foreign").touch()
+            with self.assertRaises(RUNNER.PromotionError):
+                write()
+            self.assertTrue((target / "foreign").exists())
+
+
 class PublicationAckRecoveryIncidentTests(unittest.TestCase):
     def setUp(self) -> None:
         self.fixture = {

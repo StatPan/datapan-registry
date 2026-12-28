@@ -21,7 +21,9 @@ SCRIPTS_DIR = pathlib.Path(__file__).resolve().parent
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
+from rights_snapshot import registry_index, validated_rights
 from source_legal_clearance import (  # noqa: E402
+    canonicalize_source_id,
     DEFAULT_CLEARANCE_PATH,
     UNSET as CLEARANCE_UNSET,
     classify_distribution_policy as evaluate_distribution_policy,
@@ -71,31 +73,6 @@ def classify_distribution_policy(
         now=now,
         dataset=dataset,
     )
-
-
-def _normalize_rights_map(source_rights_path: pathlib.Path | None) -> dict[str, dict[str, Any]]:
-    if source_rights_path is None:
-        return {}
-    payload = _load_json(source_rights_path)
-    out: dict[str, dict[str, Any]] = {}
-    if isinstance(payload, dict) and isinstance(payload.get("entries"), list):
-        for entry in payload["entries"]:
-            if not isinstance(entry, dict):
-                continue
-            ds_id = str(entry.get("spec_id") or entry.get("dataset_id") or "").strip()
-            if ds_id:
-                out[ds_id] = entry
-    elif isinstance(payload, dict) and isinstance(payload.get("datasets"), list):
-        for ds in payload["datasets"]:
-            if not isinstance(ds, dict):
-                continue
-            ds_id = str(ds.get("id") or ds.get("dataset_id") or "").strip()
-            rights = ds.get("rights")
-            if ds_id and isinstance(rights, dict):
-                out[ds_id] = {**rights, "provider": ds.get("provider")}
-    else:
-        raise ValueError(f"unsupported source-rights format: {source_rights_path}")
-    return out
 
 
 def _clean_rights_block(rights: dict[str, Any] | None) -> dict[str, Any]:
@@ -179,6 +156,8 @@ def build_resolver_payloads(
 
     for (ds_id, provider) in sorted(grouped):
         ops = sorted(grouped[(ds_id, provider)], key=lambda item: item["operation_id"])
+        if ds_id in index_entries:
+            raise ValueError("conflicting dataset providers")
         raw_rights = rights_map.get(ds_id)
         effective_provider = str((raw_rights or {}).get("provider") or provider)
         payload = {
@@ -383,6 +362,7 @@ def check_resolver_archive(archive_path: pathlib.Path) -> dict[str, Any]:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--operation-manifest", type=pathlib.Path, default=DEFAULT_MANIFEST)
+    parser.add_argument("--registry", type=pathlib.Path, help="Materialized registry for rights joins")
     parser.add_argument("--source-rights", type=pathlib.Path, default=None)
     parser.add_argument("--clearance", type=pathlib.Path, default=DEFAULT_CLEARANCE)
     parser.add_argument("--output-dir", type=pathlib.Path, default=DEFAULT_OUTPUT_DIR)
@@ -404,7 +384,16 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     manifest = _load_json(args.operation_manifest)
-    rights_map = _normalize_rights_map(args.source_rights)
+    rights_map = {}
+    if args.registry or args.source_rights:
+        registry = registry_index(_load_json(args.registry or ROOT / "data/data-go-kr.registry.json"))
+        if args.source_rights:
+            rights_map = validated_rights(_load_json(args.source_rights), registry)
+            for key in rights_map:
+                for field in ("provider", "source_id"):
+                    ref = registry[key].get(field)
+                    if ref and canonicalize_source_id(ref) != "data_go_kr":
+                        raise ValueError("conflicting registry provider")
     dataset_filter = {item.strip() for item in args.dataset_id if item.strip()} or None
     schema = _load_json(args.schema) if args.validate else None
 

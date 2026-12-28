@@ -547,7 +547,7 @@ def evaluate_hosted_clearance(
         )
 
     derivative_ok = rights.get("derivative_ok")
-    if derivative_ok is False or (derivative_ok is not None and not isinstance(derivative_ok, bool)):
+    if derivative_ok is not True:
         return _deny(
             "derivative_not_ok",
             source_id=canonical_source_id,

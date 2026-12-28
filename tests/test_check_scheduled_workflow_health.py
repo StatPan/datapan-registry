@@ -34,6 +34,18 @@ class ScheduledWorkflowHealthTests(unittest.TestCase):
         self.assertIn("source-rights-refresh.yml", names)
         self.assertGreaterEqual(len(discovered), 11)
 
+    def test_ack_stale_after_six_hours_without_rounding(self):
+        workflows = MOD.discover_scheduled_workflows(ROOT / ".github/workflows")
+        ack = next(w for w in workflows if w["workflow_file"] == "canonical-update-publication-ack.yml")
+        self.assertEqual(ack["max_age_hours"], 6)
+        run = {"event": "schedule", "status": "completed", "conclusion": "success",
+               "created_at": "2026-12-23T02:00:00Z"}
+        for seconds, expected in [(0, "healthy"), (1, "stale")]:
+            now = datetime(2026, 12, 23, 8, 0, seconds, tzinfo=UTC)
+            self.assertEqual(MOD.evaluate_workflow(ack, [run], now=now)["health"], expected)
+        run["conclusion"] = "failure"
+        self.assertEqual(MOD.evaluate_workflow(ack, [run], now=now)["health"], "failing")
+
     def test_evaluate_detects_failing_cancelled_stale_and_healthy(self) -> None:
         now = datetime(2026, 12, 23, 8, 0, 0, tzinfo=UTC)
         with tempfile.TemporaryDirectory() as tmp:

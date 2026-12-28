@@ -23,6 +23,7 @@ SCRIPTS_DIR = pathlib.Path(__file__).resolve().parent
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
+from rights_snapshot import registry_index, validated_rights
 from source_legal_clearance import (  # noqa: E402
     DEFAULT_CLEARANCE_PATH,
     UNSET as CLEARANCE_UNSET,
@@ -485,26 +486,6 @@ def import_law_go_kr(source_dir: pathlib.Path, generated_at: str) -> dict[str, A
     }
 
 
-def _normalize_rights_map(source_rights_path: pathlib.Path | None) -> dict[str, dict[str, Any]]:
-    if source_rights_path is None or not source_rights_path.exists():
-        return {}
-    payload = _load_json(source_rights_path)
-    out: dict[str, dict[str, Any]] = {}
-    if isinstance(payload, dict) and isinstance(payload.get("entries"), list):
-        for entry in payload["entries"]:
-            if isinstance(entry, dict):
-                ds_id = str(entry.get("spec_id") or entry.get("dataset_id") or "").strip()
-                if ds_id:
-                    out[ds_id] = entry
-    elif isinstance(payload, dict) and isinstance(payload.get("datasets"), list):
-        for ds in payload["datasets"]:
-            if isinstance(ds, dict) and isinstance(ds.get("rights"), dict):
-                ds_id = str(ds.get("id") or ds.get("dataset_id") or "").strip()
-                if ds_id:
-                    out[ds_id] = {**ds["rights"], "provider": ds.get("provider")}
-    return out
-
-
 def compile_data_go_kr(
     operation_manifest_path: pathlib.Path,
     registry_path: pathlib.Path,
@@ -517,18 +498,12 @@ def compile_data_go_kr(
 ) -> dict[str, Any]:
     """Compile data.go.kr operation manifest + registry metadata into canonical datapan.api-spec.v1."""
     manifest = _load_json(operation_manifest_path)
-    registry_list = _load_json(registry_path)
-    rights_map = _normalize_rights_map(source_rights_path)
-
-    reg_by_id: dict[str, dict[str, Any]] = {}
+    reg_by_id = registry_index(_load_json(registry_path))
+    rights_map = {} if source_rights_path is None else validated_rights(
+        _load_json(source_rights_path), reg_by_id, now
+    )
     op_meta_by_key: dict[tuple[str, str], dict[str, Any]] = {}
-    for entry in registry_list:
-        if not isinstance(entry, dict):
-            continue
-        ds_id = str(entry.get("id") or "").strip()
-        if not ds_id:
-            continue
-        reg_by_id[ds_id] = entry
+    for ds_id, entry in reg_by_id.items():
         for op in entry.get("operations") or []:
             if isinstance(op, dict):
                 op_name = str(op.get("name") or "").strip()
@@ -762,7 +737,7 @@ def build_archives(
         spec_validator.validate(payload)
         specs.append(payload)
 
-    if operation_manifest.exists() and registry_path.exists():
+    if source_rights is not None or (operation_manifest.exists() and registry_path.exists()):
         data_go_kr_spec = compile_data_go_kr(
             operation_manifest,
             registry_path,

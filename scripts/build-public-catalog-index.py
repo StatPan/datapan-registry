@@ -24,13 +24,14 @@ import pathlib
 import re
 import sys
 from collections import Counter
-from datetime import UTC, datetime
+from datetime import datetime
 from typing import Any
 
 SCRIPTS_DIR = pathlib.Path(__file__).resolve().parent
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
+from rights_snapshot import registry_index, validated_rights
 from source_legal_clearance import (  # noqa: E402
     DEFAULT_CLEARANCE_PATH,
     UNSET as CLEARANCE_UNSET,
@@ -48,10 +49,6 @@ RIGHTS_BOUNDARY_NOTE = (
     "before hosted publication (see docs/source-rights.md)."
 )
 PORTAL_DETAIL_URL_TEMPLATE = "https://www.data.go.kr/data/{spec_id}/openapi.do"
-
-
-def _utc_now_iso() -> str:
-    return datetime.now(UTC).replace(microsecond=0).isoformat().replace("+00:00", "Z")
 
 
 def _clean_text(value: Any, *, max_len: int | None = None) -> str:
@@ -169,23 +166,13 @@ def build_public_catalog_index(
     clearance_path: pathlib.Path | str | None = None,
     now: datetime | str | None = None,
 ) -> dict[str, Any]:
-    rights_by_id: dict[str, dict[str, Any]] = {}
-    for entry in source_rights_catalog.get("entries", []):
-        if isinstance(entry, dict) and entry.get("spec_id"):
-            rights_by_id[str(entry["spec_id"])] = entry
+    registry = registry_index(registry_specs)
+    rights_by_id = validated_rights(source_rights_catalog, registry, now)
 
     extra_routes = extra_routes_by_spec_id or {}
     datasets: list[dict[str, Any]] = []
-    seen_ids: set[str] = set()
 
-    for spec in registry_specs:
-        if not isinstance(spec, dict):
-            continue
-        spec_id = str(spec.get("id") or "").strip()
-        if not spec_id or spec_id in seen_ids:
-            continue
-        seen_ids.add(spec_id)
-
+    for spec_id, spec in registry.items():
         source = spec.get("source") if isinstance(spec.get("source"), dict) else {}
         raw_source = source.get("raw") if isinstance(source.get("raw"), dict) else {}
         operations = spec.get("operations") if isinstance(spec.get("operations"), list) else []
@@ -292,7 +279,7 @@ def build_public_catalog_index(
 
     return {
         "schema_version": PUBLIC_INDEX_SCHEMA_VERSION,
-        "generated_at": generated_at or _utc_now_iso(),
+        "generated_at": generated_at or source_rights_catalog["generated_at"],
         "source_rights_generated_at": source_rights_catalog.get("generated_at"),
         "rights_boundary_note": RIGHTS_BOUNDARY_NOTE,
         "summary": {

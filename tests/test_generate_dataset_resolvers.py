@@ -9,6 +9,8 @@ import pathlib
 import tempfile
 import unittest
 
+from tests.rights_fixture import snapshot
+
 import jsonschema
 
 
@@ -98,7 +100,7 @@ class GenerateDatasetResolversTest(unittest.TestCase):
         self.assertEqual(
             MODULE.classify_distribution_policy(
                 "data.go.kr",
-                {"commercial_ok": True, "third_party_rights": False, "license_code": "kogl_1"},
+                {"commercial_ok": True, "third_party_rights": False, "license_code": "kogl_1", "derivative_ok": True},
             ),
             "hosted_pack_ok",
         )
@@ -112,32 +114,29 @@ class GenerateDatasetResolversTest(unittest.TestCase):
             out_dir = tmp_path / "resolvers"
 
             manifest_path.write_text(json.dumps(_sample_manifest()), encoding="utf-8")
+            registry = tmp_path / "registry.json"
+            registry.write_text(json.dumps([{"id": "15084084"}, {"id": "15000001"}]))
             rights_path.write_text(
-                json.dumps(
+                json.dumps(snapshot([
                     {
-                        "schema_version": "datapan.source-rights.v1",
-                        "entries": [
-                            {
-                                "spec_id": "15084084",
-                                "provider": "data.go.kr",
-                                "commercial_ok": True,
-                                "derivative_ok": True,
-                                "third_party_rights": False,
-                                "license_code": "kogl_1",
-                                "observed_at": "2026-12-10T00:00:00Z",
-                            },
-                            {
-                                "spec_id": "15000001",
-                                "provider": "data.go.kr",
-                                "commercial_ok": False,
-                                "derivative_ok": False,
-                                "third_party_rights": False,
-                                "license_code": "kogl_2",
-                                "observed_at": "2026-12-10T00:00:00Z",
-                            },
-                        ],
-                    }
-                ),
+                        "spec_id": "15084084",
+                        "provider": "data.go.kr",
+                        "commercial_ok": True,
+                        "derivative_ok": True,
+                        "third_party_rights": False,
+                        "license_code": "kogl_1",
+                        "observed_at": "2026-12-10T00:00:00Z",
+                    },
+                    {
+                        "spec_id": "15000001",
+                        "provider": "data.go.kr",
+                        "commercial_ok": False,
+                        "derivative_ok": False,
+                        "third_party_rights": False,
+                        "license_code": "kogl_2",
+                        "observed_at": "2026-12-10T00:00:00Z",
+                    },
+                ])),
                 encoding="utf-8",
             )
 
@@ -145,7 +144,7 @@ class GenerateDatasetResolversTest(unittest.TestCase):
                 [
                     "--operation-manifest",
                     str(manifest_path),
-                    "--source-rights",
+                    "--registry", str(registry), "--source-rights",
                     str(rights_path),
                     "--output-dir",
                     str(out_dir),
@@ -165,7 +164,7 @@ class GenerateDatasetResolversTest(unittest.TestCase):
                 [
                     "--operation-manifest",
                     str(manifest_path),
-                    "--source-rights",
+                    "--registry", str(registry), "--source-rights",
                     str(rights_path),
                     "--output-dir",
                     str(out_dir),
@@ -180,7 +179,7 @@ class GenerateDatasetResolversTest(unittest.TestCase):
                     [
                         "--operation-manifest",
                         str(manifest_path),
-                        "--source-rights",
+                        "--registry", str(registry), "--source-rights",
                         str(rights_path),
                         "--output-dir",
                         str(out_dir),

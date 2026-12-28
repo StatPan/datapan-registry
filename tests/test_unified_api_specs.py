@@ -8,6 +8,8 @@ import json
 import pathlib
 import tempfile
 import unittest
+
+from tests.rights_fixture import snapshot
 from typing import Any
 
 import jsonschema
@@ -293,7 +295,7 @@ class UnifiedApiSpecsTest(unittest.TestCase):
             sr_path = root / "source-rights.json"
             m_path.write_text(json.dumps(manifest), encoding="utf-8")
             r_path.write_text(json.dumps(registry), encoding="utf-8")
-            sr_path.write_text(json.dumps(source_rights), encoding="utf-8")
+            sr_path.write_text(json.dumps(snapshot(source_rights["entries"])), encoding="utf-8")
 
             compiled = MODULE.compile_data_go_kr(
                 m_path, r_path, "2026-12-16T00:00:00Z", source_rights_path=sr_path
