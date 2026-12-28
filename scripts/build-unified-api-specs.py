@@ -10,7 +10,6 @@ import io
 import json
 import pathlib
 import re
-import urllib.parse
 import sys
 import tarfile
 import urllib.parse
@@ -25,8 +24,8 @@ if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
 from rights_snapshot import (
-    check_portal, check_time, load_registry, load_unique_json, registry_index, required_id, unique_index,
-    operation_name, validate_source_identities, validated_rights,
+    check_endpoint, check_portal, check_time, load_registry, load_unique_json, operation_name,
+    parameter_index, registry_index, required_id, unique_index, validate_source_identities, validated_rights,
 )
 from source_legal_clearance import (  # noqa: E402
     DEFAULT_CLEARANCE_PATH,
@@ -525,14 +524,10 @@ def compile_data_go_kr(
         approval_params = set(str(x) for x in (reqs.get("approval_parameter_names") or []) if str(x).strip())
 
         req_params: list[dict[str, Any]] = []
-        seen_req: set[str] = set()
-        for rp in op_reg.get("request_params") or []:
-            if not isinstance(rp, dict):
+        for rp in op_reg.get("request_params", []):
+            pname = rp["name"]
+            if pname in auth_params or pname.lower() in DATA_GO_KR_MANAGED_PARAMS:
                 continue
-            pname = str(rp.get("name") or "").strip()
-            if not pname or pname.lower() in DATA_GO_KR_MANAGED_PARAMS or pname in seen_req:
-                continue
-            seen_req.add(pname)
             req_params.append(
                 _normalize_request_param(
                     name=pname,
@@ -541,22 +536,10 @@ def compile_data_go_kr(
                     required_override=True if pname in approval_params else None,
                 )
             )
-        for pname in sorted(approval_params):
-            if pname.lower() not in DATA_GO_KR_MANAGED_PARAMS and pname not in seen_req:
-                seen_req.add(pname)
-                req_params.append(
-                    _normalize_request_param(name=pname, raw_type=None, description=None, required_override=True)
-                )
 
         resp_fields: list[dict[str, Any]] = []
-        seen_resp: set[str] = set()
-        for rf in op_reg.get("response_params") or []:
-            if not isinstance(rf, dict):
-                continue
-            fname = str(rf.get("name") or "").strip()
-            if not fname or fname in seen_resp:
-                continue
-            seen_resp.add(fname)
+        for rf in op_reg.get("response_params", []):
+            fname = rf["name"]
             resp_fields.append(
                 _normalize_response_field(
                     name=fname,
@@ -659,16 +642,21 @@ def validate_spec_ids(payload):
     operations = unique_index((op for ds in datasets.values() for op in ds["operations"]), "operation_id")
     for op in operations.values():
         operation_name(op)
-        endpoint = required_id(op, "endpoint")
-        for field in ("request_params", "response_fields"):
-            for item in op.get(field, []):
-                operation_name(item, "name")
+        check_endpoint(required_id(op, "endpoint"))
+        request = parameter_index(op.get("request_params", []))
+        response = parameter_index(op.get("response_fields", []))
+        if "request_params" in op:
+            op["request_params"] = list(request.values())
+        if "response_fields" in op:
+            op["response_fields"] = list(response.values())
+        # Fixed and authentication keys also occupy the outgoing request namespace.
+        for name in [*op.get("auth_params", []), *op.get("fixed_params", {})]:
+            if not isinstance(name, str) or not name.strip() or name.strip() != name or name in request:
+                raise ValueError("invalid or duplicate request parameter")
+            request[name] = None
         if source == "data_go_kr":
             if not re.fullmatch(r"[0-9a-f]{64}", op["operation_id"]):
                 raise ValueError("invalid embedded operation ID")
-            parsed = urllib.parse.urlsplit(endpoint)
-            if not parsed.hostname or parsed.scheme not in ("http", "https") or parsed.username is not None:
-                raise ValueError("invalid embedded operation endpoint")
             if (op.get("protocol"), op.get("method")) not in (("REST", "GET"), ("SOAP", "POST")):
                 raise ValueError("conflicting embedded transport")
 

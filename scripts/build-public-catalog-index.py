@@ -173,7 +173,7 @@ def build_public_catalog_index(
         if isinstance(registry_specs, dict):
             registry_specs = registry_specs.get("specs") or registry_specs.get("services") or []
     registry = registry_index(registry_specs)
-    validate_source_identities(manifest, registry)
+    executable = {key for _, key, _, _ in validate_source_identities(manifest, registry)}
     rights_by_id = validated_rights(source_rights_catalog, registry, now)
 
     extra_routes = extra_routes_by_spec_id or {}
@@ -237,9 +237,10 @@ def build_public_catalog_index(
         }
 
         routes = [_build_primary_route(spec_id, api_type, raw_source, rights)]
-        for extra in extra_routes.get(spec_id, []):
-            if isinstance(extra, dict):
-                routes.append(extra)
+        # The primary portal is discovery metadata, not a callable endpoint.
+        # Do not attach gateways without an admitted operation.
+        if spec_id in executable:
+            routes.extend(extra for extra in extra_routes.get(spec_id, []) if isinstance(extra, dict))
 
         datasets.append(
             {

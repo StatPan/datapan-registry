@@ -1,12 +1,15 @@
 """Validate the complete join before any generator writes output."""
 import hashlib
+import ipaddress
 import json
+import logging
 import re
 import runpy
 from collections import Counter
 from datetime import UTC, datetime, timedelta
 from functools import lru_cache
 from pathlib import Path
+from urllib.parse import unquote, urlsplit
 
 import jsonschema
 
@@ -97,6 +100,66 @@ _MANIFEST = jsonschema.Draft202012Validator(json.loads(
 ))
 
 
+def check_endpoint(endpoint):
+    """Validate the original transport before URL parsing can discard controls."""
+    if (not endpoint.startswith(("https://", "http://")) or "#" in endpoint or "\\" in endpoint
+            or any(c.isspace() or not c.isprintable() for c in endpoint)
+            or re.search(r"%(?![0-9a-fA-F]{2})", endpoint)):
+        raise ValueError("invalid operation endpoint")
+    url = urlsplit(endpoint)
+    host = url.hostname
+    if (not host or url.username is not None or url.port == 0 or "%" in url.netloc
+            or not re.fullmatch(r"(?:\[[0-9A-Fa-f:.]+\]|[A-Za-z0-9.-]+)(?::[0-9]+)?", url.netloc)):
+        raise ValueError("invalid endpoint authority")
+    if ":" in host or host.rsplit(".", 1)[-1].isdigit():
+        ipaddress.ip_address(host)
+    elif len(host) > 253 or any(not re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", label)
+                                for label in host.split(".")):
+        raise ValueError("invalid endpoint host")
+    path = unquote(url.path, errors="strict")
+    if (not path.startswith("/") or "//" in path or "\\" in path or "%" in path
+            or path.count("/") != url.path.count("/") or any(not c.isprintable() for c in path)
+            or any(part in (".", "..") for part in path.split("/"))):
+        raise ValueError("invalid endpoint path")
+
+
+def parameter_index(rows):
+    if not isinstance(rows, list):
+        raise ValueError("invalid parameter list")
+    # Preserve the declaration order of distinct names. Within each name,
+    # prefer a nonempty description, then lexical order, never arrival order.
+    result = {}
+    differences = set()
+    for row in rows:
+        name = required_id(row, "name")
+        if name not in result:
+            result[name] = row
+            continue
+        previous = result[name]
+        if parameter_structure(previous) != parameter_structure(row):
+            raise ValueError("conflicting parameter definitions")
+        if description_key(previous) != description_key(row):
+            differences.add(name)
+            result[name] = min(previous, row, key=description_key)
+    if differences:
+        logging.getLogger(__name__).warning("normalized description differences: %d", len(differences))
+    return result
+
+
+def parameter_structure(row):
+    # JSON comparison distinguishes booleans from numbers, including in enums.
+    fields = {k: v for k, v in row.items() if k not in ("label", "description")}
+    return json.dumps(fields, sort_keys=True, allow_nan=False)
+
+
+def description_key(row):
+    for field in ("label", "description"):
+        if row.get(field) is not None and not isinstance(row[field], str):
+            raise ValueError("invalid parameter description")
+    text = row.get("label") or row.get("description") or ""
+    return not text.strip(), text, json.dumps(row, sort_keys=True)
+
+
 def catalog_url(dataset_id):
     if not re.fullmatch(r"[1-9][0-9]*", dataset_id):
         raise ValueError("invalid data.go.kr dataset ID")
@@ -183,8 +246,7 @@ def validate_contract(serialized):
             raise ValueError("operation identity does not match metadata")
         req = op["requirements"]
         params = req["all_request_parameters"]
-        for param in params:
-            operation_name(param, "name")
+        parameter_index(params)
         _, auth, approval = _generator["parameter_rows"]({"request_params": params})
         if auth != req["auth_parameter_names"] or approval != req["approval_parameter_names"]:
             raise ValueError("conflicting parameter identities")
@@ -231,6 +293,11 @@ def validate_source_identities(manifest, registry):
         for operation in operations:
             if not isinstance(operation, dict):
                 raise ValueError("invalid registry operation")
+            # Keep the original rows intact for the manifest projection below.
+            normalized = operation.copy()
+            for field in ("request_params", "response_params"):
+                if field in operation:
+                    normalized[field] = list(parameter_index(operation[field]).values())
             check_aliases(operation, dataset_id)
             source = operation.get("source", {})
             check_aliases(source, dataset_id)
@@ -256,7 +323,7 @@ def validate_source_identities(manifest, registry):
                 identity = (dataset_id, upstream_key)
                 if identity in keyed:
                     raise ValueError("duplicate registry operation key")
-                keyed[identity] = operation
+                keyed[identity] = normalized
                 keyed_names.add(name)
             else:
                 unkeyed.add(name)
@@ -270,6 +337,7 @@ def validate_source_identities(manifest, registry):
             projected[prov["dataset_id"], prov["upstream_operation_key"]] = item
     operations = manifest["operations"]
     admitted = []
+    malformed = 0
     upstream = set()
     for op in unique_index(operations, "operation_id").values():
         provenance = op.get("provenance")
@@ -304,9 +372,21 @@ def validate_source_identities(manifest, registry):
         if (any(record.get(k, v) != v for record in (metadata, source, source.get("raw", {})) for k, v in aliases.items())
                 or source.get("url", aliases["source_url"]) != aliases["source_url"]):
             raise ValueError("conflicting registry operation metadata")
+        # Exclusion is a transport decision, never a shortcut past identity checks.
+        if aliases["endpoint"] is None:
+            continue
+        try:
+            check_endpoint(aliases["endpoint"])
+        except ValueError:
+            malformed += 1
+            continue
         admitted.append((op, dataset_id, provider, metadata))
     if projected or keyed.keys() - {(ds, key) for ds, _, key in upstream}:
         raise ValueError("registry operations missing from manifest")
+    if malformed:
+        if not admitted:
+            raise ValueError("no valid operation endpoint; refusing empty replacement")
+        logging.getLogger(__name__).warning("excluded malformed operation endpoints: %d", malformed)
     return admitted
 
 

@@ -227,7 +227,14 @@ class SingleSourceClearanceAlignmentTests(unittest.TestCase):
             for bad in (None, "", " ", url + " ", url + "?x", url + "#x", url + "/extra",
                         url.replace("www.data.go.kr", "example.org"), second["portal_url"]):
                 cases.append([first | {"portal_url": bad}])
-            for change in ({"operation_id": "invalid"}, {"endpoint": "https:///missing-host"}):
+            request = {"name": "p", "type": "integer", "required": True, "description": None,
+                       "default": None, "enum": None}
+            response = {"name": "p", "type": "integer", "nullable": True, "description": None}
+            for change in ({"operation_id": "invalid"}, {"endpoint": "https:///missing-host"},
+                           {"endpoint": "https://example.org/a/../b"}, {"auth_params": ["p", "p"]},
+                           {"fixed_params": {"p": "1"}, "request_params": [request]},
+                           {"request_params": [request, request | {"type": "string"}]},
+                           {"response_fields": [response, response | {"nullable": False}]}):
                 cases.append([first | {"operations": [first["operations"][0] | change]}])
             for bad_id in ("../123", "１２３", "0123", "123?x"):
                 cases.append([first | {"dataset_id": bad_id, "portal_url": catalog_url(bad_id)}])
@@ -398,6 +405,68 @@ class SingleSourceClearanceAlignmentTests(unittest.TestCase):
                         for field, value in restriction.items():
                             self.assertEqual(dataset["rights"][field], value)
 
+    def test_endpoint_and_parameter_namespaces(self):
+        ids = ["15157820"]
+        rows = _sample_registry_for_ids(ids)
+        op = rows[0]["operations"][0]
+        op.update(request_params=[{"name": "item"}, {"name": "apiKey", "auth": True}],
+                  response_params=[{"name": "item"}, {"name": "Item"}])
+        with tempfile.TemporaryDirectory() as tmp:
+            m, r = (pathlib.Path(tmp) / name for name in ("manifest", "registry"))
+            for endpoint in ("https://example.org/", "http://example.org:8080/items?q=1"):
+                op["endpoint"] = endpoint
+                m.write_text(json.dumps(complete_manifest(_sample_manifest_for_ids(ids), rows)))
+                r.write_text(json.dumps(rows))
+                bind_registry(m, r)
+                payload = UNIFIED_SPECS.compile_data_go_kr(m, r, FIXED_NOW.isoformat())
+                UNIFIED_SPECS.validate_spec_ids(payload)
+                result = payload["datasets"][0]["operations"][0]
+                self.assertEqual(result["auth_params"], ["apiKey"])
+                self.assertEqual([p["name"] for p in result["request_params"]], ["item"])
+                self.assertEqual([p["name"] for p in result["response_fields"]], ["item", "Item"])
+
+    def test_duplicate_parameters_and_invalid_transport_are_isolated(self):
+        ids = ["15157820", "15157821"]
+        rows = _sample_registry_for_ids(ids)
+        rows[0]["operations"][0]["endpoint"] = "https:///missing-host"
+        rights = snapshot([_make_rights(spec_id=k) for k in ids], FIXED_NOW.isoformat())
+        item = {"name": "item", "type": "integer", "label": "B"}
+        params = [item, item, item | {"label": "A"}]
+        results = []
+        with tempfile.TemporaryDirectory() as tmp:
+            m, r = (pathlib.Path(tmp) / name for name in ("manifest", "registry"))
+            for ordered in (params, params[::-1], params[1:] + params[:1]):
+                rows[1]["operations"][0].update(request_params=ordered, response_params=ordered)
+                m.write_text(json.dumps(complete_manifest(_sample_manifest_for_ids(ids), rows)))
+                r.write_text(json.dumps(rows))
+                bind_registry(m, r)
+                original = copy.deepcopy(rows)
+                with self.assertLogs("rights_snapshot", level="WARNING") as log:
+                    catalog = PUBLIC_INDEX.build_public_catalog_index(
+                        rows, rights, operation_manifest_path=m, now=FIXED_NOW,
+                        extra_routes_by_spec_id={ids[0]: [{"provider": "gateway"}]})
+                self.assertIn("description", " ".join(log.output))
+                self.assertEqual(rows, original)
+                blocked = next(d for d in catalog["datasets"] if d["id"] == ids[0])
+                self.assertEqual(blocked["operation_count"], 1)
+                self.assertEqual(blocked["distribution_policy"], "hosted_pack_ok")
+                self.assertEqual([route["provider"] for route in blocked["routes"]], ["data.go.kr"])
+                self.assertNotIn("endpoint", blocked["routes"][0])
+                files, index = RESOLVERS.build_resolver_payloads(json.loads(m.read_bytes()))
+                self.assertEqual(index["operation_count"], 1)
+                self.assertEqual([json.loads(f)["dataset_id"] for f in files.values()], ids[1:])
+                payload = UNIFIED_SPECS.compile_data_go_kr(m, r, FIXED_NOW.isoformat())
+                self.assertEqual([d["dataset_id"] for d in payload["datasets"]], ids[1:])
+                op = payload["datasets"][0]["operations"][0]
+                for field in ("request_params", "response_fields"):
+                    self.assertEqual([p["description"] for p in op[field]], ["A"])
+                    op[field] += [op[field][0] | {"description": "B"}, op[field][0]]
+                UNIFIED_SPECS.validate_spec_ids(payload)
+                for field in ("request_params", "response_fields"):
+                    self.assertEqual([p["description"] for p in op[field]], ["A"])
+                results.append(json.dumps(payload))
+        self.assertEqual(len(set(results)), 1)
+
     def test_duplicate_names_use_distinct_upstream_keys(self):
         ids = ["15157820"]
         manifest = _sample_manifest_for_ids(ids * 2)
@@ -527,6 +596,42 @@ class SingleSourceClearanceAlignmentTests(unittest.TestCase):
                     self.assertEqual(outputs(), previous)
             spec.unlink()
             original = manifest.read_bytes()
+            # Reproject and bind each mutation: neither an old operation digest nor
+            # a stale source_snapshot should be the reason for rejection.
+            sample = json.loads(original)
+            changes = [{"endpoint": endpoint} for endpoint in (
+                "https:///missing-host", "https://:443/path", "ftp://example.org/path",
+                "//example.org/path", "/only-path", "https://example.org", "https://example.org?x=1",
+                "https://bad..example.org/path", "https://example.org:65536/path",
+                "https://@example.org/path", "https://example.org/a b", "https://example.org/a#x",
+                "https://example.org/../path", "https://example.org/%2e%2e/path", "https://example.org//x",
+            )]
+            for field in ("request_params", "response_params"):
+                param = {"name": "item", "type": "integer"}
+                for other in ({"type": "string"}, {"required": True}, {"format": "date"},
+                              {"location": "header"}, {"auth": True}, {"enum_values": ["v"]}):
+                    pair = [param, param | other]
+                    changes.extend([{field: pair}, {field: pair[::-1]}])
+                changes.extend({field: [bad]} for bad in ({}, {"name": " item"}, {"name": " "}, None))
+            for change in changes:
+                rows = copy.deepcopy(specs)
+                rows[0]["operations"][0].update(change)
+                projected = complete_manifest(sample, rows)
+                reg.write_text(json.dumps(rows))
+                manifest.write_text(json.dumps(projected))
+                bind_registry(manifest, reg)
+                # Format is available only in the original registry.
+                pair = change.get("request_params", [])
+                if "endpoint" in change or (len(pair) == 2 and not any("format" in p for p in pair)):
+                    with self.subTest(change=change, generator="manifest-only"), self.assertRaises(ValueError):
+                        RESOLVERS.build_resolver_payloads(json.loads(manifest.read_bytes()), dataset_filter=set())
+                for module, args in commands:
+                    with self.subTest(change=change, generator=module.__name__):
+                        with self.assertRaises(ValueError):
+                            module.main(common + args)
+                        self.assertEqual(outputs(), previous)
+            reg.write_text(json.dumps(specs))
+            manifest.write_bytes(original)
             invalid_manifests = {}
             for field, value in (("sha256", "0" * 64), ("bytes", reg.stat().st_size + 1)):
                 broken = json.loads(original)
