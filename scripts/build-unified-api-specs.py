@@ -23,7 +23,9 @@ SCRIPTS_DIR = pathlib.Path(__file__).resolve().parent
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
-from rights_snapshot import check_time, load_unique_json, operation_provider, registry_index, validated_rights
+from rights_snapshot import (
+    check_time, load_unique_json, manifest_operations, registry_index, required_id, unique_index, validated_rights,
+)
 from source_legal_clearance import (  # noqa: E402
     DEFAULT_CLEARANCE_PATH,
     UNSET as CLEARANCE_UNSET,
@@ -100,7 +102,7 @@ DATA_GO_KR_MANAGED_PARAMS = frozenset({"servicekey", "resulttype", "datatype", "
 
 
 def _load_json(path: pathlib.Path) -> Any:
-    return json.loads(path.read_text(encoding="utf-8"))
+    return load_unique_json(path)
 
 
 def _pretty_json_bytes(value: Any) -> bytes:
@@ -284,9 +286,7 @@ def import_open_assembly(
 
     datasets: list[dict[str, Any]] = []
     for row in sorted(rows, key=lambda r: str(r.get("INF_ID") or "")):
-        inf_id = str(row.get("INF_ID") or "").strip()
-        if not inf_id:
-            continue
+        inf_id = required_id(row, "INF_ID")
         spec_file = source_dir / f"{inf_id}.json"
         if not spec_file.exists():
             raise FileNotFoundError(f"missing assembly spec file: {spec_file}")
@@ -512,11 +512,8 @@ def compile_data_go_kr(
 
     grouped: dict[str, list[dict[str, Any]]] = defaultdict(list)
     prov_refs_by_ds: dict[str, set[str]] = defaultdict(set)
-    for op in manifest.get("operations") or []:
-        if not isinstance(op, dict):
-            continue
-        prov = op.get("provenance") or {}
-        operation_provider(prov)
+    for op, ds_id, provider in manifest_operations(manifest):
+        prov = op["provenance"]
         protocol = str(op.get("protocol") or "").strip()
         if protocol not in {"REST", "SOAP"}:
             continue
@@ -524,14 +521,10 @@ def compile_data_go_kr(
         endpoint = str(transport.get("endpoint") or "").strip()
         if not endpoint.startswith(("http://", "https://")):
             continue
-        ds_id = str(prov.get("dataset_id") or "").strip()
-        if not ds_id:
-            continue
-        for prov_key in ("provider", "source_id"):
-            raw_ref = str(prov.get(prov_key) or "").strip()
-            if raw_ref:
-                prov_refs_by_ds[ds_id].add(raw_ref)
-        op_id = str(op.get("operation_id") or "").strip()
+        prov_refs_by_ds[ds_id].add(provider)
+        if prov.get("source_id"):
+            prov_refs_by_ds[ds_id].add(str(prov["source_id"]).strip())
+        op_id = op["operation_id"]
         op_name = str(prov.get("operation_name") or "").strip() or op_id
         raw_method = str(transport.get("method") or "").strip().upper()
         method = raw_method if raw_method in {"GET", "POST", "PUT", "DELETE"} else ("POST" if protocol == "SOAP" else "GET")
@@ -677,6 +670,11 @@ def _write_if_changed(path: pathlib.Path, content: bytes) -> None:
     path.write_bytes(content)
 
 
+def validate_spec_ids(payload):
+    datasets = unique_index(payload["datasets"], "dataset_id")
+    unique_index((op for ds in datasets.values() for op in ds["operations"]), "operation_id")
+
+
 def _enforce_spec_clearance(
     payload: dict[str, Any],
     *,
@@ -732,6 +730,7 @@ def build_archives(
     specs: list[dict[str, Any]] = []
     for spec_path in sorted(specs_dir.glob("*.spec.json")):
         payload = load_unique_json(spec_path)
+        validate_spec_ids(payload)
         payload = _enforce_spec_clearance(
             payload,
             clearance_policy=clearance_policy,
@@ -751,12 +750,14 @@ def build_archives(
             clearance_path=clearance_path,
             now=now,
         )
+        validate_spec_ids(data_go_kr_spec)
         spec_validator.validate(data_go_kr_spec)
         specs.append(data_go_kr_spec)
 
     if not specs:
         raise ValueError(f"no unified specs found in {specs_dir}")
 
+    unique_index(specs, "source_id")
     specs.sort(key=lambda item: item["source_id"])
     source_entries: list[dict[str, Any]] = []
     expected_files: dict[str, bytes] = {}
@@ -839,6 +840,7 @@ def main(argv: list[str] | None = None) -> int:
             generated_at,
             clearance_path=args.clearance,
         )
+        validate_spec_ids(payload)
         spec_validator.validate(payload)
         out = args.specs_dir / "open_assembly.spec.json"
         _write_if_changed(out, _pretty_json_bytes(payload))
@@ -846,6 +848,7 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.import_law_go_kr is not None:
         payload = import_law_go_kr(args.import_law_go_kr, generated_at)
+        validate_spec_ids(payload)
         spec_validator.validate(payload)
         out = args.specs_dir / "law_go_kr.spec.json"
         op_count = sum(len(ds["operations"]) for ds in payload["datasets"])
@@ -856,6 +859,7 @@ def main(argv: list[str] | None = None) -> int:
         checked = 0
         for spec_path in sorted(args.specs_dir.glob("*.spec.json")):
             payload = load_unique_json(spec_path)
+            validate_spec_ids(payload)
             spec_validator.validate(payload)
             enforced = _enforce_spec_clearance(payload, clearance_path=args.clearance)
             drifted = [

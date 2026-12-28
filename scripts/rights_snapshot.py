@@ -26,17 +26,34 @@ def load_unique_json(path: Path):
 def registry_index(rows: list) -> dict[str, dict]:
     if not isinstance(rows, list):
         raise ValueError("expected registry rows")
-    return _unique(rows, "id")
+    return unique_index(rows, "id")
 
 
-def _unique(rows, field):
+def required_id(row, field):
+    key = row.get(field) if isinstance(row, dict) else None
+    if not isinstance(key, str) or not key.strip() or key != key.strip():
+        raise ValueError(f"missing or ambiguous {field}")
+    return key
+
+
+def unique_index(rows, field):
     result = {}
     for row in rows:
-        key = row.get(field) if isinstance(row, dict) else None
-        if not isinstance(key, str) or not key.strip() or key != key.strip() or key in result:
-            raise ValueError(f"missing, ambiguous or duplicate {field}")
+        key = required_id(row, field)
+        if key in result:
+            raise ValueError(f"duplicate {field}")
         result[key] = row
     return result
+
+
+def manifest_operations(manifest):
+    """Validate identities before filtering by dataset, protocol or endpoint."""
+    operations = manifest.get("operations")
+    if not isinstance(operations, list) or not operations:
+        raise ValueError("missing manifest operations")
+    for op in unique_index(operations, "operation_id").values():
+        provenance = op.get("provenance")
+        yield op, required_id(provenance, "dataset_id"), operation_provider(provenance)
 
 
 def operation_provider(provenance):
@@ -67,7 +84,7 @@ def validated_rights(snapshot, registry, now=None):
     validator = jsonschema.Draft202012Validator(schema, format_checker=jsonschema.FormatChecker())
     if not validator.is_valid(snapshot):
         raise ValueError("invalid source-rights v1 snapshot")
-    rights = _unique(snapshot["entries"], "spec_id")
+    rights = unique_index(snapshot["entries"], "spec_id")
     if snapshot["entry_count"] != len(rights) or not rights.keys() <= registry.keys():
         raise ValueError("inconsistent rights count or missing registry identity")
     if canonicalize_source_id(snapshot["provider"]) != "data_go_kr":

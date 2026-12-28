@@ -146,6 +146,85 @@ def _sample_registry_for_ids(dataset_ids: list[str], provider: str = "data.go.kr
 
 
 class SingleSourceClearanceAlignmentTests(unittest.TestCase):
+    def test_manifest_and_embedded_identities_before_write(self):
+        with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()):
+            root = pathlib.Path(tmp)
+            manifest, reg, rights = (root / name for name in ("manifest", "registry", "rights"))
+            ids = ["15157820"]
+            original = _sample_manifest_for_ids(ids)
+            manifest.write_text(json.dumps(original))
+            reg.write_text(json.dumps(_sample_registry_for_ids(ids)))
+            good = snapshot([_make_rights()])
+            rights.write_text(json.dumps(good))
+            embedded = UNIFIED_SPECS.compile_data_go_kr(
+                manifest, reg, good["generated_at"], source_rights_path=rights
+            )
+            folder = root / "specs"
+            folder.mkdir()
+            spec = folder / "sample.spec.json"
+            out = root / "out"
+            out.mkdir()
+            common = ["--registry", str(reg), "--source-rights", str(rights), "--operation-manifest", str(manifest)]
+            archive = ["--specs-dir", str(folder), "--archive-dir", str(out / "archives")]
+            commands = [(RESOLVERS, ["--output-dir", str(out / "res")]), (UNIFIED_SPECS, archive)]
+            for module, args in commands:
+                self.assertEqual(module.main(common + args), 0)
+
+            def files():
+                return {p: p.read_bytes() for p in out.rglob("*") if p.is_file()}
+
+            prior = files()
+            for field in ("dataset_id", "operation_id"):
+                for value in (None, " ", " padded ", "duplicate"):
+                    broken = copy.deepcopy(original)
+                    op = broken["operations"][0]
+                    payload = copy.deepcopy(embedded)
+                    ds = payload["datasets"][0]
+                    if value == "duplicate":
+                        other = copy.deepcopy(op)
+                        other["transport"]["endpoint"] += "/other"
+                        if field == "operation_id":
+                            broken["operations"].append(other)
+                            ds["operations"].append(copy.deepcopy(ds["operations"][0]))
+                        else:
+                            # Distinct operations may legitimately share one manifest dataset.
+                            other["operation_id"] = "f" * 64
+                            broken["operations"].append(other)
+                            denied = copy.deepcopy(ds)
+                            denied["rights"]["commercial_ok"] = False
+                            denied["distribution_policy"] = "byo_local_only"
+                            denied["operations"][0]["operation_id"] = other["operation_id"]
+                            payload["datasets"].append(denied)
+                    else:
+                        targets = (op["provenance"], ds) if field == "dataset_id" else (op, ds["operations"][0])
+                        for target in targets:
+                            if value is None:
+                                del target[field]
+                            else:
+                                target[field] = value
+                    manifest.write_text(json.dumps(broken))
+                    for module, args in commands:
+                        with self.subTest(field=field, value=value, module=module.__name__):
+                            if field == "dataset_id" and value == "duplicate":
+                                if module is RESOLVERS:
+                                    _, index = RESOLVERS.build_resolver_payloads(broken)
+                                    self.assertEqual(index["operation_count"], 2)
+                                else:
+                                    result = UNIFIED_SPECS.compile_data_go_kr(manifest, reg, good["generated_at"])
+                                    self.assertEqual(len(result["datasets"][0]["operations"]), 2)
+                                continue
+                            with self.assertRaises(ValueError):
+                                module.main(common + args)
+                            self.assertEqual(files(), prior)
+                    spec.write_text(json.dumps(payload))
+                    with self.subTest(field=field, value=value, embedded=True):
+                        with self.assertRaises(ValueError):
+                            UNIFIED_SPECS.main(archive + ["--operation-manifest", str(root / "absent")])
+                        with self.assertRaises(ValueError):
+                            UNIFIED_SPECS.main(["--specs-dir", str(folder), "--validate"])
+                        self.assertEqual(files(), prior)
+                    spec.unlink()
+
     def test_invalid_inputs_rejected_before_replacing_any_output(self):
         old = "2000-01-01T00:00:00Z"
         good = snapshot([_make_rights()])
@@ -230,6 +309,8 @@ class SingleSourceClearanceAlignmentTests(unittest.TestCase):
                             module.main(common + args)
                         self.assertEqual(outputs(), previous)
             manifest.write_bytes(original)
+            cases["blank registry id"] = ([specs[0] | {"id": " "}], good)
+            cases["blank rights id"] = (specs, good | {"entries": [row | {"spec_id": " "}]})
             cases["provider conflict"] = (specs, good | {"entries": [row | {"provider": "ecos"}]})
             encoded = {k: (json.dumps(r), json.dumps(v)) for k, (r, v) in cases.items()}
             # Inject duplicate members before parsing; a dict would lose the first value.

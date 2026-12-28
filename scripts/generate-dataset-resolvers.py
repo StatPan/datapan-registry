@@ -21,7 +21,7 @@ SCRIPTS_DIR = pathlib.Path(__file__).resolve().parent
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
-from rights_snapshot import load_unique_json, operation_provider, registry_index, validated_rights
+from rights_snapshot import load_unique_json, manifest_operations, registry_index, validated_rights
 from source_legal_clearance import (  # noqa: E402
     canonicalize_source_id,
     DEFAULT_CLEARANCE_PATH,
@@ -114,14 +114,7 @@ def build_resolver_payloads(
     rights_map = rights_by_dataset or {}
     grouped: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
 
-    for op in manifest.get("operations") or []:
-        if not isinstance(op, dict):
-            continue
-        prov = op.get("provenance") or {}
-        provider = operation_provider(prov)
-        ds_id = str(prov.get("dataset_id") or "").strip()
-        if not ds_id:
-            continue
+    for op, ds_id, provider in manifest_operations(manifest):
         if dataset_filter is not None and ds_id not in dataset_filter:
             continue
         transport = op.get("transport") or {}
@@ -135,7 +128,7 @@ def build_resolver_payloads(
         grouped[(ds_id, provider)].append(
             {
                 "operation_id": str(op["operation_id"]),
-                "operation_name": str(prov.get("operation_name") or ""),
+                "operation_name": str(op["provenance"].get("operation_name") or ""),
                 "protocol": protocol,
                 "method": transport.get("method"),
                 "endpoint": endpoint,

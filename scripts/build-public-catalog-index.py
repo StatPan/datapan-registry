@@ -346,7 +346,7 @@ def main(argv: list[str] | None = None) -> int:
 
     source_rights = load_unique_json(args.source_rights)
     extra_routes = (
-        json.loads(args.extra_routes.read_text(encoding="utf-8"))
+        load_unique_json(args.extra_routes)
         if args.extra_routes is not None and args.extra_routes.is_file()
         else None
     )
