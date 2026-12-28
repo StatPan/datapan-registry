@@ -53,6 +53,15 @@ class ProviderEvidenceTests(unittest.TestCase):
                     evidence.check({'reason': value})
         evidence.check({'API key': 'REDACTED'})
 
+    def test_cli_auth_parameters_and_token_prefixes(self):
+        for label in ('authKey', 'auth_key', 'auth_api_key', 'crtfc_key', 'openapiKey', 'hf_token'):
+            for value in [{'params': {label: 'example'}}, {'url': 'https://example.org/?' + label + '=example'}]:
+                with self.subTest(label=label), self.assertRaises(ValueError):
+                    evidence.check(value)
+        evidence.check({'params': {'openapiKey': ''}})
+        with self.assertRaises(ValueError):
+            evidence.check({'reason': 'hf_' + 'X' * 34})
+
     def test_summary_groups_are_identifiers_not_diagnostics(self):
         row = {'key': 'HTTP 403', 'reason': 'HTTP 403', 'count': 1}
         result = {'generated_at': '2026-01-01T00:00:00Z', 'groups': {'by_reason': [row]}}
@@ -80,6 +89,9 @@ class ProviderEvidenceTests(unittest.TestCase):
                 source = Path(f'reports/{name}-verification.json')
                 reason = marker if mode == 'input' and name == 'other' else 'verified'
                 source.write_text(json.dumps({'results': [{'reason': reason}]}))
+                baseline = schemas.parent / 'reports/latest-verification-summary.json'
+                Path(f'reports/{name}-verification-summary.json').write_bytes(baseline.read_bytes())
+
             def fake_cli(args, *, stdout, stderr, check):
                 self.assertEqual((stdout, stderr, check), (subprocess.DEVNULL, subprocess.DEVNULL, True))
                 if mode == 'failure':
@@ -109,9 +121,11 @@ class ProviderEvidenceTests(unittest.TestCase):
         for mode in ('ok', 'failure'):
             with self.subTest(mode=mode):
                 self.run_stage(mode)
+        self.run_stage('output', 'unreviewed_identifier')
         for mode in ('input', 'output'):
             for index, marker in enumerate(['/' + 'example/file', '[' + '/example/file]',
                                             'serviceKey' + '=example', 'note|/example/file',
-                                            'Basic ' + 'example', 'API key' + ': example']):
+                                            'Basic ' + 'example', 'API key' + ': example',
+                                            'auth_key' + '=example', 'hf_' + 'X' * 34]):
                 with self.subTest(mode=mode, index=index):
                     self.run_stage(mode, marker)

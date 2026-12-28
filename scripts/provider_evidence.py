@@ -20,6 +20,8 @@ UNSAFE = re.compile(
     r"(?<![\w./:])/|(?<![\w./])/(?:home|users|tmp|private|root|var|mnt|volumes)/|"
     r"(?<![\w.])[a-z]:/|\bfile:|:/(?!/)|"
     r"(?:AKIA|ASIA)[A-Z0-9]{16}|BEGIN [A-Z ]*PRIVATE KEY|"
+    r"hf_[a-z0-9]{12,}|glpat-[a-z0-9_-]{12,}|xox[baprs]-[a-z0-9-]{10,}|"
+    r"(?:sk|rk)[-_](?:live[_-]|proj-)?[a-z0-9_-]{16,}|eyJ[\w-]+\.[\w-]+\.[\w-]+|"
     r"github_pat_|gh[pousr]_[a-z0-9]{20,}|\b(?:basic|bearer|digest)\s+\S+|"
     r"://[^/\s?#]*@", re.I,
 )
@@ -32,6 +34,7 @@ OPERATION = re.compile(r'\w+\(\w+\)/\w+ \w+')
 SENSITIVE_FIELDS = {
     'pwd', 'auth', 'token', 'accesstoken', 'refreshtoken', 'idtoken', 'password', 'passwd', 'secret',
     'clientsecret', 'apikey', 'xapikey', 'servicekey', 'authorization', 'proxyauthorization',
+    'authkey', 'authapikey', 'crtfckey', 'openapikey', 'hftoken', 'authtoken', 'secretkey',
     'cookie', 'setcookie', 'credential', 'signature', 'accesskey', 'privatekey',
 }
 
@@ -72,6 +75,8 @@ def check(value, field=None):
     elif isinstance(value, dict):
         for key, item in value.items():
             normalized = compact(checked_text(key))
+            if field == 'params' and item == '':  # Empty request parameter placeholders.
+                continue
             if normalized in SENSITIVE_FIELDS and item != 'REDACTED':
                 raise ValueError
             check(item, key)
@@ -118,6 +123,18 @@ def check_summary(result):
                 raise ValueError
 
 
+def check_vocabulary(result, baseline):
+    # New public labels require a corresponding reviewed report update. A token
+    # can look exactly like an identifier, even when its prefix is unknown.
+    for field in ('provider', 'registry'):
+        if result.get(field) != baseline.get(field):
+            raise ValueError
+    for group, rows in result['groups'].items():
+        allowed = {row['key'] for row in baseline['groups'].get(group, [])}
+        if any(row['key'] not in allowed for row in rows):
+            raise ValueError
+
+
 def generate(cli):
     schema, summary = [json.loads(Path(f'schemas/datapan.verification{s}.v1.schema.json').read_bytes())
                        for s in ('', '-summary')]
@@ -125,8 +142,11 @@ def generate(cli):
     validator = jsonschema.Draft202012Validator(summary, registry=registry)
     reports = Path('reports')
     inputs = {reports / f'{name}-verification.json' for name in PROVIDERS}
+    baselines = {f'{name}-verification-summary.json': load(reports / f'{name}-verification-summary.json')
+                 for name in PROVIDERS}
     for path in sorted(inputs | set(reports.glob('*-verification*.json'))):
-        load(path)
+        if path.name not in baselines:
+            load(path)
 
     # Stage outside the uploaded directory. No summary is promoted until all pass.
     destination = Path('.datapan/ci')
@@ -145,6 +165,7 @@ def generate(cli):
             result = load(output)
             validator.validate(result)
             check_summary(result)
+            check_vocabulary(result, baselines[output.name])
             if result.get('source') != str(source):
                 raise ValueError
         for _, output, target in pending:
