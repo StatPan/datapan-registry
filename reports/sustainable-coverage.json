@@ -1,6 +1,6 @@
 {
   "schema_version": "datapan.sustainable-coverage.v1",
-  "generated_at": "2026-12-27T00:45:53.281336Z",
+  "generated_at": "2026-12-28T01:21:45.145789Z",
   "policy": {
     "path": "policy/sustainable-coverage.json",
     "policy_id": "datapan-registry-supported-sources",
@@ -24,7 +24,7 @@
     "layers_total": 9,
     "layers_meeting_target": 7,
     "layers_below_target": 2,
-    "unknown_timestamp_records": 6939,
+    "unknown_timestamp_records": 7651,
     "stale_records": 887,
     "expired_records": 0,
     "unbound_evidence_records": 8541,
@@ -96,9 +96,9 @@
     },
     {
       "id": "runtime_evidence_operation",
-      "numerator": 8386,
+      "numerator": 9123,
       "denominator": 21486,
-      "percent": 39.0,
+      "percent": 42.5,
       "target_percent": 80.0,
       "meets_target": false,
       "scope": "operation_denominator_sources",
@@ -106,7 +106,7 @@
     },
     {
       "id": "fresh_verified_operation",
-      "numerator": 249,
+      "numerator": 260,
       "denominator": 21486,
       "percent": 1.2,
       "target_percent": 80.0,
@@ -126,22 +126,22 @@
     }
   ],
   "freshness": {
-    "as_of": "2026-12-27T00:45:53.281336Z",
+    "as_of": "2026-12-28T01:21:45.145789Z",
     "fresh_days": 30,
     "expire_days": 90,
-    "fresh": 560,
+    "fresh": 585,
     "stale": 887,
     "expired": 0,
-    "unknown_timestamp": 6939,
-    "fresh_verified": 249
+    "unknown_timestamp": 7651,
+    "fresh_verified": 260
   },
   "failure_recovery": {
-    "active": 7871,
-    "persistent": 5946,
+    "active": 8584,
+    "persistent": 6352,
     "recovered": 6,
     "unowned": 0,
-    "overdue": 5731,
-    "durable_work_items": 3289
+    "overdue": 5767,
+    "durable_work_items": 3290
   },
   "source_status": [
     {
@@ -150,8 +150,8 @@
       "catalog_denominator": true,
       "call_capability": true,
       "reviewed_runtime_receipt": true,
-      "runtime_evidence": 8386,
-      "active_recovery_failures": 7871,
+      "runtime_evidence": 9123,
+      "active_recovery_failures": 8584,
       "recovered_failures": 1
     },
     {
