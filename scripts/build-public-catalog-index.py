@@ -31,7 +31,7 @@ SCRIPTS_DIR = pathlib.Path(__file__).resolve().parent
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
-from rights_snapshot import registry_index, validated_rights
+from rights_snapshot import load_unique_json, registry_index, validated_rights
 from source_legal_clearance import (  # noqa: E402
     DEFAULT_CLEARANCE_PATH,
     UNSET as CLEARANCE_UNSET,
@@ -336,7 +336,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--compact", action="store_true", help="Write minified JSON for smaller CDN payload")
     args = parser.parse_args(argv)
 
-    registry_raw = json.loads(args.registry.read_text(encoding="utf-8"))
+    registry_raw = load_unique_json(args.registry)
     if isinstance(registry_raw, dict):
         registry_specs = registry_raw.get("specs") or registry_raw.get("services") or []
     elif isinstance(registry_raw, list):
@@ -344,7 +344,7 @@ def main(argv: list[str] | None = None) -> int:
     else:
         raise ValueError(f"Unsupported registry format in {args.registry}")
 
-    source_rights = json.loads(args.source_rights.read_text(encoding="utf-8"))
+    source_rights = load_unique_json(args.source_rights)
     extra_routes = (
         json.loads(args.extra_routes.read_text(encoding="utf-8"))
         if args.extra_routes is not None and args.extra_routes.is_file()

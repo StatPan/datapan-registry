@@ -46,6 +46,16 @@ class ScheduledWorkflowHealthTests(unittest.TestCase):
         run["conclusion"] = "failure"
         self.assertEqual(MOD.evaluate_workflow(ack, [run], now=now)["health"], "failing")
 
+    def test_non_ack_still_uses_rounded_hours(self):
+        workflows = MOD.discover_scheduled_workflows(ROOT / ".github/workflows")
+        weekly = next(w for w in workflows if w["workflow_file"] == "source-rights-refresh.yml")
+        self.assertEqual(weekly["max_age_hours"], 192)
+        run = {"event": "schedule", "status": "completed", "conclusion": "success",
+               "created_at": "2026-12-20T02:00:00Z"}
+        for seconds, expected in [(1, "healthy"), (19, "stale")]:
+            now = datetime(2026, 12, 28, 2, 0, seconds, tzinfo=UTC)
+            self.assertEqual(MOD.evaluate_workflow(weekly, [run], now=now)["health"], expected)
+
     def test_evaluate_detects_failing_cancelled_stale_and_healthy(self) -> None:
         now = datetime(2026, 12, 23, 8, 0, 0, tzinfo=UTC)
         with tempfile.TemporaryDirectory() as tmp:

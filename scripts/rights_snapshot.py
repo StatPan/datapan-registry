@@ -12,6 +12,17 @@ MAX_AGE = timedelta(days=14)
 SCHEMA = Path(__file__).resolve().parents[1] / "schemas/datapan.source-rights.v1.schema.json"
 
 
+def load_unique_json(path: Path):
+    """Reject repeated members at any depth before dict conversion loses evidence."""
+    def unique_object(pairs):
+        obj = dict(pairs)
+        if len(obj) != len(pairs):
+            raise ValueError("duplicate JSON member")
+        return obj
+
+    return json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_object)
+
+
 def registry_index(rows: list) -> dict[str, dict]:
     if not isinstance(rows, list):
         raise ValueError("expected registry rows")
@@ -56,6 +67,8 @@ def validated_rights(snapshot, registry, now=None):
 
     check_time(snapshot, "generated_at")
     for row in rights.values():
+        if not row["provider"].strip():
+            raise ValueError("blank rights provider")
         check_time(row, "observed_at")
     # Optional on the wire, but an unknown price cannot grant hosted access.
     return {key: {"is_free": None} | row for key, row in rights.items()}

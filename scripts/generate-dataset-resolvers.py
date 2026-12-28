@@ -21,7 +21,7 @@ SCRIPTS_DIR = pathlib.Path(__file__).resolve().parent
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
-from rights_snapshot import registry_index, validated_rights
+from rights_snapshot import load_unique_json, registry_index, validated_rights
 from source_legal_clearance import (  # noqa: E402
     canonicalize_source_id,
     DEFAULT_CLEARANCE_PATH,
@@ -383,12 +383,12 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 0
 
-    manifest = _load_json(args.operation_manifest)
+    manifest = load_unique_json(args.operation_manifest)
     rights_map = {}
     if args.registry or args.source_rights:
-        registry = registry_index(_load_json(args.registry or ROOT / "data/data-go-kr.registry.json"))
+        registry = registry_index(load_unique_json(args.registry or ROOT / "data/data-go-kr.registry.json"))
         if args.source_rights:
-            rights_map = validated_rights(_load_json(args.source_rights), registry)
+            rights_map = validated_rights(load_unique_json(args.source_rights), registry)
             for key in rights_map:
                 for field in ("provider", "source_id"):
                     ref = registry[key].get(field)

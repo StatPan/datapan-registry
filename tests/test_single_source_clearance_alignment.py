@@ -162,6 +162,7 @@ class SingleSourceClearanceAlignmentTests(unittest.TestCase):
             "missing join": ([], good),
             "no id": ([{}], good),
         }
+        cases["blank provider"] = (specs, good | {"entries": [row | {"provider": "   "}]})
         for key in ("spec_id", "observed_at", "derivative_ok", "license_code"):
             incomplete = row.copy()
             del incomplete[key]
@@ -197,9 +198,16 @@ class SingleSourceClearanceAlignmentTests(unittest.TestCase):
             self.assertEqual(catalog["generated_at"], good["generated_at"])
             self.assertEqual(catalog["summary"]["zone_b_hosted_eligible"], 1)
             previous = outputs()
-            for case, (registry, payload) in cases.items():
-                reg.write_text(json.dumps(registry))
-                rights.write_text(json.dumps(payload))
+            encoded = {k: (json.dumps(r), json.dumps(v)) for k, (r, v) in cases.items()}
+            # Inject duplicate members before parsing; a dict would lose the first value.
+            for index, key in enumerate(("id", "spec_id")):
+                inputs = [json.dumps(specs), json.dumps(good)]
+                field = f'"{key}":'
+                inputs[index] = inputs[index].replace(field, f'{field} "other", {field}', 1)
+                encoded[f"duplicate member {key}"] = inputs
+            for case, (registry, payload) in encoded.items():
+                reg.write_text(registry)
+                rights.write_text(payload)
                 for module, args in commands:
                     with self.subTest(case=case, generator=module.__name__):
                         with self.assertRaises(ValueError):

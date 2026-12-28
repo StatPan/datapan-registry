@@ -23,7 +23,7 @@ SCRIPTS_DIR = pathlib.Path(__file__).resolve().parent
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
-from rights_snapshot import registry_index, validated_rights
+from rights_snapshot import load_unique_json, registry_index, validated_rights
 from source_legal_clearance import (  # noqa: E402
     DEFAULT_CLEARANCE_PATH,
     UNSET as CLEARANCE_UNSET,
@@ -497,10 +497,10 @@ def compile_data_go_kr(
     now: datetime | str | None = None,
 ) -> dict[str, Any]:
     """Compile data.go.kr operation manifest + registry metadata into canonical datapan.api-spec.v1."""
-    manifest = _load_json(operation_manifest_path)
-    reg_by_id = registry_index(_load_json(registry_path))
+    manifest = load_unique_json(operation_manifest_path)
+    reg_by_id = registry_index(load_unique_json(registry_path))
     rights_map = {} if source_rights_path is None else validated_rights(
-        _load_json(source_rights_path), reg_by_id, now
+        load_unique_json(source_rights_path), reg_by_id, now
     )
     op_meta_by_key: dict[tuple[str, str], dict[str, Any]] = {}
     for ds_id, entry in reg_by_id.items():
