@@ -107,7 +107,10 @@ def derive_distribution_policy(
     third_party = rights.get("third_party_rights")
     if commercial is False or third_party is True:
         return "byo_local_only", ["zone_a_byo"]
-    if commercial is not True or (third_party is not False and rights.get("derivative_ok") is not False):
+    derivative = rights.get("derivative_ok")
+    if commercial is not True or not isinstance(derivative, bool):
+        return "manual_review", ["zone_a_byo"]
+    if derivative and third_party is not False:
         return "manual_review", ["zone_a_byo"]
 
     policy = classify_distribution_policy(
@@ -121,10 +124,6 @@ def derive_distribution_policy(
         dataset=dataset,
     )
     if policy == "hosted_pack_ok":
-        # Clearance is necessary, but cannot replace the catalog's observed
-        # affirmative derivative permission for admission to Zone B.
-        if rights.get("derivative_ok") is not True:
-            return "manual_review", ["zone_a_byo"]
         return "hosted_pack_ok", ["zone_a_byo", "zone_b_hosted_eligible"]
     return "byo_local_only", ["zone_a_byo"]
 

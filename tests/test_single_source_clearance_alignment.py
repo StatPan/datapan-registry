@@ -162,7 +162,7 @@ class SingleSourceClearanceAlignmentTests(unittest.TestCase):
             self.assertEqual(RESOLVERS.classify_distribution_policy("data.go.kr", rights, now=FIXED_NOW), "byo_local_only")
             self.assertEqual(UNIFIED_SPECS.classify_distribution_policy("data.go.kr", rights, now=FIXED_NOW), "byo_local_only")
             policy, zones = PUBLIC_INDEX.derive_distribution_policy(rights, provider="data.go.kr", now=FIXED_NOW)
-            self.assertEqual(policy, "byo_local_only")
+            self.assertEqual(policy, "manual_review" if deriv_val is None else "byo_local_only")
             self.assertEqual(zones, ["zone_a_byo"])
 
         # Also test derivative_ok=False on an otherwise whitelisted kogl_1 -> fail-closed byo_local_only.
@@ -662,7 +662,7 @@ class SingleSourceClearanceAlignmentTests(unittest.TestCase):
                 self.assertEqual(row["available_zones"], ["zone_a_byo"])
 
     def test_catalog_incomplete_permissions_remain_manual(self) -> None:
-        for license_code in ("unrestricted", "kogl_1"):
+        for license_code in ("unrestricted", "kogl_1", "kogl_0", "kogl_3"):
             for field in ("commercial_ok", "third_party_rights", "derivative_ok"):
                 for missing in (False, True):
                     with self.subTest(license_code=license_code, field=field, missing=missing):
