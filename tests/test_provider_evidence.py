@@ -45,6 +45,23 @@ class ProviderEvidenceTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 evidence.check({'url': value})
 
+    def test_credential_names_in_fields_and_diagnostics(self):
+        for label in ['API key', 'Service\t KEY', 'Access+Key', 'x.API-key', 'api%2520key',
+                      'private key', 'client secret', 'Access Token', 'api\u00a0key']:
+            for value in [{label: 'example'}, 'note: ' + label + ': example', label + '%3Dexample']:
+                with self.subTest(label=label), self.assertRaises(ValueError):
+                    evidence.check({'reason': value})
+        evidence.check({'API key': 'REDACTED'})
+
+    def test_summary_groups_are_identifiers_not_diagnostics(self):
+        row = {'key': 'HTTP 403', 'reason': 'HTTP 403', 'count': 1}
+        result = {'generated_at': '2026-01-01T00:00:00Z', 'groups': {'by_reason': [row]}}
+        evidence.check_summary(result)
+        for change in [{'key': 'other'}, {'host': 'extra'},
+                       {'key': 'arbitrary message', 'reason': 'arbitrary message'}]:
+            with self.assertRaises(ValueError), patch.dict(row, change):
+                evidence.check_summary(result)
+
     def test_bad_json_and_escaped_paths(self):
         with tempfile.TemporaryDirectory() as tmp, contextlib.chdir(tmp):
             path = Path('input.json')
@@ -61,7 +78,8 @@ class ProviderEvidenceTests(unittest.TestCase):
             Path('reports').mkdir()
             for name in ('first', 'latest', 'other'):
                 source = Path(f'reports/{name}-verification.json')
-                source.write_text(json.dumps({'provider': marker if mode == 'input' and name == 'other' else 'example.org'}))
+                reason = marker if mode == 'input' and name == 'other' else 'verified'
+                source.write_text(json.dumps({'results': [{'reason': reason}]}))
             def fake_cli(args, *, stdout, stderr, check):
                 self.assertEqual((stdout, stderr, check), (subprocess.DEVNULL, subprocess.DEVNULL, True))
                 if mode == 'failure':
@@ -70,8 +88,9 @@ class ProviderEvidenceTests(unittest.TestCase):
                 output = Path(args[args.index('--output') + 1])
                 obj = json.loads((schemas.parent / 'reports/latest-verification-summary.json').read_bytes())
                 obj['source'] = source
+                obj['groups'] = {'by_status': [{'key': 'verified', 'status': 'verified', 'count': 1}]}
                 if mode == 'output' and 'latest' in source:
-                    obj['provider'] = marker
+                    obj['groups']['by_reason'] = [{'key': marker, 'reason': marker, 'count': 1}]
                 output.write_text(json.dumps(obj))
 
             with (patch.object(evidence, 'PROVIDERS', ['first', 'latest']),
@@ -93,6 +112,6 @@ class ProviderEvidenceTests(unittest.TestCase):
         for mode in ('input', 'output'):
             for index, marker in enumerate(['/' + 'example/file', '[' + '/example/file]',
                                             'serviceKey' + '=example', 'note|/example/file',
-                                            'Basic ' + 'example']):
+                                            'Basic ' + 'example', 'API key' + ': example']):
                 with self.subTest(mode=mode, index=index):
                     self.run_stage(mode, marker)

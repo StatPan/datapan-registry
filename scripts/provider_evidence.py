@@ -1,9 +1,11 @@
 """Run the pinned summary CLI without publishing its diagnostics or unchecked files."""
+from datetime import datetime
 import json
 from pathlib import Path
 import re
 import subprocess
 import sys
+import unicodedata
 from tempfile import TemporaryDirectory
 from urllib.parse import unquote
 
@@ -17,11 +19,9 @@ PROVIDERS = """qnet epost ekape emuseum forest folk garak gblib airport andong c
 UNSAFE = re.compile(
     r"(?<![\w./:])/|(?<![\w./])/(?:home|users|tmp|private|root|var|mnt|volumes)/|"
     r"(?<![\w.])[a-z]:/|\bfile:|:/(?!/)|"
-    r"(?:service|api)[_-]?key[\s\x22\x27]*[:=](?!redacted(?:[&#]|$))|"
     r"(?:AKIA|ASIA)[A-Z0-9]{16}|BEGIN [A-Z ]*PRIVATE KEY|"
     r"github_pat_|gh[pousr]_[a-z0-9]{20,}|\b(?:basic|bearer|digest)\s+\S+|"
-    r"://[^/\s?#]*@|(?:auth|pwd|authorization|cookie|credential|signature|passwd|access[_-]?key)[\s\x22\x27]*[:=]|"
-    r"(?:password|token|secret)[\s\x22\x27]*[:=]\s*\S+", re.I,
+    r"://[^/\s?#]*@", re.I,
 )
 
 
@@ -36,6 +36,15 @@ SENSITIVE_FIELDS = {
 }
 
 
+# Use the same vocabulary for structured fields and inline assignments.
+SEPARATORS = re.compile(r'[\s_.+\-]+')
+ASSIGNMENT = re.compile('(?:' + '|'.join(sorted(SENSITIVE_FIELDS)) + r")[\x22\x27]*[:=]")
+
+
+def compact(text):
+    return SEPARATORS.sub('', unicodedata.normalize('NFKC', text).casefold())
+
+
 def checked_text(value, field=None):
     for _ in range(4):
         text = value.replace('\\', '/')
@@ -43,7 +52,9 @@ def checked_text(value, field=None):
             text = text.replace('|/', '|').replace('#/', '#')
         elif field == 'operation' and OPERATION.fullmatch(value):
             text = text.replace(')/', ')')
-        if UNSAFE.search(text):
+        # Only an exact mask is safe, not a masked prefix followed by data.
+        diagnostic = re.sub(r'[:=]REDACTED(?=[&#]|$)', '', text)
+        if UNSAFE.search(text) or ASSIGNMENT.search(compact(diagnostic)):
             raise ValueError
         decoded = unquote(value, errors='strict')
         if decoded == value:
@@ -60,7 +71,7 @@ def check(value, field=None):
             check(item)
     elif isinstance(value, dict):
         for key, item in value.items():
-            normalized = checked_text(key).strip().lower().replace('_', '').replace('-', '')
+            normalized = compact(checked_text(key))
             if normalized in SENSITIVE_FIELDS and item != 'REDACTED':
                 raise ValueError
             check(item, key)
@@ -87,6 +98,26 @@ def load(path):
     return obj
 
 
+# Generated groups are public identifiers, not free-form diagnostics.
+GROUP_FIELDS = {'by_reason': 'reason', 'by_provider': 'provider', 'by_status': 'status',
+                'by_endpoint_host': 'host', 'by_kind': 'kind'}
+
+
+def check_summary(result):
+    datetime.fromisoformat(result['generated_at'])
+    for name, rows in result['groups'].items():
+        field = GROUP_FIELDS[name]
+        for row in rows:
+            key = row['key']
+            if row.get(field) != key or row.keys() - {'key', field, 'count'}:
+                raise ValueError
+            if field == 'reason' and re.fullmatch(r'NORMAL SERVICE|HTTP (?:에러|[1-5][0-9]{2})', key):
+                continue
+            pattern = r'[\w.-]+(?::[0-9]{1,5})?' if field == 'host' else r'[\w.-]+'
+            if not re.fullmatch(pattern, key):
+                raise ValueError
+
+
 def generate(cli):
     schema, summary = [json.loads(Path(f'schemas/datapan.verification{s}.v1.schema.json').read_bytes())
                        for s in ('', '-summary')]
@@ -107,13 +138,16 @@ def generate(cli):
             subprocess.run([cli, 'catalog', 'verify', 'summary', '--input', str(source),
                             '--output', str(output), '--json'], check=True,
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            folder = destination if name == 'latest' else destination / 'provider-summaries'
+            pending.append((source, output, folder / output.name))
+        # Check after the last child exits, including files written by earlier calls.
+        for source, output, _ in pending:
             result = load(output)
             validator.validate(result)
+            check_summary(result)
             if result.get('source') != str(source):
                 raise ValueError
-            folder = destination if name == 'latest' else destination / 'provider-summaries'
-            pending.append((output, folder / output.name))
-        for output, target in pending:
+        for _, output, target in pending:
             target.parent.mkdir(parents=True, exist_ok=True)
             output.replace(target)
 
