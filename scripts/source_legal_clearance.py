@@ -20,6 +20,8 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
+import jsonschema
+
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 DEFAULT_CLEARANCE_PATH = ROOT / "policy/source-legal-clearance.v1.json"
 EXPECTED_SCHEMA_VERSION = "datapan.source-legal-clearance.v1"
@@ -50,7 +52,7 @@ _ISO_TIMESTAMP_RE = re.compile(
 
 UNSET = object()
 
-_POLICY_CACHE: dict[tuple[str, int, int], dict[str, Any]] = {}
+_POLICY_CACHE: dict[tuple[str, int, int, int], dict[str, Any] | None] = {}
 
 
 @dataclass(frozen=True)
@@ -104,6 +106,154 @@ def _check_optional_expiry(container: dict[str, Any], now_utc: datetime) -> str 
     return None
 
 
+REQUIRED_ATTRIBUTION_FIELDS = frozenset(
+    {"source_provider", "dataset_title", "observed_at", "license_code"}
+)
+
+
+def _load_json(path: pathlib.Path) -> object:
+    with path.open("r", encoding="utf-8") as handle:
+        return json.load(handle)
+
+
+def validate_clearance_payload(
+    policy: object, schema: dict[str, Any], sources_dir: pathlib.Path
+) -> list[str]:
+    """Validate the exact policy consumed by generators and the standalone CLI."""
+    errors: list[str] = []
+    validator = jsonschema.Draft202012Validator(
+        schema, format_checker=jsonschema.FormatChecker()
+    )
+    schema_errors = sorted(
+        validator.iter_errors(policy), key=lambda err: list(err.path)
+    )
+    for err in schema_errors:
+        loc = ".".join(str(part) for part in err.path) or "<root>"
+        errors.append(f"schema error at {loc}: {err.message}")
+    if errors:
+        return errors
+
+    assert isinstance(policy, dict)
+    allowed_hosted_licenses = set(policy["allowed_hosted_licenses"])
+
+    expected_source_ids: set[str] = set()
+    profile_paths = sorted(sources_dir.glob("*.json"))
+    if not profile_paths:
+        return [f"no source profiles found in {sources_dir}"]
+    for profile_path in profile_paths:
+        try:
+            profile_data = _load_json(profile_path)
+        except Exception as exc:  # noqa: BLE001
+            errors.append(f"failed to load source profile {profile_path}: {exc}")
+            continue
+        if isinstance(profile_data, dict) and isinstance(
+            profile_data.get("source_id"), str
+        ):
+            expected_source_ids.add(profile_data["source_id"])
+        else:
+            errors.append(f"source profile missing string source_id: {profile_path}")
+
+    seen_ids: set[str] = set()
+    entries: list[dict[str, Any]] = policy["sources"]
+    for entry in entries:
+        source_id = entry["source_id"]
+        if source_id in seen_ids:
+            errors.append(f"duplicate source_id in whitelist policy: {source_id}")
+            continue
+        seen_ids.add(source_id)
+
+        clearance_status = entry["clearance_status"]
+        delivery_modes = entry["allowed_delivery_modes"]
+        tos = entry["tos_evidence"]
+        rights = entry["allowed_rights_scope"]
+        attribution = entry["required_attribution"]
+
+        if "byo_local" not in delivery_modes:
+            errors.append(f"{source_id}: allowed_delivery_modes must include 'byo_local'")
+
+        if clearance_status == "unreviewed":
+            if delivery_modes != ["byo_local"]:
+                errors.append(
+                    f"{source_id}: unreviewed sources must restrict allowed_delivery_modes to ['byo_local']"
+                )
+            if rights["allowed_licenses"] != []:
+                errors.append(
+                    f"{source_id}: unreviewed sources must restrict allowed_licenses to []"
+                )
+
+        if "hosted_derived_layer" in delivery_modes:
+            if clearance_status != "cleared":
+                errors.append(
+                    f"{source_id}: 'hosted_derived_layer' requires clearance_status='cleared'"
+                )
+            tos_url = tos["tos_url"]
+            if not isinstance(tos_url, str) or not tos_url.startswith("https://"):
+                errors.append(
+                    f"{source_id}: 'hosted_derived_layer' requires https:// tos_evidence.tos_url"
+                )
+            if not isinstance(tos["reviewed_at"], str) or not tos["reviewed_at"]:
+                errors.append(
+                    f"{source_id}: 'hosted_derived_layer' requires non-empty tos_evidence.reviewed_at"
+                )
+            if not rights["allowed_licenses"]:
+                errors.append(
+                    f"{source_id}: 'hosted_derived_layer' requires non-empty allowed_licenses"
+                )
+            if not set(rights["allowed_licenses"]).issubset(allowed_hosted_licenses):
+                errors.append(
+                    f"{source_id}: allowed_licenses must stay within policy allowed_hosted_licenses"
+                )
+            if rights["require_third_party_rights_clear"] is not True:
+                errors.append(
+                    f"{source_id}: 'hosted_derived_layer' requires require_third_party_rights_clear=true"
+                )
+
+        missing_attr_fields = sorted(
+            REQUIRED_ATTRIBUTION_FIELDS - set(attribution["fields"])
+        )
+        if missing_attr_fields:
+            errors.append(
+                f"{source_id}: required_attribution.fields missing {', '.join(missing_attr_fields)}"
+            )
+
+    missing_ids = sorted(expected_source_ids - seen_ids)
+    if missing_ids:
+        errors.append(
+            "sources/*.json missing whitelist entries: " + ", ".join(missing_ids)
+        )
+    unknown_ids = sorted(seen_ids - expected_source_ids)
+    if unknown_ids:
+        errors.append(
+            "whitelist policy contains unknown source_ids without sources/*.json: "
+            + ", ".join(unknown_ids)
+        )
+
+    return errors
+
+
+def _matches_canonical_policy(policy: dict[str, Any]) -> bool:
+    """In-memory callers may add expiry limits, never grant additional rights."""
+    canonical = _load_cached_policy_readonly()
+    if canonical is None:
+        return False
+    candidate = copy.deepcopy(policy)
+    candidate.pop("expires_at", None)
+    sources = candidate.get("sources")
+    if not isinstance(sources, list):
+        return False
+    for source in sources:
+        if not isinstance(source, dict):
+            return False
+        for item in (source, source.get("tos_evidence"), source.get("allowed_rights_scope")):
+            if isinstance(item, dict):
+                item.pop("expires_at", None)
+    # Python equality alone treats 1/0 as true/false.
+    try:
+        return candidate == canonical and json.dumps(candidate, sort_keys=True) == json.dumps(canonical, sort_keys=True)
+    except (TypeError, ValueError):
+        return False
+
+
 def _load_cached_policy_readonly(
     path: pathlib.Path | str | None = None,
 ) -> dict[str, Any] | None:
@@ -114,17 +264,26 @@ def _load_cached_policy_readonly(
         stat = resolved.stat()
     except OSError:
         return None
-    cache_key = (str(resolved), stat.st_mtime_ns, stat.st_size)
-    cached = _POLICY_CACHE.get(cache_key)
-    if cached is not None:
-        return cached
+    cache_key = (str(resolved), stat.st_mtime_ns, stat.st_ctime_ns, stat.st_size)
+    if cache_key not in _POLICY_CACHE:
+        _POLICY_CACHE[cache_key] = _read_validated_policy(resolved)
+    parsed = _POLICY_CACHE[cache_key]
+    # A path override may locate a copy, not replace the repository authority.
+    if parsed is not None and path is not None and parsed != _load_cached_policy_readonly():
+        return None
+    return parsed
+
+
+def _read_validated_policy(resolved: pathlib.Path) -> dict[str, Any] | None:
     try:
-        parsed = json.loads(resolved.read_text(encoding="utf-8"))
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+        parsed = _load_json(resolved)
+        schema = _load_json(ROOT / "schemas/datapan.source-legal-clearance.v1.schema.json")
+        if not isinstance(parsed, dict) or not isinstance(schema, dict):
+            return None
+        if validate_clearance_payload(parsed, schema, ROOT / "sources"):
+            return None
+    except (OSError, ValueError, jsonschema.SchemaError):
         return None
-    if not isinstance(parsed, dict):
-        return None
-    _POLICY_CACHE[cache_key] = parsed
     return parsed
 
 
@@ -188,6 +347,9 @@ def evaluate_hosted_clearance(
             "policy_version_mismatch",
             policy_version=policy_version if isinstance(policy_version, str) else None,
         )
+
+    if clearance_policy is not UNSET and not _matches_canonical_policy(policy):
+        return _deny("noncanonical_clearance_policy", policy_version=policy_version)
 
     policy_expiry_err = _check_optional_expiry(policy, now_utc)
     if policy_expiry_err is not None:

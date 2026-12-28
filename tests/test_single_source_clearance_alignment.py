@@ -676,6 +676,31 @@ class SingleSourceClearanceAlignmentTests(unittest.TestCase):
                             ("manual_review", ["zone_a_byo"]),
                         )
 
+    def test_invalid_policy_cannot_expand_hosted_eligibility(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            for license_code in ("kogl_0", "kogl_2", "kogl_3", "kogl_1"):
+                with self.subTest(license_code=license_code):
+                    policy = _base_policy()
+                    source = policy["sources"][0]
+                    if license_code == "kogl_1":
+                        del source["tos_evidence"]
+                    else:
+                        policy["allowed_hosted_licenses"].append(license_code)
+                        source["allowed_rights_scope"]["allowed_licenses"].append(license_code)
+                    path = pathlib.Path(tmp) / f"{license_code}.json"
+                    path.write_text(json.dumps(policy), encoding="utf-8")
+                    rights = _make_rights(license_code=license_code)
+                    for module in (RESOLVERS, UNIFIED_SPECS):
+                        self.assertEqual(
+                            module.classify_distribution_policy("data.go.kr", rights, clearance_path=path, now=FIXED_NOW),
+                            "byo_local_only",
+                        )
+                    self.assertEqual(
+                        PUBLIC_INDEX.derive_distribution_policy(rights, clearance_path=path, now=FIXED_NOW),
+                        ("byo_local_only", ["zone_a_byo"]),
+                    )
+                    self._assert_all_generators_deny("data.go.kr", rights, clearance_policy=policy, now=FIXED_NOW)
+
     def test_additional_fail_closed_invariants_and_cli_clearance_flag(self) -> None:
         valid_rights = _make_rights(spec_id="15084084", license_code="kogl_1")
 
