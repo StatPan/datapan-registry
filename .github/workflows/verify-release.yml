@@ -633,19 +633,10 @@ jobs:
 
       - name: Validate provider verification evidence
         if: needs.scope.outputs.mode == 'full'
-        working-directory: datapan-cli
+        working-directory: datapan-registry
         run: |
-          mkdir -p ../datapan-registry/.datapan/ci/provider-summaries
-          for provider in qnet epost ekape emuseum forest folk garak gblib airport andong culture data-gg happysd i815 jeonju geoje gwanak humetro itfind korad kpx lh-ebid mafra myhome naqs ncpms nfqs nongsaro oneclick-law pqis seoul-bus seoul-open-data sisul tour uiryeong ulsan work24; do
-            "${RUNNER_TEMP}/datapan-ci-bin" catalog verify summary \
-              --input "../datapan-registry/reports/${provider}-verification.json" \
-              --output "../datapan-registry/.datapan/ci/provider-summaries/${provider}-verification-summary.json" \
-              --json
-          done
-          "${RUNNER_TEMP}/datapan-ci-bin" catalog verify summary \
-            --input ../datapan-registry/reports/latest-verification.json \
-            --output ../datapan-registry/.datapan/ci/latest-verification-summary.json \
-            --json
+          python -m unittest tests/test_provider_evidence.py
+          python scripts/provider_evidence.py "${RUNNER_TEMP}/datapan-ci-bin"
 
       - name: Verify release manifest
         if: needs.scope.outputs.mode == 'full'
