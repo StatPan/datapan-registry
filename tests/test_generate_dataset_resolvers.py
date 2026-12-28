@@ -9,7 +9,7 @@ import pathlib
 import tempfile
 import unittest
 
-from tests.rights_fixture import bind_registry, complete_manifest, snapshot
+from tests.rights_fixture import bind_registry, complete_manifest, registry_rows, snapshot
 
 import jsonschema
 
@@ -119,10 +119,7 @@ class GenerateDatasetResolversTest(unittest.TestCase):
 
             manifest_path.write_text(json.dumps(complete_manifest(_sample_manifest())), encoding="utf-8")
             registry = tmp_path / "registry.json"
-            registry.write_text(json.dumps([
-                {"id": "15084084", "provider": "data.go.kr", "operations": [{"name": "단기예보조회"}]},
-                {"id": "15000001", "provider": "data.go.kr", "operations": [{"name": "비상업조회"}]},
-            ]))
+            registry.write_text(json.dumps(registry_rows(_sample_manifest())))
             bind_registry(manifest_path, registry)
             rights_path.write_text(
                 json.dumps(snapshot([

@@ -9,7 +9,7 @@ import pathlib
 import tempfile
 import unittest
 
-from tests.rights_fixture import bind_registry, complete_manifest, snapshot
+from tests.rights_fixture import bind_registry, complete_manifest, registry_rows, snapshot
 from typing import Any
 
 import jsonschema
@@ -175,7 +175,10 @@ class UnifiedApiSpecsTest(unittest.TestCase):
                 (specs_dir / name).write_text((ROOT / "specs/v1" / name).read_text(encoding="utf-8"), encoding="utf-8")
             m_path = root / "operation-manifest.json"
             r_path = root / "registry.json"
-            manifest = complete_manifest(manifest)
+            for row, source in zip(registry, registry_rows(manifest), strict=True):
+                row.setdefault("source", {}).update(source["source"])
+                row["operations"][0] = source["operations"][0] | row["operations"][0]
+            manifest = complete_manifest(manifest, registry)
             m_path.write_text(json.dumps(manifest), encoding="utf-8")
             r_path.write_text(json.dumps(registry), encoding="utf-8")
             bind_registry(m_path, r_path)
@@ -309,7 +312,9 @@ class UnifiedApiSpecsTest(unittest.TestCase):
             m_path = root / "operation-manifest.json"
             r_path = root / "registry.json"
             sr_path = root / "source-rights.json"
-            manifest = complete_manifest(manifest)
+            for row, source in zip(registry, registry_rows(manifest), strict=True):
+                row.update(source)
+            manifest = complete_manifest(manifest, registry)
             m_path.write_text(json.dumps(manifest), encoding="utf-8")
             r_path.write_text(json.dumps(registry), encoding="utf-8")
             bind_registry(m_path, r_path)

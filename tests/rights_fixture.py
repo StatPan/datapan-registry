@@ -28,8 +28,8 @@ def catalog_url(key):
 _generate = runpy.run_path(str(Path(__file__).resolve().parents[1] / "scripts/generate-data-go-kr-operation-manifest.py"))["build"]
 
 
-def complete_manifest(sample):
-    """Generate full contracts, retaining fixture order and explicit provider faults."""
+def registry_rows(sample):
+    """Build one source row per sample operation, before injecting faults."""
     rows = []
     for op in sample["operations"]:
         prov = op["provenance"]
@@ -41,12 +41,17 @@ def complete_manifest(sample):
             url = "https://www.safetydata.go.kr/disaster-data/view?dataSn=100"
         req = op["requirements"]
         names = req["auth_parameter_names"] + req["approval_parameter_names"]
-        rows.append({"id": key, "source": {"raw": {"api_type": op["protocol"]}}, "operations": [{
+        rows.append({"id": key, "provider": "data.go.kr", "source": {"raw": {"api_type": op["protocol"]}}, "operations": [{
             "name": prov["operation_name"], "endpoint": op["transport"]["endpoint"],
             "source": {"system": system, "url": url, "raw": raw},
             "request_params": [{"name": name} for name in names],
         }]})
-    result = _generate(rows)
+    return rows
+
+
+def complete_manifest(sample, rows=None):
+    """Generate full contracts, retaining fixture order and explicit provider faults."""
+    result = _generate(registry_rows(sample) if rows is None else rows)
     def identity(op):
         return op["provenance"]["dataset_id"], op["provenance"]["upstream_operation_key"]
     generated = {identity(op): op for op in result["operations"]}
@@ -59,12 +64,12 @@ def complete_manifest(sample):
 def manifest_path(test, specs):
     """Pair abbreviated catalog fixtures with their own operation manifest."""
     path = Path(test.enterContext(tempfile.TemporaryDirectory())) / "manifest.json"
-    rows = [{"id": row["id"], "source": {"raw": {"api_type": "REST"}}, "operations": [
-        {"name": op["name"], "endpoint": op.get("url", "https://example.org/query"),
-         "source": {"system": "data.go.kr", "url": catalog_url(row["id"]), "raw": {"operation_seq": str(i)}}}
-        for i, op in enumerate(row["operations"], 1)
-    ]} for row in specs]
-    path.write_text(json.dumps(_generate(rows)))
+    for row in specs:
+        for i, op in enumerate(row["operations"], 1):
+            op.setdefault("endpoint", op.get("url", "https://example.org/query"))
+            op.setdefault("source", {"system": "data.go.kr", "url": catalog_url(row["id"]),
+                                     "raw": {"operation_seq": str(i), "api_type": "REST"}})
+    path.write_text(json.dumps(_generate(specs)))
     return path
 
 

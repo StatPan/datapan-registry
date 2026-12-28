@@ -22,7 +22,7 @@ import tarfile
 import tempfile
 import unittest
 
-from tests.rights_fixture import bind_registry, complete_manifest, manifest_path, registry_bytes, snapshot
+from tests.rights_fixture import bind_registry, catalog_url, complete_manifest, manifest_path, registry_bytes, registry_rows, snapshot
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -142,7 +142,12 @@ def _sample_registry_for_ids(dataset_ids: list[str], provider: str = "data.go.kr
                     "updated_at": "2026-12-23",
                 },
             },
-            "operations": [{"name": f"op_{ds_id}"}],
+            "operations": [{
+                "name": f"op_{ds_id}", "endpoint": f"https://apis.data.go.kr/test/{ds_id}",
+                "source": {"system": "data.go.kr", "url": catalog_url(ds_id),
+                           "raw": {"operation_seq": f"key-{idx + 1}"}},
+                "request_params": [{"name": "serviceKey"}],
+            }],
         }
         for idx, ds_id in enumerate(dataset_ids)
     ]
@@ -267,7 +272,7 @@ class SingleSourceClearanceAlignmentTests(unittest.TestCase):
                                     _, index = RESOLVERS.build_resolver_payloads(broken)
                                     self.assertEqual(index["operation_count"], 2)
                                 else:
-                                    with self.assertRaisesRegex(ValueError, "ambiguous"):
+                                    with self.assertRaisesRegex(ValueError, "missing registry operation for manifest key"):
                                         UNIFIED_SPECS.compile_data_go_kr(manifest, reg, good["generated_at"])
                                 continue
                             with self.assertRaises(ValueError):
@@ -558,6 +563,22 @@ class SingleSourceClearanceAlignmentTests(unittest.TestCase):
                 cases[f"registry operation {key}={value}"] = (broken, good)
             for value in (" ", "https://www.data.go.kr/catalog/other/openapi.json"):
                 cases[f"rights URL {value}"] = (specs, good | {"entries": [row | {"source_url": value}]})
+            for field in ("source", "system", "url", "raw", "operation_seq"):
+                broken = copy.deepcopy(specs)
+                op = broken[0]["operations"][0]
+                parent = op if field == "source" else op["source"]
+                if field == "operation_seq":
+                    parent = parent["raw"]
+                del parent[field]
+                cases[f"missing operation {field}"] = (broken, good)
+            for value in ("", " ", " key-1 ", 1, True, None):
+                broken = copy.deepcopy(specs)
+                broken[0]["operations"][0]["source"]["raw"]["operation_seq"] = value
+                cases[f"invalid operation key {value!r}"] = (broken, good)
+            stripped = copy.deepcopy(specs)
+            del stripped[0]["source"]
+            stripped[0]["operations"] = [{"name": specs[0]["operations"][0]["name"]}]
+            cases["name alone without protocol hints"] = (stripped, good)
             cases["missing dataset"] = ([], snapshot([]))
             cases["other dataset"] = (_sample_registry_for_ids(["other"]), snapshot([]))
             incomplete = copy.deepcopy(specs)
@@ -716,7 +737,7 @@ class SingleSourceClearanceAlignmentTests(unittest.TestCase):
             subset = tmp_path / "subset.json"
             subset.write_text(json.dumps(complete_manifest({"operations": real})))
             rows = _sample_registry_for_ids(["15157820"])
-            rows[0]["operations"] = [{"name": op["provenance"]["operation_name"]} for op in real]
+            rows[0]["operations"] = [r["operations"][0] for r in registry_rows({"operations": real})]
             registry_file.write_text(json.dumps(rows))
             bind_registry(subset, registry_file)
             rc = RESOLVERS.main(
@@ -1255,8 +1276,8 @@ class SingleSourceClearanceAlignmentTests(unittest.TestCase):
                 {"id": "2002", "title": "Spoofed meta source_id", "provider": "data.go.kr", "source_id": "ecos"},
                 {"id": "2003", "title": "Valid data.go.kr", "provider": "data.go.kr", "source_id": "data_go_kr"},
             ]
-            for i, row in enumerate(spoof_registry, 1):
-                row["operations"] = [{"name": f"op{i}"}]
+            for row, source in zip(spoof_registry, registry_rows(spoof_manifest), strict=True):
+                row.update(source)
             spoof_rights = {
                 "schema_version": "datapan.source-rights.v1",
                 "entries": [

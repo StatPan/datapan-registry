@@ -84,7 +84,11 @@ def registry_operation_key(source):
         value = raw.get("operation_declaration_key")
     else:
         value = raw.get("operation_seq")
-    return str(value or "").strip()
+    if value is None or value == "":
+        return ""
+    if not isinstance(value, str) or value != value.strip():
+        raise ValueError("invalid registry upstream key")
+    return value
 
 
 _generator = runpy.run_path(str(Path(__file__).with_name("generate-data-go-kr-operation-manifest.py")))
@@ -177,9 +181,8 @@ def validate_source_identities(manifest, registry):
     validate_contract(json.dumps(manifest, ensure_ascii=False, allow_nan=False))
     projected = {}
     keyed = {}
-    unkeyed = {}
+    unkeyed = set()
     keyed_names = set()
-    projection_ids = set()
     for dataset_id, row in (registry or {}).items():
         required_id(row, "provider")
         check_aliases(row, dataset_id)
@@ -195,8 +198,6 @@ def validate_source_identities(manifest, registry):
             raise ValueError("conflicting registry URL")
         if "system" in source and required_id(source, "system") != "data.go.kr":
             raise ValueError("conflicting registry portal")
-        if "system" in source and "raw" in source:
-            projection_ids.add(dataset_id)
         for field, expected in (("source_system", "data.go.kr"), ("source_url", catalog_url(dataset_id))):
             if source.get(field, expected) != expected:
                 raise ValueError(f"conflicting registry {field}")
@@ -215,7 +216,7 @@ def validate_source_identities(manifest, registry):
                     required_id(operation, field)
             name = (dataset_id, operation_name(operation, "name"))
             upstream_key = registry_operation_key(source)
-            if "raw" in source and not upstream_key and _generator["protocol_for"](row, operation):
+            if not upstream_key and _generator["protocol_for"](row, operation):
                 raise ValueError("missing registry upstream key")
             if name in unkeyed or (not upstream_key and name in keyed_names):
                 raise ValueError("ambiguous registry operation name")
@@ -225,17 +226,16 @@ def validate_source_identities(manifest, registry):
                     raise ValueError("duplicate registry operation key")
                 keyed[identity] = operation
                 keyed_names.add(name)
-                projection_ids.add(dataset_id)
             else:
-                unkeyed[name] = operation
+                unkeyed.add(name)
             if "system" in source:
                 register_system(dataset_id, required_id(source, "system"))
             if "source_system" in operation:
                 register_system(dataset_id, required_id(operation, "source_system"))
 
     # Rebuild keyed operations from the actual registry, not the supplied digest.
-    if projection_ids:
-        rows = [registry[ds] for ds in sorted(projection_ids)]
+    if registry is not None:
+        rows = list(registry.values())
         projections, _ = _generator["project_operations"](rows)
         for item in projections:
             prov = item["provenance"]
@@ -255,25 +255,18 @@ def validate_source_identities(manifest, registry):
         if key in upstream:
             raise ValueError("duplicate upstream_operation_key for dataset")
         upstream.add(key)
-        name = (dataset_id, operation_name(provenance))
+        name = operation_name(provenance)
         metadata = keyed.get((dataset_id, upstream_key))
-        if metadata is not None and operation_name(metadata, "name") != name[1]:
+        if metadata is not None and operation_name(metadata, "name") != name:
             raise ValueError("registry operation name conflicts with manifest")
-        if metadata is None and (dataset_id in projection_ids or name in keyed_names):
-            raise ValueError("registry operation key conflicts with manifest")
-        if metadata is None:
-            if registry is None:  # Manifest-only resolver (no rights supplied).
-                metadata = {}
-            else:
-                # A name-only record can identify at most one manifest operation.
-                metadata = unkeyed.pop(name, None)
-                if metadata is None:
-                    raise ValueError("missing or ambiguous registry operation for manifest dataset")
-        expected = projected.pop((dataset_id, upstream_key), None)
-        if (dataset_id, upstream_key) in keyed and expected is None:
-            raise ValueError("registry operation has no matching protocol")
-        if expected is not None and expected != op:
-            raise ValueError("manifest conflicts with registry operation")
+        if registry is None:  # Manifest-only resolver, without rights.
+            metadata = {}
+        else:
+            # Names are not identity evidence, even when unique in this snapshot.
+            if metadata is None:
+                raise ValueError("missing registry operation for manifest key")
+            if projected.pop((dataset_id, upstream_key), None) != op:
+                raise ValueError("manifest conflicts with registry operation")
         aliases = {"source_url": provenance["source_url"], "upstream_operation_key": upstream_key,
                    "operation_id": op["operation_id"], "protocol": op["protocol"],
                    "endpoint": op["transport"]["endpoint"], "operation_name": provenance["operation_name"]}
