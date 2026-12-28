@@ -106,6 +106,7 @@ def _sample_manifest_for_ids(dataset_ids: list[str], provider: str = "data.go.kr
                 "provenance": {
                     "provider": provider,
                     "dataset_id": ds_id,
+                    "upstream_operation_key": f"key-{idx}",
                     "operation_name": f"op_{ds_id}",
                 },
                 "transport": {
@@ -189,6 +190,7 @@ class SingleSourceClearanceAlignmentTests(unittest.TestCase):
                         else:
                             # Distinct operations may legitimately share one manifest dataset.
                             other["operation_id"] = "f" * 64
+                            other["provenance"]["upstream_operation_key"] = "other"
                             broken["operations"].append(other)
                             denied = copy.deepcopy(ds)
                             denied["rights"]["commercial_ok"] = False
@@ -295,16 +297,28 @@ class SingleSourceClearanceAlignmentTests(unittest.TestCase):
                     self.assertEqual(outputs(), previous)
             spec.unlink()
             original = manifest.read_bytes()
-            for provider in (None, "  ", 42):
-                broken = json.loads(original)
-                provenance = broken["operations"][0]["provenance"]
-                if provider is None:
-                    del provenance["provider"]
-                else:
-                    provenance["provider"] = provider
+            invalid_manifests = {}
+            for field in ("provider", "upstream_operation_key"):
+                for value in (None, "  ", 42):
+                    broken = json.loads(original)
+                    provenance = broken["operations"][0]["provenance"]
+                    if value is None:
+                        del provenance[field]
+                    else:
+                        provenance[field] = value
+                    invalid_manifests[f"{field}={value!r}"] = broken
+            conflict = json.loads(original)
+            second = copy.deepcopy(conflict["operations"][0])
+            second["operation_id"] = "f" * 64
+            second["provenance"].update(provider="ecos", upstream_operation_key="other")
+            second["transport"]["endpoint"] += "/other"
+            conflict["operations"].append(second)
+            invalid_manifests["conflicting providers"] = conflict
+            invalid_manifests["reversed conflict"] = conflict | {"operations": conflict["operations"][::-1]}
+            for case, broken in invalid_manifests.items():
                 manifest.write_text(json.dumps(broken))
                 for module, args in commands[1:]:
-                    with self.subTest(provider=provider, generator=module.__name__):
+                    with self.subTest(case=case, generator=module.__name__):
                         with self.assertRaises(ValueError):
                             module.main(common + args)
                         self.assertEqual(outputs(), previous)
@@ -946,21 +960,30 @@ class SingleSourceClearanceAlignmentTests(unittest.TestCase):
                     {
                         "operation_id": "op-prov-ecos",
                         "protocol": "REST",
-                        "provenance": {"provider": "ecos", "dataset_id": "2001", "operation_name": "op1"},
+                        "provenance": {
+                            "provider": "ecos", "dataset_id": "2001",
+                            "upstream_operation_key": "op1", "operation_name": "op1",
+                        },
                         "transport": {"endpoint": "https://apis.data.go.kr/test/2001", "method": "GET"},
                         "requirements": {"auth_parameter_names": ["serviceKey"], "approval_parameter_names": []},
                     },
                     {
                         "operation_id": "op-meta-source-ecos",
                         "protocol": "REST",
-                        "provenance": {"provider": "data.go.kr", "dataset_id": "2002", "operation_name": "op2"},
+                        "provenance": {
+                            "provider": "data.go.kr", "dataset_id": "2002",
+                            "upstream_operation_key": "op2", "operation_name": "op2",
+                        },
                         "transport": {"endpoint": "https://apis.data.go.kr/test/2002", "method": "GET"},
                         "requirements": {"auth_parameter_names": ["serviceKey"], "approval_parameter_names": []},
                     },
                     {
                         "operation_id": "op-valid",
                         "protocol": "REST",
-                        "provenance": {"provider": "data.go.kr", "dataset_id": "2003", "operation_name": "op3"},
+                        "provenance": {
+                            "provider": "data.go.kr", "dataset_id": "2003",
+                            "upstream_operation_key": "op3", "operation_name": "op3",
+                        },
                         "transport": {"endpoint": "https://apis.data.go.kr/test/2003", "method": "GET"},
                         "requirements": {"auth_parameter_names": ["serviceKey"], "approval_parameter_names": []},
                     },

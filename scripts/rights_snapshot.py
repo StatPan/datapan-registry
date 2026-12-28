@@ -51,9 +51,15 @@ def manifest_operations(manifest):
     operations = manifest.get("operations")
     if not isinstance(operations, list) or not operations:
         raise ValueError("missing manifest operations")
+    providers = {}
     for op in unique_index(operations, "operation_id").values():
         provenance = op.get("provenance")
-        yield op, required_id(provenance, "dataset_id"), operation_provider(provenance)
+        dataset_id = required_id(provenance, "dataset_id")
+        required_id(provenance, "upstream_operation_key")
+        provider = operation_provider(provenance)
+        if providers.setdefault(dataset_id, provider) != provider:
+            raise ValueError("conflicting operation providers for dataset")
+        yield op, dataset_id, provider
 
 
 def operation_provider(provenance):

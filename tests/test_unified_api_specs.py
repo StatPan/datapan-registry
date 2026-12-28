@@ -123,14 +123,20 @@ class UnifiedApiSpecsTest(unittest.TestCase):
                 {
                     "operation_id": "op-rest-1",
                     "protocol": "REST",
-                    "provenance": {"provider": "data.go.kr", "dataset_id": "15084084", "operation_name": "단기예보조회"},
+                    "provenance": {
+                        "provider": "data.go.kr", "dataset_id": "15084084",
+                        "upstream_operation_key": "단기예보조회", "operation_name": "단기예보조회",
+                    },
                     "transport": {"endpoint": "https://apis.data.go.kr/1360000/VilageFcstInfoService_2.0/getVilageFcst", "method": "GET"},
                     "requirements": {"auth_parameter_names": ["serviceKey"], "approval_parameter_names": ["base_date"]},
                 },
                 {
                     "operation_id": "op-soap-1",
                     "protocol": "SOAP",
-                    "provenance": {"provider": "data.go.kr", "dataset_id": "15084085", "operation_name": "비누조회"},
+                    "provenance": {
+                        "provider": "data.go.kr", "dataset_id": "15084085",
+                        "upstream_operation_key": "비누조회", "operation_name": "비누조회",
+                    },
                     "transport": {"endpoint": "https://apis.data.go.kr/soap/Service", "method": None},
                     "requirements": {"auth_parameter_names": ["serviceKey"], "approval_parameter_names": []},
                 },
@@ -224,7 +230,10 @@ class UnifiedApiSpecsTest(unittest.TestCase):
                 {
                     "operation_id": f"op-{idx}",
                     "protocol": "REST",
-                    "provenance": {"provider": "data.go.kr", "dataset_id": ds_id, "operation_name": f"op_{idx}"},
+                    "provenance": {
+                        "provider": "data.go.kr", "dataset_id": ds_id,
+                        "upstream_operation_key": f"key-{idx}", "operation_name": f"op_{idx}",
+                    },
                     "transport": {"endpoint": f"https://apis.data.go.kr/test/{ds_id}", "method": "GET"},
                     "requirements": {"auth_parameter_names": ["serviceKey"], "approval_parameter_names": []},
                 }

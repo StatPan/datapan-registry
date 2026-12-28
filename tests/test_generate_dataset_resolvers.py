@@ -40,6 +40,7 @@ def _sample_manifest() -> dict:
                 "provenance": {
                     "provider": "data.go.kr",
                     "dataset_id": "15084084",
+                    "upstream_operation_key": "단기예보조회",
                     "operation_name": "단기예보조회",
                 },
                 "transport": {
@@ -57,6 +58,7 @@ def _sample_manifest() -> dict:
                 "provenance": {
                     "provider": "data.go.kr",
                     "dataset_id": "15000001",
+                    "upstream_operation_key": "비상업조회",
                     "operation_name": "비상업조회",
                 },
                 "transport": {
