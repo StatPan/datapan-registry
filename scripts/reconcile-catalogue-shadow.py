@@ -52,9 +52,7 @@ def digest(data):
 
 
 def write(path, value):
-    tmp = path.with_suffix(".tmp")
-    tmp.write_bytes(encode(value))
-    tmp.replace(path)
+    atomic_output.atomic_write(path, encode(value))
 
 
 def repair_unicode(value):
@@ -1008,7 +1006,12 @@ def reconcile(root, base, observed, evidence, proof, base_digest, maximum, fetch
                 record_value = {"identity": identity, "fingerprint": fingerprint, "detail": detail,
                                 "verified_at": checked.isoformat()}
                 address = digest(encode(record_value))
-                write(root / "details" / f"{address}.json", record_value)
+                path = root / "details" / f"{address}.json"
+                if path.exists():
+                    if path.is_symlink() or path.read_bytes() != encode(record_value):
+                        raise ValueError("cache_address_mismatch")
+                else:
+                    write(path, record_value)
                 details[cache_key] = (detail, address, checked)
             else:
                 detail, address, checked = record
@@ -1092,11 +1095,8 @@ def reconcile(root, base, observed, evidence, proof, base_digest, maximum, fetch
                     rotation_error = "rotation_cursor_write_failed"
     state["pending_since"] = next_pending_since
     save()
-    # Prior workflow artifacts retain their original cache; ship only unexpired verified records.
+    # Filter the next generation, never prune the currently readable one.
     addresses = {record[1] for record in details.values()}
-    for path in (root / "details").glob("*.json"):
-        if path.stem not in addresses:
-            path.unlink()
     # Preserve canonical row ordering; new rows follow in deterministic ID order.
     order = [*base, *sorted(candidate.keys() - base.keys())] if fresh else sorted(candidate)
     rows = [candidate[key] for key in order]
@@ -1170,9 +1170,10 @@ def reconcile(root, base, observed, evidence, proof, base_digest, maximum, fetch
               "requests_used": budget.used, "requests_total": state["requests"], "request_budget": maximum,
               "consumer_impact": dict(impacts), "per_id": results}
     if fresh:
-        promotion_report(root, report, base, previous_report, payload=payload)
+        promotion_report(root, report, base, previous_report, payload=payload, addresses=addresses)
     else:
-        atomic_output.publish_catalogue(root, {"candidate.registry.json": payload, "evidence.json": encode(report)})
+        atomic_output.publish_catalogue(root, {"candidate.registry.json": payload, "evidence.json": encode(report)},
+                                        keep_details=addresses)
     if rotate:
         # Keep stable audit requests out of the promotion checkpoint while reusing
         # the deadline, per-host pacing and throttle history from its delta pass.
@@ -1222,7 +1223,7 @@ def hold_class(reason, list_action):
     return "Unproven detail"
 
 
-def promotion_report(root, report, baseline, previous_report=None, *, payload=None):
+def promotion_report(root, report, baseline, previous_report=None, *, payload=None, addresses=None):
     holds = {}
     changed = set()
     for identity, item in report["per_id"].items():
@@ -1283,7 +1284,7 @@ def promotion_report(root, report, baseline, previous_report=None, *, payload=No
     atomic_output.publish_catalogue(root, {
         "candidate.registry.json": payload, "promotion-diff.json": diff_bytes,
         "holds.md": ("\n".join(table) + "\n").encode(), "evidence.json": encode(report),
-    })
+    }, keep_details=addresses)
 
 
 def main():

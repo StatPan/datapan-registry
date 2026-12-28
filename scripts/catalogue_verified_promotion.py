@@ -640,7 +640,11 @@ def dry_prepare(archive, output):
                     reports[name] = git("diff", diff, base, head).encode()
                 reports["release-sha256.txt"] = (
                     f"{digest(manifest)}  manifest.json\n{digest(candidate)}  {REGISTRY}\n".encode())
-    atomic_output.publish_catalogue(output, reports)
+
+    def read_detail(address):
+        return member(archive, f"details/{address}.json", 8 << 20)
+
+    atomic_output.publish_catalogue(output, reports, read_detail=read_detail)
     if candidate is not None:
         print(f"Dry release candidate {head}; no remote candidate or canonical ref written", flush=True)
 

@@ -1,6 +1,8 @@
 """Crash-safe local output on Linux. Writers serialize on the parent directory."""
 import ctypes
 import fcntl
+import hashlib
+import json
 import os
 import re
 from contextlib import contextmanager
@@ -57,7 +59,8 @@ CATALOGUE_REPORTS = {"evidence.json", "promotion-diff.json", "holds.md", "releas
                      "release-diff-numstat.txt", "release-sha256.txt", "candidate.registry.json"}
 
 
-def publish_catalogue(target: Path, reports: dict[str, bytes]) -> None:
+def publish_catalogue(target: Path, reports: dict[str, bytes], *, keep_details=None,
+                      read_detail=None) -> None:
     """Switch one complete report set, retaining the workflow's resumable inputs."""
     core = {"evidence.json", "promotion-diff.json", "holds.md"}
     candidate = {"candidate.registry.json"}
@@ -67,7 +70,11 @@ def publish_catalogue(target: Path, reports: dict[str, bytes]) -> None:
             or target.resolve() in (Path.cwd(), *Path.cwd().parents)):
         raise ValueError("invalid catalogue output")
     stage = target.with_name(f".{target.name}.datapan-stage")
-    partials = {temporary_name(name) for name in CATALOGUE_REPORTS}
+    mutable = {"checkpoint.json", "previous-checkpoint.json", "detail-rotation.json",
+               "detail-rotation-cursor.jsonl"}
+    partials = {temporary_name(name) for name in CATALOGUE_REPORTS | mutable}
+    detail_file = re.compile(r"details/[0-9a-f]{64}\.json")
+    detail_partial = re.compile(r"details/\.[0-9a-f]{64}\.json\.datapan-partial")
 
     def entries(root):
         if root.is_symlink() or not root.is_dir():
@@ -84,11 +91,10 @@ def publish_catalogue(target: Path, reports: dict[str, bytes]) -> None:
                 yield Path(path.name)
 
     def owned(path):
-        # On resume, checkpoints can advance and content-addressed details can
-        # be pruned before the next exchange. Only these names may lose a link.
-        mutable = {"checkpoint.json", "previous-checkpoint.json", "detail-rotation.json",
-                   "detail-rotation-cursor.jsonl"}
-        if str(path) in CATALOGUE_REPORTS | partials | mutable or re.fullmatch(r"details/[0-9a-f]{64}\.json", str(path)):
+        # A retired generation may hold the only remaining link to a detail.
+        if str(path) in CATALOGUE_REPORTS | partials | mutable:
+            return True
+        if detail_file.fullmatch(str(path)) or detail_partial.fullmatch(str(path)):
             return True
         original = target / path
         return original.exists() and (stage / path).samefile(original)
@@ -113,11 +119,29 @@ def publish_catalogue(target: Path, reports: dict[str, bytes]) -> None:
         cleanup()
         stage.mkdir(mode=target.stat().st_mode & 0o777 if target.exists() else 0o755)
         try:
-            if (target / "details").exists():
+            evidence = json.loads(reports["evidence.json"])
+            required = {item["detail_sha256"] for item in evidence.get("per_id", {}).values()
+                        if "detail_sha256" in item}
+            retained = keep_details | required if keep_details is not None else None
+            if required or (target / "details").exists():
                 (stage / "details").mkdir()
             for path in paths:
-                if str(path) not in CATALOGUE_REPORTS | partials:
-                    os.link(target / path, stage / path, follow_symlinks=False)
+                if str(path) in CATALOGUE_REPORTS | partials or detail_partial.fullmatch(str(path)):
+                    continue
+                if detail_file.fullmatch(str(path)) and retained is not None and path.stem not in retained:
+                    continue
+                os.link(target / path, stage / path, follow_symlinks=False)
+            # Check the actual staged dependency graph before switching. A dry
+            # replay may be targeting an empty directory or a different cache.
+            for address in required:
+                if not re.fullmatch(r"[0-9a-f]{64}", address):
+                    raise ValueError("invalid catalogue detail address")
+                path = stage / "details" / f"{address}.json"
+                raw = read_detail(address) if read_detail else path.read_bytes()
+                if hashlib.sha256(raw).hexdigest() != address:
+                    raise ValueError("catalogue detail digest mismatch")
+                if read_detail:
+                    atomic_write(path, raw)
             if (stage / "details").exists():
                 with locked_directory(stage / "details") as details:
                     os.fsync(details)

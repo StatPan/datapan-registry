@@ -449,6 +449,41 @@ class CataloguePromotionTests(unittest.TestCase):
         self.addCleanup(archive.close)
         return archive, base, replacement, identity
 
+    def test_dry_replay_restores_details_and_rejects_broken_held_evidence(self):
+        now = dt.datetime.now(dt.timezone.utc)
+        archive, base, replacement, identity = self.archive(now)
+        with tempfile.TemporaryDirectory() as tmp, contextlib.chdir(tmp), mock.patch.object(promotion, "git", return_value="base"):
+            registry = Path(promotion.REGISTRY)
+            registry.parent.mkdir(parents=True)
+            registry.write_bytes(shadow.encode([replacement, base[1]]))  # Already applied.
+            output = Path("out")
+            promotion.dry_prepare(archive, output)
+
+            def snapshot():
+                return {p.relative_to(output).as_posix(): p.read_bytes() for p in output.rglob("*") if p.is_file()}
+
+            prior = snapshot()
+            with zipfile.ZipFile("restored.zip", "w") as restored:
+                for name, raw in prior.items():
+                    restored.writestr(name, raw)
+            with zipfile.ZipFile("restored.zip") as restored:
+                observed, candidate, changes = promotion.compose(restored, shadow.encode(base), now)
+                self.assertEqual((observed, set(changes)), (identity, {"1"}))
+                self.assertEqual(json.loads(candidate)[0], replacement)
+
+            report = json.loads(prior["evidence.json"])
+            report["per_id"]["2"]["detail_sha256"] = "b" * 64
+            for corrupt in (False, True):
+                with zipfile.ZipFile("broken.zip", "w") as broken:
+                    for name, raw in prior.items():
+                        broken.writestr(name, shadow.encode(report) if name == "evidence.json" else raw)
+                    if corrupt:
+                        broken.writestr("details/" + "b" * 64 + ".json", b"invalid")
+                with zipfile.ZipFile("broken.zip") as broken, self.assertRaises((promotion.GateError, ValueError)):
+                    promotion.dry_prepare(broken, output)
+                self.assertEqual(snapshot(), prior)
+                self.assertFalse(Path(".out.datapan-stage").exists())
+
     def test_recompose_preserves_held_row_and_rejects_conflict_and_expired_evidence(self):
         now = dt.datetime.now(dt.timezone.utc)
         archive, base, replacement, identity = self.archive(now)
