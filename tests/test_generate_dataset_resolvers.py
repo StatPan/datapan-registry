@@ -9,7 +9,7 @@ import pathlib
 import tempfile
 import unittest
 
-from tests.rights_fixture import snapshot
+from tests.rights_fixture import complete_manifest, snapshot
 
 import jsonschema
 
@@ -117,7 +117,7 @@ class GenerateDatasetResolversTest(unittest.TestCase):
             rights_path = tmp_path / "source-rights.json"
             out_dir = tmp_path / "resolvers"
 
-            manifest_path.write_text(json.dumps(_sample_manifest()), encoding="utf-8")
+            manifest_path.write_text(json.dumps(complete_manifest(_sample_manifest())), encoding="utf-8")
             registry = tmp_path / "registry.json"
             registry.write_text(json.dumps([{"id": key, "provider": "data.go.kr"} for key in ("15084084", "15000001")]))
             rights_path.write_text(

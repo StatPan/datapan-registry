@@ -87,7 +87,7 @@ def parameter_rows(operation: dict[str, Any]) -> tuple[list[dict[str, Any]], lis
     return all_parameters, sorted(set(auth)), sorted(set(approval))
 
 
-def build(registry: list[dict[str, Any]]) -> dict[str, Any]:
+def project_operations(registry: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], dict[str, int]]:
     operations: list[dict[str, Any]] = []
     link_operations = 0
     operationless = 0
@@ -153,6 +153,11 @@ def build(registry: list[dict[str, Any]]) -> dict[str, Any]:
                 "eligibility": eligibility,
             })
     operations.sort(key=lambda item: item["operation_id"])
+    return operations, {"link_operations": link_operations, "operationless_catalog_entries": operationless, "filedata_catalog_entries": filedata}
+
+
+def build(registry: list[dict[str, Any]]) -> dict[str, Any]:
+    operations, exclusions = project_operations(registry)
     protocols = Counter(item["protocol"] for item in operations)
     eligibility = Counter(item["eligibility"]["status"] for item in operations)
     source_bytes = REGISTRY.read_bytes()
@@ -161,7 +166,7 @@ def build(registry: list[dict[str, Any]]) -> dict[str, Any]:
         "authority": "datapan-registry",
         "source_snapshot": {"path": "data/data-go-kr.registry.json", "bytes": len(source_bytes), "sha256": hashlib.sha256(source_bytes).hexdigest()},
         "identity_contract": {"algorithm": "sha256-length-prefixed-utf8-v1", "fields": IDENTITY_FIELDS},
-        "summary": {"api_operations": len(operations), "protocols": {"REST": protocols["REST"], "SOAP": protocols["SOAP"]}, "eligibility": dict(sorted(eligibility.items())), "exclusions": {"link_operations": link_operations, "operationless_catalog_entries": operationless, "filedata_catalog_entries": filedata}, "identity_collisions": len(operations) - len({item["operation_id"] for item in operations}), "identity_omissions": sum(not item["operation_id"] for item in operations)},
+        "summary": {"api_operations": len(operations), "protocols": {"REST": protocols["REST"], "SOAP": protocols["SOAP"]}, "eligibility": dict(sorted(eligibility.items())), "exclusions": exclusions, "identity_collisions": len(operations) - len({item["operation_id"] for item in operations}), "identity_omissions": sum(not item["operation_id"] for item in operations)},
         "operations": operations,
     }
     return result

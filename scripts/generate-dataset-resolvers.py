@@ -106,15 +106,13 @@ def build_resolver_payloads(
     now: datetime | str | None = None,
 ) -> tuple[dict[str, bytes], dict[str, Any]]:
     """Build deterministic compact per-dataset JSON payloads and index metadata."""
-    source_snapshot = manifest.get("source_snapshot") or {}
-    source_sha = str(source_snapshot.get("sha256") or "")
-    if len(source_sha) != 64:
-        raise ValueError("operation-manifest lacks a 64-hex source_snapshot.sha256")
+    admitted = validate_source_identities(manifest, registry or {})
+    source_sha = manifest["source_snapshot"]["sha256"]
 
     rights_map = rights_by_dataset or {}
     grouped: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
 
-    for op, ds_id, provider, _ in validate_source_identities(manifest, registry or {}):
+    for op, ds_id, provider, _ in admitted:
         if dataset_filter is not None and ds_id not in dataset_filter:
             continue
         transport = op.get("transport") or {}

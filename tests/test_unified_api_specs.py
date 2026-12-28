@@ -9,7 +9,7 @@ import pathlib
 import tempfile
 import unittest
 
-from tests.rights_fixture import snapshot
+from tests.rights_fixture import complete_manifest, snapshot
 from typing import Any
 
 import jsonschema
@@ -174,6 +174,7 @@ class UnifiedApiSpecsTest(unittest.TestCase):
                 (specs_dir / name).write_text((ROOT / "specs/v1" / name).read_text(encoding="utf-8"), encoding="utf-8")
             m_path = root / "operation-manifest.json"
             r_path = root / "registry.json"
+            manifest = complete_manifest(manifest)
             m_path.write_text(json.dumps(manifest), encoding="utf-8")
             r_path.write_text(json.dumps(registry), encoding="utf-8")
 
@@ -216,7 +217,7 @@ class UnifiedApiSpecsTest(unittest.TestCase):
             self.assertEqual(u2, "https://www.law.go.kr/DRF/lawSearch.do")
             self.assertEqual(q2, {"target": "eflaw", "OC": "user-oc", "page": 1, "display": 20, "type": "xml", "query": "민법"})
 
-            m3, u3, q3 = build_generic_request(compiled, "op-rest-1", "dgk-key", params={"base_date": "20261216", "nx": 60})
+            m3, u3, q3 = build_generic_request(compiled, manifest["operations"][0]["operation_id"], "dgk-key", params={"base_date": "20261216", "nx": 60})
             self.assertEqual(m3, "GET")
             self.assertEqual(u3, "https://apis.data.go.kr/1360000/VilageFcstInfoService_2.0/getVilageFcst")
             self.assertEqual(
@@ -305,6 +306,7 @@ class UnifiedApiSpecsTest(unittest.TestCase):
             m_path = root / "operation-manifest.json"
             r_path = root / "registry.json"
             sr_path = root / "source-rights.json"
+            manifest = complete_manifest(manifest)
             m_path.write_text(json.dumps(manifest), encoding="utf-8")
             r_path.write_text(json.dumps(registry), encoding="utf-8")
             sr_path.write_text(json.dumps(snapshot(source_rights["entries"])), encoding="utf-8")

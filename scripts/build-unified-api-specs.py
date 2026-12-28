@@ -648,10 +648,24 @@ def _write_if_changed(path: pathlib.Path, content: bytes) -> None:
 
 
 def validate_spec_ids(payload):
+    source = canonicalize_source_id(required_id(payload, "source_id"))
+    provider = canonicalize_source_id(required_id(payload, "provider"))
+    if source != provider and "data_go_kr" in (source, provider):
+        raise ValueError("conflicting embedded provider")
+    operation_name(payload, "display_name")
     datasets = unique_index(payload["datasets"], "dataset_id")
+    for dataset in datasets.values():
+        operation_name(dataset, "title")
     operations = unique_index((op for ds in datasets.values() for op in ds["operations"]), "operation_id")
     for op in operations.values():
         operation_name(op)
+        required_id(op, "endpoint")
+        for field in ("request_params", "response_fields"):
+            for item in op.get(field, []):
+                operation_name(item, "name")
+        if source == "data_go_kr":
+            if (op.get("protocol"), op.get("method")) not in (("REST", "GET"), ("SOAP", "POST")):
+                raise ValueError("conflicting embedded transport")
 
 
 def _enforce_spec_clearance(
