@@ -48,9 +48,17 @@ def compact(text):
     return SEPARATORS.sub('', unicodedata.normalize('NFKC', text).casefold())
 
 
+# Seoul Open Data puts the credential in the first path segment, not a
+# named query parameter. Match embedded URLs in diagnostics as well.
+SEOUL_KEY = re.compile(r'(?i:\bopenapi\.seoul\.go\.kr)\.?(?::[0-9]+)?/([^/?#]*)')
+
+
 def checked_text(value, field=None):
     for _ in range(4):
         text = value.replace('\\', '/')
+        for match in SEOUL_KEY.finditer(text):
+            if match[1] not in ('sample', 'REDACTED'):
+                raise ValueError
         if field == 'url' and ROUTE.fullmatch(value):
             text = text.replace('|/', '|').replace('#/', '#')
         elif field == 'operation' and OPERATION.fullmatch(value):

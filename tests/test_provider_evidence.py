@@ -80,15 +80,30 @@ class ProviderEvidenceTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     evidence.load(path)
 
-    def run_stage(self, mode, marker=None):
+    def test_seoul_path_key_must_be_masked(self):
+        host = 'openapi.seoul.go.kr'
+        base = 'http://' + host + ':8088/'
+        suffix = '/json/example/1/5'
+        for key in ('sample', 'REDACTED'):
+            evidence.check({'url': base + key + suffix})
+        unsafe = base + 'example' + suffix
+        for url in [unsafe, 'https://' + host.upper() + './example' + suffix,
+                    unsafe.replace('/', '%252F'), base + 'REDACTEDsuffix' + suffix,
+                    base + 'sample-extra' + suffix, base + '/example' + suffix]:
+            with self.subTest(url=url), self.assertRaises(ValueError):
+                evidence.check({'reason': 'request: ' + url})
+        self.run_stage('input', unsafe, field='url')
+        self.run_stage('output', unsafe)
+
+    def run_stage(self, mode, marker=None, field='reason'):
         schemas = Path('schemas').resolve()
         with tempfile.TemporaryDirectory() as tmp, contextlib.chdir(tmp):
             Path('schemas').symlink_to(schemas)
             Path('reports').mkdir()
             for name in ('first', 'latest', 'other'):
                 source = Path(f'reports/{name}-verification.json')
-                reason = marker if mode == 'input' and name == 'other' else 'verified'
-                source.write_text(json.dumps({'results': [{'reason': reason}]}))
+                row = {field: marker} if mode == 'input' and name == 'other' else {'reason': 'verified'}
+                source.write_text(json.dumps({'results': [row]}))
                 baseline = schemas.parent / 'reports/latest-verification-summary.json'
                 Path(f'reports/{name}-verification-summary.json').write_bytes(baseline.read_bytes())
 
