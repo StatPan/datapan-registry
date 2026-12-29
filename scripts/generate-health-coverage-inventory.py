@@ -26,8 +26,8 @@ SCRIPTS_DIR = pathlib.Path(__file__).resolve().parent
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
-from rights_inputs import parse_unique_json  # noqa: E402
-from rights_snapshot import check_time  # noqa: E402
+from rights_inputs import parse_unique_json, unique_index  # noqa: E402
+from rights_snapshot import check_time, load_rights_snapshot  # noqa: E402
 from source_legal_clearance import classify_distribution_policy, load_source_legal_clearance  # noqa: E402
 
 SCHEMA_VERSION = "datapan.health-coverage-inventory.v1"
@@ -261,22 +261,6 @@ def compute_sweep_eligibility_breakdown(entries: list[dict[str, Any]]) -> dict[s
     return dict(sorted(Counter(str(e.get("sweep_eligibility") or "eligible") for e in entries).items()))
 
 
-def _load_source_rights_by_spec_id(source_rights_path: pathlib.Path | None) -> dict[str, dict[str, Any]]:
-    if source_rights_path is None or not source_rights_path.is_file():
-        return {}
-    payload = parse_unique_json(source_rights_path.read_bytes())
-    by_spec: dict[str, dict[str, Any]] = {}
-    for entry in payload.get("entries", []):
-        if not isinstance(entry, dict):
-            continue
-        spec_id = str(entry.get("spec_id") or "").strip()
-        if spec_id in by_spec:
-            raise ValueError(f"duplicate source rights for {spec_id}")
-        if spec_id:
-            by_spec[spec_id] = entry
-    return by_spec
-
-
 def _public_scope_for_source(clearance: dict[str, Any] | None) -> str:
     if not isinstance(clearance, dict):
         return "unreviewed_byo_local"
@@ -506,19 +490,25 @@ def build_inventory(
     probed_dataset_ids = _load_probed_dataset_ids(probe_catalog_path)
     snapshot_meta, snapshot_by_spec = _load_cadence_snapshot(cadence_snapshot_path)
     deleted_replacements = _load_deleted_replacements(deleted_replacements_path)
-    rights_by_spec = dict(snapshot_by_spec)
-    source_rights = _load_source_rights_by_spec_id(source_rights_path)
-    for spec_id, override in source_rights.items():
-        merged = dict(rights_by_spec.get(spec_id) or {})
-        merged.update(override)
-        rights_by_spec[spec_id] = merged
     registry_bytes = registry_path.read_bytes()
     registry_sha256 = hashlib.sha256(registry_bytes).hexdigest()
-    registry_entries = json.loads(registry_bytes.decode("utf-8"))
+    registry_entries = parse_unique_json(registry_bytes)
     if not isinstance(registry_entries, list):
         raise ValueError(f"Expected list in {registry_path}")
 
+    source_rights = {}
+    rights_digest = None
     effective_generated_at = generated_at or updated_at
+    if source_rights_path is not None:
+        # Policy publication time is not a freshness clock for new observations.
+        rights_snapshot, source_rights, rights_digest = load_rights_snapshot(
+            source_rights_path, unique_index(registry_entries, "id"), generated_at,
+        )
+        effective_generated_at = generated_at or rights_snapshot["generated_at"]
+    rights_by_spec = dict(snapshot_by_spec)
+    for spec_id, override in source_rights.items():
+        rights_by_spec[spec_id] = (snapshot_by_spec.get(spec_id) or {}) | override
+
     effective_registry_recorded_at = (
         _normalize_iso_utc(registry_recorded_at)
         if registry_recorded_at
@@ -687,11 +677,7 @@ def build_inventory(
         "registry_recorded_at": effective_registry_recorded_at,
         "source_registry_sha256": registry_sha256,
         "probe_catalog_sha256": _sha256_file(probe_catalog_path) if probe_catalog_path.is_file() else None,
-        "source_rights_sha256": (
-            _sha256_file(source_rights_path)
-            if source_rights_path is not None and source_rights_path.is_file()
-            else None
-        ),
+        "source_rights_sha256": rights_digest,
         "deleted_replacements_sha256": (
             _sha256_file(deleted_replacements_path)
             if deleted_replacements_path is not None and deleted_replacements_path.is_file()
@@ -750,7 +736,7 @@ def main(argv: list[str] | None = None) -> int:
         "--source-rights",
         type=pathlib.Path,
         default=None,
-        help="Optional datapan.source-rights.v1 catalog JSON overriding cadence snapshot entries",
+        help="Optional datapan.source-rights.v1 catalog with required adjacent .sha256 digest",
     )
     parser.add_argument(
         "--registry-recorded-at",

@@ -4,12 +4,15 @@
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import importlib.util
 import io
 import json
 import pathlib
 import tempfile
 import unittest
+
+from tests.rights_fixture import catalog_url, snapshot, write_rights
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 POLICY = ROOT / "policy/source-legal-clearance.v1.json"
@@ -194,21 +197,12 @@ class HealthCoverageInventoryTests(unittest.TestCase):
                 encoding="utf-8",
             )
             rights_path = root / "source-rights.json"
-            rights_path.write_text(
-                json.dumps(
-                    {
-                        "entries": [
-                            {
-                                "spec_id": "15000002",
-                                "update_cycle": "분기",
-                                "modified_at": "2026-12-15",
-                                "observed_at": "2026-12-23T05:00:00Z",
-                            }
-                        ]
-                    }
-                ),
-                encoding="utf-8",
-            )
+            restricted = snapshot([{
+                "spec_id": "15000002", "update_cycle": "분기", "modified_at": "2026-12-15",
+                "license_code": "kogl_4", "commercial_ok": False, "derivative_ok": False,
+                "third_party_rights": False,
+            }])
+            write_rights(rights_path, json.dumps(restricted))
             replacements_path = root / "replacements.json"
             replacements_path.write_text(
                 json.dumps(
@@ -320,6 +314,45 @@ class HealthCoverageInventoryTests(unittest.TestCase):
             self.assertEqual(rc, 1)
             self.assertIn("cadence snapshot missing", stderr_buf.getvalue())
             self.assertNotIn("inventory drift", stderr_buf.getvalue())
+
+    def test_cli_requires_pinned_current_snapshot_bound_to_dataset(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()):
+            root = pathlib.Path(tmp)
+            registry, rights, output = root / "registry.json", root / "rights.json", root / "out.json"
+            registry.write_text(json.dumps([{"id": "15000002", "title": "example"}]))
+            doc = snapshot([{
+                "spec_id": "15000002", "license_code": "kogl_1", "commercial_ok": True,
+                "derivative_ok": True, "third_party_rights": False,
+            }])
+            stamp = doc["generated_at"]
+            args = ["--registry", str(registry), "--source-rights", str(rights), "--output", str(output),
+                    "--generated-at", stamp, "--registry-recorded-at", stamp, "--sources-dir", str(root / "sources"),
+                    "--clearance", str(POLICY)]
+            write_rights(rights, json.dumps(doc))
+            self.assertEqual(MOD.main(["--write", *args]), 0)
+            self.assertEqual(MOD.main(["--check", *args]), 0)
+            original = output.read_bytes()
+            inventory = json.loads(original)
+            self.assertEqual(inventory["source_rights_sha256"], hashlib.sha256(rights.read_bytes()).hexdigest())
+            self.assertEqual(inventory["entries"][0]["public_scope"], "cleared_whitelist:unrestricted,kogl_1")
+            wrong_row = doc["entries"][0] | {"source_url": catalog_url("15000003")}
+            for case, bad, error in (
+                ("missing digest", doc, "missing source-rights digest"),
+                ("wrong digest", doc, "source-rights digest mismatch"),
+                ("missing metadata", {"entries": doc["entries"]}, "invalid source-rights v1 snapshot"),
+                ("expired", doc | {"expires_at": stamp}, "expired source rights"),
+                ("wrong URL", doc | {"entries": [wrong_row]}, "conflicting rights source_url"),
+            ):
+                write_rights(rights, json.dumps(bad))
+                if case == "missing digest":
+                    (root / "rights.json.sha256").unlink()
+                elif case == "wrong digest":
+                    rights.write_bytes(rights.read_bytes() + b" ")
+                for mode in ("--write", "--check", "--verify-gates"):
+                    with self.subTest(case=case, mode=mode):
+                        with self.assertRaisesRegex(ValueError, error):
+                            MOD.main([mode, *args])
+                        self.assertEqual(output.read_bytes(), original)
 
     def test_dataset_scope_requires_current_explicit_rights(self) -> None:
         scope = "cleared_whitelist:unrestricted,kogl_1"

@@ -399,6 +399,25 @@ def _rights_schema():
     return schema
 
 
+def load_rights_snapshot(rights: Path, registry: dict[str, dict], now=None):
+    """Return the snapshot, admitted observations and digest from the same pinned bytes."""
+    if type(rights) is not _PATH_TYPE:
+        raise ValueError("original source-rights path and digest required")
+    pin = rights.with_name(rights.name + ".sha256")
+    if pin.is_symlink() or rights.is_symlink() or not pin.is_file():
+        raise ValueError("missing source-rights digest")
+    expected = pin.read_bytes().strip()
+    raw = rights.read_bytes()
+    if type(raw) is not bytes:
+        raise ValueError("original source-rights bytes required")
+    digest = hashlib.sha256(raw).hexdigest()
+    if expected != digest.encode():
+        raise ValueError("source-rights digest mismatch")
+    snapshot = parse_unique_json(raw)
+    observations = _validated_rights(snapshot, registry, now)
+    return snapshot, observations, digest
+
+
 def load_join(manifest_path: Path, registry: Path | bytes, rights: Path | None, now=None, *, catalog=False):
     """Admit one private parse of each original, never caller-owned rows or maps."""
     if type(manifest_path) is not _PATH_TYPE:
@@ -412,17 +431,7 @@ def load_join(manifest_path: Path, registry: Path | bytes, rights: Path | None, 
     index = _registry_index(rows)
     snapshot, observations = None, {}
     if rights is not None:
-        if type(rights) is not _PATH_TYPE:
-            raise ValueError("original source-rights path and digest required")
-        pin = rights.with_name(rights.name + ".sha256")
-        if pin.is_symlink() or rights.is_symlink() or not pin.is_file():
-            raise ValueError("missing source-rights digest")
-        expected = pin.read_bytes().strip()
-        raw = rights.read_bytes()
-        if type(raw) is not bytes or expected != hashlib.sha256(raw).hexdigest().encode():
-            raise ValueError("source-rights digest mismatch")
-        snapshot = parse_unique_json(raw)
-        observations = _validated_rights(snapshot, index, now)
+        snapshot, observations, _ = load_rights_snapshot(rights, index, now)
     elif catalog:
         raise ValueError("catalog requires source rights")
     admitted = _validate_source_identities(manifest, index)
