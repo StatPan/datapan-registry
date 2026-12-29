@@ -42,9 +42,9 @@ class _MockSourceRightsHandler(http.server.BaseHTTPRequestHandler):
         return
 
     def do_GET(self) -> None:
-        if self.path == "/ok":
+        if self.path.startswith("/ok/"):
             body = json.dumps(
-                {"name": "테스트 API", "license": "공공누리 제1유형"},
+                {"identifier": self.path.split("/")[-1], "name": "테스트 API", "license": "공공누리 제1유형"},
                 ensure_ascii=False,
             ).encode("utf-8")
             self.send_response(200)
@@ -290,6 +290,8 @@ class TestSourceRightsCollectorAndDiff(unittest.TestCase):
         stamp = "2026-12-26T08:30:00Z"
         pair = [{"spec_id": "1"}, {"list_id": "1"}]
         for suffix, text in (
+            ("json", '{"dataset_id":"1"}'),
+            ("json", '{"dataset_id":"2","spec_id":"1"}'),
             ("json", json.dumps(pair)), ("json", json.dumps({"entries": pair})),
             ("jsonl", "\n".join(map(json.dumps, pair))),
             ("json", '{"spec_id":"1","list_id":"2"}'),
@@ -345,12 +347,63 @@ class TestSourceRightsCollectorAndDiff(unittest.TestCase):
                     COLLECTOR._write_catalog(path, {"changed": True}, complete=complete)
                 self.assertEqual((path.read_bytes(), pin.read_bytes()), before)
 
+    def test_invalid_response_identity_is_not_retried(self):
+        from unittest import mock
+
+        for body in ('{}', '[]', '{"identifier":"2"}', '{"identifier":"2","identifier":"1"}'):
+            with self.subTest(body=body):
+                fetch = mock.Mock(side_effect=[(200, body), (200, '{"identifier":"1"}')])
+                with self.assertRaises(ValueError):
+                    COLLECTOR.collect_observations(
+                        [{"spec_id": "1", "source_url": "unused"}],
+                        observed_at="2026-12-26T08:30:00Z", provider="data.go.kr",
+                        gen=GENERATOR, fetcher=fetch, retries=1, retry_delay=0,
+                    )
+                fetch.assert_called_once_with("unused")
+
+    def test_source_identifier_required_before_pinning(self):
+        stamp = "2026-12-26T08:30:00Z"
+        key = "15157820"
+        raw = {"@type": "Dataset", "license": "제한없음", "isAccessibleForFree": True}
+        valid = raw | {"identifier": key}
+        entry = GENERATOR.parse_catalog_jsonld(key, valid, observed_at=stamp)
+        self.assertEqual(INDEX_BUILDER.derive_distribution_policy(entry, now=stamp)[0], "hosted_pack_ok")
+        for fields in ({}, {"identifier": "99999999"}, {"identifier": " "}, {"identifier": int(key)},
+                       {"identifier": key + " "}, {"spec_id": key}, {"identifier": key, "list_id": "2"},
+                       {"identifier": key, "dataset_id": "2"}):
+            with self.subTest(fields=fields), tempfile.TemporaryDirectory() as tmp:
+                root = pathlib.Path(tmp)
+                registry = root / "registry"
+                registry.write_text(json.dumps([{"id": key}, {"id": "15125364"}]))
+                out, pin, report = root / "rights", root / "rights.sha256", root / "diff"
+
+                def fetch(url):
+                    response = raw | fields if key in url else raw | {"identifier": "15125364"}
+                    return 200, json.dumps(response)
+
+                for partial in (False, True):
+                    if partial:
+                        out.write_bytes(b"previous")
+                    with self.assertRaisesRegex(ValueError, "identifier"):
+                        COLLECTOR.run_collection_pipeline(
+                            registry_path=registry, observations_input=None, baseline_path=None,
+                            output_catalog=out, output_diff=report, generated_at=stamp,
+                            fetcher=fetch, retries=1, retry_delay=0, max_error_rate=0.75,
+                            write_partial_catalog=partial,
+                        )
+                        self.fail(f"accepted source response; pin={pin.exists()}")
+                    self.assertFalse(pin.exists() or report.exists())
+                    self.assertEqual(out.read_bytes() if out.exists() else None, b"previous" if partial else None)
+        with self.assertRaisesRegex(ValueError, "identifier"):
+            GENERATOR.normalize_observation_record(raw | {"spec_id": key}, default_observed_at=stamp)
+
     def test_live_collection_handles_200_404_and_writes_validated_catalog(self) -> None:
         responses = {
             "https://www.data.go.kr/catalog/15000001/openapi.json": (
                 200,
                 json.dumps(
                     {
+                        "identifier": "15000001",
                         "license": {"name": "공공누리 1유형(출처표시)", "url": "https://www.kogl.or.kr/info/licenseType1.do"},
                         "isAccessibleForFree": True,
                         "dateModified": "2026-12-01",
@@ -363,6 +416,7 @@ class TestSourceRightsCollectorAndDiff(unittest.TestCase):
                 200,
                 json.dumps(
                     {
+                        "identifier": "15000002",
                         "license": {"name": "공공누리 4유형(출처표시+상업적이용금지+변경금지)", "url": "https://www.kogl.or.kr/info/licenseType4.do"},
                         "isAccessibleForFree": True,
                         "dateModified": "2026-12-02",
@@ -374,6 +428,7 @@ class TestSourceRightsCollectorAndDiff(unittest.TestCase):
                 200,
                 json.dumps(
                     {
+                        "identifier": "15000003",
                         "license": {"name": "이용허락범위 제한 없음"},
                         "isAccessibleForFree": True,
                         "dateModified": "2026-11-20",
@@ -646,6 +701,7 @@ class TestPublicCatalogIndexBuilder(unittest.TestCase):
                 200,
                 json.dumps(
                     {
+                        "identifier": "15009999",
                         "name": "테스트 API",
                         "license": "공공누리 제1유형",
                     }
@@ -717,7 +773,7 @@ class TestPublicCatalogIndexBuilder(unittest.TestCase):
         ]
 
         def ok_fetcher(url: str) -> tuple[int, str]:
-            return 200, json.dumps({"name": "테스트 API", "license": "공공누리 제1유형"})
+            return 200, json.dumps({"identifier": url.split("/")[-2], "name": "테스트 API", "license": "공공누리 제1유형"})
 
         entries, errors = COLLECTOR.collect_observations(
             targets,
@@ -783,7 +839,7 @@ class TestPublicCatalogIndexBuilder(unittest.TestCase):
     def test_bounded_http_fetch_enforces_deadlines_and_byte_cap(self) -> None:
         with _mock_source_rights_server() as base:
             status, body = COLLECTOR.default_http_fetch(
-                f"{base}/ok",
+                f"{base}/ok/15000001",
                 timeout=1.0,
                 connect_timeout=0.2,
                 read_timeout=0.2,
@@ -829,7 +885,7 @@ class TestPublicCatalogIndexBuilder(unittest.TestCase):
             reg_path.write_text(
                 json.dumps(
                     [
-                        {"id": "15000001", "source": {"url": f"{base}/ok"}},
+                        {"id": "15000001", "source": {"url": f"{base}/ok/15000001"}},
                         {"id": "15000002", "source": {"url": f"{base}/slow"}},
                         {
                             "id": "15000003",
@@ -879,7 +935,7 @@ class TestPublicCatalogIndexBuilder(unittest.TestCase):
             root = pathlib.Path(tmp)
             reg_path = root / "registry.json"
             specs = [
-                {"id": f"1500{i:04d}", "source": {"url": f"{base}/ok"}}
+                {"id": f"1500{i:04d}", "source": {"url": f"{base}/ok/1500{i:04d}"}}
                 for i in range(25)
             ]
             specs.append({"id": "15009999", "source": {"url": f"{base}/slow"}})
@@ -961,7 +1017,7 @@ class TestPublicCatalogIndexBuilder(unittest.TestCase):
 
         def slow_fetcher(url: str) -> tuple[int, str]:
             time.sleep(0.25)
-            return 200, json.dumps({"name": "테스트 API", "license": "공공누리 제1유형"})
+            return 200, json.dumps({"identifier": url.split("/")[-2], "name": "테스트 API", "license": "공공누리 제1유형"})
 
         COLLECTOR.collect_observations(
             [
@@ -1097,7 +1153,7 @@ class TestPublicCatalogIndexBuilder(unittest.TestCase):
             )
 
             def ok_fetcher(url: str) -> tuple[int, str]:
-                return 200, json.dumps({"name": "테스트 API", "license": "공공누리 제1유형"})
+                return 200, json.dumps({"identifier": url.split("/")[-2], "name": "테스트 API", "license": "공공누리 제1유형"})
 
             def failing_fetcher(url: str) -> tuple[int, str]:
                 return 503, "unavailable"
@@ -1200,7 +1256,7 @@ class TestPublicCatalogIndexBuilder(unittest.TestCase):
             )
 
             def ok_fetcher(url: str) -> tuple[int, str]:
-                return 200, json.dumps({"name": "테스트 API", "license": "공공누리 제1유형"})
+                return 200, json.dumps({"identifier": url.split("/")[-2], "name": "테스트 API", "license": "공공누리 제1유형"})
 
             shards = root / "shards"
             for idx in range(2):

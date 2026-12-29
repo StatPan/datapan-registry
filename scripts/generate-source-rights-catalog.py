@@ -23,7 +23,7 @@ from typing import Any
 SCRIPTS_DIR = pathlib.Path(__file__).resolve().parent
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
-from rights_inputs import parse_unique_json, required_id, unique_index
+from rights_inputs import AmbiguousEvidence, parse_unique_json, required_id, unique_index
 
 SCHEMA_VERSION = "datapan.source-rights.v1"
 DEFAULT_PROVIDER = "data.go.kr"
@@ -131,6 +131,12 @@ def parse_catalog_jsonld(
     external_link_url: str | None = None,
 ) -> dict[str, Any]:
     """Parse one official data.go.kr /catalog/{id}/openapi.json JSON-LD object."""
+    # Never substitute a request ID or a normalized alias for source evidence.
+    if required_id(payload, "identifier") != spec_id:
+        raise AmbiguousEvidence("response identifier does not match requested dataset")
+    for alias in ("spec_id", "list_id", "dataset_id"):
+        if alias in payload and payload[alias] != spec_id:
+            raise AmbiguousEvidence("conflicting response identifier")
     lic = payload.get("license")
     if isinstance(lic, dict):
         license_raw = str(lic.get("name") or "").strip()
@@ -192,7 +198,7 @@ def normalize_observation_record(
     if not isinstance(raw, dict) or "entries" in raw:
         raise ValueError("expected a single observation")
     ids = {required_id(raw, key) for key in ("identifier", "spec_id", "list_id") if key in raw}
-    if len(ids) != 1:
+    if len(ids) != 1 or ("dataset_id" in raw and required_id(raw, "dataset_id") not in ids):
         raise ValueError("missing or conflicting observation identifier")
     spec_id = ids.pop()
     if raw.get("@type") == "Dataset":
@@ -351,7 +357,7 @@ def load_observations(path: pathlib.Path, *, default_observed_at: str, provider:
         if isinstance(parsed, list):
             raw_items = parsed
         elif isinstance(parsed, dict) and isinstance(parsed.get("entries"), list):
-            if parsed.keys() & {"spec_id", "list_id", "identifier", "specs", "services"}:
+            if parsed.keys() & {"spec_id", "list_id", "identifier", "dataset_id", "specs", "services"}:
                 raise ValueError("ambiguous observation container")
             raw_items = parsed["entries"]
         elif isinstance(parsed, dict):

@@ -34,7 +34,7 @@ SCRIPTS_DIR = pathlib.Path(__file__).resolve().parent
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 import atomic_output
-from rights_inputs import parse_unique_json, unique_index
+from rights_inputs import AmbiguousEvidence, parse_unique_json, unique_index
 
 DIFF_SCHEMA_VERSION = "datapan.source-rights-diff.v1"
 DEFAULT_USER_AGENT = "DatapanRegistrySourceRightsObserver/1.0 (+https://github.com/StatPan/datapan-registry)"
@@ -263,7 +263,7 @@ def observe_single_spec(
             if 200 <= status < 300:
                 payload = parse_unique_json(body)
                 if not isinstance(payload, dict):
-                    raise ValueError("JSON-LD response root is not a JSON object")
+                    raise AmbiguousEvidence("JSON-LD response root is not a JSON object")
                 entry = gen.parse_catalog_jsonld(
                     spec_id,
                     payload,
@@ -275,6 +275,8 @@ def observe_single_spec(
             last_error = f"http_{status}"
             if 400 <= status < 500 and status != 429:
                 break
+        except AmbiguousEvidence:
+            raise
         except Exception as exc:  # noqa: BLE001
             last_error = f"{type(exc).__name__}: {exc}"
 
@@ -348,6 +350,8 @@ def _observe_target_with_hard_timeout(
             "error": f"target_hard_timeout: exceeded {target_hard_timeout}s",
         }
     if kind == "exception":
+        if isinstance(payload, AmbiguousEvidence):
+            raise payload
         return None, {
             "spec_id": target["spec_id"],
             "source_url": target["source_url"],
@@ -522,7 +526,7 @@ def collect_observations(
                             pending.cancel()
                         break
             finally:
-                pool.shutdown(wait=True, cancel_futures=aborted)
+                pool.shutdown(wait=True, cancel_futures=True)
     finally:
         heartbeat_stop.set()
         if heartbeat_thread is not None:
