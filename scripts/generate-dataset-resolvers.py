@@ -21,8 +21,9 @@ SCRIPTS_DIR = pathlib.Path(__file__).resolve().parent
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
+from rights_inputs import parse_unique_json
 from rights_snapshot import (
-    load_join, load_unique_json, manifest_only_operations,
+    check_time, load_join, load_unique_json, manifest_only_operations,
 )
 from source_legal_clearance import (  # noqa: E402
     DEFAULT_CLEARANCE_PATH,
@@ -250,19 +251,38 @@ def _safe_archive_relpath(rel_path: str) -> str:
     return posix.as_posix()
 
 
+def _validate_archive_dataset(validator, ds_id: str, entry: dict[str, Any], data: bytes) -> None:
+    payload = parse_unique_json(data)
+    try:
+        validator.validate(payload)
+    except jsonschema.ValidationError as exc:
+        raise ValueError(f"invalid resolver schema for {ds_id}: {exc.message}") from exc
+    if payload["dataset_id"] != ds_id or payload["distribution_policy"] != entry.get("distribution_policy"):
+        raise ValueError(f"resolver archive index mismatch: {ds_id}")
+    if payload["distribution_policy"] == "hosted_pack_ok":
+        check_time(payload["rights"], "observed_at", None)
+        if classify_distribution_policy(payload["provider"], payload["rights"]) != "hosted_pack_ok":
+            raise ValueError(f"resolver archive lacks hosted clearance: {ds_id}")
+
+
+def _archive_validator():
+    return jsonschema.Draft202012Validator(_load_json(DEFAULT_SCHEMA), format_checker=jsonschema.FormatChecker())
+
+
 def package_resolver_archive(output_dir: pathlib.Path, archive_path: pathlib.Path) -> dict[str, Any]:
     """Package generated per-dataset resolver files into a byte-deterministic .tar.gz."""
     index_file = output_dir / "index.json"
     if not index_file.is_file():
         raise ValueError(f"resolver index.json is missing in {output_dir}")
     index_bytes = index_file.read_bytes()
-    index_payload = json.loads(index_bytes.decode("utf-8"))
+    index_payload = parse_unique_json(index_bytes)
     if not isinstance(index_payload, dict) or index_payload.get("schema_version") != INDEX_SCHEMA_VERSION:
         raise ValueError("unsupported dataset resolver index schema_version")
     datasets = index_payload.get("datasets")
     if not isinstance(datasets, dict):
         raise ValueError("resolver index.json is missing datasets map")
 
+    validator = _archive_validator()
     member_names = ["index.json"]
     expected_sha_by_member: dict[str, str] = {}
     for ds_id, entry in sorted(datasets.items()):
@@ -271,8 +291,9 @@ def package_resolver_archive(output_dir: pathlib.Path, archive_path: pathlib.Pat
             raise ValueError(f"unsafe dataset_id in resolver index: {ds_id!r}")
         rel_path = f"datasets/{safe_id}.json"
         member_names.append(rel_path)
-        if isinstance(entry, dict) and entry.get("sha256"):
-            expected_sha_by_member[rel_path] = str(entry["sha256"])
+        if not isinstance(entry, dict) or not entry.get("sha256"):
+            raise ValueError(f"resolver archive index entry missing sha256: {ds_id}")
+        expected_sha_by_member[rel_path] = str(entry["sha256"])
 
     members: list[tuple[str, bytes]] = []
     for rel_path in sorted(set(member_names)):
@@ -283,6 +304,9 @@ def package_resolver_archive(output_dir: pathlib.Path, archive_path: pathlib.Pat
         expected_sha = expected_sha_by_member.get(rel_path)
         if expected_sha and _sha256_bytes(payload) != expected_sha:
             raise ValueError(f"resolver member SHA-256 mismatch before archiving: {rel_path}")
+        if rel_path != "index.json":
+            ds_id = pathlib.PurePosixPath(rel_path).stem
+            _validate_archive_dataset(validator, ds_id, datasets[ds_id], payload)
         members.append((rel_path, payload))
 
     archive_path.parent.mkdir(parents=True, exist_ok=True)
@@ -331,13 +355,14 @@ def check_resolver_archive(archive_path: pathlib.Path) -> dict[str, Any]:
 
     if "index.json" not in contents:
         raise ValueError("resolver archive is missing index.json")
-    index_payload = json.loads(contents["index.json"].decode("utf-8"))
+    index_payload = parse_unique_json(contents["index.json"])
     if not isinstance(index_payload, dict) or index_payload.get("schema_version") != INDEX_SCHEMA_VERSION:
         raise ValueError("unsupported dataset resolver index schema_version in archive")
     datasets = index_payload.get("datasets")
     if not isinstance(datasets, dict):
         raise ValueError("resolver archive index.json is missing datasets map")
 
+    validator = _archive_validator()
     expected_paths = {"index.json"}
     for ds_id, entry in datasets.items():
         safe_id = _safe_archive_relpath(str(ds_id))
@@ -351,6 +376,8 @@ def check_resolver_archive(archive_path: pathlib.Path) -> dict[str, Any]:
             raise ValueError(f"resolver archive index entry missing sha256: {ds_id}")
         if _sha256_bytes(contents[rel_path]) != entry["sha256"]:
             raise ValueError(f"resolver archive member SHA-256 mismatch: {rel_path}")
+
+        _validate_archive_dataset(validator, ds_id, entry, contents[rel_path])
 
     extra_paths = sorted(set(contents) - expected_paths)
     if extra_paths:

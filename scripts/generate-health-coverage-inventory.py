@@ -26,7 +26,9 @@ SCRIPTS_DIR = pathlib.Path(__file__).resolve().parent
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
-from source_legal_clearance import load_source_legal_clearance  # noqa: E402
+from rights_inputs import parse_unique_json  # noqa: E402
+from rights_snapshot import check_time  # noqa: E402
+from source_legal_clearance import classify_distribution_policy, load_source_legal_clearance  # noqa: E402
 
 SCHEMA_VERSION = "datapan.health-coverage-inventory.v1"
 DEFAULT_OUTPUT = pathlib.Path("data/health-coverage-inventory.json")
@@ -262,12 +264,14 @@ def compute_sweep_eligibility_breakdown(entries: list[dict[str, Any]]) -> dict[s
 def _load_source_rights_by_spec_id(source_rights_path: pathlib.Path | None) -> dict[str, dict[str, Any]]:
     if source_rights_path is None or not source_rights_path.is_file():
         return {}
-    payload = json.loads(source_rights_path.read_text(encoding="utf-8"))
+    payload = parse_unique_json(source_rights_path.read_bytes())
     by_spec: dict[str, dict[str, Any]] = {}
     for entry in payload.get("entries", []):
         if not isinstance(entry, dict):
             continue
         spec_id = str(entry.get("spec_id") or "").strip()
+        if spec_id in by_spec:
+            raise ValueError(f"duplicate source rights for {spec_id}")
         if spec_id:
             by_spec[spec_id] = entry
     return by_spec
@@ -287,6 +291,22 @@ def _public_scope_for_source(clearance: dict[str, Any] | None) -> str:
     if rights["require_third_party_rights_clear"] is not True or not rights["allowed_licenses"]:
         return "unreviewed_byo_local"
     return f"cleared_whitelist:{','.join(rights['allowed_licenses'])}"
+
+
+def _dataset_public_scope(source_scope: str, rights: dict[str, Any] | None, dataset: dict[str, Any], now: str) -> str:
+    # Cadence observations are not evidence of a dataset's usage rights.
+    if not rights or not source_scope.startswith("cleared_whitelist:"):
+        return "unreviewed_byo_local"
+    if rights.get("provider") != "data.go.kr" or rights.get("fetch_status") != "ok":
+        return "unreviewed_byo_local"
+    try:
+        check_time(rights, "observed_at", now)
+    except ValueError:
+        return "unreviewed_byo_local"
+    policy = classify_distribution_policy(
+        "data_go_kr", rights, dataset=dataset, now=now, require_fetch_ok=True, require_is_free=True,
+    )
+    return source_scope if policy == "hosted_pack_ok" else "unreviewed_byo_local"
 
 
 def _is_field_empty(field: str, value: Any) -> bool:
@@ -487,7 +507,8 @@ def build_inventory(
     snapshot_meta, snapshot_by_spec = _load_cadence_snapshot(cadence_snapshot_path)
     deleted_replacements = _load_deleted_replacements(deleted_replacements_path)
     rights_by_spec = dict(snapshot_by_spec)
-    for spec_id, override in _load_source_rights_by_spec_id(source_rights_path).items():
+    source_rights = _load_source_rights_by_spec_id(source_rights_path)
+    for spec_id, override in source_rights.items():
         merged = dict(rights_by_spec.get(spec_id) or {})
         merged.update(override)
         rights_by_spec[spec_id] = merged
@@ -598,7 +619,9 @@ def build_inventory(
             "cadence_days": cadence_days,
             "cadence_source": cadence_source,
             "cadence_is_inferred": cadence_inferred,
-            "public_scope": data_go_kr_scope,
+            "public_scope": _dataset_public_scope(
+                data_go_kr_scope, source_rights.get(spec_id) if not is_deleted else None, item, effective_generated_at,
+            ),
             "status": status,
             "sweep_eligibility": sweep_eligibility,
             "exclusion_reason": exclusion_reason,

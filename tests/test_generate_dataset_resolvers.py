@@ -3,7 +3,10 @@
 
 from __future__ import annotations
 
+import hashlib
 import importlib.util
+import shutil
+import tarfile
 import json
 import pathlib
 import tempfile
@@ -167,6 +170,9 @@ class GenerateDatasetResolversTest(unittest.TestCase):
             ("observed_at", None),
             ("observed_at", ""),
             ("observed_at", "   "),
+            ("observed_at", "unknown"),
+            ("observed_at", "unverified"),
+            ("observed_at", "not-a-timestamp"),
             ("license_code", None),
             ("license_code", ""),
             ("license_code", "COPYRIGHT_ART7"),
@@ -236,6 +242,9 @@ class GenerateDatasetResolversTest(unittest.TestCase):
             jsonschema.Draft202012Validator(schema, format_checker=jsonschema.FormatChecker()).validate(payload_ok)
             jsonschema.Draft202012Validator(schema, format_checker=jsonschema.FormatChecker()).validate(payload_nc)
             self._check_hosted_schema(schema, payload_ok)
+            archive_dir = tmp_path / "archive-input"
+            shutil.copytree(out_dir, archive_dir)
+            self._check_rehashed_archive(archive_dir, tmp_path / "rights.tar.gz", payload_ok)
             self.assertEqual(payload_nc["distribution_policy"], "byo_local_only")
 
             rc_check = MODULE.main(
@@ -290,9 +299,35 @@ class GenerateDatasetResolversTest(unittest.TestCase):
             self.assertEqual(parsed["distribution_policy"], "byo_local_only")
             self.assertTrue(any("apis.data.go.kr" in op["endpoint"] for op in parsed["operations"]))
 
-    def test_deterministic_archive_packaging_and_integrity_checks(self) -> None:
-        import tarfile
+    def _check_rehashed_archive(self, out_dir, archive, payload) -> None:
+        index_file = out_dir / "index.json"
+        index = json.loads(index_file.read_bytes())
+        ds_id = payload["dataset_id"]
+        entry = index["datasets"][ds_id]
+        member = out_dir / entry["path"]
+        MODULE.package_resolver_archive(out_dir, archive)
+        self.assertEqual(MODULE.main(["--check-archive", str(archive)]), 0)
+        for key, value in (
+            ("license_code", None), ("license_code", ""), ("license_code", "unknown"),
+            ("license_code", "kogl_4"), ("third_party_rights", None),
+            ("commercial_ok", False), ("observed_at", "unverified"), ("observed_at", "2026-02-30T00:00:00Z"),
+        ):
+            with self.subTest(archive_field=key, value=value):
+                bad = payload | {"rights": payload["rights"] | {key: value}}
+                data = json.dumps(bad).encode()
+                member.write_bytes(data)
+                entry.update(sha256=hashlib.sha256(data).hexdigest(), bytes=len(data))
+                index_file.write_text(json.dumps(index), encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, "invalid resolver schema|invalid observed_at"):
+                    MODULE.package_resolver_archive(out_dir, archive)
+                with tarfile.open(archive, "w:gz") as tf:
+                    tf.add(index_file, arcname="index.json")
+                    for path in (out_dir / "datasets").glob("*.json"):
+                        tf.add(path, arcname=f"datasets/{path.name}")
+                with self.assertRaisesRegex(ValueError, "invalid resolver schema|invalid observed_at"):
+                    MODULE.main(["--check-archive", str(archive)])
 
+    def test_deterministic_archive_packaging_and_integrity_checks(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = pathlib.Path(tmp)
             out1 = root / "r1"

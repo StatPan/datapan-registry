@@ -236,6 +236,7 @@ class HealthCoverageInventoryTests(unittest.TestCase):
             )
             # Candidate source is separated out of dataset entries[].
             self.assertEqual(len(inv["entries"]), 10)
+            self.assertEqual({row["public_scope"] for row in inv["entries"]}, {"unreviewed_byo_local"})
             self.assertEqual(len(inv["candidate_sources"]), 1)
             self.assertEqual(inv["candidate_sources"][0]["id"], "kosis")
             self.assertEqual(inv["candidate_sources"][0]["sweep_eligibility"], "excluded_candidate")
@@ -319,6 +320,27 @@ class HealthCoverageInventoryTests(unittest.TestCase):
             self.assertEqual(rc, 1)
             self.assertIn("cadence snapshot missing", stderr_buf.getvalue())
             self.assertNotIn("inventory drift", stderr_buf.getvalue())
+
+    def test_dataset_scope_requires_current_explicit_rights(self) -> None:
+        scope = "cleared_whitelist:unrestricted,kogl_1"
+        now = "2026-12-23T02:20:00Z"
+        rights = {
+            "provider": "data.go.kr", "observed_at": now, "license_code": "kogl_1",
+            "fetch_status": "ok", "is_free": True, "commercial_ok": True,
+            "derivative_ok": True, "third_party_rights": False,
+        }
+        self.assertEqual(MOD._dataset_public_scope(scope, rights, {}, now), scope)
+        for key in rights:
+            incomplete = rights.copy()
+            del incomplete[key]
+            self.assertEqual(MOD._dataset_public_scope(scope, incomplete, {}, now), "unreviewed_byo_local")
+        for patch in (
+            {"license_code": None}, {"license_code": ""}, {"license_code": "unknown"},
+            {"license_code": "kogl_4"}, {"third_party_rights": True}, {"provider": "open_assembly"},
+            {"observed_at": "unverified"}, {"observed_at": "2025-01-01T00:00:00Z"},
+        ):
+            with self.subTest(patch=patch):
+                self.assertEqual(MOD._dataset_public_scope(scope, rights | patch, {}, now), "unreviewed_byo_local")
 
     def test_invalid_clearance_never_grants_public_scope(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
