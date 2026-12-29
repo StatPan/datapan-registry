@@ -152,6 +152,7 @@ def compose(archive, baseline, now):
     if digest(baseline) == report["key"]["canonical_sha256"]:
         require(not (canonical.keys() - candidate.keys()) and set(patch) == {
             key for key, row in candidate.items() if row != canonical.get(key)}, "held_or_unverified_row_changed")
+    pins = shadow.documented_operations()
     new_rows = {}
     seoul_owner = shadow.seoul.DECLARATION["subject"]["portal_dataset_id"]
     seoul_transition = False
@@ -171,6 +172,10 @@ def compose(archive, baseline, now):
         previous_digest = digest(shadow.encode(prior)) if prior is not None else None
         replacement = candidate[key]
         require(digest(shadow.encode(replacement)) == row["after"], "proposed_row_digest_mismatch")
+        try:
+            shadow.check_documented_operations(replacement, pins)
+        except shadow.Unverified as exc:
+            raise GateError(str(exc)) from exc
         if key == seoul_owner:
             seoul_transition = True
             native = record["detail"]

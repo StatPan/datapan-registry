@@ -519,6 +519,59 @@ class ShadowTests(unittest.TestCase):
             shadow.apply_detail(base, upstream, live)
         self.assertEqual(base["operations"][0]["request_params"], [])
 
+    def test_document_pins_allow_additions_but_require_each_original_identity_once(self):
+        baseline = row("1")
+        operations = baseline["operations"] = [
+            {"name": "getStuff", "endpoint": URL + key,
+             "source": {"system": "data.go.kr", "raw": {"operation_seq": key}}}
+            for key in ("10", "11")
+        ]
+        manifest = importlib.import_module("generate-data-go-kr-operation-manifest")
+        pins = {"1": {op["operation_id"] for op in manifest.project_operations([baseline])[0]}}
+        extra = dict(operations[0], endpoint=URL + "new", source={"raw": {"operation_seq": "12"}})
+        shadow.check_documented_operations(dict(baseline, title="updated", operations=[extra, *reversed(operations)]), pins)
+        for change in ({"endpoint": URL}, {"name": "renamed"}, {"source": {}}):
+            with self.subTest(change=change), self.assertRaisesRegex(shadow.Unverified, "operation_document_requires_review"):
+                shadow.check_documented_operations(dict(baseline, operations=[operations[0], dict(operations[1], **change)]), pins)
+        for group in (operations[:1], operations + operations[:1]):
+            with self.assertRaisesRegex(shadow.Unverified, "operation_document_requires_review"):
+                shadow.check_documented_operations(dict(baseline, operations=group), pins)
+
+    def test_pinned_route_replacement_holds_only_affected_dataset(self):
+        baseline = row("1")
+        op = baseline["operations"][0]
+        op["source"] = {"system": "data.go.kr", "raw": {"operation_seq": "10"}}
+        manifest = importlib.import_module("generate-data-go-kr-operation-manifest")
+        pinned = manifest.project_operations([baseline])[0][0]["operation_id"]
+        replacement = deepcopy(baseline)
+        changed = replacement["operations"][0]
+        changed["endpoint"] = URL + "V2"
+        changed["source"]["raw"]["operation_seq"] = "11"
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        documents = Path(folder.name)
+        evidence = shadow.encode({"identity": {"source_id": "data_go_kr", "dataset_id": "1", "operation_id": pinned}})
+        path = documents / "1-10.json"
+        path.write_bytes(evidence)
+
+        def fetch(identity, *args, list_operations):
+            url = changed["endpoint"] if identity == "1" else URL
+            return {"kind": "rest", "operations": [{"method": "GET", "url": url, "verified_url": url}]}
+
+        self.fetch = fetch
+        with patch.object(shadow, "DOCUMENTS", documents):
+            report = self.run_shadow([baseline, row("2")], [replacement, row("2", "new")], fresh=True)
+        first, second = self.read("candidate.registry.json")
+        self.assertEqual(first, baseline)
+        self.assertEqual(report["per_id"]["1"]["disposition"], "needs_review")
+        self.assertEqual(report["per_id"]["1"]["reason"], "operation_document_requires_review")
+        self.assertEqual(report["per_id"]["2"]["disposition"], "verified_update")
+        self.assertEqual(second["title"], "new")
+        self.assertEqual(path.read_bytes(), evidence)
+        with patch.object(shadow, "documented_operations", return_value={"3": {pinned}}):
+            retry = self.run_shadow([baseline, row("2")], [replacement, row("2", "new")], fresh=True)
+        self.assertEqual(retry["per_id"]["1"]["disposition"], "verified_update")
+
     def test_fresh_route_and_count_migration_uses_upstream_specs_and_audits(self):
         baseline = row("1")
         upstream = deepcopy(baseline)

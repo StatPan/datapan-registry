@@ -20,6 +20,7 @@ from urllib.parse import urlsplit
 import zipfile
 
 import atomic_output
+import operation_document_evidence
 
 from catalogue_shadow_detail import (
     LINK_INVALID, LINK_UNKNOWN_HOST, Budget, LinkHold, OutOfBudget, Throttled, Transient, Unverified,
@@ -31,6 +32,7 @@ from official_request_requiredness import load_proof, retain_list_omissions, val
 import seoul_oa109_operation_declaration as seoul
 
 POLICY = "catalogue-reconcile-v9"
+DOCUMENTS = Path(__file__).resolve().parents[1] / "reports/operation-document-evidence/v2"
 DECLARATIONS = seoul.DECLARATION_PATH.parent
 RIGHTS_FIELDS = ("ownership_grounds", "share_scope_nm", "license", "lic", "third_party_rights",
                  "license_type", "rights", "is_charged")
@@ -791,6 +793,38 @@ class DetailRotation:
                 "stop_reason": stop_reason, **phase_metrics, "per_id": per_id}
 
 
+def documented_operations():
+    # The v2 directory contains Data.go.kr documents; other sources use source-scopes.
+    pins = {}
+    for path in sorted(DOCUMENTS.glob("*.json")):
+        identity = operation_document_evidence._strict_read_json(path)["identity"]
+        dataset = identity["dataset_id"]
+        operation = identity["operation_id"]
+        if (identity["source_id"] != "data_go_kr" or not re.fullmatch(r"[0-9]+", dataset)
+                or not re.fullmatch(r"[0-9a-f]{64}", operation) or operation in pins.get(dataset, ())):
+            raise ValueError("invalid_operation_document_identity")
+        pins.setdefault(dataset, set()).add(operation)
+    if not pins:
+        raise ValueError("missing_operation_documents")
+    return pins
+
+
+def check_documented_operations(row, pins):
+    # A successful probe cannot rebind a document to a replacement operation.
+    # Use the manifest projection, not a route, display name or sequence alone.
+    required = pins.get(row["id"])
+    if not required:
+        return
+    manifest = importlib.import_module("generate-data-go-kr-operation-manifest")
+    try:
+        operations, _ = manifest.project_operations([row])
+    except ValueError as exc:
+        raise Unverified("operation_document_requires_review") from exc
+    counts = Counter(op["operation_id"] for op in operations)
+    if any(counts[key] != 1 for key in required):
+        raise Unverified("operation_document_requires_review")
+
+
 def check_requiredness(row, requiredness):
     try:
         validate_dataset(row, requiredness)
@@ -894,6 +928,7 @@ def list_is_usable(observed, evidence):
 def reconcile(root, base, observed, evidence, proof, base_digest, maximum, fetch=fetch_detail, *,
               fresh=False, link_hosts=frozenset(), deadline=None, progress=None,
               rotate=False, rotation_reserve=0, requiredness=None, previous_report=None):
+    pins = documented_operations()
     started = time.monotonic()
     requiredness = requiredness or {}
     declared_ids = declared_portal_dataset_ids()
@@ -1027,6 +1062,7 @@ def reconcile(root, base, observed, evidence, proof, base_digest, maximum, fetch
             updated = apply_detail(previous, aligned, detail, result=result, declared_ids=declared_ids,
                                    owner_rows=candidate)
             check_requiredness(updated, requiredness)
+            check_documented_operations(updated, pins)
             if fresh and previous and detail["kind"] == "rest" and "route_migration" not in result:
                 # An unverified Swagger alias alone cannot rewrite canonical routes.
                 if any(old.get("endpoint") != new.get("endpoint") or old.get("name") != new.get("name")
@@ -1045,7 +1081,8 @@ def reconcile(root, base, observed, evidence, proof, base_digest, maximum, fetch
         except Unverified as exc:
             reason = str(exc)
             result.update(disposition="needs_review", reason=reason, error=True)
-            if record is None:  # Keep queue dispositions in the checkpoint, not the detail cache.
+            # Document pins may change independently of the cached probe and list.
+            if record is None and reason != "operation_document_requires_review":
                 state["review"][identity] = reason
                 if kind == "LINK" and not absent and isinstance(exc, LinkHold) and exc.diagnostic is not None:
                     result["link_hold_diagnostic"] = diagnostics[identity] = exc.diagnostic

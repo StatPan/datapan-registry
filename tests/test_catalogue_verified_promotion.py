@@ -484,6 +484,13 @@ class CataloguePromotionTests(unittest.TestCase):
                 self.assertEqual(snapshot(), prior)
                 self.assertFalse(Path(".out.datapan-stage").exists())
 
+    def test_recompose_rechecks_document_pins_on_current_main(self):
+        now = dt.datetime.now(dt.timezone.utc)
+        archive, base, _, _ = self.archive(now)
+        with mock.patch.object(shadow, "documented_operations", return_value={"1": {"a" * 64}}):
+            with self.assertRaisesRegex(GateError, "operation_document_requires_review"):
+                compose(archive, shadow.encode(base), now)
+
     def test_recompose_preserves_held_row_and_rejects_conflict_and_expired_evidence(self):
         now = dt.datetime.now(dt.timezone.utc)
         archive, base, replacement, identity = self.archive(now)
