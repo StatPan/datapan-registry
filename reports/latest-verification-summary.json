@@ -1,44 +1,44 @@
 {
-  "generated_at": "2026-12-28T01:21:45.145789Z",
+  "generated_at": "2026-12-29T03:54:44.791497Z",
   "source": "reports/latest-verification.json",
   "provider": "data.go.kr",
   "registry": "data/data-go-kr.registry.json",
   "limit": 0,
   "truncated": false,
   "summary": {
-    "total": 27181,
-    "verified": 4447,
-    "failed": 1798,
-    "skipped": 20936,
+    "total": 27981,
+    "verified": 4536,
+    "failed": 1856,
+    "skipped": 21589,
     "unknown": 0
   },
   "groups": {
     "by_status": [
       {
         "key": "skipped",
-        "count": 20936,
+        "count": 21589,
         "status": "skipped"
       },
       {
         "key": "verified",
-        "count": 4447,
+        "count": 4536,
         "status": "verified"
       },
       {
         "key": "failed",
-        "count": 1798,
+        "count": 1856,
         "status": "failed"
       }
     ],
     "by_reason": [
       {
         "key": "missing_required_params",
-        "count": 11973,
+        "count": 12363,
         "reason": "missing_required_params"
       },
       {
         "key": "approval_required",
-        "count": 7493,
+        "count": 7750,
         "reason": "approval_required"
       },
       {
@@ -108,18 +108,18 @@
       },
       {
         "key": "HTTP 403",
-        "count": 52,
+        "count": 53,
         "reason": "HTTP 403"
+      },
+      {
+        "key": "qnet_missing_required_params",
+        "count": 52,
+        "reason": "qnet_missing_required_params"
       },
       {
         "key": "epost_wadl_metadata_only",
         "count": 51,
         "reason": "epost_wadl_metadata_only"
-      },
-      {
-        "key": "qnet_missing_required_params",
-        "count": 48,
-        "reason": "qnet_missing_required_params"
       },
       {
         "key": "daejeon_request_timeout",
@@ -167,6 +167,11 @@
         "reason": "lofin365_request_failed"
       },
       {
+        "key": "provider returned HTML instead of data",
+        "count": 25,
+        "reason": "provider returned HTML instead of data"
+      },
+      {
         "key": "naqs_mutation_endpoint",
         "count": 24,
         "reason": "naqs_mutation_endpoint"
@@ -202,6 +207,11 @@
         "reason": "tour_service_root_missing_operation_path"
       },
       {
+        "key": "unsupported_protocol_wms",
+        "count": 19,
+        "reason": "unsupported_protocol_wms"
+      },
+      {
         "key": "OK",
         "count": 18,
         "reason": "OK"
@@ -222,11 +232,6 @@
         "reason": "success"
       },
       {
-        "key": "unsupported_protocol_wms",
-        "count": 18,
-        "reason": "unsupported_protocol_wms"
-      },
-      {
         "key": "epost_missing_required_params",
         "count": 16,
         "reason": "epost_missing_required_params"
@@ -245,6 +250,11 @@
         "key": "epost_unsupported_protocol",
         "count": 15,
         "reason": "epost_unsupported_protocol"
+      },
+      {
+        "key": "sisul_request_timeout",
+        "count": 15,
+        "reason": "sisul_request_timeout"
       },
       {
         "key": "HTTP 503",
@@ -277,11 +287,6 @@
         "reason": "jeonju_http_405_method_not_allowed"
       },
       {
-        "key": "sisul_request_timeout",
-        "count": 12,
-        "reason": "sisul_request_timeout"
-      },
-      {
         "key": "oneclick_connection_refused",
         "count": 11,
         "reason": "oneclick_connection_refused"
@@ -310,11 +315,6 @@
         "key": "pqis_service_key_not_registered",
         "count": 8,
         "reason": "pqis_service_key_not_registered"
-      },
-      {
-        "key": "provider returned HTML instead of data",
-        "count": 8,
-        "reason": "provider returned HTML instead of data"
       },
       {
         "key": "humetro_service_access_denied",
@@ -392,6 +392,11 @@
         "reason": "ekape_service_key_not_registered"
       },
       {
+        "key": "folk_missing_required_params",
+        "count": 4,
+        "reason": "folk_missing_required_params"
+      },
+      {
         "key": "gblib_service_key_not_registered",
         "count": 4,
         "reason": "gblib_service_key_not_registered"
@@ -445,11 +450,6 @@
         "key": "consumer_request_timeout",
         "count": 3,
         "reason": "consumer_request_timeout"
-      },
-      {
-        "key": "folk_missing_required_params",
-        "count": 3,
-        "reason": "folk_missing_required_params"
       },
       {
         "key": "humetro_result_code_03",
@@ -555,6 +555,16 @@
         "key": "Get \"https://apis.data.go.kr/B553774/UnderShopLocation/getUnderShopLocationQry?numOfRows=1&pageNo=1&[redacted credential assignment] context deadline exceeded",
         "count": 2,
         "reason": "Get \"https://apis.data.go.kr/B553774/UnderShopLocation/getUnderShopLocationQry?numOfRows=1&pageNo=1&[redacted credential assignment] context deadline exceeded"
+      },
+      {
+        "key": "Get \"https://folkency.nfm.go.kr/api/FolkTradClturMltmd/getPhotoList?korname=%EC%86%8C%EB%82%98%EB%AC%B4&page=1&[redacted credential assignment]&size=1\": context deadline exceeded",
+        "count": 2,
+        "reason": "Get \"https://folkency.nfm.go.kr/api/FolkTradClturMltmd/getPhotoList?korname=%EC%86%8C%EB%82%98%EB%AC%B4&page=1&[redacted credential assignment]&size=1\": context deadline exceeded"
+      },
+      {
+        "key": "Get \"https://folkency.nfm.go.kr/api/FolkTradClturMltmd/getSoundList?page=1&[redacted credential assignment]&size=1\": context deadline exceeded",
+        "count": 2,
+        "reason": "Get \"https://folkency.nfm.go.kr/api/FolkTradClturMltmd/getSoundList?page=1&[redacted credential assignment]&size=1\": context deadline exceeded"
       },
       {
         "key": "INVALID_REQUEST_PARAMETER_ERROR - [crtrYm is required.]",
@@ -900,6 +910,11 @@
         "key": "Get \"https://apis.data.go.kr/1384000/idis/IdolbomMonitoringPerformanceService/getMonitorResultStatisticsList?numOfRows=1&pageNo=1&type=json&[redacted credential assignment] context deadline exceeded",
         "count": 1,
         "reason": "Get \"https://apis.data.go.kr/1384000/idis/IdolbomMonitoringPerformanceService/getMonitorResultStatisticsList?numOfRows=1&pageNo=1&type=json&[redacted credential assignment] context deadline exceeded"
+      },
+      {
+        "key": "Get \"https://apis.data.go.kr/1390802/FarmSafeMovie/farmSafeMovieList?Page_No=1&Page_Size=1&[redacted credential assignment] context deadline exceeded",
+        "count": 1,
+        "reason": "Get \"https://apis.data.go.kr/1390802/FarmSafeMovie/farmSafeMovieList?Page_No=1&Page_Size=1&[redacted credential assignment] context deadline exceeded"
       },
       {
         "key": "Get \"https://apis.data.go.kr/1390803/ResearchResult/majorResearchResultLst?numOfRows=1&pageNo=1&year=2024&[redacted credential assignment] context deadline exceeded",
@@ -1277,6 +1292,86 @@
         "reason": "Get \"https://apis.data.go.kr/6300000/openapi2022/vstpCCTV/getvstpCCTV?numOfRows=1&pageNo=1&[redacted credential assignment] context deadline exceeded"
       },
       {
+        "key": "Get \"https://apis.data.go.kr/B010003/kamcoFtpyNtnxCmsnClrPscd/ftpyNtnxCmsnClrPscdLst?numOfRows=1&pageNo=1&resultType=json&[redacted credential assignment] context deadline exceeded",
+        "count": 1,
+        "reason": "Get \"https://apis.data.go.kr/B010003/kamcoFtpyNtnxCmsnClrPscd/ftpyNtnxCmsnClrPscdLst?numOfRows=1&pageNo=1&resultType=json&[redacted credential assignment] context deadline exceeded"
+      },
+      {
+        "key": "Get \"https://apis.data.go.kr/B010003/kamcoFtpyNtnxCsmtLevy/ftpyNtnxCsmtLevyTskSlipLst?numOfRows=1&pageNo=1&resultType=json&[redacted credential assignment] context deadline exceeded",
+        "count": 1,
+        "reason": "Get \"https://apis.data.go.kr/B010003/kamcoFtpyNtnxCsmtLevy/ftpyNtnxCsmtLevyTskSlipLst?numOfRows=1&pageNo=1&resultType=json&[redacted credential assignment] context deadline exceeded"
+      },
+      {
+        "key": "Get \"https://apis.data.go.kr/B010003/kamcoFtpyNtnxLevyPscd/ftpyNtnxPscdLst?numOfRows=1&pageNo=1&resultType=json&[redacted credential assignment] context deadline exceeded",
+        "count": 1,
+        "reason": "Get \"https://apis.data.go.kr/B010003/kamcoFtpyNtnxLevyPscd/ftpyNtnxPscdLst?numOfRows=1&pageNo=1&resultType=json&[redacted credential assignment] context deadline exceeded"
+      },
+      {
+        "key": "Get \"https://apis.data.go.kr/B010003/kamcoGvwsRlstDsplPscd/dsplPscdInqSrvc?numOfRows=1&pageNo=1&resultType=json&[redacted credential assignment] context deadline exceeded",
+        "count": 1,
+        "reason": "Get \"https://apis.data.go.kr/B010003/kamcoGvwsRlstDsplPscd/dsplPscdInqSrvc?numOfRows=1&pageNo=1&resultType=json&[redacted credential assignment] context deadline exceeded"
+      },
+      {
+        "key": "Get \"https://apis.data.go.kr/B010003/kamcoNtnDlqcBondCmsnClrPscd/cmsnClrPscdLst?numOfRows=1&pageNo=1&resultType=json&[redacted credential assignment] context deadline exceeded",
+        "count": 1,
+        "reason": "Get \"https://apis.data.go.kr/B010003/kamcoNtnDlqcBondCmsnClrPscd/cmsnClrPscdLst?numOfRows=1&pageNo=1&resultType=json&[redacted credential assignment] context deadline exceeded"
+      },
+      {
+        "key": "Get \"https://apis.data.go.kr/B010003/kamcoNtnDlqcBondCsmtCmrt/csmtCmrtLst?numOfRows=1&pageNo=1&resultType=json&[redacted credential assignment] context deadline exceeded",
+        "count": 1,
+        "reason": "Get \"https://apis.data.go.kr/B010003/kamcoNtnDlqcBondCsmtCmrt/csmtCmrtLst?numOfRows=1&pageNo=1&resultType=json&[redacted credential assignment] context deadline exceeded"
+      },
+      {
+        "key": "Get \"https://apis.data.go.kr/B010003/kamcoNtnDlqcBondCsmtCmsn/csmtCmsnClmPscdLst?numOfRows=1&pageNo=1&resultType=json&[redacted credential assignment] context deadline exceeded",
+        "count": 1,
+        "reason": "Get \"https://apis.data.go.kr/B010003/kamcoNtnDlqcBondCsmtCmsn/csmtCmsnClmPscdLst?numOfRows=1&pageNo=1&resultType=json&[redacted credential assignment] context deadline exceeded"
+      },
+      {
+        "key": "Get \"https://apis.data.go.kr/B010003/kamcoNtnDlqcBondCsmtCmsnAplcnPscd/csmtCmsnAplcnPscdLst?numOfRows=1&pageNo=1&resultType=json&[redacted credential assignment] context deadline exceeded",
+        "count": 1,
+        "reason": "Get \"https://apis.data.go.kr/B010003/kamcoNtnDlqcBondCsmtCmsnAplcnPscd/csmtCmsnAplcnPscdLst?numOfRows=1&pageNo=1&resultType=json&[redacted credential assignment] context deadline exceeded"
+      },
+      {
+        "key": "Get \"https://apis.data.go.kr/B010003/kamcoNtnDlqcBondCsmtCmsnOcrnPscd/csmtCmsnOcrnPscdLst?numOfRows=1&pageNo=1&resultType=json&[redacted credential assignment] context deadline exceeded",
+        "count": 1,
+        "reason": "Get \"https://apis.data.go.kr/B010003/kamcoNtnDlqcBondCsmtCmsnOcrnPscd/csmtCmsnOcrnPscdLst?numOfRows=1&pageNo=1&resultType=json&[redacted credential assignment] context deadline exceeded"
+      },
+      {
+        "key": "Get \"https://apis.data.go.kr/B010003/kamcoNtnDlqcBondCsmtLevy/csmtLevyTskSlipLst?numOfRows=1&pageNo=1&resultType=json&[redacted credential assignment] context deadline exceeded",
+        "count": 1,
+        "reason": "Get \"https://apis.data.go.kr/B010003/kamcoNtnDlqcBondCsmtLevy/csmtLevyTskSlipLst?numOfRows=1&pageNo=1&resultType=json&[redacted credential assignment] context deadline exceeded"
+      },
+      {
+        "key": "Get \"https://apis.data.go.kr/B010003/kamcoRlcBidTrgtCltr/cltrLst?numOfRows=1&pageNo=1&resultType=json&[redacted credential assignment] context deadline exceeded",
+        "count": 1,
+        "reason": "Get \"https://apis.data.go.kr/B010003/kamcoRlcBidTrgtCltr/cltrLst?numOfRows=1&pageNo=1&resultType=json&[redacted credential assignment] context deadline exceeded"
+      },
+      {
+        "key": "Get \"https://apis.data.go.kr/B010003/kamcoRliApslOrg/orgInf?numOfRows=1&pageNo=1&resultType=json&[redacted credential assignment] context deadline exceeded",
+        "count": 1,
+        "reason": "Get \"https://apis.data.go.kr/B010003/kamcoRliApslOrg/orgInf?numOfRows=1&pageNo=1&resultType=json&[redacted credential assignment] context deadline exceeded"
+      },
+      {
+        "key": "Get \"https://apis.data.go.kr/B010003/kamcoRliItrtMng/mngLst?numOfRows=1&pageNo=1&resultType=json&[redacted credential assignment] context deadline exceeded",
+        "count": 1,
+        "reason": "Get \"https://apis.data.go.kr/B010003/kamcoRliItrtMng/mngLst?numOfRows=1&pageNo=1&resultType=json&[redacted credential assignment] context deadline exceeded"
+      },
+      {
+        "key": "Get \"https://apis.data.go.kr/B010003/pblcDvlpRlst/ophsInf?numOfRows=1&pageNo=1&resultType=json&[redacted credential assignment] context deadline exceeded",
+        "count": 1,
+        "reason": "Get \"https://apis.data.go.kr/B010003/pblcDvlpRlst/ophsInf?numOfRows=1&pageNo=1&resultType=json&[redacted credential assignment] context deadline exceeded"
+      },
+      {
+        "key": "Get \"https://apis.data.go.kr/B010003/pblcDvlpRlstFclt/fcltPscd?numOfRows=1&pageNo=1&resultType=json&[redacted credential assignment] context deadline exceeded",
+        "count": 1,
+        "reason": "Get \"https://apis.data.go.kr/B010003/pblcDvlpRlstFclt/fcltPscd?numOfRows=1&pageNo=1&resultType=json&[redacted credential assignment] context deadline exceeded"
+      },
+      {
+        "key": "Get \"https://apis.data.go.kr/B010003/szrPrptPbctPbct/scfbPrcRto?numOfRows=1&pageNo=1&resultType=json&[redacted credential assignment] context deadline exceeded",
+        "count": 1,
+        "reason": "Get \"https://apis.data.go.kr/B010003/szrPrptPbctPbct/scfbPrcRto?numOfRows=1&pageNo=1&resultType=json&[redacted credential assignment] context deadline exceeded"
+      },
+      {
         "key": "Get \"https://apis.data.go.kr/B490001/sjHptMcalPstateInfoService/getSjBoheomJhCftHptPstateList?numOfRows=1&pageNo=1&[redacted credential assignment] context deadline exceeded",
         "count": 1,
         "reason": "Get \"https://apis.data.go.kr/B490001/sjHptMcalPstateInfoService/getSjBoheomJhCftHptPstateList?numOfRows=1&pageNo=1&[redacted credential assignment] context deadline exceeded"
@@ -1447,6 +1542,96 @@
         "reason": "Get \"https://apis.data.go.kr/B551172/CancerScreenorCohortStatusService/getCancerScreenorCohortTumorMarkerAvgInfo?numOfRows=1&pageNo=1&resultType=json&[redacted credential assignment] context deadline exceeded"
       },
       {
+        "key": "Get \"https://apis.data.go.kr/B551172/getPreventDrinking/AgeAdultDrinkingTrend?numOfRows=1&pageNo=1&resultType=json&[redacted credential assignment] context deadline exceeded",
+        "count": 1,
+        "reason": "Get \"https://apis.data.go.kr/B551172/getPreventDrinking/AgeAdultDrinkingTrend?numOfRows=1&pageNo=1&resultType=json&[redacted credential assignment] context deadline exceeded"
+      },
+      {
+        "key": "Get \"https://apis.data.go.kr/B551172/getPreventDrinking/EconomicAdultDrinkingTrend?numOfRows=1&pageNo=1&resultType=json&[redacted credential assignment] context deadline exceeded",
+        "count": 1,
+        "reason": "Get \"https://apis.data.go.kr/B551172/getPreventDrinking/EconomicAdultDrinkingTrend?numOfRows=1&pageNo=1&resultType=json&[redacted credential assignment] context deadline exceeded"
+      },
+      {
+        "key": "Get \"https://apis.data.go.kr/B551172/getPreventDrinking/HighSchoolDrinkingTrend?numOfRows=1&pageNo=1&resultType=json&[redacted credential assignment] context deadline exceeded",
+        "count": 1,
+        "reason": "Get \"https://apis.data.go.kr/B551172/getPreventDrinking/HighSchoolDrinkingTrend?numOfRows=1&pageNo=1&resultType=json&[redacted credential assignment] context deadline exceeded"
+      },
+      {
+        "key": "Get \"https://apis.data.go.kr/B551172/getPreventDrinking/MiddleSchoolDrinkingTrend?numOfRows=1&pageNo=1&resultType=json&[redacted credential assignment] context deadline exceeded",
+        "count": 1,
+        "reason": "Get \"https://apis.data.go.kr/B551172/getPreventDrinking/MiddleSchoolDrinkingTrend?numOfRows=1&pageNo=1&resultType=json&[redacted credential assignment] context deadline exceeded"
+      },
+      {
+        "key": "Get \"https://apis.data.go.kr/B551172/getPreventDrinking/Over64AgeAdultDrinkingTrend?numOfRows=1&pageNo=1&resultType=json&[redacted credential assignment] context deadline exceeded",
+        "count": 1,
+        "reason": "Get \"https://apis.data.go.kr/B551172/getPreventDrinking/Over64AgeAdultDrinkingTrend?numOfRows=1&pageNo=1&resultType=json&[redacted credential assignment] context deadline exceeded"
+      },
+      {
+        "key": "Get \"https://apis.data.go.kr/B551172/getPreventDrinking/TeenagerDrinkingTrend?numOfRows=1&pageNo=1&resultType=json&[redacted credential assignment] context deadline exceeded",
+        "count": 1,
+        "reason": "Get \"https://apis.data.go.kr/B551172/getPreventDrinking/TeenagerDrinkingTrend?numOfRows=1&pageNo=1&resultType=json&[redacted credential assignment] context deadline exceeded"
+      },
+      {
+        "key": "Get \"https://apis.data.go.kr/B551172/getPreventDrinking/TotalAdultDrinkingTrend?numOfRows=1&pageNo=1&resultType=json&[redacted credential assignment] context deadline exceeded",
+        "count": 1,
+        "reason": "Get \"https://apis.data.go.kr/B551172/getPreventDrinking/TotalAdultDrinkingTrend?numOfRows=1&pageNo=1&resultType=json&[redacted credential assignment] context deadline exceeded"
+      },
+      {
+        "key": "Get \"https://apis.data.go.kr/B551172/getPreventDrinking/TotalTeenagerDrinkingTrend?numOfRows=1&pageNo=1&resultType=json&[redacted credential assignment] context deadline exceeded",
+        "count": 1,
+        "reason": "Get \"https://apis.data.go.kr/B551172/getPreventDrinking/TotalTeenagerDrinkingTrend?numOfRows=1&pageNo=1&resultType=json&[redacted credential assignment] context deadline exceeded"
+      },
+      {
+        "key": "Get \"https://apis.data.go.kr/B551172/getPreventDrinking/Under64AgeAdultDrinkingTrend?numOfRows=1&pageNo=1&resultType=json&[redacted credential assignment] context deadline exceeded",
+        "count": 1,
+        "reason": "Get \"https://apis.data.go.kr/B551172/getPreventDrinking/Under64AgeAdultDrinkingTrend?numOfRows=1&pageNo=1&resultType=json&[redacted credential assignment] context deadline exceeded"
+      },
+      {
+        "key": "Get \"https://apis.data.go.kr/B551172/getPreventSmoking/AgeAdultSmokingTrend?numOfRows=1&pageNo=1&resultType=json&[redacted credential assignment] context deadline exceeded",
+        "count": 1,
+        "reason": "Get \"https://apis.data.go.kr/B551172/getPreventSmoking/AgeAdultSmokingTrend?numOfRows=1&pageNo=1&resultType=json&[redacted credential assignment] context deadline exceeded"
+      },
+      {
+        "key": "Get \"https://apis.data.go.kr/B551172/getPreventSmoking/EconomicAdultSmokingTrend?numOfRows=1&pageNo=1&resultType=json&[redacted credential assignment] context deadline exceeded",
+        "count": 1,
+        "reason": "Get \"https://apis.data.go.kr/B551172/getPreventSmoking/EconomicAdultSmokingTrend?numOfRows=1&pageNo=1&resultType=json&[redacted credential assignment] context deadline exceeded"
+      },
+      {
+        "key": "Get \"https://apis.data.go.kr/B551172/getPreventSmoking/HighSchoolSmokingTrend?numOfRows=1&pageNo=1&resultType=json&[redacted credential assignment] context deadline exceeded",
+        "count": 1,
+        "reason": "Get \"https://apis.data.go.kr/B551172/getPreventSmoking/HighSchoolSmokingTrend?numOfRows=1&pageNo=1&resultType=json&[redacted credential assignment] context deadline exceeded"
+      },
+      {
+        "key": "Get \"https://apis.data.go.kr/B551172/getPreventSmoking/MiddleSchoolSmokingTrend?numOfRows=1&pageNo=1&resultType=json&[redacted credential assignment] context deadline exceeded",
+        "count": 1,
+        "reason": "Get \"https://apis.data.go.kr/B551172/getPreventSmoking/MiddleSchoolSmokingTrend?numOfRows=1&pageNo=1&resultType=json&[redacted credential assignment] context deadline exceeded"
+      },
+      {
+        "key": "Get \"https://apis.data.go.kr/B551172/getPreventSmoking/Over64AgeAdultSmokingTrend?numOfRows=1&pageNo=1&resultType=json&[redacted credential assignment] context deadline exceeded",
+        "count": 1,
+        "reason": "Get \"https://apis.data.go.kr/B551172/getPreventSmoking/Over64AgeAdultSmokingTrend?numOfRows=1&pageNo=1&resultType=json&[redacted credential assignment] context deadline exceeded"
+      },
+      {
+        "key": "Get \"https://apis.data.go.kr/B551172/getPreventSmoking/TeenagerSmokingTrend?numOfRows=1&pageNo=1&resultType=json&[redacted credential assignment] context deadline exceeded",
+        "count": 1,
+        "reason": "Get \"https://apis.data.go.kr/B551172/getPreventSmoking/TeenagerSmokingTrend?numOfRows=1&pageNo=1&resultType=json&[redacted credential assignment] context deadline exceeded"
+      },
+      {
+        "key": "Get \"https://apis.data.go.kr/B551172/getPreventSmoking/TotalAdultSmokingTrend?numOfRows=1&pageNo=1&resultType=json&[redacted credential assignment] context deadline exceeded",
+        "count": 1,
+        "reason": "Get \"https://apis.data.go.kr/B551172/getPreventSmoking/TotalAdultSmokingTrend?numOfRows=1&pageNo=1&resultType=json&[redacted credential assignment] context deadline exceeded"
+      },
+      {
+        "key": "Get \"https://apis.data.go.kr/B551172/getPreventSmoking/TotalTeenagerSmokingTrend?numOfRows=1&pageNo=1&resultType=json&[redacted credential assignment] context deadline exceeded",
+        "count": 1,
+        "reason": "Get \"https://apis.data.go.kr/B551172/getPreventSmoking/TotalTeenagerSmokingTrend?numOfRows=1&pageNo=1&resultType=json&[redacted credential assignment] context deadline exceeded"
+      },
+      {
+        "key": "Get \"https://apis.data.go.kr/B551172/getPreventSmoking/Under64AgeAdultSmokingTrend?numOfRows=1&pageNo=1&resultType=json&[redacted credential assignment] context deadline exceeded",
+        "count": 1,
+        "reason": "Get \"https://apis.data.go.kr/B551172/getPreventSmoking/Under64AgeAdultSmokingTrend?numOfRows=1&pageNo=1&resultType=json&[redacted credential assignment] context deadline exceeded"
+      },
+      {
         "key": "Get \"https://apis.data.go.kr/B551971/openlist/tbcl/tbcl1?numOfRows=1&pageNo=1&[redacted credential assignment] context deadline exceeded",
         "count": 1,
         "reason": "Get \"https://apis.data.go.kr/B551971/openlist/tbcl/tbcl1?numOfRows=1&pageNo=1&[redacted credential assignment] context deadline exceeded"
@@ -1557,16 +1742,6 @@
         "reason": "Get \"https://apis.data.go.kr/B552881/cbinfoAllimiService1/getPbanVioltCntntsMesrRsltList?numOfRows=1&pageNo=1&year=2024&[redacted credential assignment] context deadline exceeded"
       },
       {
-        "key": "Get \"https://folkency.nfm.go.kr/api/FolkTradClturMltmd/getPhotoList?korname=%EC%86%8C%EB%82%98%EB%AC%B4&page=1&[redacted credential assignment]&size=1\": context deadline exceeded",
-        "count": 1,
-        "reason": "Get \"https://folkency.nfm.go.kr/api/FolkTradClturMltmd/getPhotoList?korname=%EC%86%8C%EB%82%98%EB%AC%B4&page=1&[redacted credential assignment]&size=1\": context deadline exceeded"
-      },
-      {
-        "key": "Get \"https://folkency.nfm.go.kr/api/FolkTradClturMltmd/getSoundList?page=1&[redacted credential assignment]&size=1\": context deadline exceeded",
-        "count": 1,
-        "reason": "Get \"https://folkency.nfm.go.kr/api/FolkTradClturMltmd/getSoundList?page=1&[redacted credential assignment]&size=1\": context deadline exceeded"
-      },
-      {
         "key": "NO MANDATORY REQUEST PARAMETERS ERROR",
         "count": 1,
         "reason": "NO MANDATORY REQUEST PARAMETERS ERROR"
@@ -1655,7 +1830,7 @@
     "by_provider": [
       {
         "key": "data.go.kr",
-        "count": 21166,
+        "count": 21953,
         "provider": "data.go.kr"
       },
       {
@@ -1670,7 +1845,7 @@
       },
       {
         "key": "q-net",
-        "count": 355,
+        "count": 360,
         "provider": "q-net"
       },
       {
@@ -1774,14 +1949,14 @@
         "provider": "nrich"
       },
       {
+        "key": "sisul",
+        "count": 72,
+        "provider": "sisul"
+      },
+      {
         "key": "dongjak",
         "count": 70,
         "provider": "dongjak"
-      },
-      {
-        "key": "sisul",
-        "count": 68,
-        "provider": "sisul"
       },
       {
         "key": "ecvam",
@@ -1885,7 +2060,7 @@
       },
       {
         "key": "korad",
-        "count": 31,
+        "count": 32,
         "provider": "korad"
       },
       {
@@ -2019,6 +2194,11 @@
         "provider": "safetydata"
       },
       {
+        "key": "folk",
+        "count": 12,
+        "provider": "folk"
+      },
+      {
         "key": "pqis",
         "count": 12,
         "provider": "pqis"
@@ -2057,11 +2237,6 @@
         "key": "emuseum",
         "count": 9,
         "provider": "emuseum"
-      },
-      {
-        "key": "folk",
-        "count": 9,
-        "provider": "folk"
       },
       {
         "key": "cancer",
@@ -2322,7 +2497,7 @@
     "by_endpoint_host": [
       {
         "key": "apis.data.go.kr",
-        "count": 20989,
+        "count": 21776,
         "host": "apis.data.go.kr"
       },
       {
@@ -2347,7 +2522,7 @@
       },
       {
         "key": "openapi.q-net.or.kr",
-        "count": 252,
+        "count": 255,
         "host": "openapi.q-net.or.kr"
       },
       {
@@ -2392,7 +2567,7 @@
       },
       {
         "key": "c.q-net.or.kr",
-        "count": 101,
+        "count": 102,
         "host": "c.q-net.or.kr"
       },
       {
@@ -2426,14 +2601,14 @@
         "host": "data.kric.go.kr"
       },
       {
+        "key": "data.sisul.or.kr",
+        "count": 72,
+        "host": "data.sisul.or.kr"
+      },
+      {
         "key": "data.dongjak.go.kr",
         "count": 70,
         "host": "data.dongjak.go.kr"
-      },
-      {
-        "key": "data.sisul.or.kr",
-        "count": 68,
-        "host": "data.sisul.or.kr"
       },
       {
         "key": "openapi.epost.go.kr:80",
@@ -2557,7 +2732,7 @@
       },
       {
         "key": "www.korad.or.kr",
-        "count": 31,
+        "count": 32,
         "host": "www.korad.or.kr"
       },
       {
@@ -2716,6 +2891,11 @@
         "host": "car.daegu.go.kr"
       },
       {
+        "key": "folkency.nfm.go.kr",
+        "count": 12,
+        "host": "folkency.nfm.go.kr"
+      },
+      {
         "key": "ifac.or.kr",
         "count": 12,
         "host": "ifac.or.kr"
@@ -2764,11 +2944,6 @@
         "key": "data.floodmap.go.kr",
         "count": 9,
         "host": "data.floodmap.go.kr"
-      },
-      {
-        "key": "folkency.nfm.go.kr",
-        "count": 9,
-        "host": "folkency.nfm.go.kr"
       },
       {
         "key": "thegoodnight.daegu.go.kr",
@@ -2931,6 +3106,11 @@
         "host": "franchise.ftc.go.kr"
       },
       {
+        "key": "open.api.q-net.or.kr",
+        "count": 3,
+        "host": "open.api.q-net.or.kr"
+      },
+      {
         "key": "www.atfis.or.kr",
         "count": 3,
         "host": "www.atfis.or.kr"
@@ -2954,11 +3134,6 @@
         "key": "gis.daejeon.go.kr",
         "count": 2,
         "host": "gis.daejeon.go.kr"
-      },
-      {
-        "key": "open.api.q-net.or.kr",
-        "count": 2,
-        "host": "open.api.q-net.or.kr"
       },
       {
         "key": "openapi-lib.sen.go.kr",
@@ -3194,12 +3369,12 @@
     "by_kind": [
       {
         "key": "data_go_kr_gateway",
-        "count": 20983,
+        "count": 21769,
         "kind": "data_go_kr_gateway"
       },
       {
         "key": "external_endpoint",
-        "count": 6066,
+        "count": 6079,
         "kind": "external_endpoint"
       },
       {
@@ -3214,7 +3389,7 @@
       },
       {
         "key": "wms",
-        "count": 18,
+        "count": 19,
         "kind": "wms"
       },
       {
