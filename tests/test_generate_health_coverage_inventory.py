@@ -353,6 +353,14 @@ class HealthCoverageInventoryTests(unittest.TestCase):
             "cleared_whitelist:unrestricted,kogl_1",
         )
         for malformed in (
+            *(
+                {
+                    "clearance_status": "cleared",
+                    "allowed_delivery_modes": ["hosted_derived_layer"],
+                    "allowed_rights_scope": {"allowed_licenses": ["kogl_1", code]},
+                }
+                for code in (None, "unknown", "kogl_4", "KOGL_1", "COPYRIGHT_ART7")
+            ),
             {"clearance_status": "cleared", "allowed_delivery_modes": ["hosted_derived_layer"]},
             {
                 "clearance_status": "cleared",

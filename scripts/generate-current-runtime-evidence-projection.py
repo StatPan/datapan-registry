@@ -89,9 +89,11 @@ def main() -> int:
             manifest_label=MANIFEST.as_posix(),
             latest_label=LATEST.as_posix(),
         )
-        jsonschema.Draft202012Validator(
-            load(args.schema), format_checker=jsonschema.FormatChecker()
-        ).validate(projection)
+        # build() always enforces the canonical schema. Overrides are additional constraints.
+        if args.schema != SCHEMA:
+            jsonschema.Draft202012Validator(
+                load(args.schema), format_checker=jsonschema.FormatChecker()
+            ).validate(projection)
         rendered = json.dumps(projection, ensure_ascii=False, indent=2) + "\n"
         if args.check:
             if not args.output.is_file() or args.output.read_text(encoding="utf-8") != rendered:

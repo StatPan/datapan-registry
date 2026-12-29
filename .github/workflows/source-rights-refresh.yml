@@ -585,7 +585,10 @@ jobs:
         if: steps.merge.outputs.exit_code == '0'
         run: |
           . .datapan/ci/source-rights-venv/bin/activate
+          snapshot=.datapan/ci/source-rights-refresh/data-go-kr.source-rights.v1.json
+          generated_at=$(jq -er '.generated_at' "$snapshot")
           python scripts/build-public-catalog-index.py \
+            --generated-at "$generated_at" \
             --registry data/data-go-kr.registry.json \
             --source-rights .datapan/ci/source-rights-refresh/data-go-kr.source-rights.v1.json \
             --output .datapan/ci/source-rights-refresh/public-catalog-index.v1.json \

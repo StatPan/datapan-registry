@@ -1,6 +1,6 @@
 {
   "schema_version": "datapan.sustainable-coverage.v1",
-  "generated_at": "2026-12-25T01:21:55.047901Z",
+  "generated_at": "2026-12-29T03:54:44.791497Z",
   "policy": {
     "path": "policy/sustainable-coverage.json",
     "policy_id": "datapan-registry-supported-sources",
@@ -24,8 +24,8 @@
     "layers_total": 9,
     "layers_meeting_target": 7,
     "layers_below_target": 2,
-    "unknown_timestamp_records": 6932,
-    "stale_records": 953,
+    "unknown_timestamp_records": 8296,
+    "stale_records": 887,
     "expired_records": 0,
     "unbound_evidence_records": 8541,
     "contract_changed_evidence_records": 839,
@@ -56,8 +56,8 @@
     },
     {
       "id": "operation_routable",
-      "numerator": 21343,
-      "denominator": 21485,
+      "numerator": 21344,
+      "denominator": 21486,
       "percent": 99.3,
       "target_percent": 98.0,
       "meets_target": true,
@@ -96,9 +96,9 @@
     },
     {
       "id": "runtime_evidence_operation",
-      "numerator": 8350,
-      "denominator": 21485,
-      "percent": 38.9,
+      "numerator": 9910,
+      "denominator": 21486,
+      "percent": 46.1,
       "target_percent": 80.0,
       "meets_target": false,
       "scope": "operation_denominator_sources",
@@ -106,9 +106,9 @@
     },
     {
       "id": "fresh_verified_operation",
-      "numerator": 213,
-      "denominator": 21485,
-      "percent": 1.0,
+      "numerator": 349,
+      "denominator": 21486,
+      "percent": 1.6,
       "target_percent": 80.0,
       "meets_target": false,
       "scope": "operation_denominator_sources",
@@ -126,22 +126,22 @@
     }
   ],
   "freshness": {
-    "as_of": "2026-12-25T01:21:55.047901Z",
+    "as_of": "2026-12-29T03:54:44.791497Z",
     "fresh_days": 30,
     "expire_days": 90,
-    "fresh": 465,
-    "stale": 953,
+    "fresh": 727,
+    "stale": 887,
     "expired": 0,
-    "unknown_timestamp": 6932,
-    "fresh_verified": 213
+    "unknown_timestamp": 8296,
+    "fresh_verified": 349
   },
   "failure_recovery": {
-    "active": 7871,
-    "persistent": 5404,
+    "active": 9231,
+    "persistent": 6606,
     "recovered": 6,
     "unowned": 0,
-    "overdue": 5189,
-    "durable_work_items": 2747
+    "overdue": 5767,
+    "durable_work_items": 3290
   },
   "source_status": [
     {
@@ -150,8 +150,8 @@
       "catalog_denominator": true,
       "call_capability": true,
       "reviewed_runtime_receipt": true,
-      "runtime_evidence": 8350,
-      "active_recovery_failures": 7871,
+      "runtime_evidence": 9910,
+      "active_recovery_failures": 9231,
       "recovered_failures": 1
     },
     {

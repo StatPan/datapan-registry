@@ -11,9 +11,9 @@
   "summary": {
     "artifact_count": 652,
     "schema_artifacts": 128,
-    "manifest_bound_bytes_excluding_self": 376147110,
+    "manifest_bound_bytes_excluding_self": 385569802,
     "canonical_registry_path": "data/data-go-kr.registry.json",
-    "canonical_registry_bytes": 141913353,
+    "canonical_registry_bytes": 141921308,
     "large_monolith_threshold_bytes": 100000000,
     "registry_footprint_status": "large_monolith_shard_additive",
     "canonical_registry_required": true,
@@ -31,32 +31,32 @@
     {
       "path": "data/data-go-kr.registry.json",
       "kind": "registry",
-      "bytes": 141913353,
-      "sha256": "069ee1e73c78388883016c4b7224fee200757d083d278855f14304afa28a332c"
+      "bytes": 141921308,
+      "sha256": "25a6a39d3b99d2e5f2ee83faff61d5f690f964db95643606df3591b852d6f0fb"
     },
     {
       "path": "reports/current-runtime-evidence-projection.json",
       "kind": "current_runtime_evidence_projection",
-      "bytes": 51204280,
-      "sha256": "6e7e23a8ba9fb8759c7350d9aa4086bc9c3c2d73cf3d7d62efcaea132f812f4a"
+      "bytes": 54436526,
+      "sha256": "631e9d25b2fd4f46d1189c81036fb93bbfefa3a67d210561672e4c7a9bf61cd1"
     },
     {
       "path": "reports/latest-verification.json",
       "kind": "verification",
-      "bytes": 34832329,
-      "sha256": "c5606e512c02ee2b52b7f7b5fd8808e129e566b93cb7205333b6b17e229dfc71"
+      "bytes": 39062766,
+      "sha256": "9ecd2ac3249d82c733bf7c8f002f07594b399773ebb65205dbd94ce865aa8fb8"
     },
     {
       "path": "reports/data-go-kr/operation-manifest.json",
       "kind": "data_go_kr_operation_manifest",
-      "bytes": 25250423,
-      "sha256": "47bd346ad1f54204182232a59986d24221310515973b1f51d5b3d016c22ec470"
+      "bytes": 25252205,
+      "sha256": "adf80f0e942365e9510f95e4a9abee0d8fb354c3fe6d664ac6285f347aa3db50"
     },
     {
       "path": "reports/dependencies.json",
       "kind": "dependencies",
-      "bytes": 19147887,
-      "sha256": "085436cef210c8e0b7b8f89750c79401cfa01b7e48abf3e19d21e7422e37811d"
+      "bytes": 19148798,
+      "sha256": "6c138e508a1d3463b7435711998babddab0e58df53084450d4fa90f70ab2f53b"
     }
   ]
 }

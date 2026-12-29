@@ -9,6 +9,8 @@ import pathlib
 import tempfile
 import unittest
 
+from tests.rights_fixture import write_rights, bind_registry, complete_manifest, registry_rows, snapshot
+
 import jsonschema
 
 
@@ -38,6 +40,8 @@ def _sample_manifest() -> dict:
                 "provenance": {
                     "provider": "data.go.kr",
                     "dataset_id": "15084084",
+                    "source_system": "data.go.kr",
+                    "upstream_operation_key": "단기예보조회",
                     "operation_name": "단기예보조회",
                 },
                 "transport": {
@@ -55,6 +59,8 @@ def _sample_manifest() -> dict:
                 "provenance": {
                     "provider": "data.go.kr",
                     "dataset_id": "15000001",
+                    "source_system": "data.go.kr",
+                    "upstream_operation_key": "비상업조회",
                     "operation_name": "비상업조회",
                 },
                 "transport": {
@@ -107,6 +113,7 @@ class GenerateDatasetResolversTest(unittest.TestCase):
             "unknown",
             "COPYRIGHT_ART7",
             "KOGL_1",
+            "kogl_0",
         ):
             self.assertEqual(
                 MODULE.classify_distribution_policy(
@@ -138,7 +145,7 @@ class GenerateDatasetResolversTest(unittest.TestCase):
             ),
             "byo_local_only",
         )
-        for allowed in ("unrestricted", "kogl_0", "kogl_1"):
+        for allowed in ("unrestricted", "kogl_1"):
             self.assertEqual(
                 MODULE.classify_distribution_policy(
                     "data.go.kr",
@@ -148,29 +155,15 @@ class GenerateDatasetResolversTest(unittest.TestCase):
                 msg=allowed,
             )
 
-    def test_schema_rejects_hosted_policy_with_missing_or_unverified_rights(self) -> None:
-        schema = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
+    def _check_hosted_schema(self, schema, payload) -> None:
         validator = jsonschema.Draft202012Validator(schema)
-        dataset_bytes, _ = MODULE.build_resolver_payloads(
-            _sample_manifest(),
-            rights_by_dataset={
-                "15084084": {
-                    "commercial_ok": True,
-                    "derivative_ok": True,
-                    "third_party_rights": False,
-                    "license_code": "kogl_1",
-                    "observed_at": "2026-12-27T00:00:00Z",
-                }
-            },
-            schema=schema,
-        )
-        payload = json.loads(dataset_bytes["datasets/15084084.json"].decode("utf-8"))
         self.assertEqual(payload["distribution_policy"], "hosted_pack_ok")
         validator.validate(payload)
         mutations = (
             ("license_code", None),
             ("license_code", ""),
             ("license_code", "COPYRIGHT_ART7"),
+            ("license_code", "kogl_0"),
             ("commercial_ok", None),
             ("derivative_ok", None),
             ("third_party_rights", None),
@@ -190,33 +183,31 @@ class GenerateDatasetResolversTest(unittest.TestCase):
             rights_path = tmp_path / "source-rights.json"
             out_dir = tmp_path / "resolvers"
 
-            manifest_path.write_text(json.dumps(_sample_manifest()), encoding="utf-8")
-            rights_path.write_text(
-                json.dumps(
+            manifest_path.write_text(json.dumps(complete_manifest(_sample_manifest())), encoding="utf-8")
+            registry = tmp_path / "registry.json"
+            registry.write_text(json.dumps(registry_rows(_sample_manifest())))
+            bind_registry(manifest_path, registry)
+            write_rights(rights_path,
+                json.dumps(snapshot([
                     {
-                        "schema_version": "datapan.source-rights.v1",
-                        "entries": [
-                            {
-                                "spec_id": "15084084",
-                                "provider": "data.go.kr",
-                                "commercial_ok": True,
-                                "derivative_ok": True,
-                                "third_party_rights": False,
-                                "license_code": "kogl_1",
-                                "observed_at": "2026-12-10T00:00:00Z",
-                            },
-                            {
-                                "spec_id": "15000001",
-                                "provider": "data.go.kr",
-                                "commercial_ok": False,
-                                "derivative_ok": False,
-                                "third_party_rights": False,
-                                "license_code": "kogl_2",
-                                "observed_at": "2026-12-10T00:00:00Z",
-                            },
-                        ],
-                    }
-                ),
+                        "spec_id": "15084084",
+                        "provider": "data.go.kr",
+                        "commercial_ok": True,
+                        "derivative_ok": True,
+                        "third_party_rights": False,
+                        "license_code": "kogl_1",
+                        "observed_at": "2026-12-10T00:00:00Z",
+                    },
+                    {
+                        "spec_id": "15000001",
+                        "provider": "data.go.kr",
+                        "commercial_ok": False,
+                        "derivative_ok": False,
+                        "third_party_rights": False,
+                        "license_code": "kogl_2",
+                        "observed_at": "2026-12-10T00:00:00Z",
+                    },
+                ])),
                 encoding="utf-8",
             )
 
@@ -224,7 +215,7 @@ class GenerateDatasetResolversTest(unittest.TestCase):
                 [
                     "--operation-manifest",
                     str(manifest_path),
-                    "--source-rights",
+                    "--registry", str(registry), "--source-rights",
                     str(rights_path),
                     "--output-dir",
                     str(out_dir),
@@ -237,14 +228,14 @@ class GenerateDatasetResolversTest(unittest.TestCase):
             payload_nc = json.loads((out_dir / "datasets/15000001.json").read_text(encoding="utf-8"))
             jsonschema.Draft202012Validator(schema, format_checker=jsonschema.FormatChecker()).validate(payload_ok)
             jsonschema.Draft202012Validator(schema, format_checker=jsonschema.FormatChecker()).validate(payload_nc)
-            self.assertEqual(payload_ok["distribution_policy"], "hosted_pack_ok")
+            self._check_hosted_schema(schema, payload_ok)
             self.assertEqual(payload_nc["distribution_policy"], "byo_local_only")
 
             rc_check = MODULE.main(
                 [
                     "--operation-manifest",
                     str(manifest_path),
-                    "--source-rights",
+                    "--registry", str(registry), "--source-rights",
                     str(rights_path),
                     "--output-dir",
                     str(out_dir),
@@ -259,7 +250,7 @@ class GenerateDatasetResolversTest(unittest.TestCase):
                     [
                         "--operation-manifest",
                         str(manifest_path),
-                        "--source-rights",
+                        "--registry", str(registry), "--source-rights",
                         str(rights_path),
                         "--output-dir",
                         str(out_dir),

@@ -30,6 +30,15 @@
       "type": "string",
       "minLength": 1
     },
+    "rights_snapshot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["generated_at"],
+      "properties": {
+        "generated_at": {"type": "string", "format": "date-time"},
+        "expires_at": {"type": "string", "format": "date-time"}
+      }
+    },
     "generated_at": {
       "type": "string",
       "format": "date-time"
@@ -159,8 +168,10 @@
               "rights": {
                 "properties": {
                   "license_code": {
-                    "enum": ["unrestricted", "kogl_0", "kogl_1"]
+                    "enum": ["unrestricted", "kogl_1"]
                   },
+                  "fetch_status": {"const": "ok"},
+                  "is_free": {"const": true},
                   "commercial_ok": {
                     "const": true
                   },
@@ -217,6 +228,9 @@
             "derivative_ok": {"type": ["boolean", "null"]},
             "third_party_rights": {"type": ["boolean", "null"]},
             "license_code": {"type": ["string", "null"]},
+            "is_free": {"type": ["boolean", "null"]},
+            "fetch_status": {"enum": ["ok", "not_found", "error"]},
+            "expires_at": {"type": "string", "format": "date-time"},
             "observed_at": {"type": ["string", "null"]}
           }
         },

@@ -24,9 +24,22 @@ import pathlib
 import re
 import sys
 from collections import Counter
-from datetime import UTC, datetime
+from datetime import datetime
 from typing import Any
 
+SCRIPTS_DIR = pathlib.Path(__file__).resolve().parent
+if str(SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS_DIR))
+
+from rights_snapshot import load_join, load_unique_json
+from source_legal_clearance import (  # noqa: E402
+    DEFAULT_CLEARANCE_PATH,
+    UNSET as CLEARANCE_UNSET,
+    classify_distribution_policy,
+)
+
+DEFAULT_MANIFEST = SCRIPTS_DIR.parent / "reports/data-go-kr/operation-manifest.json"
+DEFAULT_CLEARANCE = DEFAULT_CLEARANCE_PATH
 PUBLIC_INDEX_SCHEMA_VERSION = "datapan.public-catalog-index.v1"
 RIGHTS_BOUNDARY_NOTE = (
     "Observed upstream license metadata only; does not relicense upstream "
@@ -36,13 +49,6 @@ RIGHTS_BOUNDARY_NOTE = (
     "before hosted publication (see docs/source-rights.md)."
 )
 PORTAL_DETAIL_URL_TEMPLATE = "https://www.data.go.kr/data/{spec_id}/openapi.do"
-HOSTED_PACK_LICENSES = frozenset({"unrestricted", "kogl_0", "kogl_1"})
-HOSTED_VERBATIM_LICENSES = HOSTED_PACK_LICENSES | frozenset({"kogl_3"})
-PROHIBITED_HOSTED_LICENSES = frozenset({"kogl_2", "kogl_4", "cc_by_nc_sa"})
-
-
-def _utc_now_iso() -> str:
-    return datetime.now(UTC).replace(microsecond=0).isoformat().replace("+00:00", "Z")
 
 
 def _clean_text(value: Any, *, max_len: int | None = None) -> str:
@@ -70,59 +76,57 @@ def _normalize_approval(raw_value: Any) -> str:
     return "unknown"
 
 
-def derive_distribution_policy(rights: dict[str, Any] | None) -> tuple[str, list[str]]:
+def derive_distribution_policy(
+    rights: dict[str, Any] | None,
+    *,
+    provider: str = "data.go.kr",
+    clearance_policy: dict[str, Any] | None | object = CLEARANCE_UNSET,
+    clearance_path: pathlib.Path | str | None = None,
+    now: datetime | str | None = None,
+    dataset: dict[str, Any] | None = None,
+) -> tuple[str, list[str]]:
     """Fail-closed Zone A (BYO) vs Zone B (Hosted eligible) policy derivation.
 
-    Missing, null, empty, unknown, or unverified rights never qualify for hosted
-    publication. ``third_party_rights`` must be explicitly ``False`` for every
-    hosted policy, and each license code is checked against an explicit
-    allowlist rather than a denylist.
+    Keep incomplete observations distinct from known BYO-only rights.
+    Only canonical clearance can admit a dataset to Zone B.
     """
     if not isinstance(rights, dict):
         return "manual_review", ["zone_a_byo"]
-
     fetch_status = str(rights.get("fetch_status") or "").strip()
     if fetch_status == "not_found":
         return "upstream_deleted", []
-    if fetch_status != "ok":
-        return "manual_review", ["zone_a_byo"]
-
-    raw_license_code = rights.get("license_code")
-    license_code = raw_license_code.strip() if isinstance(raw_license_code, str) else ""
-    is_free = rights.get("is_free")
-    commercial_ok = rights.get("commercial_ok")
-    derivative_ok = rights.get("derivative_ok")
-    third_party_rights = rights.get("third_party_rights")
-
-    known_hosted_licenses = (
-        HOSTED_VERBATIM_LICENSES | PROHIBITED_HOSTED_LICENSES
+    license_code = rights.get("license_code")
+    known_codes = (
+        "unrestricted", "kogl_0", "kogl_1", "kogl_2", "kogl_3", "kogl_4",
+        "cc_by_nc_sa", "cc_by_4_0", "cc0_1_0", "public_domain",
     )
-    if (
-        license_code not in known_hosted_licenses
-        or is_free is not True
-    ):
+    if fetch_status != "ok" or license_code not in known_codes or rights.get("is_free") is not True:
         return "manual_review", ["zone_a_byo"]
 
-    if commercial_ok is False or third_party_rights is True:
+    # Explicit restrictions still take precedence over incomplete evidence.
+    commercial = rights.get("commercial_ok")
+    third_party = rights.get("third_party_rights")
+    if commercial is False or third_party is True:
         return "byo_local_only", ["zone_a_byo"]
-    if license_code in PROHIBITED_HOSTED_LICENSES:
-        return "byo_local_only", ["zone_a_byo"]
-    if third_party_rights is not False:
+    derivative = rights.get("derivative_ok")
+    if commercial is not True or not isinstance(derivative, bool):
+        return "manual_review", ["zone_a_byo"]
+    if third_party is not False:
         return "manual_review", ["zone_a_byo"]
 
-    if license_code in HOSTED_PACK_LICENSES:
-        if commercial_ok is True and derivative_ok is True:
-            return "hosted_pack_ok", ["zone_a_byo", "zone_b_hosted_eligible"]
-        if commercial_ok is True and derivative_ok is False:
-            return "hosted_verbatim_only", ["zone_a_byo", "zone_b_hosted_eligible"]
-        return "manual_review", ["zone_a_byo"]
-
-    if license_code == "kogl_3":
-        if commercial_ok is True and derivative_ok is False:
-            return "hosted_verbatim_only", ["zone_a_byo", "zone_b_hosted_eligible"]
-        return "manual_review", ["zone_a_byo"]
-
-    return "manual_review", ["zone_a_byo"]
+    policy = classify_distribution_policy(
+        provider,
+        rights,
+        clearance_policy=clearance_policy,
+        clearance_path=clearance_path,
+        now=now,
+        require_fetch_ok=True,
+        require_is_free=True,
+        dataset=dataset,
+    )
+    if policy == "hosted_pack_ok":
+        return "hosted_pack_ok", ["zone_a_byo", "zone_b_hosted_eligible"]
+    return "byo_local_only", ["zone_a_byo"]
 
 
 def _build_primary_route(
@@ -156,30 +160,26 @@ def _build_primary_route(
 
 
 def build_public_catalog_index(
-    registry_specs: list[dict[str, Any]],
-    source_rights_catalog: dict[str, Any],
+    registry_specs: bytes | pathlib.Path,
+    source_rights_catalog: pathlib.Path,
     *,
+    operation_manifest_path: pathlib.Path = DEFAULT_MANIFEST,
     extra_routes_by_spec_id: dict[str, list[dict[str, Any]]] | None = None,
     generated_at: str | None = None,
     description_max_len: int = 280,
+    clearance_policy: dict[str, Any] | None | object = CLEARANCE_UNSET,
+    clearance_path: pathlib.Path | str | None = None,
+    now: datetime | str | None = None,
 ) -> dict[str, Any]:
-    rights_by_id: dict[str, dict[str, Any]] = {}
-    for entry in source_rights_catalog.get("entries", []):
-        if isinstance(entry, dict) and entry.get("spec_id"):
-            rights_by_id[str(entry["spec_id"])] = entry
+    _, registry, operations, snapshot, rights_by_id = load_join(
+        operation_manifest_path, registry_specs, source_rights_catalog, now, catalog=True
+    )
+    executable = {key for _, key, _, _ in operations}
 
     extra_routes = extra_routes_by_spec_id or {}
     datasets: list[dict[str, Any]] = []
-    seen_ids: set[str] = set()
 
-    for spec in registry_specs:
-        if not isinstance(spec, dict):
-            continue
-        spec_id = str(spec.get("id") or "").strip()
-        if not spec_id or spec_id in seen_ids:
-            continue
-        seen_ids.add(spec_id)
-
+    for spec_id, spec in registry.items():
         source = spec.get("source") if isinstance(spec.get("source"), dict) else {}
         raw_source = source.get("raw") if isinstance(source.get("raw"), dict) else {}
         operations = spec.get("operations") if isinstance(spec.get("operations"), list) else []
@@ -213,7 +213,14 @@ def build_public_catalog_index(
                 break
 
         rights = rights_by_id.get(spec_id)
-        policy, zones = derive_distribution_policy(rights)
+        policy, zones = derive_distribution_policy(
+            rights,
+            provider=spec["provider"],
+            clearance_policy=clearance_policy,
+            clearance_path=clearance_path,
+            now=now,
+            dataset=spec,
+        )
 
         rights_summary: dict[str, Any] = {
             "fetch_status": (rights or {}).get("fetch_status", "unobserved"),
@@ -230,14 +237,15 @@ def build_public_catalog_index(
         }
 
         routes = [_build_primary_route(spec_id, api_type, raw_source, rights)]
-        for extra in extra_routes.get(spec_id, []):
-            if isinstance(extra, dict):
-                routes.append(extra)
+        # The primary portal is discovery metadata, not a callable endpoint.
+        # Do not attach gateways without an admitted operation.
+        if spec_id in executable:
+            routes.extend(extra for extra in extra_routes.get(spec_id, []) if isinstance(extra, dict))
 
         datasets.append(
             {
                 "id": spec_id,
-                "provider": str(spec.get("provider") or "data.go.kr"),
+                "provider": spec["provider"],
                 "title": _clean_text(spec.get("title") or raw_source.get("list_title") or spec_id),
                 "description": _clean_text(spec.get("description") or raw_source.get("desc") or "", max_len=description_max_len),
                 "organization": _clean_text(spec.get("organization") or raw_source.get("org_nm") or "") or None,
@@ -269,8 +277,8 @@ def build_public_catalog_index(
 
     return {
         "schema_version": PUBLIC_INDEX_SCHEMA_VERSION,
-        "generated_at": generated_at or _utc_now_iso(),
-        "source_rights_generated_at": source_rights_catalog.get("generated_at"),
+        "generated_at": generated_at or snapshot["generated_at"],
+        "source_rights_generated_at": snapshot.get("generated_at"),
         "rights_boundary_note": RIGHTS_BOUNDARY_NOTE,
         "summary": {
             "total_datasets": len(datasets),
@@ -300,7 +308,13 @@ def main(argv: list[str] | None = None) -> int:
         "--source-rights",
         required=True,
         type=pathlib.Path,
-        help="Path to datapan.source-rights.v1 catalog JSON",
+        help="Source-rights JSON with trusted adjacent .sha256 digest",
+    )
+    parser.add_argument(
+        "--clearance",
+        type=pathlib.Path,
+        default=DEFAULT_CLEARANCE,
+        help="Path to canonical policy/source-legal-clearance.v1.json",
     )
     parser.add_argument(
         "--extra-routes",
@@ -316,30 +330,24 @@ def main(argv: list[str] | None = None) -> int:
         help="Optional compact top-N live datasets JSON for initial SEO SSG/sitemap",
     )
     parser.add_argument("--top-seo-limit", type=int, default=1000)
+    parser.add_argument("--operation-manifest", type=pathlib.Path, default=DEFAULT_MANIFEST)
     parser.add_argument("--generated-at", default=None)
     parser.add_argument("--compact", action="store_true", help="Write minified JSON for smaller CDN payload")
     args = parser.parse_args(argv)
 
-    registry_raw = json.loads(args.registry.read_text(encoding="utf-8"))
-    if isinstance(registry_raw, dict):
-        registry_specs = registry_raw.get("specs") or registry_raw.get("services") or []
-    elif isinstance(registry_raw, list):
-        registry_specs = registry_raw
-    else:
-        raise ValueError(f"Unsupported registry format in {args.registry}")
-
-    source_rights = json.loads(args.source_rights.read_text(encoding="utf-8"))
     extra_routes = (
-        json.loads(args.extra_routes.read_text(encoding="utf-8"))
+        load_unique_json(args.extra_routes)
         if args.extra_routes is not None and args.extra_routes.is_file()
         else None
     )
 
     index_doc = build_public_catalog_index(
-        registry_specs,
-        source_rights,
+        args.registry,
+        args.source_rights,
+        operation_manifest_path=args.operation_manifest,
         extra_routes_by_spec_id=extra_routes,
         generated_at=args.generated_at,
+        clearance_path=args.clearance,
     )
 
     dump_kwargs: dict[str, Any] = (

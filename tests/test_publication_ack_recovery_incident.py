@@ -348,6 +348,68 @@ class IncidentGitHub:
         return run
 
 
+@unittest.skipUnless(sys.platform == "linux", "Linux atomic directory exchange")
+class AtomicRetryTests(unittest.TestCase):
+    def interrupt(self, operation, function, count):
+        original = getattr(os, function)
+        pid = os.fork()
+        if pid == 0:
+            def cut(*args):
+                nonlocal count
+                result = original(*args)
+                count -= 1
+                if count == 0:
+                    os._exit(137)
+                return result
+
+            try:
+                with mock.patch.object(os, function, cut):
+                    operation()
+            finally:
+                os._exit(1)
+        self.assertEqual(os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1]), 137)
+
+    def test_summary_preserves_last_complete_file_and_cleans_residue(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = pathlib.Path(tmp) / "summary.json"
+            RECOVERY.write_summary(path, {"old": True})
+            old = path.read_bytes()
+
+            def write():
+                RECOVERY.write_summary(path, {"new": True})
+
+            self.interrupt(write, "fsync", 1)
+            self.assertEqual(path.read_bytes(), old)
+            self.assertEqual(len(list(path.parent.iterdir())), 2)
+            write()
+            self.assertEqual(json.loads(path.read_bytes()), {"new": True})
+            self.assertEqual(list(path.parent.iterdir()), [path])
+
+    def test_generation_never_partially_switched(self):
+        names = ("semantic-diff.json", "regeneration-queue.json", "quarantine.json", "composition-receipt.json")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+
+            def write():
+                return RUNNER.update_registry_review_artifacts(root, "generation", root)
+
+            for name in names:
+                (root / name).write_bytes(b"[0]")
+            target = write()
+            for name in names:
+                (root / name).write_bytes(b"[12345]")
+            self.interrupt(write, "replace", 2)
+            self.assertEqual({(target / n).read_bytes() for n in names}, {b"[0]"})
+            self.interrupt(write, "fsync", 9)  # four file/directory pairs, then activation
+            self.assertEqual({(target / n).read_bytes() for n in names}, {b"[12345]"})
+            write()
+            self.assertEqual(list(target.parent.iterdir()), [target])
+            (target / "foreign").touch()
+            with self.assertRaises(RUNNER.PromotionError):
+                write()
+            self.assertTrue((target / "foreign").exists())
+
+
 class PublicationAckRecoveryIncidentTests(unittest.TestCase):
     def setUp(self) -> None:
         self.fixture = {
@@ -885,7 +947,145 @@ class PublicationAckRecoveryIncidentTests(unittest.TestCase):
         self.assertEqual(self.github.pr_reads, [])
         self.assertLessEqual(result["github_requests"], RECOVERY.MAX_GITHUB_REQUESTS)
 
+    def catalogue_window(self, count):
+        # Real ZIPs and publisher authentication; only the remote catalogue
+        # landing/ref decision is substituted. All runs share a source commit.
+        sys.path.insert(0, str(ROOT / "scripts"))
+        self.addCleanup(sys.path.remove, str(ROOT / "scripts"))
+        source = "e34062309a48b0e0b6c0f38add32f0cdec088616"
+        self.github.set_commit_association(source, [self.github.outside_association(source)])
+        self.github.publisher_runs.clear()
+        for index in range(count):
+            run = self.github.add_publisher(
+                run_id=50732978923 + index, artifact_id=17410026365 + index,
+                source_sha=source, created_at=f"2026-10-04T10:{index:02d}:00Z",
+            )
+            run["display_title"] = f"Catalogue publication {source}"
+        return self.github.publisher_runs
+
+    def downloads(self):
+        return [path for _, path in self.github.requests if path.endswith("/zip")]
+
+    def test_schedule_52133030444_twenty_receipts_and_legacy_fallback(self):
+        runs = self.catalogue_window(20)
+        self.assertEqual((RECOVERY.MAX_PUBLISHER_RUNS, RECOVERY.MAX_RECEIPT_DOWNLOADS), (20, 20))
+        with mock.patch.object(RECOVERY.PublicationAckRecovery, "acknowledge_verified_catalogue",
+                               side_effect=[False] + [True] * 19):
+            result = self.execute(mode="schedule")
+        self.assertEqual(result["unresolved_candidates"], [])
+        self.assertEqual(result["outcome"], "outside_c_publications_only")
+        self.assertEqual(result["outside_c_publications"][0]["run_id"], runs[0]["id"])
+        self.assertEqual(result["receipt_downloads"], 20)
+        self.assertEqual(len(self.downloads()), 20)
+        self.assertEqual(len(set(self.downloads())), 20)
+        self.assertFalse(self.writes)
+
+    def test_fallback_does_not_starve_later_unique_receipt(self):
+        runs = self.catalogue_window(20)
+        self.github.redirect_hops_per_archive = 4
+        runs[-1]["display_title"] = "Ordinary publication"
+        with mock.patch.object(RECOVERY.PublicationAckRecovery, "acknowledge_verified_catalogue",
+                               return_value=False):
+            result = self.execute(mode="schedule")
+        rows = result["outside_c_publications"]
+        self.assertEqual([row["run_id"] for row in rows], [run["id"] for run in runs])
+        self.assertEqual(len({row["receipt_sha256"] for row in rows}), 20)
+        self.assertEqual(len({row["artifact_id"] for row in rows}), 20)
+        self.assertEqual(len(self.downloads()), 20)
+        self.assertEqual(result["outcome"], "outside_c_publications_only")
+        self.assertLessEqual(result["github_requests"], 256)
+
+    def test_download_guard_independently_rejects_twenty_first_zip(self):
+        runs = self.catalogue_window(21)
+        recovery = RECOVERY.PublicationAckRecovery(ROOT, REPOSITORY, self.api, RUNNER, now=lambda: INCIDENT_NOW)
+        recovery.initialize()
+        for run in runs[:20]:
+            recovery.authenticate_publisher(run, expected_attempt=run["run_attempt"])
+        with self.assertRaisesRegex(RECOVERY.RecoveryError, "receipt_download_limit_exceeded"):
+            recovery.authenticate_publisher(runs[-1], expected_attempt=runs[-1]["run_attempt"])
+        self.assertEqual(recovery.summary["receipt_downloads"], 20)
+        self.assertEqual(len(self.downloads()), 20)
+
+    def test_receipt_reuse_rejects_each_identity_or_metadata_change(self):
+        run, = self.catalogue_window(1)
+        recovery = RECOVERY.PublicationAckRecovery(ROOT, REPOSITORY, self.api, RUNNER, now=lambda: INCIDENT_NOW)
+        recovery.initialize()
+        verified = recovery.authenticate_publisher(run, expected_attempt=None)
+        for key, value in {
+            "run_id": run["id"] + 1, "attempt": run["run_attempt"] + 1,
+            "artifact_id": verified["artifact_id"] + 1, "head_sha": "a" * 40,
+            "publisher_job_started_at": "2026-10-04T09:00:00+00:00",
+            "publication": {**verified["publication"], "source_sha": "b" * 40},
+            "artifact_size": verified["artifact_size"] + 1, "artifact_digest": "sha256:" + "0" * 64,
+        }.items():
+            with self.subTest(key=key), self.assertRaisesRegex(
+                RECOVERY.RecoveryError, "publisher_receipt_(identity|metadata)_changed",
+            ):
+                recovery.authenticate_publisher(run, expected_attempt=None, prior={**verified, key: value})
+        self.assertEqual(len(self.downloads()), 1)
+
+    def test_fallback_rechecks_live_artifact_and_never_shares_between_executions(self):
+        run, = self.catalogue_window(1)
+        artifact = self.github.artifact_objects[run["id"]]["artifacts"][0]
+
+        def replace_artifact(*args):
+            artifact["id"] += 1
+            return False
+
+        with (
+            mock.patch.object(RECOVERY.PublicationAckRecovery, "acknowledge_verified_catalogue",
+                              side_effect=replace_artifact),
+            mock.patch.object(RECOVERY.PublicationAckRecovery, "classify_publication",
+                              return_value=("canonical", {"number": 1071})),
+        ):
+            result = self.execute(mode="schedule")
+        self.assertEqual(result["outcome"], "recovery_blocked")
+        self.assertEqual(result["unresolved_candidates"][0]["reason"], "publisher_receipt_identity_changed")
+        artifact["id"] -= 1
+        with mock.patch.object(RECOVERY.PublicationAckRecovery, "acknowledge_verified_catalogue",
+                               return_value=False):
+            self.assertEqual(self.execute(mode="schedule")["outcome"], "outside_c_publications_only")
+        self.assertEqual(len(self.downloads()), 2)
+        self.assertFalse(self.writes)
+
+    def test_overflow_retains_valid_identities_when_attempt_missing(self):
+        runs = self.catalogue_window(21)
+        del runs[4]["run_attempt"]
+        with mock.patch.object(RECOVERY.PublicationAckRecovery, "acknowledge_verified_catalogue") as ack:
+            result = self.execute(mode="schedule")
+        self.assertEqual(result["outcome"], "recovery_blocked")
+        rows = result["unresolved_candidates"]
+        self.assertEqual([row["run_id"] for row in rows], [run["id"] for run in runs])
+        self.assertEqual([row["run_attempt"] for row in rows], [run.get("run_attempt") for run in runs])
+        self.assertFalse(self.downloads() or self.writes)
+        ack.assert_not_called()
+
+    def test_overflow_reports_all_unverified_identities_without_writes(self):
+        runs = self.catalogue_window(21)
+        expected = [(row["id"], row["run_attempt"]) for row in runs]
+        runs.reverse()
+        with mock.patch.object(RECOVERY.PublicationAckRecovery, "acknowledge_verified_catalogue") as ack:
+            result = self.execute(mode="schedule")
+        self.assertEqual(result["outcome"], "recovery_blocked")
+        self.assertEqual(result["reason"], "discovery_limit_exceeded")
+        self.assertEqual([(row["run_id"], row["run_attempt"]) for row in result["unresolved_candidates"]], expected)
+        self.assertEqual(result["publisher_runs_considered"], 0)
+        self.assertEqual(result["git_cas_transactions"], 0)
+        self.assertFalse(self.downloads() or self.writes)
+        ack.assert_not_called()
+
     def test_nineteen_outside_publications_do_not_starve_twentieth_c_ack_with_full_budget(self) -> None:
+        self.check_full_budget_window(catalogue=False)
+
+    def test_nineteen_catalogue_fallbacks_do_not_starve_twentieth_c_ack(self):
+        sys.path.insert(0, str(ROOT / "scripts"))
+        self.addCleanup(sys.path.remove, str(ROOT / "scripts"))
+        with mock.patch.object(RECOVERY.PublicationAckRecovery, "acknowledge_verified_catalogue",
+                               return_value=False) as ack:
+            self.check_full_budget_window(catalogue=True)
+        self.assertEqual(ack.call_count, 19)
+
+    def check_full_budget_window(self, *, catalogue):
         journal = copy.deepcopy(self.fixture["journal"])
         target = journal["records"][-1]
         target["status"] = "pending-review"
@@ -908,6 +1108,9 @@ class PublicationAckRecoveryIncidentTests(unittest.TestCase):
                 artifact_id=11320000000 + index,
                 created_at=f"2026-10-04T10:{index:02d}:00Z",
             )
+        if catalogue:
+            for run in self.github.publisher_runs:
+                run["display_title"] = f"Catalogue publication {outside_source}"
         outside = self.github.outside_association(outside_source)
         self.github.set_commit_association(outside_source, [outside])
 

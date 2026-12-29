@@ -279,16 +279,11 @@ def _public_scope_for_source(clearance: dict[str, Any] | None) -> str:
         return "unreviewed_byo_local"
     if not isinstance(rights, dict) or not isinstance(rights.get("allowed_licenses"), list):
         return "unreviewed_byo_local"
-    allowed_lics: list[str] = []
-    for license_code in rights["allowed_licenses"]:
-        if not isinstance(license_code, str):
-            return "unreviewed_byo_local"
-        cleaned = license_code.strip()
-        if not cleaned:
-            return "unreviewed_byo_local"
-        if cleaned not in allowed_lics:
-            allowed_lics.append(cleaned)
-    if not allowed_lics:
+    allowed_lics = rights["allowed_licenses"]
+    if not allowed_lics or any(
+        code not in ("unrestricted", "kogl_1", "cc_by_4_0", "cc0_1_0", "public_domain")
+        for code in allowed_lics
+    ):
         return "unreviewed_byo_local"
     return f"cleared_whitelist:{','.join(allowed_lics)}"
 

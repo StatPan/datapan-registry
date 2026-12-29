@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import datetime as dt
 import hashlib
 import importlib
@@ -17,6 +18,8 @@ import tempfile
 import time
 import uuid
 import zipfile
+
+import atomic_output
 
 
 SHADOW = "catalogue-reconcile-shadow.yml"
@@ -149,6 +152,7 @@ def compose(archive, baseline, now):
     if digest(baseline) == report["key"]["canonical_sha256"]:
         require(not (canonical.keys() - candidate.keys()) and set(patch) == {
             key for key, row in candidate.items() if row != canonical.get(key)}, "held_or_unverified_row_changed")
+    pins = shadow.documented_operations()
     new_rows = {}
     seoul_owner = shadow.seoul.DECLARATION["subject"]["portal_dataset_id"]
     seoul_transition = False
@@ -168,6 +172,10 @@ def compose(archive, baseline, now):
         previous_digest = digest(shadow.encode(prior)) if prior is not None else None
         replacement = candidate[key]
         require(digest(shadow.encode(replacement)) == row["after"], "proposed_row_digest_mismatch")
+        try:
+            shadow.check_documented_operations(replacement, pins)
+        except shadow.Unverified as exc:
+            raise GateError(str(exc)) from exc
         if key == seoul_owner:
             seoul_transition = True
             native = record["detail"]
@@ -373,7 +381,7 @@ def land(base, head):
         raise GateError(ambiguous) from exc
 
 
-def audit_pr(branch, output, identity, sha, counts):
+def audit_pr(branch, holds, identity, sha, counts):
     prs = api("pulls", "-X", "GET", "-f", f"head=StatPan:{branch}", "-f", "base=main", "-f", "state=all")
     require(len(prs) <= 1, "promotion_pr_ambiguous")
     if prs:
@@ -382,7 +390,7 @@ def audit_pr(branch, output, identity, sha, counts):
     body = (f"Verified-only data.go.kr promotion for observation `{identity}`.\n\n"
             f"Candidate `{sha}`; exact full release CI is required before a non-force fast-forward.\n\n"
             + promotion_summary(counts, "Candidate rows") + "\n\n"
-            + (output / "holds.md").read_text() + "\n🤖 Generated with [Claude Code](https://claude.com/claude-code)")
+            + holds + "\n🤖 Generated with [Claude Code](https://claude.com/claude-code)")
     pr = api("pulls", "-X", "POST", "-f", f"head={branch}", "-f", "base=main",
              "-f", "title=Promote verified data.go.kr catalogue deltas", "-f", f"body={body}")
     require(pr["head"]["sha"] == sha, "created_promotion_pr_head_mismatch")
@@ -427,7 +435,7 @@ def update_policy_preparation_revision(revision, registry_sha256):
     canonical["revision"] = revision
     canonical["manifest_sha256"] = registry_sha256
     backend["revision"] = revision
-    policy_path.write_text(json.dumps(policy, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    atomic_output.atomic_write(policy_path, (json.dumps(policy, ensure_ascii=False, indent=2) + "\n").encode())
 
 
 def upload_candidate_to_hf(path=None, *, repository=REPOSITORY, token=None, api=None, operation_factory=None, materializer=None):
@@ -611,20 +619,39 @@ def prepare_release(base, stamp, identity, output, cli=None, *, slice_id=None, p
 def dry_prepare(archive, output):
     base = git("rev-parse", "HEAD").strip()
     baseline = Path(REGISTRY).read_bytes()
-    report = json.loads(member(archive, "evidence.json", 16 << 20))
     identity, candidate, _ = compose(archive, baseline, dt.datetime.now(dt.timezone.utc))
-    for name, limit in (("evidence.json", 16 << 20), ("promotion-diff.json", 16 << 20), ("holds.md", 1 << 20)):
-        (output / name).write_bytes(member(archive, name, limit))
-    if candidate is None:
-        return
-    Path(".datapan").mkdir(exist_ok=True)
-    Path(".datapan/catalogue-release-baseline.json").write_bytes(baseline)
-    Path(REGISTRY).write_bytes(candidate)
-    head, manifest = prepare_release(base, report["observation"]["observed_at"], identity, output)
-    for name, diff in (("release-diff-stat.txt", "--stat"), ("release-diff-numstat.txt", "--numstat")):
-        (output / name).write_text(git("diff", diff, base, head))
-    (output / "release-sha256.txt").write_text(f"{digest(manifest)}  manifest.json\n{digest(candidate)}  {REGISTRY}\n")
-    print(f"Dry release candidate {head}; no remote candidate or canonical ref written", flush=True)
+    reports = {name: member(archive, name, limit) for name, limit in (
+        ("evidence.json", 16 << 20), ("promotion-diff.json", 16 << 20), ("holds.md", 1 << 20))}
+    report = json.loads(reports["evidence.json"])
+    # Keep the producer's candidate bound to its reports, even on replay into
+    # an output directory which still contains an older candidate.
+    if "candidate_sha256" in report:
+        reports["candidate.registry.json"] = member(archive, "candidate.registry.json", 256 << 20)
+        require(digest(reports["candidate.registry.json"]) == report["candidate_sha256"], "candidate_digest_mismatch")
+    if candidate is not None:
+        # Regeneration changes the index, registry and many tracked files. A killed
+        # dry run must not turn its own candidate into the next retry's baseline.
+        with tempfile.TemporaryDirectory() as tmp:
+            scratch = Path(tmp).resolve()
+            checkout = scratch / "registry"
+            git("clone", "--quiet", "--shared", "--no-checkout", ".", str(checkout))
+            with contextlib.chdir(checkout):
+                git("checkout", "--quiet", "--detach", base)
+                Path(".datapan").mkdir(exist_ok=True)
+                Path(".datapan/catalogue-release-baseline.json").write_bytes(baseline)
+                Path(REGISTRY).write_bytes(candidate)
+                head, manifest = prepare_release(base, report["observation"]["observed_at"], identity, scratch)
+                for name, diff in (("release-diff-stat.txt", "--stat"), ("release-diff-numstat.txt", "--numstat")):
+                    reports[name] = git("diff", diff, base, head).encode()
+                reports["release-sha256.txt"] = (
+                    f"{digest(manifest)}  manifest.json\n{digest(candidate)}  {REGISTRY}\n".encode())
+
+    def read_detail(address):
+        return member(archive, f"details/{address}.json", 8 << 20)
+
+    atomic_output.publish_catalogue(output, reports, read_detail=read_detail)
+    if candidate is not None:
+        print(f"Dry release candidate {head}; no remote candidate or canonical ref written", flush=True)
 
 
 def promotion_counts(report, patch):
@@ -718,7 +745,7 @@ def promote(run, attempt, output):
         report = json.loads(member(archive, "evidence.json", 16 << 20))
         require(len(release_rows) == 1 and release_rows[0]["sha256"] == report["key"]["canonical_sha256"],
                 "reconcile_base_digest_not_bound_to_producer")
-        (output / "holds.md").write_bytes(member(archive, "holds.md", 1 << 20))
+        holds = member(archive, "holds.md", 1 << 20).decode("utf-8")
         identity = observation_id(archive)
         slice_id = f"{run}{attempt:06d}"
         git("fetch", "--no-tags", "origin", "+refs/heads/main:refs/remotes/origin/main")
@@ -757,8 +784,8 @@ def promote(run, attempt, output):
                 continue_reconcile(report, run)
                 return
             Path(".datapan").mkdir(exist_ok=True)
-            Path(".datapan/catalogue-release-baseline.json").write_bytes(Path(REGISTRY).read_bytes())
-            Path(REGISTRY).write_bytes(candidate)
+            atomic_output.atomic_write(Path(".datapan/catalogue-release-baseline.json"), Path(REGISTRY).read_bytes())
+            atomic_output.atomic_write(Path(REGISTRY), candidate)
             hf_revision = upload_candidate_to_hf(Path(REGISTRY))
             head, manifest = prepare_release(
                 base, report["observation"]["observed_at"], identity, output,
@@ -771,7 +798,7 @@ def promote(run, attempt, output):
             require(pointer == (digest(candidate), len(candidate)), "candidate_pointer_mismatch")
             branch = BRANCH_PREFIX + head
             git("push", "origin", f"{head}:refs/heads/{branch}", timeout=300)
-            pr = audit_pr(branch, output, identity, head, counts)
+            pr = audit_pr(branch, holds, identity, head, counts)
             exact_release_check(branch, head)
             for row in patch.values():
                 check_fresh(row["verified_at"], dt.datetime.now(dt.timezone.utc))
@@ -813,7 +840,6 @@ def main():
     if args.dry_archive or args.dry_replay:
         require(os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch" and os.environ.get("GITHUB_REPOSITORY") == REPOSITORY,
                 "dry_preparation_requires_manual_same_repo_dispatch")
-        args.output.mkdir(parents=True, exist_ok=True)
         if args.dry_archive:
             archive = zipfile.ZipFile(args.dry_archive)
         else:

@@ -29,6 +29,9 @@ SELF_WORKFLOW = "scheduled-workflow-health.yml"
 # hour (observed ~6h median and up to ~10h gaps recently). Keep a buffer so
 # delay noise does not alert while a missed cycle is still caught promptly.
 HOURLY_MAX_AGE_HOURS = 18
+# Recovery has a tighter objective even when GitHub delays hourly schedules.
+ACK_WORKFLOW = "canonical-update-publication-ack.yml"
+ACK_MAX_AGE_HOURS = 6
 
 
 def _utc_now() -> datetime:
@@ -95,6 +98,9 @@ def discover_scheduled_workflows(workflows_dir: pathlib.Path) -> list[dict[str, 
         if not crons:
             continue
         cadence_class, max_age_hours = classify_cadence(crons)
+        # ACK has a six-hour recovery objective; detection waits for the next monitor poll.
+        if path.name == ACK_WORKFLOW:
+            max_age_hours = ACK_MAX_AGE_HOURS
         discovered.append(
             {
                 "workflow_file": path.name,
@@ -204,8 +210,13 @@ def evaluate_workflow(
         age_hours: float | None = None
         stale = True
     else:
-        age_hours = round((now - last_sched_dt).total_seconds() / 3600.0, 2)
-        stale = age_hours > max_age_hours
+        elapsed = (now - last_sched_dt).total_seconds()
+        if meta["workflow_file"] == ACK_WORKFLOW:
+            age_hours = round(elapsed / 3600.0, 4)
+            stale = elapsed > max_age_hours * 3600
+        else:
+            age_hours = round(elapsed / 3600.0, 2)
+            stale = age_hours > max_age_hours
 
     latest_sched_conclusion = (
         latest_sched.get("conclusion") or latest_sched.get("status")
