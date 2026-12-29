@@ -8,6 +8,8 @@ import json
 import pathlib
 import tempfile
 import unittest
+
+from tests.rights_fixture import write_rights, bind_registry, complete_manifest, registry_rows, snapshot
 from typing import Any
 
 import jsonschema
@@ -121,14 +123,22 @@ class UnifiedApiSpecsTest(unittest.TestCase):
                 {
                     "operation_id": "op-rest-1",
                     "protocol": "REST",
-                    "provenance": {"provider": "data.go.kr", "dataset_id": "15084084", "operation_name": "단기예보조회"},
+                    "provenance": {
+                        "provider": "data.go.kr", "dataset_id": "15084084",
+                        "source_system": "data.go.kr",
+                        "upstream_operation_key": "단기예보조회", "operation_name": "단기예보조회",
+                    },
                     "transport": {"endpoint": "https://apis.data.go.kr/1360000/VilageFcstInfoService_2.0/getVilageFcst", "method": "GET"},
                     "requirements": {"auth_parameter_names": ["serviceKey"], "approval_parameter_names": ["base_date"]},
                 },
                 {
                     "operation_id": "op-soap-1",
                     "protocol": "SOAP",
-                    "provenance": {"provider": "data.go.kr", "dataset_id": "15084085", "operation_name": "비누조회"},
+                    "provenance": {
+                        "provider": "data.go.kr", "dataset_id": "15084085",
+                        "source_system": "data.go.kr",
+                        "upstream_operation_key": "비누조회", "operation_name": "비누조회",
+                    },
                     "transport": {"endpoint": "https://apis.data.go.kr/soap/Service", "method": None},
                     "requirements": {"auth_parameter_names": ["serviceKey"], "approval_parameter_names": []},
                 },
@@ -154,7 +164,8 @@ class UnifiedApiSpecsTest(unittest.TestCase):
                         "response_params": [{"name": "fcstValue", "label": "예보 값"}],
                     }
                 ],
-            }
+            },
+            {"id": "15084085", "provider": "data.go.kr", "operations": [{"name": "비누조회"}]},
         ]
         with tempfile.TemporaryDirectory() as tmp:
             root = pathlib.Path(tmp)
@@ -164,8 +175,13 @@ class UnifiedApiSpecsTest(unittest.TestCase):
                 (specs_dir / name).write_text((ROOT / "specs/v1" / name).read_text(encoding="utf-8"), encoding="utf-8")
             m_path = root / "operation-manifest.json"
             r_path = root / "registry.json"
+            for row, source in zip(registry, registry_rows(manifest), strict=True):
+                row.setdefault("source", {}).update(source["source"])
+                row["operations"][0] = source["operations"][0] | row["operations"][0]
+            manifest = complete_manifest(manifest, registry)
             m_path.write_text(json.dumps(manifest), encoding="utf-8")
             r_path.write_text(json.dumps(registry), encoding="utf-8")
+            bind_registry(m_path, r_path)
 
             archive_dir = root / "archives"
             index_payload = MODULE.build_archives(
@@ -206,7 +222,7 @@ class UnifiedApiSpecsTest(unittest.TestCase):
             self.assertEqual(u2, "https://www.law.go.kr/DRF/lawSearch.do")
             self.assertEqual(q2, {"target": "eflaw", "OC": "user-oc", "page": 1, "display": 20, "type": "xml", "query": "민법"})
 
-            m3, u3, q3 = build_generic_request(compiled, "op-rest-1", "dgk-key", params={"base_date": "20261216", "nx": 60})
+            m3, u3, q3 = build_generic_request(compiled, manifest["operations"][0]["operation_id"], "dgk-key", params={"base_date": "20261216", "nx": 60})
             self.assertEqual(m3, "GET")
             self.assertEqual(u3, "https://apis.data.go.kr/1360000/VilageFcstInfoService_2.0/getVilageFcst")
             self.assertEqual(
@@ -222,7 +238,11 @@ class UnifiedApiSpecsTest(unittest.TestCase):
                 {
                     "operation_id": f"op-{idx}",
                     "protocol": "REST",
-                    "provenance": {"provider": "data.go.kr", "dataset_id": ds_id, "operation_name": f"op_{idx}"},
+                    "provenance": {
+                        "provider": "data.go.kr", "dataset_id": ds_id,
+                        "source_system": "data.go.kr",
+                        "upstream_operation_key": f"key-{idx}", "operation_name": f"op_{idx}",
+                    },
                     "transport": {"endpoint": f"https://apis.data.go.kr/test/{ds_id}", "method": "GET"},
                     "requirements": {"auth_parameter_names": ["serviceKey"], "approval_parameter_names": []},
                 }
@@ -232,7 +252,8 @@ class UnifiedApiSpecsTest(unittest.TestCase):
                 )
             ],
         }
-        registry = [{"id": str(i), "title": f"ds-{i}", "provider": "data.go.kr"} for i in range(1001, 1007)]
+        registry = [{"id": str(i), "title": f"ds-{i}", "provider": "data.go.kr",
+                     "operations": [{"name": f"op_{i - 1000}"}]} for i in range(1001, 1007)]
         source_rights = {
             "schema_version": "datapan.source-rights.v1",
             "entries": [
@@ -291,10 +312,19 @@ class UnifiedApiSpecsTest(unittest.TestCase):
             m_path = root / "operation-manifest.json"
             r_path = root / "registry.json"
             sr_path = root / "source-rights.json"
+            for row, source in zip(registry, registry_rows(manifest), strict=True):
+                row.update(source)
+            manifest = complete_manifest(manifest, registry)
             m_path.write_text(json.dumps(manifest), encoding="utf-8")
             r_path.write_text(json.dumps(registry), encoding="utf-8")
-            sr_path.write_text(json.dumps(source_rights), encoding="utf-8")
+            bind_registry(m_path, r_path)
+            write_rights(sr_path, json.dumps(snapshot(source_rights["entries"])), encoding="utf-8")
 
+            with self.assertRaisesRegex(ValueError, "conflicting rights provider"):
+                MODULE.compile_data_go_kr(m_path, r_path, "2026-12-16T00:00:00Z", source_rights_path=sr_path)
+            # Retry with consistent provenance but an explicitly restricted license.
+            source_rights["entries"][-1].update(provider="data.go.kr", license_code="kogl_3")
+            write_rights(sr_path, json.dumps(snapshot(source_rights["entries"])), encoding="utf-8")
             compiled = MODULE.compile_data_go_kr(
                 m_path, r_path, "2026-12-16T00:00:00Z", source_rights_path=sr_path
             )

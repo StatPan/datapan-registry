@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import concurrent.futures
+import hashlib
 import http.client
 import importlib.util
 import json
@@ -28,6 +29,12 @@ import time
 import urllib.parse
 from datetime import UTC, datetime
 from typing import Any, Callable
+
+SCRIPTS_DIR = pathlib.Path(__file__).resolve().parent
+if str(SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS_DIR))
+import atomic_output
+from rights_inputs import AmbiguousEvidence, parse_unique_json, unique_index
 
 DIFF_SCHEMA_VERSION = "datapan.source-rights-diff.v1"
 DEFAULT_USER_AGENT = "DatapanRegistrySourceRightsObserver/1.0 (+https://github.com/StatPan/datapan-registry)"
@@ -60,7 +67,7 @@ def load_registry_targets(
     shard_index: int = 0,
     shard_count: int = 1,
 ) -> list[dict[str, str]]:
-    """Extract deduplicated (spec_id, jsonld_url) targets from data-go-kr.registry.json."""
+    """Extract unique (spec_id, jsonld_url) targets from data-go-kr.registry.json."""
     if shard_count < 1:
         raise ValueError(f"shard_count must be >= 1, got {shard_count}")
     if shard_index < 0 or shard_index >= shard_count:
@@ -68,25 +75,18 @@ def load_registry_targets(
             f"shard_index must satisfy 0 <= shard_index < shard_count ({shard_count}), got {shard_index}"
         )
 
-    raw = json.loads(registry_path.read_text(encoding="utf-8"))
+    raw = parse_unique_json(registry_path.read_text(encoding="utf-8"))
     if isinstance(raw, dict):
-        items = raw.get("specs") or raw.get("services") or raw.get("entries") or []
-    elif isinstance(raw, list):
-        items = raw
-    else:
+        if raw.keys() not in ({"specs"}, {"services"}, {"entries"}):
+            raise ValueError("expected exactly one registry section")
+        raw = next(iter(raw.values()))
+    if not isinstance(raw, list):
         raise ValueError(f"Unsupported registry container in {registry_path}")
 
-    seen: set[str] = set()
     targets: list[dict[str, str]] = []
-    for item in items:
-        if not isinstance(item, dict):
-            continue
-        spec_id = str(item.get("id") or "").strip()
-        if not spec_id or spec_id in seen:
-            continue
+    for spec_id, item in unique_index(raw, "id").items():
         if spec_ids is not None and spec_id not in spec_ids:
             continue
-        seen.add(spec_id)
         source = item.get("source") if isinstance(item.get("source"), dict) else {}
         url = str(source.get("url") or "").strip()
         if not url:
@@ -261,9 +261,9 @@ def observe_single_spec(
                     None,
                 )
             if 200 <= status < 300:
-                payload = json.loads(body)
+                payload = parse_unique_json(body)
                 if not isinstance(payload, dict):
-                    raise ValueError("JSON-LD response root is not a JSON object")
+                    raise AmbiguousEvidence("JSON-LD response root is not a JSON object")
                 entry = gen.parse_catalog_jsonld(
                     spec_id,
                     payload,
@@ -275,6 +275,8 @@ def observe_single_spec(
             last_error = f"http_{status}"
             if 400 <= status < 500 and status != 429:
                 break
+        except AmbiguousEvidence:
+            raise
         except Exception as exc:  # noqa: BLE001
             last_error = f"{type(exc).__name__}: {exc}"
 
@@ -348,6 +350,8 @@ def _observe_target_with_hard_timeout(
             "error": f"target_hard_timeout: exceeded {target_hard_timeout}s",
         }
     if kind == "exception":
+        if isinstance(payload, AmbiguousEvidence):
+            raise payload
         return None, {
             "spec_id": target["spec_id"],
             "source_url": target["source_url"],
@@ -373,6 +377,7 @@ def collect_observations(
     target_hard_timeout: float | None = None,
     connectivity_failure_min_samples: int = 0,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    targets = list(unique_index(targets, "spec_id").values())
     entries: list[dict[str, Any]] = []
     errors: list[dict[str, Any]] = []
     started = time.monotonic()
@@ -521,7 +526,7 @@ def collect_observations(
                             pending.cancel()
                         break
             finally:
-                pool.shutdown(wait=True, cancel_futures=aborted)
+                pool.shutdown(wait=True, cancel_futures=True)
     finally:
         heartbeat_stop.set()
         if heartbeat_thread is not None:
@@ -529,9 +534,26 @@ def collect_observations(
     if aborted or progress_interval_seconds > 0:
         emit_progress(force=True)
 
+    unique_index(entries, "spec_id")
     entries.sort(key=lambda row: (row["provider"], row["spec_id"]))
     errors.sort(key=lambda row: row["spec_id"])
     return entries, errors
+
+
+def _catalog_entries(catalog):
+    entries = catalog.get("entries") if isinstance(catalog, dict) else None
+    if not isinstance(entries, list):
+        raise ValueError("expected source-rights entries")
+    unique_index(entries, "spec_id")
+    if catalog.get("entry_count", len(entries)) != len(entries):
+        raise ValueError("inconsistent source-rights entry count")
+    return entries
+
+
+def _read_catalog(path):
+    catalog = parse_unique_json(path.read_bytes())
+    _catalog_entries(catalog)
+    return catalog
 
 
 def _entry_key(entry: dict[str, Any]) -> tuple[str, str]:
@@ -563,9 +585,9 @@ def compute_source_rights_diff(
 ) -> dict[str, Any]:
     """Compare baseline vs current datapan.source-rights.v1 catalogs."""
     errors = list(fetch_errors or [])
-    curr_entries = {_entry_key(e): e for e in current_catalog.get("entries", [])}
+    curr_entries = {_entry_key(e): e for e in _catalog_entries(current_catalog)}
     prev_entries = (
-        {_entry_key(e): e for e in baseline_catalog.get("entries", [])}
+        {_entry_key(e): e for e in _catalog_entries(baseline_catalog)}
         if baseline_catalog is not None
         else {}
     )
@@ -722,6 +744,26 @@ def compute_source_rights_diff(
     }
 
 
+def _write_catalog(path: pathlib.Path, catalog: dict, *, complete: bool) -> None:
+    raw = (json.dumps(catalog, ensure_ascii=False, indent=2) + "\n").encode()
+    pin = path.with_name(path.name + ".sha256")
+    digest = (hashlib.sha256(raw).hexdigest() + "\n").encode("ascii")
+    # A pinned path names one immutable generation. Reserve its digest first:
+    # interruption leaves either no catalog or the exact producer bytes. A
+    # different refresh needs a fresh directory, as in the scheduled workflow.
+    with atomic_output.locked_directory(path.parent) as directory:
+        if pin.is_symlink() or path.is_symlink():
+            raise ValueError("expected regular source-rights files")
+        if pin.exists():
+            if not complete or pin.read_bytes() != digest:
+                raise ValueError("cannot replace pinned source rights")
+        elif complete:
+            if path.exists():
+                raise ValueError("expected a fresh source-rights output")
+            atomic_output.write_locked(pin, digest, directory)
+        atomic_output.write_locked(path, raw, directory)
+
+
 def list_incomplete_shards(shard_root: pathlib.Path, expected_shards: int) -> list[int]:
     """Return shard indices whose downloaded artifact is missing, malformed, or aborted."""
     if expected_shards < 1:
@@ -729,11 +771,13 @@ def list_incomplete_shards(shard_root: pathlib.Path, expected_shards: int) -> li
     valid_by_index: dict[int, list[pathlib.Path]] = {
         index: [] for index in range(expected_shards)
     }
+    owners: dict[str, int] = {}
+    overlaps: set[int] = set()
     if shard_root.is_dir():
         for diff_file in sorted(shard_root.rglob("source-rights-diff.v1.json")):
             try:
-                payload = json.loads(diff_file.read_text(encoding="utf-8"))
-            except (OSError, json.JSONDecodeError):
+                payload = parse_unique_json(diff_file.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
                 continue
             if not isinstance(payload, dict):
                 continue
@@ -770,18 +814,18 @@ def list_incomplete_shards(shard_root: pathlib.Path, expected_shards: int) -> li
             if not catalog_file.is_file():
                 continue
             try:
-                catalog = json.loads(catalog_file.read_text(encoding="utf-8"))
-            except (OSError, json.JSONDecodeError):
+                catalog = _read_catalog(catalog_file)
+            except (OSError, ValueError):
                 continue
-            entries = catalog.get("entries") if isinstance(catalog, dict) else None
-            if (
-                not isinstance(entries, list)
-                or len(entries) != observed
-                or catalog.get("entry_count") != observed
-            ):
+            entries = catalog["entries"]
+            if catalog.get("entry_count") != observed:
                 continue
+            for entry in entries:
+                owner = owners.setdefault(entry["spec_id"], index)
+                if owner != index:
+                    overlaps.update((owner, index))
             valid_by_index[index].append(diff_file)
-    return [index for index in range(expected_shards) if len(valid_by_index[index]) != 1]
+    return [index for index in range(expected_shards) if index in overlaps or len(valid_by_index[index]) != 1]
 
 
 def merge_shard_outputs(
@@ -805,7 +849,7 @@ def merge_shard_outputs(
 
     baseline_catalog: dict[str, Any] | None = None
     if baseline_path is not None and baseline_path.is_file():
-        baseline_catalog = json.loads(baseline_path.read_text(encoding="utf-8"))
+        baseline_catalog = _read_catalog(baseline_path)
 
     catalog_files = sorted(shard_root.rglob("data-go-kr.source-rights.v1.json"))
     diff_files = sorted(shard_root.rglob("source-rights-diff.v1.json"))
@@ -814,7 +858,7 @@ def merge_shard_outputs(
 
     diff_payloads: list[dict[str, Any]] = []
     for diff_file in diff_files:
-        diff_payload = json.loads(diff_file.read_text(encoding="utf-8"))
+        diff_payload = parse_unique_json(diff_file.read_text(encoding="utf-8"))
         if expected_shards is not None:
             shard = diff_payload.get("shard")
             if not isinstance(shard, dict):
@@ -883,13 +927,16 @@ def merge_shard_outputs(
         if missing_indices:
             raise ValueError(f"Missing shard indices: {missing_indices}")
 
-    merged_entries_by_key: dict[tuple[str, str], dict[str, Any]] = {}
+    entries = []
+    stats_by_dir = {path.parent: doc.get("observation_stats", {})
+                    for path, doc in zip(diff_files, diff_payloads, strict=True)}
     for catalog_file in catalog_files:
-        payload = json.loads(catalog_file.read_text(encoding="utf-8"))
-        for entry in payload.get("entries", []):
-            merged_entries_by_key[_entry_key(entry)] = entry
-
-    entries = [merged_entries_by_key[k] for k in sorted(merged_entries_by_key)]
+        payload = _read_catalog(catalog_file)
+        if expected_shards is not None:
+            observed = stats_by_dir[catalog_file.parent].get("observed_entries")
+            if observed is None or payload.get("entry_count") != observed:
+                raise ValueError("inconsistent shard observation count")
+        entries.extend(payload["entries"])
 
     total_targets = 0
     total_fetch_errors = 0
@@ -926,10 +973,7 @@ def merge_shard_outputs(
             )
             gen.validate_against_schema(catalog, resolved_schema)
         output_catalog.parent.mkdir(parents=True, exist_ok=True)
-        output_catalog.write_text(
-            json.dumps(catalog, ensure_ascii=False, indent=2) + "\n",
-            encoding="utf-8",
-        )
+        _write_catalog(output_catalog, catalog, complete=expected_shards is not None)
 
     diff = compute_source_rights_diff(
         baseline_catalog,
@@ -997,7 +1041,7 @@ def run_collection_pipeline(
 
     baseline_catalog: dict[str, Any] | None = None
     if baseline_path is not None and baseline_path.is_file():
-        baseline_catalog = json.loads(baseline_path.read_text(encoding="utf-8"))
+        baseline_catalog = _read_catalog(baseline_path)
 
     fetch_errors: list[dict[str, Any]] = []
     if observations_input is not None:
@@ -1069,10 +1113,10 @@ def run_collection_pipeline(
             )
             gen.validate_against_schema(catalog, resolved_schema)
         output_catalog.parent.mkdir(parents=True, exist_ok=True)
-        output_catalog.write_text(
-            json.dumps(catalog, ensure_ascii=False, indent=2) + "\n",
-            encoding="utf-8",
-        )
+        complete = (not threshold_exceeded and not unprocessed_targets and shard_count == 1
+                    and not write_partial_catalog and limit is None and spec_ids is None
+                    and observations_input is None)
+        _write_catalog(output_catalog, catalog, complete=complete)
         if threshold_exceeded and baseline_catalog is not None:
             last_good_preserved = True
 

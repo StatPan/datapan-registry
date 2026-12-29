@@ -36,6 +36,9 @@ from typing import Any
 
 import yaml
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import atomic_output
+
 os.environ.setdefault("PYTHONDONTWRITEBYTECODE", "1")
 
 PROCESSOR_SCHEMA = "datapan.upstream-catalogue-checkpoint.v1"
@@ -2242,16 +2245,40 @@ def stage_candidate_outputs(root: pathlib.Path, generation_id: str) -> list[str]
 
 
 def update_registry_review_artifacts(root: pathlib.Path, generation_id: str, bundle_dir: pathlib.Path) -> pathlib.Path:
-    target = root / REVIEW_DIR / generation_id
-    target.mkdir(parents=True, exist_ok=True)
-    if target.is_symlink() or not target.is_dir():
-        raise PromotionError("generation review artifact directory is not a regular owned directory")
-    allowed = {"semantic-diff.json", "regeneration-queue.json", "quarantine.json", "composition-receipt.json"}
-    for child in target.iterdir():
-        if child.name not in allowed or child.is_symlink() or not child.is_file():
-            raise PromotionError("generation review artifact directory contains an unexpected entry")
-    for name in ("semantic-diff.json", "regeneration-queue.json", "quarantine.json", "composition-receipt.json"):
-        (target / name).write_bytes((bundle_dir / name).read_bytes())
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}", generation_id):
+        raise PromotionError("unsafe generation identity")
+    parent = root / REVIEW_DIR
+    parent.mkdir(parents=True, exist_ok=True)
+    target = parent / generation_id
+    stage = parent / f".{generation_id}.datapan-stage"
+    names = ("semantic-diff.json", "regeneration-queue.json", "quarantine.json", "composition-receipt.json")
+
+    def check(directory: pathlib.Path, allowed: set[str]) -> None:
+        if directory.is_symlink() or not directory.is_dir():
+            raise PromotionError("generation review artifact directory is not a regular owned directory")
+        for child in directory.iterdir():
+            if child.name not in allowed or child.is_symlink() or not child.is_file():
+                raise PromotionError("generation review artifact directory contains an unexpected entry")
+
+    def clean_stage() -> None:
+        if stage.exists() or stage.is_symlink():
+            check(stage, set(names) | {atomic_output.temporary_name(n) for n in names})
+            for child in stage.iterdir():
+                child.unlink()
+            stage.rmdir()
+
+    with atomic_output.locked_directory(parent) as directory:
+        if target.exists() or target.is_symlink():
+            check(target, set(names))
+        clean_stage()
+        stage.mkdir()
+        try:
+            for name in names:
+                atomic_output.atomic_write(stage / name, (bundle_dir / name).read_bytes())
+            atomic_output.activate_directory(stage, target)
+            os.fsync(directory)
+        finally:
+            clean_stage()
     return target
 
 
@@ -2592,7 +2619,7 @@ def persist_journal_record(
         )
         helper.validate_journal(updated, schema)
         journal_path.parent.mkdir(parents=True, exist_ok=True)
-        journal_path.write_bytes(json.dumps(updated, ensure_ascii=False, indent=2).encode("utf-8") + b"\n")
+        atomic_output.atomic_write(journal_path, json.dumps(updated, ensure_ascii=False, indent=2).encode("utf-8") + b"\n")
         command(("git", "-C", str(path), "add", "--", JOURNAL_PATH.as_posix()), root)
         staged = command(("git", "-C", str(path), "diff", "--cached", "--quiet"), root, allowed_returncodes=frozenset({0, 1}))
         if staged.returncode == 0:

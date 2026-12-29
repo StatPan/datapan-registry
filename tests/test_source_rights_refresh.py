@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import http.server
 import importlib.util
 import io
@@ -14,6 +15,8 @@ import threading
 import time
 import unittest
 from typing import Any
+
+from tests.rights_fixture import bound_inputs
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
@@ -39,9 +42,9 @@ class _MockSourceRightsHandler(http.server.BaseHTTPRequestHandler):
         return
 
     def do_GET(self) -> None:
-        if self.path == "/ok":
+        if self.path.startswith("/ok/"):
             body = json.dumps(
-                {"name": "테스트 API", "license": "공공누리 제1유형"},
+                {"identifier": self.path.split("/")[-1], "name": "테스트 API", "license": "공공누리 제1유형"},
                 ensure_ascii=False,
             ).encode("utf-8")
             self.send_response(200)
@@ -229,12 +232,178 @@ def _sample_registry_specs() -> list[dict[str, Any]]:
 
 
 class TestSourceRightsCollectorAndDiff(unittest.TestCase):
+    def test_conflicting_shards_never_issue_a_hosted_snapshot(self):
+        stamp = "2026-12-26T08:30:00Z"
+        hosted = GENERATOR.normalize_observation_record(
+            {"spec_id": "15157820", "license_raw": "제한없음", "is_free": True},
+            default_observed_at=stamp,
+        )
+        byo = hosted | {"third_party_rights": True}
+
+        def policy(row):
+            return INDEX_BUILDER.derive_distribution_policy(row, now=stamp)[0]
+
+        self.assertEqual([policy(byo), policy(hosted)], ["byo_local_only", "hosted_pack_ok"])
+        for a, b in ((byo, hosted), (hosted, byo), (hosted, hosted), (byo, hosted | {"provider": "other"})):
+            with self.subTest(order=(policy(a), policy(b))), tempfile.TemporaryDirectory() as tmp:
+                root = pathlib.Path(tmp)
+                shards = root / "shards"
+                for i, entry in enumerate((a, b)):
+                    folder = shards / str(i)
+                    folder.mkdir(parents=True)
+                    doc = GENERATOR.build_source_rights_catalog([entry], generated_at=stamp)
+                    diff = COLLECTOR.compute_source_rights_diff(None, doc, generated_at=stamp)
+                    diff["shard"] = dict(index=i, count=2, target_count=1, status="complete", unprocessed_targets=0)
+                    (folder / "data-go-kr.source-rights.v1.json").write_text(json.dumps(doc))
+                    (folder / "source-rights-diff.v1.json").write_text(json.dumps(diff))
+                out, pin, report = root / "out", root / "out.sha256", root / "report"
+                for previous in (False, True):
+                    files = (out, pin, report)
+                    if previous:
+                        for path in files:
+                            path.write_bytes(b"previous")
+                    with self.assertRaisesRegex(ValueError, "duplicate spec_id"):
+                        COLLECTOR.merge_shard_outputs(shards, baseline_path=None, output_catalog=out,
+                                                      output_diff=report, expected_shards=2, generated_at=stamp)
+                        self.fail(policy(json.loads(out.read_bytes())["entries"][0]))
+                    for path in files:
+                        self.assertEqual(path.read_bytes() if path.exists() else None, b"previous" if previous else None)
+                self.assertEqual(COLLECTOR.list_incomplete_shards(shards, 2), [0, 1])
+
+    def test_duplicate_targets_rejected_before_selection_or_fetch(self):
+        root = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory()))
+        registry = root / "registry.json"
+        registry.write_text(json.dumps([{"id": "1"}, {"id": "2"}, {"id": "2"}]))
+        with self.assertRaisesRegex(ValueError, "duplicate id"):
+            COLLECTOR.load_registry_targets(registry, spec_ids={"1"}, limit=1, shard_count=2)
+        calls = []
+        with self.assertRaisesRegex(ValueError, "duplicate spec_id"):
+            COLLECTOR.collect_observations(
+                [{"spec_id": "1", "source_url": "unused"}] * 2,
+                observed_at="2026-12-26T08:30:00Z", provider="data.go.kr",
+                gen=GENERATOR, fetcher=calls.append, retries=0,
+            )
+        self.assertEqual(calls, [])
+
+    def test_ambiguous_offline_observations_and_baselines(self):
+        root = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory()))
+        stamp = "2026-12-26T08:30:00Z"
+        pair = [{"spec_id": "1"}, {"list_id": "1"}]
+        for suffix, text in (
+            ("json", '{"dataset_id":"1"}'),
+            ("json", '{"dataset_id":"2","spec_id":"1"}'),
+            ("json", json.dumps(pair)), ("json", json.dumps({"entries": pair})),
+            ("jsonl", "\n".join(map(json.dumps, pair))),
+            ("json", '{"spec_id":"1","list_id":"2"}'),
+            ("jsonl", '{"spec_id":"1","spec_id":"2"}'),
+            ("json", '{"entries":[],"entries":[]}'),
+        ):
+            with self.subTest(text=text), self.assertRaises(ValueError):
+                path = root / ("input." + suffix)
+                path.write_text(text)
+                GENERATOR.load_observations(path, default_observed_at=stamp, provider="data.go.kr")
+
+        row = GENERATOR.normalize_observation_record(pair[0], default_observed_at=stamp)
+        good = GENERATOR.build_source_rights_catalog([row], generated_at=stamp)
+        bad = good | {"entries": [row, row], "entry_count": 2}
+        COLLECTOR.compute_source_rights_diff(good, good, generated_at=stamp)
+        for before, after in ((bad, good), (good, bad)):
+            with self.assertRaisesRegex(ValueError, "duplicate spec_id"):
+                COLLECTOR.compute_source_rights_diff(before, after, generated_at=stamp)
+        baseline, source = root / "baseline", root / "source"
+        baseline.write_text(json.dumps(bad))
+        source.write_text(json.dumps(pair[0]))
+        out, report = root / "out", root / "report"
+        out.write_bytes(b"previous")
+        with self.assertRaisesRegex(ValueError, "duplicate spec_id"):
+            COLLECTOR.run_collection_pipeline(
+                registry_path=None, observations_input=source, baseline_path=baseline,
+                output_catalog=out, output_diff=report,
+            )
+        self.assertEqual(out.read_bytes(), b"previous")
+        self.assertFalse(report.exists())
+
+    def test_pin_first_retry_and_immutable_generation(self):
+        from unittest.mock import patch
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = pathlib.Path(tmp) / "rights.json"
+            pin = path.with_name("rights.json.sha256")
+            write = COLLECTOR.atomic_output.write_locked
+
+            def interrupt(target, raw, directory):
+                if target == path:
+                    raise InterruptedError
+                write(target, raw, directory)
+
+            with patch.object(COLLECTOR.atomic_output, "write_locked", interrupt), self.assertRaises(InterruptedError):
+                COLLECTOR._write_catalog(path, {}, complete=True)
+            self.assertFalse(path.exists())
+            self.assertTrue(pin.exists())
+            COLLECTOR._write_catalog(path, {}, complete=True)
+            before = path.read_bytes(), pin.read_bytes()
+            for complete in (False, True):
+                with self.assertRaisesRegex(ValueError, "pinned"):
+                    COLLECTOR._write_catalog(path, {"changed": True}, complete=complete)
+                self.assertEqual((path.read_bytes(), pin.read_bytes()), before)
+
+    def test_invalid_response_identity_is_not_retried(self):
+        from unittest import mock
+
+        for body in ('{}', '[]', '{"identifier":"2"}', '{"identifier":"2","identifier":"1"}'):
+            with self.subTest(body=body):
+                fetch = mock.Mock(side_effect=[(200, body), (200, '{"identifier":"1"}')])
+                with self.assertRaises(ValueError):
+                    COLLECTOR.collect_observations(
+                        [{"spec_id": "1", "source_url": "unused"}],
+                        observed_at="2026-12-26T08:30:00Z", provider="data.go.kr",
+                        gen=GENERATOR, fetcher=fetch, retries=1, retry_delay=0,
+                    )
+                fetch.assert_called_once_with("unused")
+
+    def test_source_identifier_required_before_pinning(self):
+        stamp = "2026-12-26T08:30:00Z"
+        key = "15157820"
+        raw = {"@type": "Dataset", "license": "제한없음", "isAccessibleForFree": True}
+        valid = raw | {"identifier": key}
+        entry = GENERATOR.parse_catalog_jsonld(key, valid, observed_at=stamp)
+        self.assertEqual(INDEX_BUILDER.derive_distribution_policy(entry, now=stamp)[0], "hosted_pack_ok")
+        for fields in ({}, {"identifier": "99999999"}, {"identifier": " "}, {"identifier": int(key)},
+                       {"identifier": key + " "}, {"spec_id": key}, {"identifier": key, "list_id": "2"},
+                       {"identifier": key, "dataset_id": "2"}):
+            with self.subTest(fields=fields), tempfile.TemporaryDirectory() as tmp:
+                root = pathlib.Path(tmp)
+                registry = root / "registry"
+                registry.write_text(json.dumps([{"id": key}, {"id": "15125364"}]))
+                out, pin, report = root / "rights", root / "rights.sha256", root / "diff"
+
+                def fetch(url):
+                    response = raw | fields if key in url else raw | {"identifier": "15125364"}
+                    return 200, json.dumps(response)
+
+                for partial in (False, True):
+                    if partial:
+                        out.write_bytes(b"previous")
+                    with self.assertRaisesRegex(ValueError, "identifier"):
+                        COLLECTOR.run_collection_pipeline(
+                            registry_path=registry, observations_input=None, baseline_path=None,
+                            output_catalog=out, output_diff=report, generated_at=stamp,
+                            fetcher=fetch, retries=1, retry_delay=0, max_error_rate=0.75,
+                            write_partial_catalog=partial,
+                        )
+                        self.fail(f"accepted source response; pin={pin.exists()}")
+                    self.assertFalse(pin.exists() or report.exists())
+                    self.assertEqual(out.read_bytes() if out.exists() else None, b"previous" if partial else None)
+        with self.assertRaisesRegex(ValueError, "identifier"):
+            GENERATOR.normalize_observation_record(raw | {"spec_id": key}, default_observed_at=stamp)
+
     def test_live_collection_handles_200_404_and_writes_validated_catalog(self) -> None:
         responses = {
             "https://www.data.go.kr/catalog/15000001/openapi.json": (
                 200,
                 json.dumps(
                     {
+                        "identifier": "15000001",
                         "license": {"name": "공공누리 1유형(출처표시)", "url": "https://www.kogl.or.kr/info/licenseType1.do"},
                         "isAccessibleForFree": True,
                         "dateModified": "2026-12-01",
@@ -247,6 +416,7 @@ class TestSourceRightsCollectorAndDiff(unittest.TestCase):
                 200,
                 json.dumps(
                     {
+                        "identifier": "15000002",
                         "license": {"name": "공공누리 4유형(출처표시+상업적이용금지+변경금지)", "url": "https://www.kogl.or.kr/info/licenseType4.do"},
                         "isAccessibleForFree": True,
                         "dateModified": "2026-12-02",
@@ -258,6 +428,7 @@ class TestSourceRightsCollectorAndDiff(unittest.TestCase):
                 200,
                 json.dumps(
                     {
+                        "identifier": "15000003",
                         "license": {"name": "이용허락범위 제한 없음"},
                         "isAccessibleForFree": True,
                         "dateModified": "2026-11-20",
@@ -290,6 +461,8 @@ class TestSourceRightsCollectorAndDiff(unittest.TestCase):
             )
             self.assertEqual(code, 0)
             self.assertEqual(diff["status"], "ok")
+            self.assertEqual(out_cat.with_name("rights.json.sha256").read_text().strip(),
+                             hashlib.sha256(out_cat.read_bytes()).hexdigest())
             self.assertEqual(diff["observation_stats"]["observed_entries"], 4)
             self.assertEqual(diff["observation_stats"]["fetch_error_count"], 0)
             catalog = json.loads(out_cat.read_text(encoding="utf-8"))
@@ -457,9 +630,10 @@ class TestPublicCatalogIndexBuilder(unittest.TestCase):
             ]
         }
 
+        m, r, sr = bound_inputs(self, specs, rights_catalog)
         index_doc = INDEX_BUILDER.build_public_catalog_index(
-            specs,
-            rights_catalog,
+            r, sr, operation_manifest_path=m,
+            now="2026-12-09T09:00:00Z",
             extra_routes_by_spec_id=extra_routes,
             generated_at="2026-12-09T09:00:00Z",
         )
@@ -527,6 +701,7 @@ class TestPublicCatalogIndexBuilder(unittest.TestCase):
                 200,
                 json.dumps(
                     {
+                        "identifier": "15009999",
                         "name": "테스트 API",
                         "license": "공공누리 제1유형",
                     }
@@ -598,7 +773,7 @@ class TestPublicCatalogIndexBuilder(unittest.TestCase):
         ]
 
         def ok_fetcher(url: str) -> tuple[int, str]:
-            return 200, json.dumps({"name": "테스트 API", "license": "공공누리 제1유형"})
+            return 200, json.dumps({"identifier": url.split("/")[-2], "name": "테스트 API", "license": "공공누리 제1유형"})
 
         entries, errors = COLLECTOR.collect_observations(
             targets,
@@ -664,7 +839,7 @@ class TestPublicCatalogIndexBuilder(unittest.TestCase):
     def test_bounded_http_fetch_enforces_deadlines_and_byte_cap(self) -> None:
         with _mock_source_rights_server() as base:
             status, body = COLLECTOR.default_http_fetch(
-                f"{base}/ok",
+                f"{base}/ok/15000001",
                 timeout=1.0,
                 connect_timeout=0.2,
                 read_timeout=0.2,
@@ -710,7 +885,7 @@ class TestPublicCatalogIndexBuilder(unittest.TestCase):
             reg_path.write_text(
                 json.dumps(
                     [
-                        {"id": "15000001", "source": {"url": f"{base}/ok"}},
+                        {"id": "15000001", "source": {"url": f"{base}/ok/15000001"}},
                         {"id": "15000002", "source": {"url": f"{base}/slow"}},
                         {
                             "id": "15000003",
@@ -760,7 +935,7 @@ class TestPublicCatalogIndexBuilder(unittest.TestCase):
             root = pathlib.Path(tmp)
             reg_path = root / "registry.json"
             specs = [
-                {"id": f"1500{i:04d}", "source": {"url": f"{base}/ok"}}
+                {"id": f"1500{i:04d}", "source": {"url": f"{base}/ok/1500{i:04d}"}}
                 for i in range(25)
             ]
             specs.append({"id": "15009999", "source": {"url": f"{base}/slow"}})
@@ -842,7 +1017,7 @@ class TestPublicCatalogIndexBuilder(unittest.TestCase):
 
         def slow_fetcher(url: str) -> tuple[int, str]:
             time.sleep(0.25)
-            return 200, json.dumps({"name": "테스트 API", "license": "공공누리 제1유형"})
+            return 200, json.dumps({"identifier": url.split("/")[-2], "name": "테스트 API", "license": "공공누리 제1유형"})
 
         COLLECTOR.collect_observations(
             [
@@ -978,7 +1153,7 @@ class TestPublicCatalogIndexBuilder(unittest.TestCase):
             )
 
             def ok_fetcher(url: str) -> tuple[int, str]:
-                return 200, json.dumps({"name": "테스트 API", "license": "공공누리 제1유형"})
+                return 200, json.dumps({"identifier": url.split("/")[-2], "name": "테스트 API", "license": "공공누리 제1유형"})
 
             def failing_fetcher(url: str) -> tuple[int, str]:
                 return 503, "unavailable"
@@ -1006,6 +1181,7 @@ class TestPublicCatalogIndexBuilder(unittest.TestCase):
             rc_merge_ok, diff_ok = COLLECTOR.merge_shard_outputs(
                 shards_ok,
                 baseline_path=None,
+                expected_shards=2,
                 output_catalog=root / "merged_ok" / "data-go-kr.source-rights.v1.json",
                 output_diff=root / "merged_ok" / "source-rights-diff.v1.json",
                 schema_path=ROOT / "schemas" / "datapan.source-rights.v1.schema.json",
@@ -1013,6 +1189,10 @@ class TestPublicCatalogIndexBuilder(unittest.TestCase):
                 generated_at="2026-12-23T00:00:00Z",
             )
             self.assertEqual(rc_merge_ok, 0)
+            merged = root / "merged_ok" / "data-go-kr.source-rights.v1.json"
+            self.assertEqual(merged.with_suffix(".json.sha256").read_text().strip(),
+                             hashlib.sha256(merged.read_bytes()).hexdigest())
+            self.assertFalse(list(shards_ok.rglob("*.sha256")))
             self.assertEqual(diff_ok["observation_stats"]["total_targets"], 4)
             self.assertEqual(diff_ok["observation_stats"]["observed_entries"], 4)
             self.assertEqual(diff_ok["observation_stats"]["fetch_error_count"], 0)
@@ -1076,7 +1256,7 @@ class TestPublicCatalogIndexBuilder(unittest.TestCase):
             )
 
             def ok_fetcher(url: str) -> tuple[int, str]:
-                return 200, json.dumps({"name": "테스트 API", "license": "공공누리 제1유형"})
+                return 200, json.dumps({"identifier": url.split("/")[-2], "name": "테스트 API", "license": "공공누리 제1유형"})
 
             shards = root / "shards"
             for idx in range(2):

@@ -31,6 +31,9 @@ from dataclasses import dataclass
 from io import BytesIO
 from typing import Any
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import atomic_output
+
 
 PUBLISHER_WORKFLOW_PATH = ".github/workflows/huggingface-distribution.yml"
 PROMOTION_WORKFLOW_PATH = ".github/workflows/catalogue-verified-promotion.yml"
@@ -1640,7 +1643,7 @@ def write_summary(path: pathlib.Path, summary: Mapping[str, Any]) -> None:
     encoded = json.dumps(summary, sort_keys=True, ensure_ascii=False, indent=2).encode("utf-8") + b"\n"
     if len(encoded) > 64 * 1024:
         raise RecoveryError("recovery_summary_too_large")
-    path.write_bytes(encoded)
+    atomic_output.atomic_write(path, encoded)
 
 
 def main() -> int:

@@ -23,6 +23,10 @@ SCRIPTS_DIR = pathlib.Path(__file__).resolve().parent
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
+from rights_snapshot import (
+    check_endpoint, check_portal, check_time, load_join, load_unique_json, operation_name,
+    parameter_index, required_id, restrict_expiry, unique_index,
+)
 from source_legal_clearance import (  # noqa: E402
     DEFAULT_CLEARANCE_PATH,
     UNSET as CLEARANCE_UNSET,
@@ -99,7 +103,7 @@ DATA_GO_KR_MANAGED_PARAMS = frozenset({"servicekey", "resulttype", "datatype", "
 
 
 def _load_json(path: pathlib.Path) -> Any:
-    return json.loads(path.read_text(encoding="utf-8"))
+    return load_unique_json(path)
 
 
 def _pretty_json_bytes(value: Any) -> bytes:
@@ -159,6 +163,7 @@ def _clean_rights_block(rights: dict[str, Any] | None) -> dict[str, Any]:
             "observed_at": None,
         }
     return {
+        **{key: rights[key] for key in ("is_free", "fetch_status", "expires_at") if key in rights},
         "commercial_ok": rights["commercial_ok"] if isinstance(rights.get("commercial_ok"), bool) else None,
         "derivative_ok": rights["derivative_ok"] if isinstance(rights.get("derivative_ok"), bool) else None,
         "third_party_rights": (
@@ -283,9 +288,7 @@ def import_open_assembly(
 
     datasets: list[dict[str, Any]] = []
     for row in sorted(rows, key=lambda r: str(r.get("INF_ID") or "")):
-        inf_id = str(row.get("INF_ID") or "").strip()
-        if not inf_id:
-            continue
+        inf_id = required_id(row, "INF_ID")
         spec_file = source_dir / f"{inf_id}.json"
         if not spec_file.exists():
             raise FileNotFoundError(f"missing assembly spec file: {spec_file}")
@@ -485,29 +488,9 @@ def import_law_go_kr(source_dir: pathlib.Path, generated_at: str) -> dict[str, A
     }
 
 
-def _normalize_rights_map(source_rights_path: pathlib.Path | None) -> dict[str, dict[str, Any]]:
-    if source_rights_path is None or not source_rights_path.exists():
-        return {}
-    payload = _load_json(source_rights_path)
-    out: dict[str, dict[str, Any]] = {}
-    if isinstance(payload, dict) and isinstance(payload.get("entries"), list):
-        for entry in payload["entries"]:
-            if isinstance(entry, dict):
-                ds_id = str(entry.get("spec_id") or entry.get("dataset_id") or "").strip()
-                if ds_id:
-                    out[ds_id] = entry
-    elif isinstance(payload, dict) and isinstance(payload.get("datasets"), list):
-        for ds in payload["datasets"]:
-            if isinstance(ds, dict) and isinstance(ds.get("rights"), dict):
-                ds_id = str(ds.get("id") or ds.get("dataset_id") or "").strip()
-                if ds_id:
-                    out[ds_id] = {**ds["rights"], "provider": ds.get("provider")}
-    return out
-
-
 def compile_data_go_kr(
     operation_manifest_path: pathlib.Path,
-    registry_path: pathlib.Path,
+    registry_path: pathlib.Path | bytes,
     generated_at: str,
     *,
     source_rights_path: pathlib.Path | None = None,
@@ -516,30 +499,16 @@ def compile_data_go_kr(
     now: datetime | str | None = None,
 ) -> dict[str, Any]:
     """Compile data.go.kr operation manifest + registry metadata into canonical datapan.api-spec.v1."""
-    manifest = _load_json(operation_manifest_path)
-    registry_list = _load_json(registry_path)
-    rights_map = _normalize_rights_map(source_rights_path)
-
-    reg_by_id: dict[str, dict[str, Any]] = {}
-    op_meta_by_key: dict[tuple[str, str], dict[str, Any]] = {}
-    for entry in registry_list:
-        if not isinstance(entry, dict):
-            continue
-        ds_id = str(entry.get("id") or "").strip()
-        if not ds_id:
-            continue
-        reg_by_id[ds_id] = entry
-        for op in entry.get("operations") or []:
-            if isinstance(op, dict):
-                op_name = str(op.get("name") or "").strip()
-                if op_name and (ds_id, op_name) not in op_meta_by_key:
-                    op_meta_by_key[(ds_id, op_name)] = op
-
+    _, reg_by_id, operations, snapshot, rights_map = load_join(
+        operation_manifest_path, registry_path, source_rights_path, now
+    )
+    provenance = {}
+    if snapshot is not None:
+        # Package generation time is not evidence of a fresh source snapshot.
+        provenance["rights_snapshot"] = {k: snapshot[k] for k in ("generated_at", "expires_at") if k in snapshot}
     grouped: dict[str, list[dict[str, Any]]] = defaultdict(list)
-    prov_refs_by_ds: dict[str, set[str]] = defaultdict(set)
-    for op in manifest.get("operations") or []:
-        if not isinstance(op, dict):
-            continue
+    for op, ds_id, _, op_reg in operations:
+        prov = op["provenance"]
         protocol = str(op.get("protocol") or "").strip()
         if protocol not in {"REST", "SOAP"}:
             continue
@@ -547,16 +516,8 @@ def compile_data_go_kr(
         endpoint = str(transport.get("endpoint") or "").strip()
         if not endpoint.startswith(("http://", "https://")):
             continue
-        prov = op.get("provenance") or {}
-        ds_id = str(prov.get("dataset_id") or "").strip()
-        if not ds_id:
-            continue
-        for prov_key in ("provider", "source_id"):
-            raw_ref = str(prov.get(prov_key) or "").strip()
-            if raw_ref:
-                prov_refs_by_ds[ds_id].add(raw_ref)
-        op_id = str(op.get("operation_id") or "").strip()
-        op_name = str(prov.get("operation_name") or "").strip() or op_id
+        op_id = op["operation_id"]
+        op_name = prov["operation_name"].strip()
         raw_method = str(transport.get("method") or "").strip().upper()
         method = raw_method if raw_method in {"GET", "POST", "PUT", "DELETE"} else ("POST" if protocol == "SOAP" else "GET")
 
@@ -564,16 +525,11 @@ def compile_data_go_kr(
         auth_params = [str(x) for x in (reqs.get("auth_parameter_names") or []) if str(x).strip()]
         approval_params = set(str(x) for x in (reqs.get("approval_parameter_names") or []) if str(x).strip())
 
-        op_reg = op_meta_by_key.get((ds_id, op_name), {})
         req_params: list[dict[str, Any]] = []
-        seen_req: set[str] = set()
-        for rp in op_reg.get("request_params") or []:
-            if not isinstance(rp, dict):
+        for rp in op_reg.get("request_params", []):
+            pname = rp["name"]
+            if pname in auth_params or pname.lower() in DATA_GO_KR_MANAGED_PARAMS:
                 continue
-            pname = str(rp.get("name") or "").strip()
-            if not pname or pname.lower() in DATA_GO_KR_MANAGED_PARAMS or pname in seen_req:
-                continue
-            seen_req.add(pname)
             req_params.append(
                 _normalize_request_param(
                     name=pname,
@@ -582,22 +538,10 @@ def compile_data_go_kr(
                     required_override=True if pname in approval_params else None,
                 )
             )
-        for pname in sorted(approval_params):
-            if pname.lower() not in DATA_GO_KR_MANAGED_PARAMS and pname not in seen_req:
-                seen_req.add(pname)
-                req_params.append(
-                    _normalize_request_param(name=pname, raw_type=None, description=None, required_override=True)
-                )
 
         resp_fields: list[dict[str, Any]] = []
-        seen_resp: set[str] = set()
-        for rf in op_reg.get("response_params") or []:
-            if not isinstance(rf, dict):
-                continue
-            fname = str(rf.get("name") or "").strip()
-            if not fname or fname in seen_resp:
-                continue
-            seen_resp.add(fname)
+        for rf in op_reg.get("response_params", []):
+            fname = rf["name"]
             resp_fields.append(
                 _normalize_response_field(
                     name=fname,
@@ -624,24 +568,11 @@ def compile_data_go_kr(
     datasets: list[dict[str, Any]] = []
     for ds_id in sorted(grouped):
         ops = sorted(grouped[ds_id], key=lambda item: item["operation_id"])
-        meta = reg_by_id.get(ds_id, {})
-        source_meta = meta.get("source") if isinstance(meta.get("source"), dict) else {}
-        portal_url = str(source_meta.get("url") or "").strip()
-        if not portal_url.startswith(("http://", "https://")):
-            portal_url = f"https://www.data.go.kr/data/{ds_id}/openapi.do" if ds_id.isdigit() else None
+        meta = reg_by_id[ds_id]
+        portal_url = meta["source"]["url"]
         raw_rights = rights_map.get(ds_id)
-        declared_refs = set(prov_refs_by_ds.get(ds_id, set()))
-        for meta_key in ("provider", "source_id"):
-            raw_meta_ref = str(meta.get(meta_key) or "").strip()
-            if raw_meta_ref:
-                declared_refs.add(raw_meta_ref)
-        canonical_refs = {canonicalize_source_id(ref) for ref in declared_refs}
-        if not canonical_refs:
-            effective_source_ref = "data.go.kr"
-        elif len(canonical_refs) == 1 and None not in canonical_refs:
-            effective_source_ref = next(iter(canonical_refs)) or ""
-        else:
-            effective_source_ref = ""
+        if raw_rights is not None:
+            raw_rights = restrict_expiry(raw_rights, meta)
         title = str(meta.get("title") or "").strip() or ops[0]["operation_name"] or ds_id
         desc = str(meta.get("description") or "").strip() or None
         org = str(meta.get("organization") or "").strip() or None
@@ -655,7 +586,7 @@ def compile_data_go_kr(
                 "category": cat,
                 "portal_url": portal_url,
                 "distribution_policy": classify_distribution_policy(
-                    effective_source_ref,
+                    "data.go.kr",
                     raw_rights,
                     clearance_policy=clearance_policy,
                     clearance_path=clearance_path,
@@ -673,6 +604,7 @@ def compile_data_go_kr(
         "provider": "data.go.kr",
         "display_name": "공공데이터포털 Open API",
         "generated_at": generated_at,
+        **provenance,
         "dialect": DATA_GO_KR_DIALECT,
         "datasets": datasets,
     }
@@ -701,6 +633,39 @@ def _write_if_changed(path: pathlib.Path, content: bytes) -> None:
     path.write_bytes(content)
 
 
+def validate_spec_ids(payload):
+    source = canonicalize_source_id(required_id(payload, "source_id"))
+    provider = canonicalize_source_id(required_id(payload, "provider"))
+    if source != provider and "data_go_kr" in (source, provider):
+        raise ValueError("conflicting embedded provider")
+    operation_name(payload, "display_name")
+    datasets = unique_index(payload["datasets"], "dataset_id")
+    for dataset_id, dataset in datasets.items():
+        operation_name(dataset, "title")
+        if source == "data_go_kr":
+            check_portal(dataset_id, dataset.get("portal_url"))
+    operations = unique_index((op for ds in datasets.values() for op in ds["operations"]), "operation_id")
+    for op in operations.values():
+        operation_name(op)
+        check_endpoint(required_id(op, "endpoint"))
+        request = parameter_index(op.get("request_params", []))
+        response = parameter_index(op.get("response_fields", []))
+        if "request_params" in op:
+            op["request_params"] = list(request.values())
+        if "response_fields" in op:
+            op["response_fields"] = list(response.values())
+        # Fixed and authentication keys also occupy the outgoing request namespace.
+        for name in [*op.get("auth_params", []), *op.get("fixed_params", {})]:
+            if not isinstance(name, str) or not name.strip() or name.strip() != name or name in request:
+                raise ValueError("invalid or duplicate request parameter")
+            request[name] = None
+        if source == "data_go_kr":
+            if not re.fullmatch(r"[0-9a-f]{64}", op["operation_id"]):
+                raise ValueError("invalid embedded operation ID")
+            if (op.get("protocol"), op.get("method")) not in (("REST", "GET"), ("SOAP", "POST")):
+                raise ValueError("conflicting embedded transport")
+
+
 def _enforce_spec_clearance(
     payload: dict[str, Any],
     *,
@@ -709,17 +674,28 @@ def _enforce_spec_clearance(
     now: datetime | str | None = None,
 ) -> dict[str, Any]:
     """Re-evaluate every dataset's distribution_policy against canonical clearance."""
-    source_id = str(payload.get("source_id") or "").strip()
-    provider = str(payload.get("provider") or "").strip()
-    provider_consistent = (
-        not provider
-        or canonicalize_source_id(provider) == canonicalize_source_id(source_id)
-    )
+    source_id = required_id(payload, "source_id")
+    provider = required_id(payload, "provider")
+    provider_consistent = canonicalize_source_id(provider) == canonicalize_source_id(source_id)
+    if not provider_consistent and "data_go_kr" in (canonicalize_source_id(provider), canonicalize_source_id(source_id)):
+        raise ValueError("conflicting embedded provider")
+    is_data_go_kr = canonicalize_source_id(source_id) == "data_go_kr"
+    if is_data_go_kr and "rights_snapshot" in payload:
+        snapshot = payload["rights_snapshot"]
+        if not isinstance(snapshot, dict):
+            raise ValueError("invalid rights snapshot")
+        check_time(snapshot, "generated_at", now)
     updated_datasets: list[dict[str, Any]] = []
     for ds in payload.get("datasets") or []:
         if not isinstance(ds, dict):
             continue
-        if provider_consistent:
+        # Repackaging may narrow, never grant, distribution rights. Older
+        # archives can lack the evidence that originally required BYO.
+        rights = ds.get("rights") or {}
+        evidence_complete = not is_data_go_kr or (
+            rights.get("is_free") is True and rights.get("fetch_status") == "ok"
+        )
+        if provider_consistent and evidence_complete and ds.get("distribution_policy") == "hosted_pack_ok":
             policy = classify_distribution_policy(
                 source_id or provider,
                 ds.get("rights"),
@@ -730,6 +706,12 @@ def _enforce_spec_clearance(
             )
         else:
             policy = "byo_local_only"
+        # Historical BYO-only sources may carry date-only or null observations.
+        unobserved_byo = ds.get("distribution_policy") == "byo_local_only" and rights == _clean_rights_block(None)
+        if policy == "hosted_pack_ok" or (is_data_go_kr and not unobserved_byo):
+            check_time(rights, "observed_at", now)
+        if is_data_go_kr and not unobserved_byo and "rights_snapshot" not in payload:
+            raise ValueError("missing rights snapshot generated_at")
         updated_datasets.append({**ds, "distribution_policy": policy})
     return {**payload, "datasets": updated_datasets}
 
@@ -752,7 +734,8 @@ def build_archives(
     """Validate, package deterministic per-source .spec.tar.gz + index.json, or byte-check existing output."""
     specs: list[dict[str, Any]] = []
     for spec_path in sorted(specs_dir.glob("*.spec.json")):
-        payload = _load_json(spec_path)
+        payload = load_unique_json(spec_path)
+        validate_spec_ids(payload)
         payload = _enforce_spec_clearance(
             payload,
             clearance_policy=clearance_policy,
@@ -762,7 +745,7 @@ def build_archives(
         spec_validator.validate(payload)
         specs.append(payload)
 
-    if operation_manifest.exists() and registry_path.exists():
+    if source_rights is not None or (operation_manifest.exists() and registry_path.exists()):
         data_go_kr_spec = compile_data_go_kr(
             operation_manifest,
             registry_path,
@@ -772,12 +755,14 @@ def build_archives(
             clearance_path=clearance_path,
             now=now,
         )
+        validate_spec_ids(data_go_kr_spec)
         spec_validator.validate(data_go_kr_spec)
         specs.append(data_go_kr_spec)
 
     if not specs:
         raise ValueError(f"no unified specs found in {specs_dir}")
 
+    unique_index(specs, "source_id")
     specs.sort(key=lambda item: item["source_id"])
     source_entries: list[dict[str, Any]] = []
     expected_files: dict[str, bytes] = {}
@@ -846,7 +831,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--check-archives", type=pathlib.Path, default=None)
     parser.add_argument("--operation-manifest", type=pathlib.Path, default=DEFAULT_OPERATION_MANIFEST)
     parser.add_argument("--registry", type=pathlib.Path, default=DEFAULT_DATA_GO_KR_REGISTRY)
-    parser.add_argument("--source-rights", type=pathlib.Path, default=None)
+    parser.add_argument("--source-rights", type=pathlib.Path, default=None,
+                        help="Source-rights JSON with trusted adjacent .sha256 digest")
     parser.add_argument("--clearance", type=pathlib.Path, default=DEFAULT_CLEARANCE)
     args = parser.parse_args(argv)
 
@@ -860,6 +846,7 @@ def main(argv: list[str] | None = None) -> int:
             generated_at,
             clearance_path=args.clearance,
         )
+        validate_spec_ids(payload)
         spec_validator.validate(payload)
         out = args.specs_dir / "open_assembly.spec.json"
         _write_if_changed(out, _pretty_json_bytes(payload))
@@ -867,6 +854,7 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.import_law_go_kr is not None:
         payload = import_law_go_kr(args.import_law_go_kr, generated_at)
+        validate_spec_ids(payload)
         spec_validator.validate(payload)
         out = args.specs_dir / "law_go_kr.spec.json"
         op_count = sum(len(ds["operations"]) for ds in payload["datasets"])
@@ -874,9 +862,13 @@ def main(argv: list[str] | None = None) -> int:
         print(f"wrote {out} (datasets={len(payload['datasets'])}, operations={op_count})")
 
     if args.validate:
-        checked = 0
+        checked = set()
         for spec_path in sorted(args.specs_dir.glob("*.spec.json")):
-            payload = _load_json(spec_path)
+            payload = load_unique_json(spec_path)
+            validate_spec_ids(payload)
+            if payload["source_id"] in checked:
+                raise ValueError("duplicate source_id")
+            checked.add(payload["source_id"])
             spec_validator.validate(payload)
             enforced = _enforce_spec_clearance(payload, clearance_path=args.clearance)
             drifted = [
@@ -893,8 +885,7 @@ def main(argv: list[str] | None = None) -> int:
                 return 1
             op_count = sum(len(ds["operations"]) for ds in payload["datasets"])
             print(f"ok {spec_path} (source_id={payload['source_id']}, datasets={len(payload['datasets'])}, ops={op_count})")
-            checked += 1
-        if checked == 0:
+        if not checked:
             print(f"no *.spec.json files found in {args.specs_dir}", file=sys.stderr)
             return 1
 

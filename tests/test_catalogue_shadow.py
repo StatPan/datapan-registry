@@ -1,7 +1,10 @@
 import datetime as dt
 import importlib
 import json
+import multiprocessing
 import os
+import signal
+import zipfile
 import subprocess
 import textwrap
 from pathlib import Path
@@ -937,6 +940,73 @@ class ShadowTests(unittest.TestCase):
         self.assertEqual(self.read("promotion-diff.json"), {})
         self.assertEqual(list((self.root / "details").iterdir()), [])
 
+    def test_interrupted_link_retry_preserves_composable_generation(self):
+        promotion = importlib.import_module("catalogue_verified_promotion")
+        original = row("42")
+        shadow.raw(original)["api_type"] = "LINK"
+        baseline = shadow.encode([original])
+        self.fetch = lambda *_args, **_kwargs: {"kind": "link", "urls": [URL]}
+
+        def refresh(version):
+            incoming = deepcopy(original)
+            shadow.raw(incoming)["list_title"] = version
+            # No cached LINK host is admitted on retry; a new detail must replace the old one.
+            self.run_shadow([original], [incoming], fresh=True, observation=version * 64,
+                            digest=shadow.digest(baseline))
+
+        def verify(version):
+            data = BytesIO()
+            with zipfile.ZipFile(data, "w") as bundle:
+                for path in self.root.rglob("*"):
+                    if path.is_file():
+                        bundle.write(path, path.relative_to(self.root))
+            with zipfile.ZipFile(data) as bundle:
+                identity, candidate, patch = promotion.compose(bundle, baseline, dt.datetime.now(dt.timezone.utc))
+            self.assertEqual(identity, version * 64)
+            self.assertEqual(set(patch), {"42"})
+            self.assertEqual(json.loads(candidate)[0]["title"], version)
+            address = self.read("promotion-diff.json")["42"]["detail"]
+            path = self.root / "details" / f"{address}.json"
+            self.assertEqual(shadow.digest(path.read_bytes()), address)
+            return path
+
+        def interrupt(point):
+            activate = shadow.atomic_output.activate_directory
+            publish = shadow.atomic_output.publish_catalogue
+
+            def switch(stage, target):
+                if point == "after":
+                    activate(stage, target)
+                os.kill(os.getpid(), signal.SIGKILL)
+
+            def prepare(*args, **kwargs):
+                if point == "before staging":
+                    os.kill(os.getpid(), signal.SIGKILL)
+                publish(*args, **kwargs)
+
+            with (patch.object(shadow.atomic_output, "activate_directory", switch),
+                  patch.object(shadow.atomic_output, "publish_catalogue", prepare)):
+                refresh("b")
+
+        for point in ("before staging", "before exchange", "after"):
+            with self.subTest(point=point):
+                refresh("a")
+                old = verify("a")
+                child = multiprocessing.get_context("fork").Process(target=interrupt, args=(point,))
+                child.start()
+                child.join(10)
+                if child.is_alive():
+                    child.kill()
+                    child.join()
+                    self.fail("retry timed out")
+                self.assertEqual(child.exitcode, -signal.SIGKILL)
+                current = verify("b" if point == "after" else "a")
+                if point != "after":
+                    self.assertEqual(current, old)
+                refresh("b")
+                self.assertEqual(list((self.root / "details").glob("*.json")), [verify("b")])
+                self.assertFalse(old.exists())
+
     def test_link_empty_list_requires_matching_existing_contract(self):
         canonical = row("42")
         shadow.raw(canonical)["api_type"] = "LINK"
@@ -1205,6 +1275,20 @@ class ShadowTests(unittest.TestCase):
         damaged = json.loads(r'{"title":"한국\udc00"}')
         self.assertEqual(shadow.repair_unicode(damaged), {"title": "한국�"})
         self.assertIn("한국�".encode(), shadow.encode(shadow.repair_unicode(damaged)))
+
+    def test_failed_exchange_and_failed_refresh_preserve_prior_promotion(self):
+        self.run_shadow([row("1")], [row("1")], fresh=True)
+        names = ("candidate.registry.json", "evidence.json", "promotion-diff.json", "holds.md")
+        prior = {name: (self.root / name).read_bytes() for name in names}
+        with patch.object(shadow.atomic_output, "activate_directory", side_effect=OSError("unsupported")):
+            with self.assertRaisesRegex(OSError, "unsupported"):
+                self.run_shadow([row("1")], [row("1", "new")], observation="b", fresh=True)
+        self.assertEqual(prior, {name: (self.root / name).read_bytes() for name in names})
+        args = ["reconcile", "--repository", "StatPan/datapan-registry", "--default-branch", "main",
+                "--output", str(self.root), "--dry-promotion"]
+        with patch.object(sys, "argv", args), patch.object(shadow, "CANONICAL", Path("data/missing.json")):
+            self.assertEqual(shadow.main(), 1)
+        self.assertEqual(prior, {name: (self.root / name).read_bytes() for name in names})
 
     def test_failed_input_emits_numeric_counts_and_named_stage(self):
         from contextlib import redirect_stdout

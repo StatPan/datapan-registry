@@ -24,20 +24,21 @@ import pathlib
 import re
 import sys
 from collections import Counter
-from datetime import UTC, datetime
+from datetime import datetime
 from typing import Any
 
 SCRIPTS_DIR = pathlib.Path(__file__).resolve().parent
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
+from rights_snapshot import load_join, load_unique_json
 from source_legal_clearance import (  # noqa: E402
     DEFAULT_CLEARANCE_PATH,
     UNSET as CLEARANCE_UNSET,
-    canonicalize_source_id,
     classify_distribution_policy,
 )
 
+DEFAULT_MANIFEST = SCRIPTS_DIR.parent / "reports/data-go-kr/operation-manifest.json"
 DEFAULT_CLEARANCE = DEFAULT_CLEARANCE_PATH
 PUBLIC_INDEX_SCHEMA_VERSION = "datapan.public-catalog-index.v1"
 RIGHTS_BOUNDARY_NOTE = (
@@ -48,10 +49,6 @@ RIGHTS_BOUNDARY_NOTE = (
     "before hosted publication (see docs/source-rights.md)."
 )
 PORTAL_DETAIL_URL_TEMPLATE = "https://www.data.go.kr/data/{spec_id}/openapi.do"
-
-
-def _utc_now_iso() -> str:
-    return datetime.now(UTC).replace(microsecond=0).isoformat().replace("+00:00", "Z")
 
 
 def _clean_text(value: Any, *, max_len: int | None = None) -> str:
@@ -159,9 +156,10 @@ def _build_primary_route(
 
 
 def build_public_catalog_index(
-    registry_specs: list[dict[str, Any]],
-    source_rights_catalog: dict[str, Any],
+    registry_specs: bytes | pathlib.Path,
+    source_rights_catalog: pathlib.Path,
     *,
+    operation_manifest_path: pathlib.Path = DEFAULT_MANIFEST,
     extra_routes_by_spec_id: dict[str, list[dict[str, Any]]] | None = None,
     generated_at: str | None = None,
     description_max_len: int = 280,
@@ -169,23 +167,15 @@ def build_public_catalog_index(
     clearance_path: pathlib.Path | str | None = None,
     now: datetime | str | None = None,
 ) -> dict[str, Any]:
-    rights_by_id: dict[str, dict[str, Any]] = {}
-    for entry in source_rights_catalog.get("entries", []):
-        if isinstance(entry, dict) and entry.get("spec_id"):
-            rights_by_id[str(entry["spec_id"])] = entry
+    _, registry, operations, snapshot, rights_by_id = load_join(
+        operation_manifest_path, registry_specs, source_rights_catalog, now, catalog=True
+    )
+    executable = {key for _, key, _, _ in operations}
 
     extra_routes = extra_routes_by_spec_id or {}
     datasets: list[dict[str, Any]] = []
-    seen_ids: set[str] = set()
 
-    for spec in registry_specs:
-        if not isinstance(spec, dict):
-            continue
-        spec_id = str(spec.get("id") or "").strip()
-        if not spec_id or spec_id in seen_ids:
-            continue
-        seen_ids.add(spec_id)
-
+    for spec_id, spec in registry.items():
         source = spec.get("source") if isinstance(spec.get("source"), dict) else {}
         raw_source = source.get("raw") if isinstance(source.get("raw"), dict) else {}
         operations = spec.get("operations") if isinstance(spec.get("operations"), list) else []
@@ -219,19 +209,9 @@ def build_public_catalog_index(
                 break
 
         rights = rights_by_id.get(spec_id)
-        raw_provider = str(spec.get("provider") or "").strip()
-        raw_source_id = str(spec.get("source_id") or "").strip()
-        if (
-            raw_source_id
-            and raw_provider
-            and canonicalize_source_id(raw_source_id) != canonicalize_source_id(raw_provider)
-        ):
-            source_ref = ""
-        else:
-            source_ref = raw_source_id or raw_provider or "data.go.kr"
         policy, zones = derive_distribution_policy(
             rights,
-            provider=source_ref,
+            provider=spec["provider"],
             clearance_policy=clearance_policy,
             clearance_path=clearance_path,
             now=now,
@@ -253,14 +233,15 @@ def build_public_catalog_index(
         }
 
         routes = [_build_primary_route(spec_id, api_type, raw_source, rights)]
-        for extra in extra_routes.get(spec_id, []):
-            if isinstance(extra, dict):
-                routes.append(extra)
+        # The primary portal is discovery metadata, not a callable endpoint.
+        # Do not attach gateways without an admitted operation.
+        if spec_id in executable:
+            routes.extend(extra for extra in extra_routes.get(spec_id, []) if isinstance(extra, dict))
 
         datasets.append(
             {
                 "id": spec_id,
-                "provider": str(spec.get("provider") or "data.go.kr"),
+                "provider": spec["provider"],
                 "title": _clean_text(spec.get("title") or raw_source.get("list_title") or spec_id),
                 "description": _clean_text(spec.get("description") or raw_source.get("desc") or "", max_len=description_max_len),
                 "organization": _clean_text(spec.get("organization") or raw_source.get("org_nm") or "") or None,
@@ -292,8 +273,8 @@ def build_public_catalog_index(
 
     return {
         "schema_version": PUBLIC_INDEX_SCHEMA_VERSION,
-        "generated_at": generated_at or _utc_now_iso(),
-        "source_rights_generated_at": source_rights_catalog.get("generated_at"),
+        "generated_at": generated_at or snapshot["generated_at"],
+        "source_rights_generated_at": snapshot.get("generated_at"),
         "rights_boundary_note": RIGHTS_BOUNDARY_NOTE,
         "summary": {
             "total_datasets": len(datasets),
@@ -323,7 +304,7 @@ def main(argv: list[str] | None = None) -> int:
         "--source-rights",
         required=True,
         type=pathlib.Path,
-        help="Path to datapan.source-rights.v1 catalog JSON",
+        help="Source-rights JSON with trusted adjacent .sha256 digest",
     )
     parser.add_argument(
         "--clearance",
@@ -345,28 +326,21 @@ def main(argv: list[str] | None = None) -> int:
         help="Optional compact top-N live datasets JSON for initial SEO SSG/sitemap",
     )
     parser.add_argument("--top-seo-limit", type=int, default=1000)
+    parser.add_argument("--operation-manifest", type=pathlib.Path, default=DEFAULT_MANIFEST)
     parser.add_argument("--generated-at", default=None)
     parser.add_argument("--compact", action="store_true", help="Write minified JSON for smaller CDN payload")
     args = parser.parse_args(argv)
 
-    registry_raw = json.loads(args.registry.read_text(encoding="utf-8"))
-    if isinstance(registry_raw, dict):
-        registry_specs = registry_raw.get("specs") or registry_raw.get("services") or []
-    elif isinstance(registry_raw, list):
-        registry_specs = registry_raw
-    else:
-        raise ValueError(f"Unsupported registry format in {args.registry}")
-
-    source_rights = json.loads(args.source_rights.read_text(encoding="utf-8"))
     extra_routes = (
-        json.loads(args.extra_routes.read_text(encoding="utf-8"))
+        load_unique_json(args.extra_routes)
         if args.extra_routes is not None and args.extra_routes.is_file()
         else None
     )
 
     index_doc = build_public_catalog_index(
-        registry_specs,
-        source_rights,
+        args.registry,
+        args.source_rights,
+        operation_manifest_path=args.operation_manifest,
         extra_routes_by_spec_id=extra_routes,
         generated_at=args.generated_at,
         clearance_path=args.clearance,

@@ -21,6 +21,9 @@ SCRIPTS_DIR = pathlib.Path(__file__).resolve().parent
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
+from rights_snapshot import (
+    load_join, load_unique_json, manifest_only_operations,
+)
 from source_legal_clearance import (  # noqa: E402
     DEFAULT_CLEARANCE_PATH,
     UNSET as CLEARANCE_UNSET,
@@ -73,31 +76,6 @@ def classify_distribution_policy(
     )
 
 
-def _normalize_rights_map(source_rights_path: pathlib.Path | None) -> dict[str, dict[str, Any]]:
-    if source_rights_path is None:
-        return {}
-    payload = _load_json(source_rights_path)
-    out: dict[str, dict[str, Any]] = {}
-    if isinstance(payload, dict) and isinstance(payload.get("entries"), list):
-        for entry in payload["entries"]:
-            if not isinstance(entry, dict):
-                continue
-            ds_id = str(entry.get("spec_id") or entry.get("dataset_id") or "").strip()
-            if ds_id:
-                out[ds_id] = entry
-    elif isinstance(payload, dict) and isinstance(payload.get("datasets"), list):
-        for ds in payload["datasets"]:
-            if not isinstance(ds, dict):
-                continue
-            ds_id = str(ds.get("id") or ds.get("dataset_id") or "").strip()
-            rights = ds.get("rights")
-            if ds_id and isinstance(rights, dict):
-                out[ds_id] = {**rights, "provider": ds.get("provider")}
-    else:
-        raise ValueError(f"unsupported source-rights format: {source_rights_path}")
-    return out
-
-
 def _clean_rights_block(rights: dict[str, Any] | None) -> dict[str, Any]:
     if not isinstance(rights, dict):
         return {
@@ -119,8 +97,10 @@ def _clean_rights_block(rights: dict[str, Any] | None) -> dict[str, Any]:
 
 
 def build_resolver_payloads(
-    manifest: dict[str, Any],
+    manifest: dict[str, Any] | pathlib.Path,
     *,
+    registry: pathlib.Path | bytes | None = None,
+    rights_snapshot: pathlib.Path | None = None,
     rights_by_dataset: dict[str, dict[str, Any]] | None = None,
     dataset_filter: set[str] | None = None,
     schema: dict[str, Any] | None = None,
@@ -129,22 +109,22 @@ def build_resolver_payloads(
     now: datetime | str | None = None,
 ) -> tuple[dict[str, bytes], dict[str, Any]]:
     """Build deterministic compact per-dataset JSON payloads and index metadata."""
-    source_snapshot = manifest.get("source_snapshot") or {}
-    source_sha = str(source_snapshot.get("sha256") or "")
-    if len(source_sha) != 64:
-        raise ValueError("operation-manifest lacks a 64-hex source_snapshot.sha256")
+    if rights_by_dataset is not None:
+        raise ValueError("detached rights map: original source-rights path and digest required")
+    if registry is None:
+        if rights_snapshot is not None:
+            raise ValueError("rights require a registry")
+        if isinstance(manifest, pathlib.Path):
+            manifest = load_unique_json(manifest)
+        rows, rights_map = None, {}
+        admitted = manifest_only_operations(manifest)
+    else:
+        manifest, rows, admitted, _, rights_map = load_join(manifest, registry, rights_snapshot, now)
+    source_sha = manifest["source_snapshot"]["sha256"]
 
-    rights_map = rights_by_dataset or {}
     grouped: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
 
-    for op in manifest.get("operations") or []:
-        if not isinstance(op, dict):
-            continue
-        prov = op.get("provenance") or {}
-        ds_id = str(prov.get("dataset_id") or "").strip()
-        provider = str(prov.get("provider") or "data.go.kr").strip() or "data.go.kr"
-        if not ds_id:
-            continue
+    for op, ds_id, provider, _ in admitted:
         if dataset_filter is not None and ds_id not in dataset_filter:
             continue
         transport = op.get("transport") or {}
@@ -158,7 +138,7 @@ def build_resolver_payloads(
         grouped[(ds_id, provider)].append(
             {
                 "operation_id": str(op["operation_id"]),
-                "operation_name": str(prov.get("operation_name") or ""),
+                "operation_name": op["provenance"]["operation_name"],
                 "protocol": protocol,
                 "method": transport.get("method"),
                 "endpoint": endpoint,
@@ -179,6 +159,8 @@ def build_resolver_payloads(
 
     for (ds_id, provider) in sorted(grouped):
         ops = sorted(grouped[(ds_id, provider)], key=lambda item: item["operation_id"])
+        if ds_id in index_entries:
+            raise ValueError("conflicting dataset providers")
         raw_rights = rights_map.get(ds_id)
         effective_provider = str((raw_rights or {}).get("provider") or provider)
         payload = {
@@ -191,6 +173,7 @@ def build_resolver_payloads(
                 raw_rights,
                 clearance_policy=clearance_policy,
                 clearance_path=clearance_path,
+                dataset=rows[ds_id] if rows is not None else None,
                 now=now,
             ),
             "rights": _clean_rights_block(raw_rights),
@@ -383,7 +366,9 @@ def check_resolver_archive(archive_path: pathlib.Path) -> dict[str, Any]:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--operation-manifest", type=pathlib.Path, default=DEFAULT_MANIFEST)
-    parser.add_argument("--source-rights", type=pathlib.Path, default=None)
+    parser.add_argument("--registry", type=pathlib.Path, help="Materialized registry for rights joins")
+    parser.add_argument("--source-rights", type=pathlib.Path, default=None,
+                        help="Source-rights JSON with trusted adjacent .sha256 digest")
     parser.add_argument("--clearance", type=pathlib.Path, default=DEFAULT_CLEARANCE)
     parser.add_argument("--output-dir", type=pathlib.Path, default=DEFAULT_OUTPUT_DIR)
     parser.add_argument("--schema", type=pathlib.Path, default=DEFAULT_SCHEMA)
@@ -403,14 +388,17 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 0
 
-    manifest = _load_json(args.operation_manifest)
-    rights_map = _normalize_rights_map(args.source_rights)
+    manifest = args.operation_manifest
+    registry = args.registry
+    if args.source_rights and registry is None:
+        registry = ROOT / "data/data-go-kr.registry.json"
     dataset_filter = {item.strip() for item in args.dataset_id if item.strip()} or None
     schema = _load_json(args.schema) if args.validate else None
 
     dataset_bytes, index_payload = build_resolver_payloads(
         manifest,
-        rights_by_dataset=rights_map,
+        registry=registry,
+        rights_snapshot=args.source_rights,
         dataset_filter=dataset_filter,
         schema=schema,
         clearance_path=args.clearance,
