@@ -422,11 +422,16 @@ class SingleSourceClearanceAlignmentTests(unittest.TestCase):
             with tarfile.open(out / "data_go_kr.spec.tar.gz") as archive:
                 self.assertEqual(json.load(archive.extractfile(spec.name)), payload)
             self.assertEqual(UNIFIED_SPECS.main(args + ["--check-archives", str(out)]), 0)
-            for patch in ({"distribution_policy": "hosted_pack_ok"},
-                          {"rights": ds["rights"] | {"commercial_ok": True}}):
-                spec.write_text(json.dumps(payload | {"datasets": [ds | patch]}))
-                with self.assertRaisesRegex(ValueError, "observed_at"):
-                    UNIFIED_SPECS.main(args)
+            hosted = ds | {"distribution_policy": "hosted_pack_ok"}
+            spec.write_text(json.dumps(payload | {"datasets": [hosted]}))
+            with self.assertRaises(jsonschema.ValidationError) as error:
+                UNIFIED_SPECS.main(args)
+            self.assertIn("rights", error.exception.path)
+
+            partial = ds | {"rights": ds["rights"] | {"commercial_ok": True}}
+            spec.write_text(json.dumps(payload | {"datasets": [partial]}))
+            with self.assertRaisesRegex(ValueError, "observed_at"):
+                UNIFIED_SPECS.main(args)
 
     def test_resolver_checks_dataset_expiry_at_join(self):
         key = "15157820"
@@ -442,6 +447,34 @@ class SingleSourceClearanceAlignmentTests(unittest.TestCase):
                 with self.subTest(expiry=expiry, source=type(source)):
                     _, index = RESOLVERS.build_resolver_payloads(m, registry=source, now=FIXED_NOW, rights_snapshot=sr)
                     self.assertEqual(index["datasets"][key]["distribution_policy"], expected)
+
+    def test_resolver_archive_rechecks_earliest_expiry(self):
+        key = "15157820"
+        past = datetime.now(UTC) - timedelta(hours=2)
+        early = (past + timedelta(hours=1)).isoformat()
+        late = (past + timedelta(days=1)).isoformat()
+        for owner in ("dataset", "snapshot", "observation"):
+            with self.subTest(owner=owner), tempfile.TemporaryDirectory() as tmp:
+                rows = _sample_registry_for_ids([key])
+                rows[0]["expires_at"] = early if owner == "dataset" else late
+                doc = snapshot([_make_rights()], past.isoformat())
+                doc["expires_at"] = early if owner == "snapshot" else late
+                doc["entries"][0]["expires_at"] = early if owner == "observation" else late
+                m, r, sr = bound_inputs(self, rows, doc, _sample_manifest_for_ids([key]))
+                payloads, index = RESOLVERS.build_resolver_payloads(m, registry=r, now=past, rights_snapshot=sr)
+                payload = json.loads(payloads[f"datasets/{key}.json"])
+                self.assertEqual(payload["distribution_policy"], "hosted_pack_ok")
+                self.assertEqual(payload["rights"]["expires_at"], early)
+                root = pathlib.Path(tmp)
+                out, archive = root / "out", root / "archive.tar.gz"
+                RESOLVERS.write_or_check(out, payloads, index, check_only=False)
+                with self.assertRaisesRegex(ValueError, "expired source rights"):
+                    RESOLVERS.package_resolver_archive(out, archive)
+                with tarfile.open(archive, "w:gz") as tf:
+                    for path in ["index.json", *payloads]:
+                        tf.add(out / path, arcname=path)
+                with self.assertRaisesRegex(ValueError, "expired source rights"):
+                    RESOLVERS.check_resolver_archive(archive)
 
     def test_repackaging_retains_earliest_dataset_or_rights_expiry(self):
         key = "15157820"
@@ -1397,6 +1430,10 @@ class SingleSourceClearanceAlignmentTests(unittest.TestCase):
             open_asm = json.loads((ROOT / "specs/v1/open_assembly.spec.json").read_text(encoding="utf-8"))
             tampered = copy.deepcopy(open_asm)
             tampered["datasets"][0]["distribution_policy"] = "hosted_pack_ok"
+            # Keep rights schema-valid so the unreviewed source itself blocks hosting.
+            tampered["datasets"][0]["rights"].update(
+                fetch_status="ok", is_free=True, observed_at="2026-01-03T00:00:00Z",
+            )
             (specs_dir / "open_assembly.spec.json").write_text(json.dumps(tampered), encoding="utf-8")
 
             # --validate must reject the drifted spec

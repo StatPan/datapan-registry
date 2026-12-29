@@ -216,6 +216,16 @@ def validate_clearance_payload(
                 f"{source_id}: required_attribution.fields missing {', '.join(missing_attr_fields)}"
             )
 
+        allowed_licenses = set(rights["allowed_licenses"])
+        invalid_attribution_licenses = sorted(
+            set(rights.get("attribution_required_licenses") or []) - allowed_licenses
+        )
+        if invalid_attribution_licenses:
+            errors.append(
+                f"{source_id}: attribution_required_licenses must be a subset of allowed_licenses: "
+                + ", ".join(invalid_attribution_licenses)
+            )
+
     missing_ids = sorted(expected_source_ids - seen_ids)
     if missing_ids:
         errors.append(
@@ -517,14 +527,13 @@ def evaluate_hosted_clearance(
                 policy_version=policy_version,
             )
 
-    raw_license = rights.get("license_code")
-    if not isinstance(raw_license, str) or not raw_license.strip():
+    license_code = rights.get("license_code")
+    if not isinstance(license_code, str) or not license_code.strip():
         return _deny(
             "missing_license_code",
             source_id=canonical_source_id,
             policy_version=policy_version,
         )
-    license_code = raw_license.strip().lower()
     if license_code not in source_allowed or license_code not in global_allowed:
         return _deny(
             "license_not_whitelisted",

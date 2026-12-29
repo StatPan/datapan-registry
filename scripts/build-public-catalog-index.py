@@ -95,8 +95,12 @@ def derive_distribution_policy(
     fetch_status = str(rights.get("fetch_status") or "").strip()
     if fetch_status == "not_found":
         return "upstream_deleted", []
-    license_code = str(rights.get("license_code") or "").strip().lower()
-    if fetch_status != "ok" or license_code in {"", "missing", "other"} or rights.get("is_free") is not True:
+    license_code = rights.get("license_code")
+    known_codes = (
+        "unrestricted", "kogl_0", "kogl_1", "kogl_2", "kogl_3", "kogl_4",
+        "cc_by_nc_sa", "cc_by_4_0", "cc0_1_0", "public_domain",
+    )
+    if fetch_status != "ok" or license_code not in known_codes or rights.get("is_free") is not True:
         return "manual_review", ["zone_a_byo"]
 
     # Explicit restrictions still take precedence over incomplete evidence.
@@ -107,7 +111,7 @@ def derive_distribution_policy(
     derivative = rights.get("derivative_ok")
     if commercial is not True or not isinstance(derivative, bool):
         return "manual_review", ["zone_a_byo"]
-    if derivative and third_party is not False:
+    if third_party is not False:
         return "manual_review", ["zone_a_byo"]
 
     policy = classify_distribution_policy(

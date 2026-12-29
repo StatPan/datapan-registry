@@ -228,6 +228,26 @@ def validate_contract(serialized):
             raise ValueError("conflicting parameter identities")
 
 
+def _check_registry_dataset(row, dataset_id):
+    required_id(row, "provider")
+    check_aliases(row, dataset_id)
+    if "source_url" in row and row["source_url"] != catalog_url(dataset_id):
+        raise ValueError("conflicting dataset source_url")
+    # The dataset's source.system identifies the portal, not the upstream
+    # operation. A data.go.kr dataset may legitimately use safetydata.go.kr.
+    source = row.get("source", {})
+    check_aliases(source, dataset_id)
+    check_portal(dataset_id, source.get("url"))
+    if required_id(source, "system") != "data.go.kr":
+        raise ValueError("conflicting registry portal")
+    raw = source.get("raw", {})
+    check_aliases(raw, dataset_id)
+    for record in (source, raw):
+        if (record.get("source_system", "data.go.kr") != "data.go.kr"
+                or record.get("source_url", catalog_url(dataset_id)) != catalog_url(dataset_id)):
+            raise ValueError("conflicting registry portal metadata")
+
+
 def _validate_source_identities(manifest, registry):
     """Admit the complete data.go.kr join before filtering or emitting any operation."""
     systems = {}
@@ -244,25 +264,9 @@ def _validate_source_identities(manifest, registry):
     unkeyed = set()
     keyed_names = set()
     for dataset_id, row in (registry or {}).items():
-        required_id(row, "provider")
-        check_aliases(row, dataset_id)
-        if "source_url" in row and row["source_url"] != catalog_url(dataset_id):
-            raise ValueError("conflicting dataset source_url")
+        _check_registry_dataset(row, dataset_id)
         if "source_system" in row:
             register_system(dataset_id, required_id(row, "source_system"))
-        # The dataset's source.system identifies the portal, not the upstream
-        # operation. A data.go.kr dataset may legitimately use safetydata.go.kr.
-        source = row.get("source", {})
-        check_aliases(source, dataset_id)
-        check_portal(dataset_id, source.get("url"))
-        if required_id(source, "system") != "data.go.kr":
-            raise ValueError("conflicting registry portal")
-        raw = source.get("raw", {})
-        check_aliases(raw, dataset_id)
-        for record in (source, raw):
-            if (record.get("source_system", "data.go.kr") != "data.go.kr"
-                    or record.get("source_url", catalog_url(dataset_id)) != catalog_url(dataset_id)):
-                raise ValueError("conflicting registry portal metadata")
         operations = row.get("operations", [])
         if not isinstance(operations, list):
             raise ValueError("invalid registry operations")
@@ -385,6 +389,7 @@ def _check_observations(rights, registry, now=None):
     for key, row in rights.items():
         if required_id(row, "spec_id") != key or key not in registry:
             raise ValueError("inconsistent observation identity")
+        _check_registry_dataset(registry[key], key)
         check_aliases(row, key, context="rights ")
         if row.get("source_url") != catalog_url(key):
             raise ValueError("conflicting rights source_url")
@@ -397,6 +402,25 @@ def _rights_schema():
     for node in (schema, schema["$defs"]["entry"]):
         node["properties"]["expires_at"] = {"type": "string", "format": "date-time"}
     return schema
+
+
+def load_rights_snapshot(rights: Path, registry: dict[str, dict], now=None):
+    """Return the snapshot, admitted observations and digest from the same pinned bytes."""
+    if type(rights) is not _PATH_TYPE:
+        raise ValueError("original source-rights path and digest required")
+    pin = rights.with_name(rights.name + ".sha256")
+    if pin.is_symlink() or rights.is_symlink() or not pin.is_file():
+        raise ValueError("missing source-rights digest")
+    expected = pin.read_bytes().strip()
+    raw = rights.read_bytes()
+    if type(raw) is not bytes:
+        raise ValueError("original source-rights bytes required")
+    digest = hashlib.sha256(raw).hexdigest()
+    if expected != digest.encode():
+        raise ValueError("source-rights digest mismatch")
+    snapshot = parse_unique_json(raw)
+    observations = _validated_rights(snapshot, registry, now)
+    return snapshot, observations, digest
 
 
 def load_join(manifest_path: Path, registry: Path | bytes, rights: Path | None, now=None, *, catalog=False):
@@ -412,17 +436,7 @@ def load_join(manifest_path: Path, registry: Path | bytes, rights: Path | None, 
     index = _registry_index(rows)
     snapshot, observations = None, {}
     if rights is not None:
-        if type(rights) is not _PATH_TYPE:
-            raise ValueError("original source-rights path and digest required")
-        pin = rights.with_name(rights.name + ".sha256")
-        if pin.is_symlink() or rights.is_symlink() or not pin.is_file():
-            raise ValueError("missing source-rights digest")
-        expected = pin.read_bytes().strip()
-        raw = rights.read_bytes()
-        if type(raw) is not bytes or expected != hashlib.sha256(raw).hexdigest().encode():
-            raise ValueError("source-rights digest mismatch")
-        snapshot = parse_unique_json(raw)
-        observations = _validated_rights(snapshot, index, now)
+        snapshot, observations, _ = load_rights_snapshot(rights, index, now)
     elif catalog:
         raise ValueError("catalog requires source rights")
     admitted = _validate_source_identities(manifest, index)

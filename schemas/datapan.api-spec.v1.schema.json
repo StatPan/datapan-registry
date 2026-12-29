@@ -153,6 +153,42 @@
         "rights",
         "operations"
       ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "distribution_policy": {
+                "const": "hosted_pack_ok"
+              }
+            },
+            "required": ["distribution_policy"]
+          },
+          "then": {
+            "properties": {
+              "rights": {
+                "required": ["fetch_status", "is_free"],
+                "properties": {
+                  "observed_at": {"type": "string", "format": "date-time", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}[Tt][0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]+)?(?:[Zz]|[+-][0-9]{2}:[0-9]{2})$"},
+                  "license_code": {
+                    "enum": ["unrestricted", "kogl_1"]
+                  },
+                  "fetch_status": {"const": "ok"},
+                  "is_free": {"const": true},
+                  "commercial_ok": {
+                    "const": true
+                  },
+                  "derivative_ok": {
+                    "const": true
+                  },
+                  "third_party_rights": {
+                    "const": false
+                  }
+                }
+              }
+            }
+          }
+        }
+      ],
       "properties": {
         "dataset_id": {
           "type": "string",
