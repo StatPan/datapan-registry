@@ -22,6 +22,12 @@ from collections import Counter, defaultdict
 from datetime import UTC, datetime
 from typing import Any
 
+SCRIPTS_DIR = pathlib.Path(__file__).resolve().parent
+if str(SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS_DIR))
+
+from source_legal_clearance import load_source_legal_clearance  # noqa: E402
+
 SCHEMA_VERSION = "datapan.health-coverage-inventory.v1"
 DEFAULT_OUTPUT = pathlib.Path("data/health-coverage-inventory.json")
 DEFAULT_CADENCE_SNAPSHOT = pathlib.Path("data/data-go-kr.cadence-snapshot.v1.json")
@@ -113,13 +119,11 @@ def _git_last_commit_utc(path: pathlib.Path) -> str:
         return ""
 
 
-def _load_clearance_by_source(clearance_path: pathlib.Path) -> dict[str, dict[str, Any]]:
-    payload = json.loads(clearance_path.read_text(encoding="utf-8"))
-    return {
-        str(entry["source_id"]): entry
-        for entry in payload.get("sources", [])
-        if isinstance(entry, dict) and entry.get("source_id")
-    }
+def _load_clearance(clearance_path: pathlib.Path) -> tuple[dict[str, dict[str, Any]], str]:
+    # Derive scope and timestamp from the same validated policy snapshot.
+    policy = load_source_legal_clearance(clearance_path) or {}
+    rows = {entry["source_id"]: entry for entry in policy.get("sources", [])}
+    return rows, policy.get("updated_at") or "1970-01-01T00:00:00Z"
 
 
 def _load_probed_dataset_ids(probe_catalog_path: pathlib.Path) -> set[str]:
@@ -272,20 +276,17 @@ def _load_source_rights_by_spec_id(source_rights_path: pathlib.Path | None) -> d
 def _public_scope_for_source(clearance: dict[str, Any] | None) -> str:
     if not isinstance(clearance, dict):
         return "unreviewed_byo_local"
-    status = clearance.get("clearance_status")
-    modes = clearance.get("allowed_delivery_modes")
-    rights = clearance.get("allowed_rights_scope")
-    if status != "cleared" or not isinstance(modes, list) or "hosted_derived_layer" not in modes:
+    if clearance.get("clearance_status") != "cleared":
         return "unreviewed_byo_local"
-    if not isinstance(rights, dict) or not isinstance(rights.get("allowed_licenses"), list):
+    policy = load_source_legal_clearance()
+    if not policy or clearance not in policy["sources"]:
         return "unreviewed_byo_local"
-    allowed_lics = rights["allowed_licenses"]
-    if not allowed_lics or any(
-        code not in ("unrestricted", "kogl_1", "cc_by_4_0", "cc0_1_0", "public_domain")
-        for code in allowed_lics
-    ):
+    if "hosted_derived_layer" not in clearance["allowed_delivery_modes"]:
         return "unreviewed_byo_local"
-    return f"cleared_whitelist:{','.join(allowed_lics)}"
+    rights = clearance["allowed_rights_scope"]
+    if rights["require_third_party_rights_clear"] is not True or not rights["allowed_licenses"]:
+        return "unreviewed_byo_local"
+    return f"cleared_whitelist:{','.join(rights['allowed_licenses'])}"
 
 
 def _is_field_empty(field: str, value: Any) -> bool:
@@ -481,7 +482,7 @@ def build_inventory(
     registry_recorded_at: str | None = None,
     generated_at: str | None = None,
 ) -> dict[str, Any]:
-    clearance_by_source = _load_clearance_by_source(clearance_path)
+    clearance_by_source, updated_at = _load_clearance(clearance_path)
     probed_dataset_ids = _load_probed_dataset_ids(probe_catalog_path)
     snapshot_meta, snapshot_by_spec = _load_cadence_snapshot(cadence_snapshot_path)
     deleted_replacements = _load_deleted_replacements(deleted_replacements_path)
@@ -496,8 +497,7 @@ def build_inventory(
     if not isinstance(registry_entries, list):
         raise ValueError(f"Expected list in {registry_path}")
 
-    clearance_raw = json.loads(clearance_path.read_text(encoding="utf-8"))
-    effective_generated_at = generated_at or str(clearance_raw.get("updated_at") or "1970-01-01T00:00:00Z")
+    effective_generated_at = generated_at or updated_at
     effective_registry_recorded_at = (
         _normalize_iso_utc(registry_recorded_at)
         if registry_recorded_at

@@ -292,9 +292,20 @@ class UnifiedApiSpecsTest(unittest.TestCase):
             "third_party_rights": False,
             "license_code": "kogl_1",
             "observed_at": "2026-12-27T00:00:00Z",
+            "fetch_status": "ok",
+            "is_free": True,
         }
         self.spec_validator.validate(base)
+        for field in ("fetch_status", "is_free", "observed_at"):
+            with self.subTest(missing=field):
+                bad = json.loads(json.dumps(base))
+                del bad["datasets"][0]["rights"][field]
+                with self.assertRaises(jsonschema.ValidationError):
+                    self.spec_validator.validate(bad)
         mutations = (
+            ("observed_at", None),
+            ("observed_at", ""),
+            ("observed_at", "   "),
             ("license_code", None),
             ("license_code", ""),
             ("license_code", "COPYRIGHT_ART7"),

@@ -159,7 +159,14 @@ class GenerateDatasetResolversTest(unittest.TestCase):
         validator = jsonschema.Draft202012Validator(schema)
         self.assertEqual(payload["distribution_policy"], "hosted_pack_ok")
         validator.validate(payload)
+        missing = json.loads(json.dumps(payload))
+        del missing["rights"]["observed_at"]
+        with self.assertRaises(jsonschema.ValidationError):
+            validator.validate(missing)
         mutations = (
+            ("observed_at", None),
+            ("observed_at", ""),
+            ("observed_at", "   "),
             ("license_code", None),
             ("license_code", ""),
             ("license_code", "COPYRIGHT_ART7"),

@@ -166,7 +166,9 @@
           "then": {
             "properties": {
               "rights": {
+                "required": ["fetch_status", "is_free"],
                 "properties": {
+                  "observed_at": {"type": "string", "pattern": "\\S"},
                   "license_code": {
                     "enum": ["unrestricted", "kogl_1"]
                   },

@@ -12,6 +12,7 @@ import tempfile
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
+POLICY = ROOT / "policy/source-legal-clearance.v1.json"
 SCRIPT_PATH = ROOT / "scripts/generate-health-coverage-inventory.py"
 SPEC = importlib.util.spec_from_file_location("generate_health_coverage_inventory", SCRIPT_PATH)
 assert SPEC and SPEC.loader
@@ -167,28 +168,7 @@ class HealthCoverageInventoryTests(unittest.TestCase):
                 encoding="utf-8",
             )
             clearance_path = root / "clearance.json"
-            clearance_path.write_text(
-                json.dumps(
-                    {
-                        "updated_at": "2026-12-23T02:20:00Z",
-                        "sources": [
-                            {
-                                "source_id": "data_go_kr",
-                                "clearance_status": "cleared",
-                                "allowed_delivery_modes": ["byo_local", "hosted_derived_layer"],
-                                "allowed_rights_scope": {"allowed_licenses": ["unrestricted", "kogl_1"]},
-                            },
-                            {
-                                "source_id": "kosis",
-                                "clearance_status": "unreviewed",
-                                "allowed_delivery_modes": ["byo_local"],
-                                "allowed_rights_scope": {"allowed_licenses": []},
-                            },
-                        ],
-                    }
-                ),
-                encoding="utf-8",
-            )
+            clearance_path.write_bytes(POLICY.read_bytes())
             probe_path = root / "probes.json"
             probe_path.write_text(
                 json.dumps({"entries": [{"aliases": {"dataset_id": "15158701"}}]}),
@@ -340,16 +320,32 @@ class HealthCoverageInventoryTests(unittest.TestCase):
             self.assertIn("cadence snapshot missing", stderr_buf.getvalue())
             self.assertNotIn("inventory drift", stderr_buf.getvalue())
 
+    def test_invalid_clearance_never_grants_public_scope(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = pathlib.Path(tmp) / "policy.json"
+            for case in ("missing", "null", "false", "tos", "global"):
+                with self.subTest(case=case):
+                    policy = json.loads(POLICY.read_bytes())
+                    entry = next(row for row in policy["sources"] if row["source_id"] == "data_go_kr")
+                    scope = entry["allowed_rights_scope"]
+                    if case == "global":
+                        del policy["default_delivery_modes"]
+                    elif case == "tos":
+                        entry["tos_evidence"]["reviewed_at"] = None
+                    elif case == "missing":
+                        del scope["require_third_party_rights_clear"]
+                    else:
+                        scope["require_third_party_rights_clear"] = False if case == "false" else None
+                    path.write_text(json.dumps(policy), encoding="utf-8")
+                    rows, _ = MOD._load_clearance(path)
+                    self.assertEqual(MOD._public_scope_for_source(rows.get("data_go_kr")), "unreviewed_byo_local")
+                    if case != "global":
+                        self.assertEqual(MOD._public_scope_for_source(entry), "unreviewed_byo_local")
+
     def test_public_scope_requires_cleared_hosted_and_explicit_allowed_licenses(self) -> None:
         self.assertEqual(MOD._public_scope_for_source(None), "unreviewed_byo_local")
         self.assertEqual(
-            MOD._public_scope_for_source(
-                {
-                    "clearance_status": "cleared",
-                    "allowed_delivery_modes": ["byo_local", "hosted_derived_layer"],
-                    "allowed_rights_scope": {"allowed_licenses": ["unrestricted", "kogl_1"]},
-                }
-            ),
+            MOD._public_scope_for_source(MOD._load_clearance(POLICY)[0]["data_go_kr"]),
             "cleared_whitelist:unrestricted,kogl_1",
         )
         for malformed in (

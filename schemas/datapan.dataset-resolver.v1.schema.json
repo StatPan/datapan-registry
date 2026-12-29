@@ -28,6 +28,7 @@
         "properties": {
           "rights": {
             "properties": {
+              "observed_at": {"type": "string", "pattern": "\\S"},
               "license_code": {
                 "enum": ["unrestricted", "kogl_1"]
               },

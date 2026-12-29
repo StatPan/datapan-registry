@@ -1402,6 +1402,8 @@ class SingleSourceClearanceAlignmentTests(unittest.TestCase):
             open_asm = json.loads((ROOT / "specs/v1/open_assembly.spec.json").read_text(encoding="utf-8"))
             tampered = copy.deepcopy(open_asm)
             tampered["datasets"][0]["distribution_policy"] = "hosted_pack_ok"
+            # Keep rights schema-valid so the unreviewed source itself blocks hosting.
+            tampered["datasets"][0]["rights"].update(fetch_status="ok", is_free=True)
             (specs_dir / "open_assembly.spec.json").write_text(json.dumps(tampered), encoding="utf-8")
 
             # --validate must reject the drifted spec
