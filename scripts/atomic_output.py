@@ -25,20 +25,25 @@ def temporary_name(name: str) -> str:
 
 def atomic_write(path: Path, content: bytes) -> None:
     with locked_directory(path.parent) as directory:
-        temp = path.with_name(temporary_name(path.name))
-        if any(p.is_symlink() or (p.exists() and not p.is_file()) for p in (path, temp)):
-            raise ValueError("expected regular output and temporary files")
-        # Reserved exclusively for this output; a previous process may have died.
-        temp.unlink(missing_ok=True)
-        with temp.open("xb") as stream:
-            try:
-                stream.write(content)
-                stream.flush()
-                os.fsync(stream.fileno())
-                os.replace(temp, path)
-                os.fsync(directory)
-            finally:
-                temp.unlink(missing_ok=True)
+        write_locked(path, content, directory)
+
+
+def write_locked(path: Path, content: bytes, directory: int) -> None:
+    """Atomic replacement while the caller holds locked_directory(path.parent)."""
+    temp = path.with_name(temporary_name(path.name))
+    if any(p.is_symlink() or (p.exists() and not p.is_file()) for p in (path, temp)):
+        raise ValueError("expected regular output and temporary files")
+    # Reserved exclusively for this output; a previous process may have died.
+    temp.unlink(missing_ok=True)
+    with temp.open("xb") as stream:
+        try:
+            stream.write(content)
+            stream.flush()
+            os.fsync(stream.fileno())
+            os.replace(temp, path)
+            os.fsync(directory)
+        finally:
+            temp.unlink(missing_ok=True)
 
 
 def activate_directory(stage: Path, target: Path) -> None:

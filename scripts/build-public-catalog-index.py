@@ -31,7 +31,7 @@ SCRIPTS_DIR = pathlib.Path(__file__).resolve().parent
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
-from rights_snapshot import load_registry, load_unique_json, registry_index, validate_source_identities, validated_rights
+from rights_snapshot import load_join, load_unique_json
 from source_legal_clearance import (  # noqa: E402
     DEFAULT_CLEARANCE_PATH,
     UNSET as CLEARANCE_UNSET,
@@ -156,8 +156,8 @@ def _build_primary_route(
 
 
 def build_public_catalog_index(
-    registry_specs: list[dict[str, Any]] | pathlib.Path,
-    source_rights_catalog: dict[str, Any],
+    registry_specs: bytes | pathlib.Path,
+    source_rights_catalog: pathlib.Path,
     *,
     operation_manifest_path: pathlib.Path = DEFAULT_MANIFEST,
     extra_routes_by_spec_id: dict[str, list[dict[str, Any]]] | None = None,
@@ -167,17 +167,10 @@ def build_public_catalog_index(
     clearance_path: pathlib.Path | str | None = None,
     now: datetime | str | None = None,
 ) -> dict[str, Any]:
-    manifest = load_unique_json(operation_manifest_path)
-    if isinstance(registry_specs, pathlib.Path):
-        registry_specs = load_registry(registry_specs, manifest)
-        if isinstance(registry_specs, dict):
-            # Legacy wrappers are alternatives. Never discard a sibling before ID validation.
-            if registry_specs.keys() not in ({"specs"}, {"services"}):
-                raise ValueError("expected exactly one registry section: specs or services")
-            registry_specs = next(iter(registry_specs.values()))
-    registry = registry_index(registry_specs)
-    executable = {key for _, key, _, _ in validate_source_identities(manifest, registry)}
-    rights_by_id = validated_rights(source_rights_catalog, registry, now)
+    _, registry, operations, snapshot, rights_by_id = load_join(
+        operation_manifest_path, registry_specs, source_rights_catalog, now, catalog=True
+    )
+    executable = {key for _, key, _, _ in operations}
 
     extra_routes = extra_routes_by_spec_id or {}
     datasets: list[dict[str, Any]] = []
@@ -280,8 +273,8 @@ def build_public_catalog_index(
 
     return {
         "schema_version": PUBLIC_INDEX_SCHEMA_VERSION,
-        "generated_at": generated_at or source_rights_catalog["generated_at"],
-        "source_rights_generated_at": source_rights_catalog.get("generated_at"),
+        "generated_at": generated_at or snapshot["generated_at"],
+        "source_rights_generated_at": snapshot.get("generated_at"),
         "rights_boundary_note": RIGHTS_BOUNDARY_NOTE,
         "summary": {
             "total_datasets": len(datasets),
@@ -311,7 +304,7 @@ def main(argv: list[str] | None = None) -> int:
         "--source-rights",
         required=True,
         type=pathlib.Path,
-        help="Path to datapan.source-rights.v1 catalog JSON",
+        help="Source-rights JSON with trusted adjacent .sha256 digest",
     )
     parser.add_argument(
         "--clearance",
@@ -338,7 +331,6 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--compact", action="store_true", help="Write minified JSON for smaller CDN payload")
     args = parser.parse_args(argv)
 
-    source_rights = load_unique_json(args.source_rights)
     extra_routes = (
         load_unique_json(args.extra_routes)
         if args.extra_routes is not None and args.extra_routes.is_file()
@@ -347,7 +339,7 @@ def main(argv: list[str] | None = None) -> int:
 
     index_doc = build_public_catalog_index(
         args.registry,
-        source_rights,
+        args.source_rights,
         operation_manifest_path=args.operation_manifest,
         extra_routes_by_spec_id=extra_routes,
         generated_at=args.generated_at,

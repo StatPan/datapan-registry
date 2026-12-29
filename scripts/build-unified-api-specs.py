@@ -24,8 +24,8 @@ if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
 from rights_snapshot import (
-    check_endpoint, check_portal, check_time, load_registry, load_unique_json, operation_name,
-    parameter_index, registry_index, required_id, restrict_expiry, unique_index, validate_source_identities, validated_rights,
+    check_endpoint, check_portal, check_time, load_join, load_unique_json, operation_name,
+    parameter_index, required_id, restrict_expiry, unique_index,
 )
 from source_legal_clearance import (  # noqa: E402
     DEFAULT_CLEARANCE_PATH,
@@ -490,7 +490,7 @@ def import_law_go_kr(source_dir: pathlib.Path, generated_at: str) -> dict[str, A
 
 def compile_data_go_kr(
     operation_manifest_path: pathlib.Path,
-    registry_path: pathlib.Path,
+    registry_path: pathlib.Path | bytes,
     generated_at: str,
     *,
     source_rights_path: pathlib.Path | None = None,
@@ -499,17 +499,15 @@ def compile_data_go_kr(
     now: datetime | str | None = None,
 ) -> dict[str, Any]:
     """Compile data.go.kr operation manifest + registry metadata into canonical datapan.api-spec.v1."""
-    manifest = load_unique_json(operation_manifest_path)
-    reg_by_id = registry_index(load_registry(registry_path, manifest))
-    rights_map = {}
+    _, reg_by_id, operations, snapshot, rights_map = load_join(
+        operation_manifest_path, registry_path, source_rights_path, now
+    )
     provenance = {}
-    if source_rights_path is not None:
-        snapshot = load_unique_json(source_rights_path)
-        rights_map = validated_rights(snapshot, reg_by_id, now)
+    if snapshot is not None:
         # Package generation time is not evidence of a fresh source snapshot.
         provenance["rights_snapshot"] = {k: snapshot[k] for k in ("generated_at", "expires_at") if k in snapshot}
     grouped: dict[str, list[dict[str, Any]]] = defaultdict(list)
-    for op, ds_id, _, op_reg in validate_source_identities(manifest, reg_by_id):
+    for op, ds_id, _, op_reg in operations:
         prov = op["provenance"]
         protocol = str(op.get("protocol") or "").strip()
         if protocol not in {"REST", "SOAP"}:
@@ -833,7 +831,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--check-archives", type=pathlib.Path, default=None)
     parser.add_argument("--operation-manifest", type=pathlib.Path, default=DEFAULT_OPERATION_MANIFEST)
     parser.add_argument("--registry", type=pathlib.Path, default=DEFAULT_DATA_GO_KR_REGISTRY)
-    parser.add_argument("--source-rights", type=pathlib.Path, default=None)
+    parser.add_argument("--source-rights", type=pathlib.Path, default=None,
+                        help="Source-rights JSON with trusted adjacent .sha256 digest")
     parser.add_argument("--clearance", type=pathlib.Path, default=DEFAULT_CLEARANCE)
     args = parser.parse_args(argv)
 

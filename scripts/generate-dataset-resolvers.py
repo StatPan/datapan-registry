@@ -22,7 +22,7 @@ if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
 from rights_snapshot import (
-    check_direct_observations, load_registry, load_unique_json, registry_index, validate_source_identities, validated_rights,
+    load_join, load_unique_json, manifest_only_operations,
 )
 from source_legal_clearance import (  # noqa: E402
     DEFAULT_CLEARANCE_PATH,
@@ -97,10 +97,10 @@ def _clean_rights_block(rights: dict[str, Any] | None) -> dict[str, Any]:
 
 
 def build_resolver_payloads(
-    manifest: dict[str, Any],
+    manifest: dict[str, Any] | pathlib.Path,
     *,
     registry: pathlib.Path | bytes | None = None,
-    rights_snapshot: dict[str, Any] | None = None,
+    rights_snapshot: pathlib.Path | None = None,
     rights_by_dataset: dict[str, dict[str, Any]] | None = None,
     dataset_filter: set[str] | None = None,
     schema: dict[str, Any] | None = None,
@@ -109,18 +109,17 @@ def build_resolver_payloads(
     now: datetime | str | None = None,
 ) -> tuple[dict[str, bytes], dict[str, Any]]:
     """Build deterministic compact per-dataset JSON payloads and index metadata."""
-    # A parsed mapping cannot attest the original file's digest.
-    rows = None if registry is None else registry_index(load_registry(registry, manifest))
-    if rows is None and (rights_by_dataset or rights_snapshot is not None):
-        raise ValueError("rights require a registry")
-    if rights_snapshot is not None:
-        if rights_by_dataset is not None:
-            raise ValueError("ambiguous rights inputs")
-        rights_map = validated_rights(rights_snapshot, rows, now)
+    if rights_by_dataset is not None:
+        raise ValueError("detached rights map: original source-rights path and digest required")
+    if registry is None:
+        if rights_snapshot is not None:
+            raise ValueError("rights require a registry")
+        if isinstance(manifest, pathlib.Path):
+            manifest = load_unique_json(manifest)
+        rows, rights_map = None, {}
+        admitted = manifest_only_operations(manifest)
     else:
-        rights_map = rights_by_dataset or {}
-        check_direct_observations(rights_map, rows, now)
-    admitted = validate_source_identities(manifest, rows)
+        manifest, rows, admitted, _, rights_map = load_join(manifest, registry, rights_snapshot, now)
     source_sha = manifest["source_snapshot"]["sha256"]
 
     grouped: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
@@ -368,7 +367,8 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--operation-manifest", type=pathlib.Path, default=DEFAULT_MANIFEST)
     parser.add_argument("--registry", type=pathlib.Path, help="Materialized registry for rights joins")
-    parser.add_argument("--source-rights", type=pathlib.Path, default=None)
+    parser.add_argument("--source-rights", type=pathlib.Path, default=None,
+                        help="Source-rights JSON with trusted adjacent .sha256 digest")
     parser.add_argument("--clearance", type=pathlib.Path, default=DEFAULT_CLEARANCE)
     parser.add_argument("--output-dir", type=pathlib.Path, default=DEFAULT_OUTPUT_DIR)
     parser.add_argument("--schema", type=pathlib.Path, default=DEFAULT_SCHEMA)
@@ -388,7 +388,7 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 0
 
-    manifest = load_unique_json(args.operation_manifest)
+    manifest = args.operation_manifest
     registry = args.registry
     if args.source_rights and registry is None:
         registry = ROOT / "data/data-go-kr.registry.json"
@@ -398,7 +398,7 @@ def main(argv: list[str] | None = None) -> int:
     dataset_bytes, index_payload = build_resolver_payloads(
         manifest,
         registry=registry,
-        rights_snapshot=load_unique_json(args.source_rights) if args.source_rights else None,
+        rights_snapshot=args.source_rights,
         dataset_filter=dataset_filter,
         schema=schema,
         clearance_path=args.clearance,

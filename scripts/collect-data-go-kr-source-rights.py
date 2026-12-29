@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import concurrent.futures
+import hashlib
 import http.client
 import importlib.util
 import json
@@ -28,6 +29,11 @@ import time
 import urllib.parse
 from datetime import UTC, datetime
 from typing import Any, Callable
+
+SCRIPTS_DIR = pathlib.Path(__file__).resolve().parent
+if str(SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS_DIR))
+import atomic_output
 
 DIFF_SCHEMA_VERSION = "datapan.source-rights-diff.v1"
 DEFAULT_USER_AGENT = "DatapanRegistrySourceRightsObserver/1.0 (+https://github.com/StatPan/datapan-registry)"
@@ -722,6 +728,26 @@ def compute_source_rights_diff(
     }
 
 
+def _write_catalog(path: pathlib.Path, catalog: dict, *, complete: bool) -> None:
+    raw = (json.dumps(catalog, ensure_ascii=False, indent=2) + "\n").encode()
+    pin = path.with_name(path.name + ".sha256")
+    digest = (hashlib.sha256(raw).hexdigest() + "\n").encode("ascii")
+    # A pinned path names one immutable generation. Reserve its digest first:
+    # interruption leaves either no catalog or the exact producer bytes. A
+    # different refresh needs a fresh directory, as in the scheduled workflow.
+    with atomic_output.locked_directory(path.parent) as directory:
+        if pin.is_symlink() or path.is_symlink():
+            raise ValueError("expected regular source-rights files")
+        if pin.exists():
+            if not complete or pin.read_bytes() != digest:
+                raise ValueError("cannot replace pinned source rights")
+        elif complete:
+            if path.exists():
+                raise ValueError("expected a fresh source-rights output")
+            atomic_output.write_locked(pin, digest, directory)
+        atomic_output.write_locked(path, raw, directory)
+
+
 def list_incomplete_shards(shard_root: pathlib.Path, expected_shards: int) -> list[int]:
     """Return shard indices whose downloaded artifact is missing, malformed, or aborted."""
     if expected_shards < 1:
@@ -926,10 +952,7 @@ def merge_shard_outputs(
             )
             gen.validate_against_schema(catalog, resolved_schema)
         output_catalog.parent.mkdir(parents=True, exist_ok=True)
-        output_catalog.write_text(
-            json.dumps(catalog, ensure_ascii=False, indent=2) + "\n",
-            encoding="utf-8",
-        )
+        _write_catalog(output_catalog, catalog, complete=expected_shards is not None)
 
     diff = compute_source_rights_diff(
         baseline_catalog,
@@ -1069,10 +1092,10 @@ def run_collection_pipeline(
             )
             gen.validate_against_schema(catalog, resolved_schema)
         output_catalog.parent.mkdir(parents=True, exist_ok=True)
-        output_catalog.write_text(
-            json.dumps(catalog, ensure_ascii=False, indent=2) + "\n",
-            encoding="utf-8",
-        )
+        complete = (not threshold_exceeded and not unprocessed_targets and shard_count == 1
+                    and not write_partial_catalog and limit is None and spec_ids is None
+                    and observations_input is None)
+        _write_catalog(output_catalog, catalog, complete=complete)
         if threshold_exceeded and baseline_catalog is not None:
             last_good_preserved = True
 

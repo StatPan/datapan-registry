@@ -9,7 +9,7 @@ import pathlib
 import tempfile
 import unittest
 
-from tests.rights_fixture import bind_registry, complete_manifest, registry_rows, snapshot
+from tests.rights_fixture import write_rights, bind_registry, complete_manifest, registry_rows, snapshot
 
 import jsonschema
 
@@ -121,7 +121,7 @@ class GenerateDatasetResolversTest(unittest.TestCase):
             registry = tmp_path / "registry.json"
             registry.write_text(json.dumps(registry_rows(_sample_manifest())))
             bind_registry(manifest_path, registry)
-            rights_path.write_text(
+            write_rights(rights_path,
                 json.dumps(snapshot([
                     {
                         "spec_id": "15084084",

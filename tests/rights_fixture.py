@@ -89,3 +89,23 @@ def registry_bytes(manifest, rows):
     raw = rows if isinstance(rows, bytes) else json.dumps(rows).encode()
     manifest["source_snapshot"].update(bytes=len(raw), sha256=hashlib.sha256(raw).hexdigest())
     return raw
+
+
+def write_rights(path, text, encoding="utf-8"):
+    raw = text.encode(encoding)
+    path.write_bytes(raw)
+    path.with_name(path.name + ".sha256").write_text(hashlib.sha256(raw).hexdigest() + "\n")
+    return path
+
+
+def bound_inputs(test, rows, doc, manifest=None):
+    if manifest is None:
+        path = manifest_path(test, rows)
+    else:
+        path = Path(test.enterContext(tempfile.TemporaryDirectory())) / "manifest.json"
+        path.write_text(json.dumps(manifest))
+    registry = path.with_name("registry.json")
+    registry.write_text(json.dumps(rows))
+    bind_registry(path, registry)
+    rights = None if doc is None else write_rights(path.with_name("rights.json"), json.dumps(doc))
+    return path, registry, rights

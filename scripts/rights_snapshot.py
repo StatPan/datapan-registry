@@ -17,17 +17,20 @@ from source_legal_clearance import canonicalize_source_id, parse_utc_timestamp
 
 # Weekly refresh plus one missed cycle; output timestamps are not a clock.
 MAX_AGE = timedelta(days=14)
+_PATH_TYPE = type(Path())
 SCHEMA = Path(__file__).resolve().parents[1] / "schemas/datapan.source-rights.v1.schema.json"
 
 
 def load_unique_json(path: Path):
+    if type(path) is not _PATH_TYPE:
+        raise ValueError("original JSON path required")
     return _parse_unique_json(path.read_bytes())
 
 
-def load_registry(source_input: Path | bytes, manifest: dict):
+def _load_registry(source_input: Path | bytes, manifest: dict):
     """Hash and parse one read; JSON reserialization cannot prove file identity."""
-    raw = source_input.read_bytes() if isinstance(source_input, Path) else source_input
-    if not isinstance(raw, bytes):
+    raw = source_input.read_bytes() if type(source_input) is _PATH_TYPE else source_input
+    if type(raw) is not bytes:
         raise ValueError("original registry bytes required for provenance")
     source = manifest.get("source_snapshot") if isinstance(manifest, dict) else None
     if (not isinstance(source, dict) or source.get("bytes") != len(raw)
@@ -47,7 +50,7 @@ def _parse_unique_json(raw: bytes):
     return json.loads(raw.decode("utf-8"), object_pairs_hook=unique_object)
 
 
-def registry_index(rows: list) -> dict[str, dict]:
+def _registry_index(rows: list) -> dict[str, dict]:
     if not isinstance(rows, list):
         raise ValueError("expected registry rows")
     return unique_index(rows, "id")
@@ -252,7 +255,7 @@ def validate_contract(serialized):
             raise ValueError("conflicting parameter identities")
 
 
-def validate_source_identities(manifest, registry):
+def _validate_source_identities(manifest, registry):
     """Admit the complete data.go.kr join before filtering or emitting any operation."""
     systems = {}
 
@@ -403,8 +406,8 @@ def check_time(record, field, now):
             raise ValueError("expired source rights")
 
 
-def check_observations(rights, registry, now=None):
-    """Check every observation, even for direct map callers and filtered datasets."""
+def _check_observations(rights, registry, now=None):
+    """Check every observation, including filtered datasets."""
     clock = datetime.now(UTC) if now is None else now
     for key, row in rights.items():
         if required_id(row, "spec_id") != key or key not in registry:
@@ -423,18 +426,41 @@ def _rights_schema():
     return schema
 
 
-def check_direct_observations(rights, registry, now=None):
-    # Direct maps lack the snapshot envelope and its unknown-price normalization.
-    entry = _rights_schema()["$defs"]["entry"]
-    entry["required"].append("is_free")
-    entry["properties"].update(dataset_id={"type": "string"}, source_id={"type": "string"})
-    validator = jsonschema.Draft202012Validator(entry, format_checker=jsonschema.FormatChecker())
-    if any(not validator.is_valid(row) for row in rights.values()):
-        raise ValueError("invalid direct source-rights observation")
-    check_observations(rights, registry, now)
+def load_join(manifest_path: Path, registry: Path | bytes, rights: Path | None, now=None, *, catalog=False):
+    """Admit one private parse of each original, never caller-owned rows or maps."""
+    if type(manifest_path) is not _PATH_TYPE:
+        raise ValueError("original operation manifest path required")
+    manifest = load_unique_json(manifest_path)
+    rows = _load_registry(registry, manifest)
+    if catalog and isinstance(rows, dict):
+        if rows.keys() not in ({"specs"}, {"services"}):
+            raise ValueError("expected exactly one registry section: specs or services")
+        rows = next(iter(rows.values()))
+    index = _registry_index(rows)
+    snapshot, observations = None, {}
+    if rights is not None:
+        if type(rights) is not _PATH_TYPE:
+            raise ValueError("original source-rights path and digest required")
+        pin = rights.with_name(rights.name + ".sha256")
+        if pin.is_symlink() or rights.is_symlink() or not pin.is_file():
+            raise ValueError("missing source-rights digest")
+        expected = pin.read_bytes().strip()
+        raw = rights.read_bytes()
+        if type(raw) is not bytes or expected != hashlib.sha256(raw).hexdigest().encode():
+            raise ValueError("source-rights digest mismatch")
+        snapshot = _parse_unique_json(raw)
+        observations = _validated_rights(snapshot, index, now)
+    elif catalog:
+        raise ValueError("catalog requires source rights")
+    admitted = _validate_source_identities(manifest, index)
+    return manifest, index, admitted, snapshot, observations
 
 
-def validated_rights(snapshot, registry, now=None):
+def manifest_only_operations(manifest):
+    return _validate_source_identities(manifest, None)
+
+
+def _validated_rights(snapshot, registry, now=None):
     validator = jsonschema.Draft202012Validator(_rights_schema(), format_checker=jsonschema.FormatChecker())
     if not validator.is_valid(snapshot):
         raise ValueError("invalid source-rights v1 snapshot")
@@ -447,7 +473,7 @@ def validated_rights(snapshot, registry, now=None):
         raise ValueError("unexpected rights source")
     now = datetime.now(UTC) if now is None else now
     check_time(snapshot, "generated_at", now)
-    check_observations(rights, registry, now)
+    _check_observations(rights, registry, now)
     # Optional on the wire, but an unknown price cannot grant hosted access.
     return {key: {"is_free": None} | restrict_expiry(row, snapshot) for key, row in rights.items()}
 

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import http.server
 import importlib.util
 import io
@@ -15,7 +16,7 @@ import time
 import unittest
 from typing import Any
 
-from tests.rights_fixture import manifest_path
+from tests.rights_fixture import bound_inputs
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
@@ -231,6 +232,30 @@ def _sample_registry_specs() -> list[dict[str, Any]]:
 
 
 class TestSourceRightsCollectorAndDiff(unittest.TestCase):
+    def test_pin_first_retry_and_immutable_generation(self):
+        from unittest.mock import patch
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = pathlib.Path(tmp) / "rights.json"
+            pin = path.with_name("rights.json.sha256")
+            write = COLLECTOR.atomic_output.write_locked
+
+            def interrupt(target, raw, directory):
+                if target == path:
+                    raise InterruptedError
+                write(target, raw, directory)
+
+            with patch.object(COLLECTOR.atomic_output, "write_locked", interrupt), self.assertRaises(InterruptedError):
+                COLLECTOR._write_catalog(path, {}, complete=True)
+            self.assertFalse(path.exists())
+            self.assertTrue(pin.exists())
+            COLLECTOR._write_catalog(path, {}, complete=True)
+            before = path.read_bytes(), pin.read_bytes()
+            for complete in (False, True):
+                with self.assertRaisesRegex(ValueError, "pinned"):
+                    COLLECTOR._write_catalog(path, {"changed": True}, complete=complete)
+                self.assertEqual((path.read_bytes(), pin.read_bytes()), before)
+
     def test_live_collection_handles_200_404_and_writes_validated_catalog(self) -> None:
         responses = {
             "https://www.data.go.kr/catalog/15000001/openapi.json": (
@@ -292,6 +317,8 @@ class TestSourceRightsCollectorAndDiff(unittest.TestCase):
             )
             self.assertEqual(code, 0)
             self.assertEqual(diff["status"], "ok")
+            self.assertEqual(out_cat.with_name("rights.json.sha256").read_text().strip(),
+                             hashlib.sha256(out_cat.read_bytes()).hexdigest())
             self.assertEqual(diff["observation_stats"]["observed_entries"], 4)
             self.assertEqual(diff["observation_stats"]["fetch_error_count"], 0)
             catalog = json.loads(out_cat.read_text(encoding="utf-8"))
@@ -459,10 +486,9 @@ class TestPublicCatalogIndexBuilder(unittest.TestCase):
             ]
         }
 
+        m, r, sr = bound_inputs(self, specs, rights_catalog)
         index_doc = INDEX_BUILDER.build_public_catalog_index(
-            specs,
-            rights_catalog,
-            operation_manifest_path=manifest_path(self, specs),
+            r, sr, operation_manifest_path=m,
             now="2026-12-09T09:00:00Z",
             extra_routes_by_spec_id=extra_routes,
             generated_at="2026-12-09T09:00:00Z",
@@ -1010,6 +1036,7 @@ class TestPublicCatalogIndexBuilder(unittest.TestCase):
             rc_merge_ok, diff_ok = COLLECTOR.merge_shard_outputs(
                 shards_ok,
                 baseline_path=None,
+                expected_shards=2,
                 output_catalog=root / "merged_ok" / "data-go-kr.source-rights.v1.json",
                 output_diff=root / "merged_ok" / "source-rights-diff.v1.json",
                 schema_path=ROOT / "schemas" / "datapan.source-rights.v1.schema.json",
@@ -1017,6 +1044,10 @@ class TestPublicCatalogIndexBuilder(unittest.TestCase):
                 generated_at="2026-12-23T00:00:00Z",
             )
             self.assertEqual(rc_merge_ok, 0)
+            merged = root / "merged_ok" / "data-go-kr.source-rights.v1.json"
+            self.assertEqual(merged.with_suffix(".json.sha256").read_text().strip(),
+                             hashlib.sha256(merged.read_bytes()).hexdigest())
+            self.assertFalse(list(shards_ok.rglob("*.sha256")))
             self.assertEqual(diff_ok["observation_stats"]["total_targets"], 4)
             self.assertEqual(diff_ok["observation_stats"]["observed_entries"], 4)
             self.assertEqual(diff_ok["observation_stats"]["fetch_error_count"], 0)
