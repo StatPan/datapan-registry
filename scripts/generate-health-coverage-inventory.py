@@ -499,10 +499,11 @@ def build_inventory(
     source_rights = {}
     rights_digest = None
     effective_generated_at = generated_at or updated_at
+    # Output timestamps must never rewind the admission clock.
+    validation_time = datetime.now(UTC).isoformat()
     if source_rights_path is not None:
-        # Policy publication time is not a freshness clock for new observations.
         rights_snapshot, source_rights, rights_digest = load_rights_snapshot(
-            source_rights_path, unique_index(registry_entries, "id"), generated_at,
+            source_rights_path, unique_index(registry_entries, "id"), validation_time,
         )
         effective_generated_at = generated_at or rights_snapshot["generated_at"]
     rights_by_spec = dict(snapshot_by_spec)
@@ -610,7 +611,7 @@ def build_inventory(
             "cadence_source": cadence_source,
             "cadence_is_inferred": cadence_inferred,
             "public_scope": _dataset_public_scope(
-                data_go_kr_scope, source_rights.get(spec_id) if not is_deleted else None, item, effective_generated_at,
+                data_go_kr_scope, source_rights.get(spec_id) if not is_deleted else None, item, validation_time,
             ),
             "status": status,
             "sweep_eligibility": sweep_eligibility,

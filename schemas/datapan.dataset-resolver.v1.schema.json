@@ -82,7 +82,8 @@
         "derivative_ok": {"type": ["boolean", "null"]},
         "third_party_rights": {"type": ["boolean", "null"]},
         "license_code": {"type": ["string", "null"]},
-        "observed_at": {"type": ["string", "null"]}
+        "observed_at": {"type": ["string", "null"]},
+        "expires_at": {"type": "string", "format": "date-time"}
       }
     },
     "operations": {

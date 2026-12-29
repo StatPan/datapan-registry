@@ -23,7 +23,7 @@ if str(SCRIPTS_DIR) not in sys.path:
 
 from rights_inputs import parse_unique_json
 from rights_snapshot import (
-    check_time, load_join, load_unique_json, manifest_only_operations,
+    check_time, load_join, load_unique_json, manifest_only_operations, restrict_expiry,
 )
 from source_legal_clearance import (  # noqa: E402
     DEFAULT_CLEARANCE_PATH,
@@ -87,6 +87,7 @@ def _clean_rights_block(rights: dict[str, Any] | None) -> dict[str, Any]:
             "observed_at": None,
         }
     return {
+        **({"expires_at": rights["expires_at"]} if "expires_at" in rights else {}),
         "commercial_ok": rights["commercial_ok"] if isinstance(rights.get("commercial_ok"), bool) else None,
         "derivative_ok": rights["derivative_ok"] if isinstance(rights.get("derivative_ok"), bool) else None,
         "third_party_rights": (
@@ -164,19 +165,23 @@ def build_resolver_payloads(
             raise ValueError("conflicting dataset providers")
         raw_rights = rights_map.get(ds_id)
         effective_provider = str((raw_rights or {}).get("provider") or provider)
+        policy = classify_distribution_policy(
+            provider,
+            raw_rights,
+            clearance_policy=clearance_policy,
+            clearance_path=clearance_path,
+            dataset=rows[ds_id] if rows is not None else None,
+            now=now,
+        )
+        if policy == "hosted_pack_ok":
+            # Preserve the earliest dataset, snapshot or observation deadline for archive checks.
+            raw_rights = restrict_expiry(raw_rights, rows[ds_id])
         payload = {
             "schema_version": RESOLVER_SCHEMA_VERSION,
             "dataset_id": ds_id,
             "provider": effective_provider,
             "source_registry_sha256": source_sha,
-            "distribution_policy": classify_distribution_policy(
-                provider,
-                raw_rights,
-                clearance_policy=clearance_policy,
-                clearance_path=clearance_path,
-                dataset=rows[ds_id] if rows is not None else None,
-                now=now,
-            ),
+            "distribution_policy": policy,
             "rights": _clean_rights_block(raw_rights),
             "operations": ops,
         }

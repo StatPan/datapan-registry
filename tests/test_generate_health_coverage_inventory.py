@@ -12,6 +12,8 @@ import pathlib
 import tempfile
 import unittest
 
+from datetime import UTC, datetime, timedelta
+
 from tests.rights_fixture import catalog_url, snapshot, write_rights
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -71,11 +73,14 @@ class HealthCoverageInventoryTests(unittest.TestCase):
                             },
                         },
                         {
+                            "provider": "data.go.kr",
                             "id": "15000002",
                             "title": "테스트 LINK (스냅샷주기+무스펙)",
                             "organization": "기관B",
                             "operations": [],
                             "source": {
+                                "system": "data.go.kr",
+                                "url": catalog_url("15000002"),
                                 "raw": {
                                     "api_type": "LINK",
                                     "updated_at": "2026-11-01",
@@ -319,7 +324,11 @@ class HealthCoverageInventoryTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()):
             root = pathlib.Path(tmp)
             registry, rights, output = root / "registry.json", root / "rights.json", root / "out.json"
-            registry.write_text(json.dumps([{"id": "15000002", "title": "example"}]))
+            dataset = {
+                "id": "15000002", "title": "example", "provider": "data.go.kr",
+                "source": {"system": "data.go.kr", "url": catalog_url("15000002")},
+            }
+            registry.write_text(json.dumps([dataset]))
             doc = snapshot([{
                 "spec_id": "15000002", "license_code": "kogl_1", "commercial_ok": True,
                 "derivative_ok": True, "third_party_rights": False,
@@ -353,6 +362,26 @@ class HealthCoverageInventoryTests(unittest.TestCase):
                         with self.assertRaisesRegex(ValueError, error):
                             MOD.main([mode, *args])
                         self.assertEqual(output.read_bytes(), original)
+
+            write_rights(rights, json.dumps(doc))
+            for patch in ({"provider": "open_assembly"}, {"source_id": "open_assembly"},
+                          {"source": dataset["source"] | {"system": "open_assembly"}}):
+                registry.write_text(json.dumps([dataset | patch]))
+                with self.subTest(patch=patch), self.assertRaisesRegex(ValueError, "conflicting"):
+                    MOD.main(["--write", *args])
+            registry.write_text(json.dumps([dataset]))
+            past = datetime.now(UTC) - timedelta(hours=2)
+            expired = (past + timedelta(hours=1)).isoformat()
+            backdated = snapshot(doc["entries"], past.isoformat())
+            write_rights(rights, json.dumps(backdated | {"expires_at": expired}))
+            args[args.index("--generated-at") + 1] = past.isoformat()
+            with self.assertRaisesRegex(ValueError, "expired source rights"):
+                MOD.main(["--write", *args])
+            self.assertEqual(output.read_bytes(), original)
+            write_rights(rights, json.dumps(backdated))
+            registry.write_text(json.dumps([dataset | {"expires_at": expired}]))
+            self.assertEqual(MOD.main(["--write", *args]), 0)
+            self.assertEqual(json.loads(output.read_bytes())["entries"][0]["public_scope"], "unreviewed_byo_local")
 
     def test_dataset_scope_requires_current_explicit_rights(self) -> None:
         scope = "cleared_whitelist:unrestricted,kogl_1"
