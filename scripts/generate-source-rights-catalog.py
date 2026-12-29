@@ -20,6 +20,11 @@ from collections import Counter
 from datetime import UTC, datetime
 from typing import Any
 
+SCRIPTS_DIR = pathlib.Path(__file__).resolve().parent
+if str(SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS_DIR))
+from rights_inputs import parse_unique_json, required_id, unique_index
+
 SCHEMA_VERSION = "datapan.source-rights.v1"
 DEFAULT_PROVIDER = "data.go.kr"
 RIGHTS_BOUNDARY_NOTE = (
@@ -184,20 +189,19 @@ def normalize_observation_record(
     provider: str = DEFAULT_PROVIDER,
 ) -> dict[str, Any]:
     """Normalize either a JSON-LD observation wrapper or a pre-collected JSONL row."""
+    if not isinstance(raw, dict) or "entries" in raw:
+        raise ValueError("expected a single observation")
+    ids = {required_id(raw, key) for key in ("identifier", "spec_id", "list_id") if key in raw}
+    if len(ids) != 1:
+        raise ValueError("missing or conflicting observation identifier")
+    spec_id = ids.pop()
     if raw.get("@type") == "Dataset":
-        spec_id = str(raw.get("identifier") or raw.get("spec_id") or "").strip()
-        if not spec_id:
-            raise ValueError("JSON-LD Dataset record missing identifier/spec_id")
         return parse_catalog_jsonld(
             spec_id,
             raw,
             observed_at=str(raw.get("observed_at") or default_observed_at),
             provider=provider,
         )
-
-    spec_id = str(raw.get("spec_id") or raw.get("list_id") or "").strip()
-    if not spec_id:
-        raise ValueError("Observation record missing spec_id/list_id")
 
     observed_at = str(raw.get("observed_at") or raw.get("fetched_at") or default_observed_at)
     raw_status = str(raw.get("fetch_status") or "ok")
@@ -300,11 +304,8 @@ def build_source_rights_catalog(
     observation_source: str = "data.go.kr catalog json-ld",
 ) -> dict[str, Any]:
     """Assemble a deterministic datapan.source-rights.v1 catalog document."""
-    deduped: dict[str, dict[str, Any]] = {}
-    for entry in entries:
-        deduped[entry["spec_id"]] = entry
-
-    sorted_entries = [deduped[key] for key in sorted(deduped)]
+    indexed = unique_index(entries, "spec_id")
+    sorted_entries = [indexed[key] for key in sorted(indexed)]
     ok_entries = [e for e in sorted_entries if e["fetch_status"] == "ok"]
 
     summary = {
@@ -344,23 +345,27 @@ def load_observations(path: pathlib.Path, *, default_observed_at: str, provider:
     if not text:
         return []
     if path.suffix.lower() == ".jsonl":
-        raw_items = [json.loads(line) for line in text.splitlines() if line.strip()]
+        raw_items = [parse_unique_json(line) for line in text.splitlines() if line.strip()]
     else:
-        parsed = json.loads(text)
+        parsed = parse_unique_json(text)
         if isinstance(parsed, list):
             raw_items = parsed
         elif isinstance(parsed, dict) and isinstance(parsed.get("entries"), list):
+            if parsed.keys() & {"spec_id", "list_id", "identifier", "specs", "services"}:
+                raise ValueError("ambiguous observation container")
             raw_items = parsed["entries"]
         elif isinstance(parsed, dict):
             raw_items = [parsed]
         else:
             raise ValueError(f"Unsupported observation container in {path}")
-    return [
+    entries = [
         normalize_observation_record(
             item, default_observed_at=default_observed_at, provider=provider
         )
         for item in raw_items
     ]
+    unique_index(entries, "spec_id")
+    return entries
 
 
 def validate_against_schema(document: dict[str, Any], schema_path: pathlib.Path) -> None:

@@ -232,6 +232,95 @@ def _sample_registry_specs() -> list[dict[str, Any]]:
 
 
 class TestSourceRightsCollectorAndDiff(unittest.TestCase):
+    def test_conflicting_shards_never_issue_a_hosted_snapshot(self):
+        stamp = "2026-12-26T08:30:00Z"
+        hosted = GENERATOR.normalize_observation_record(
+            {"spec_id": "15157820", "license_raw": "제한없음", "is_free": True},
+            default_observed_at=stamp,
+        )
+        byo = hosted | {"third_party_rights": True}
+
+        def policy(row):
+            return INDEX_BUILDER.derive_distribution_policy(row, now=stamp)[0]
+
+        self.assertEqual([policy(byo), policy(hosted)], ["byo_local_only", "hosted_pack_ok"])
+        for a, b in ((byo, hosted), (hosted, byo), (hosted, hosted), (byo, hosted | {"provider": "other"})):
+            with self.subTest(order=(policy(a), policy(b))), tempfile.TemporaryDirectory() as tmp:
+                root = pathlib.Path(tmp)
+                shards = root / "shards"
+                for i, entry in enumerate((a, b)):
+                    folder = shards / str(i)
+                    folder.mkdir(parents=True)
+                    doc = GENERATOR.build_source_rights_catalog([entry], generated_at=stamp)
+                    diff = COLLECTOR.compute_source_rights_diff(None, doc, generated_at=stamp)
+                    diff["shard"] = dict(index=i, count=2, target_count=1, status="complete", unprocessed_targets=0)
+                    (folder / "data-go-kr.source-rights.v1.json").write_text(json.dumps(doc))
+                    (folder / "source-rights-diff.v1.json").write_text(json.dumps(diff))
+                out, pin, report = root / "out", root / "out.sha256", root / "report"
+                for previous in (False, True):
+                    files = (out, pin, report)
+                    if previous:
+                        for path in files:
+                            path.write_bytes(b"previous")
+                    with self.assertRaisesRegex(ValueError, "duplicate spec_id"):
+                        COLLECTOR.merge_shard_outputs(shards, baseline_path=None, output_catalog=out,
+                                                      output_diff=report, expected_shards=2, generated_at=stamp)
+                        self.fail(policy(json.loads(out.read_bytes())["entries"][0]))
+                    for path in files:
+                        self.assertEqual(path.read_bytes() if path.exists() else None, b"previous" if previous else None)
+                self.assertEqual(COLLECTOR.list_incomplete_shards(shards, 2), [0, 1])
+
+    def test_duplicate_targets_rejected_before_selection_or_fetch(self):
+        root = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory()))
+        registry = root / "registry.json"
+        registry.write_text(json.dumps([{"id": "1"}, {"id": "2"}, {"id": "2"}]))
+        with self.assertRaisesRegex(ValueError, "duplicate id"):
+            COLLECTOR.load_registry_targets(registry, spec_ids={"1"}, limit=1, shard_count=2)
+        calls = []
+        with self.assertRaisesRegex(ValueError, "duplicate spec_id"):
+            COLLECTOR.collect_observations(
+                [{"spec_id": "1", "source_url": "unused"}] * 2,
+                observed_at="2026-12-26T08:30:00Z", provider="data.go.kr",
+                gen=GENERATOR, fetcher=calls.append, retries=0,
+            )
+        self.assertEqual(calls, [])
+
+    def test_ambiguous_offline_observations_and_baselines(self):
+        root = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory()))
+        stamp = "2026-12-26T08:30:00Z"
+        pair = [{"spec_id": "1"}, {"list_id": "1"}]
+        for suffix, text in (
+            ("json", json.dumps(pair)), ("json", json.dumps({"entries": pair})),
+            ("jsonl", "\n".join(map(json.dumps, pair))),
+            ("json", '{"spec_id":"1","list_id":"2"}'),
+            ("jsonl", '{"spec_id":"1","spec_id":"2"}'),
+            ("json", '{"entries":[],"entries":[]}'),
+        ):
+            with self.subTest(text=text), self.assertRaises(ValueError):
+                path = root / ("input." + suffix)
+                path.write_text(text)
+                GENERATOR.load_observations(path, default_observed_at=stamp, provider="data.go.kr")
+
+        row = GENERATOR.normalize_observation_record(pair[0], default_observed_at=stamp)
+        good = GENERATOR.build_source_rights_catalog([row], generated_at=stamp)
+        bad = good | {"entries": [row, row], "entry_count": 2}
+        COLLECTOR.compute_source_rights_diff(good, good, generated_at=stamp)
+        for before, after in ((bad, good), (good, bad)):
+            with self.assertRaisesRegex(ValueError, "duplicate spec_id"):
+                COLLECTOR.compute_source_rights_diff(before, after, generated_at=stamp)
+        baseline, source = root / "baseline", root / "source"
+        baseline.write_text(json.dumps(bad))
+        source.write_text(json.dumps(pair[0]))
+        out, report = root / "out", root / "report"
+        out.write_bytes(b"previous")
+        with self.assertRaisesRegex(ValueError, "duplicate spec_id"):
+            COLLECTOR.run_collection_pipeline(
+                registry_path=None, observations_input=source, baseline_path=baseline,
+                output_catalog=out, output_diff=report,
+            )
+        self.assertEqual(out.read_bytes(), b"previous")
+        self.assertFalse(report.exists())
+
     def test_pin_first_retry_and_immutable_generation(self):
         from unittest.mock import patch
 

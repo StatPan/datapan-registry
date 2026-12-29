@@ -13,6 +13,7 @@ from urllib.parse import unquote, urlsplit
 
 import jsonschema
 
+from rights_inputs import parse_unique_json, required_id, unique_index
 from source_legal_clearance import canonicalize_source_id, parse_utc_timestamp
 
 # Weekly refresh plus one missed cycle; output timestamps are not a clock.
@@ -24,7 +25,7 @@ SCHEMA = Path(__file__).resolve().parents[1] / "schemas/datapan.source-rights.v1
 def load_unique_json(path: Path):
     if type(path) is not _PATH_TYPE:
         raise ValueError("original JSON path required")
-    return _parse_unique_json(path.read_bytes())
+    return parse_unique_json(path.read_bytes())
 
 
 def _load_registry(source_input: Path | bytes, manifest: dict):
@@ -36,41 +37,13 @@ def _load_registry(source_input: Path | bytes, manifest: dict):
     if (not isinstance(source, dict) or source.get("bytes") != len(raw)
             or source.get("sha256") != hashlib.sha256(raw).hexdigest()):
         raise ValueError("registry bytes do not match manifest source_snapshot")
-    return _parse_unique_json(raw)
-
-
-def _parse_unique_json(raw: bytes):
-    """Reject repeated members at any depth before dict conversion loses evidence."""
-    def unique_object(pairs):
-        obj = dict(pairs)
-        if len(obj) != len(pairs):
-            raise ValueError("duplicate JSON member")
-        return obj
-
-    return json.loads(raw.decode("utf-8"), object_pairs_hook=unique_object)
+    return parse_unique_json(raw)
 
 
 def _registry_index(rows: list) -> dict[str, dict]:
     if not isinstance(rows, list):
         raise ValueError("expected registry rows")
     return unique_index(rows, "id")
-
-
-def required_id(row, field):
-    key = row.get(field) if isinstance(row, dict) else None
-    if not isinstance(key, str) or not key.strip() or key != key.strip():
-        raise ValueError(f"missing or ambiguous {field}")
-    return key
-
-
-def unique_index(rows, field):
-    result = {}
-    for row in rows:
-        key = required_id(row, field)
-        if key in result:
-            raise ValueError(f"duplicate {field}")
-        result[key] = row
-    return result
 
 
 def operation_name(row, field="operation_name"):
@@ -448,7 +421,7 @@ def load_join(manifest_path: Path, registry: Path | bytes, rights: Path | None, 
         raw = rights.read_bytes()
         if type(raw) is not bytes or expected != hashlib.sha256(raw).hexdigest().encode():
             raise ValueError("source-rights digest mismatch")
-        snapshot = _parse_unique_json(raw)
+        snapshot = parse_unique_json(raw)
         observations = _validated_rights(snapshot, index, now)
     elif catalog:
         raise ValueError("catalog requires source rights")
