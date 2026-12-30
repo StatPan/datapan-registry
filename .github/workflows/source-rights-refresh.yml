@@ -91,6 +91,7 @@ jobs:
             --progress-interval-seconds 30 \
             --shard-index "${SHARD_INDEX}" \
             --shard-count "${SHARD_COUNT}" \
+            --quarantine-ambiguous \
             --write-partial-catalog \
             "${EXTRA_ARGS[@]}"
           status="$?"
@@ -230,6 +231,7 @@ jobs:
             --progress-interval-seconds 30 \
             --shard-index "${SHARD_INDEX}" \
             --shard-count "${SHARD_COUNT}" \
+            --quarantine-ambiguous \
             --write-partial-catalog \
             "${EXTRA_ARGS[@]}"
           status="$?"
@@ -370,6 +372,7 @@ jobs:
             --progress-interval-seconds 30 \
             --shard-index "${SHARD_INDEX}" \
             --shard-count "${SHARD_COUNT}" \
+            --quarantine-ambiguous \
             --write-partial-catalog \
             "${EXTRA_ARGS[@]}"
           status="$?"
@@ -510,6 +513,7 @@ jobs:
             --progress-interval-seconds 30 \
             --shard-index "${SHARD_INDEX}" \
             --shard-count "${SHARD_COUNT}" \
+            --quarantine-ambiguous \
             --write-partial-catalog \
             "${EXTRA_ARGS[@]}"
           status="$?"
@@ -627,6 +631,9 @@ jobs:
               echo "## Source rights refresh"
               echo
               echo "- status: \`$(jq -r .status "${diff_file}")\`"
+              echo "- requires_review: \`$(jq -r .requires_review "${diff_file}")\`"
+              echo "- quarantined_ambiguous_count: \`$(jq -r .observation_stats.quarantined_ambiguous_count "${diff_file}")\`"
+              echo "- ok_to_error: \`$(jq -r .change_counts.ok_to_error "${diff_file}")\`"
               echo "- total_targets: \`$(jq -r .observation_stats.total_targets "${diff_file}")\`"
               echo "- observed_entries: \`$(jq -r .observation_stats.observed_entries "${diff_file}")\`"
               echo "- fetch_error_count: \`$(jq -r .observation_stats.fetch_error_count "${diff_file}")\`"

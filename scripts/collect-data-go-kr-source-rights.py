@@ -276,6 +276,7 @@ def observe_single_spec(
             if 400 <= status < 500 and status != 429:
                 break
         except AmbiguousEvidence:
+            # Deterministic evidence failure: never retry for a more favorable response.
             raise
         except Exception as exc:  # noqa: BLE001
             last_error = f"{type(exc).__name__}: {exc}"
@@ -376,6 +377,7 @@ def collect_observations(
     progress_stream: Any | None = None,
     target_hard_timeout: float | None = None,
     connectivity_failure_min_samples: int = 0,
+    quarantine_ambiguous: bool = False,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     targets = list(unique_index(targets, "spec_id").values())
     entries: list[dict[str, Any]] = []
@@ -471,6 +473,16 @@ def collect_observations(
                 retry_delay=retry_delay,
                 target_hard_timeout=target_hard_timeout,
             )
+        except AmbiguousEvidence:
+            if not quarantine_ambiguous:
+                raise
+            # Only the requested identity is trusted. A rejected response is not
+            # a connectivity failure and must never supply any rights fields.
+            return gen.normalize_observation_record(
+                {"spec_id": spec_id, "source_url": target["source_url"], "fetch_status": "error"},
+                default_observed_at=observed_at,
+                provider=provider,
+            ), None
         finally:
             with state_lock:
                 state["active"].pop(spec_id, None)
@@ -582,6 +594,7 @@ def compute_source_rights_diff(
     total_targets: int | None = None,
     max_error_rate: float = 0.05,
     last_good_preserved: bool = False,
+    fetch_error_count: int | None = None,
 ) -> dict[str, Any]:
     """Compare baseline vs current datapan.source-rights.v1 catalogs."""
     errors = list(fetch_errors or [])
@@ -694,8 +707,16 @@ def compute_source_rights_diff(
                         }
                     )
 
-    denom = total_targets if total_targets is not None else max(len(curr_entries) + len(errors), 1)
-    error_rate = round(len(errors) / max(denom, 1), 6)
+    # Error entries are already observed, unlike transport failures. Count them
+    # once in the guard, never in the missing-target or retry accounting.
+    failures = len(errors) if fetch_error_count is None else fetch_error_count
+    denom = total_targets if total_targets is not None else len(curr_entries) + failures
+    if failures < len(errors) or len(curr_entries) + failures != denom:
+        raise ValueError("inconsistent source-rights error counts")
+    rejected = [row for row in curr_entries.values() if row.get("fetch_status") == "error"]
+    regressions = sum(prev_entries.get(_entry_key(row), {}).get("fetch_status") == "ok"
+                      for row in rejected)
+    error_rate = (failures + len(rejected)) / max(denom, 1)
     threshold_exceeded = error_rate > max_error_rate
     status = "failed_error_threshold" if threshold_exceeded else "ok"
 
@@ -704,7 +725,8 @@ def compute_source_rights_diff(
         or commercial_regressions
         or removed_404
         or license_changed
-        or errors
+        or failures
+        or rejected
     )
 
     return {
@@ -718,12 +740,14 @@ def compute_source_rights_diff(
         "observation_stats": {
             "total_targets": denom,
             "observed_entries": len(curr_entries),
-            "fetch_error_count": len(errors),
+            "fetch_error_count": failures,
+            "quarantined_ambiguous_count": len(rejected),
             "error_rate": error_rate,
             "max_error_rate": max_error_rate,
         },
         "change_counts": {
             "added": len(added),
+            "ok_to_error": regressions,
             "removed_404": len(removed_404),
             "restored_from_404": len(restored_from_404),
             "license_changed": len(license_changed),
@@ -740,6 +764,11 @@ def compute_source_rights_diff(
             "third_party_rights_changed": third_party_changed,
             "update_cycle_changed": update_cycle_changed,
         },
+        "quarantined_ambiguous": [
+            {"spec_id": row["spec_id"], "source_url": row.get("source_url"),
+             "reason": "ambiguous_evidence"}
+            for row in rejected[:200]
+        ],
         "fetch_errors": errors[:200],
     }
 
@@ -781,8 +810,6 @@ def list_incomplete_shards(shard_root: pathlib.Path, expected_shards: int) -> li
                 continue
             if not isinstance(payload, dict):
                 continue
-            if payload.get("status") != "ok":
-                continue
             shard = payload.get("shard")
             if not isinstance(shard, dict):
                 continue
@@ -819,6 +846,14 @@ def list_incomplete_shards(shard_root: pathlib.Path, expected_shards: int) -> li
                 continue
             entries = catalog["entries"]
             if catalog.get("entry_count") != observed:
+                continue
+            # Retrying a complete shard with only deterministic rejections
+            # cannot repair it. Merge still enforces the global error budget.
+            if payload.get("status") != "ok" and not (
+                payload.get("status") == "failed_error_threshold"
+                and fetch_errors == 0
+                and any(row.get("fetch_status") == "error" for row in entries)
+            ):
                 continue
             for entry in entries:
                 owner = owners.setdefault(entry["spec_id"], index)
@@ -948,7 +983,7 @@ def merge_shard_outputs(
         collected_errors.extend(diff_payload.get("fetch_errors") or [])
 
     if total_targets == 0:
-        total_targets = max(len(entries) + total_fetch_errors, 1)
+        total_targets = len(entries) + total_fetch_errors
 
     catalog = gen.build_source_rights_catalog(
         entries,
@@ -957,13 +992,13 @@ def merge_shard_outputs(
         observation_source=f"data.go.kr catalog json-ld sharded observation (shards={len(diff_payloads) or len(catalog_files)})",
     )
 
-    error_rate = round(total_fetch_errors / max(total_targets, 1), 6)
-    threshold_exceeded = error_rate > max_error_rate
-    last_good_preserved = False
-
+    diff = compute_source_rights_diff(
+        baseline_catalog, catalog, generated_at=now, fetch_errors=collected_errors,
+        fetch_error_count=total_fetch_errors, total_targets=total_targets, max_error_rate=max_error_rate,
+    )
+    threshold_exceeded = diff["status"] == "failed_error_threshold"
     if threshold_exceeded:
-        if output_catalog.is_file() or baseline_catalog is not None:
-            last_good_preserved = True
+        diff["last_good_preserved"] = output_catalog.is_file() or baseline_catalog is not None
     else:
         if validate:
             resolved_schema = schema_path or (
@@ -974,21 +1009,6 @@ def merge_shard_outputs(
             gen.validate_against_schema(catalog, resolved_schema)
         output_catalog.parent.mkdir(parents=True, exist_ok=True)
         _write_catalog(output_catalog, catalog, complete=expected_shards is not None)
-
-    diff = compute_source_rights_diff(
-        baseline_catalog,
-        catalog,
-        generated_at=now,
-        fetch_errors=collected_errors,
-        total_targets=total_targets,
-        max_error_rate=max_error_rate,
-        last_good_preserved=last_good_preserved,
-    )
-    if total_fetch_errors != len(collected_errors):
-        diff["observation_stats"]["fetch_error_count"] = total_fetch_errors
-        diff["observation_stats"]["error_rate"] = error_rate
-        diff["status"] = "failed_error_threshold" if threshold_exceeded else "ok"
-        diff["requires_review"] = bool(diff["requires_review"] or total_fetch_errors)
 
     output_diff.parent.mkdir(parents=True, exist_ok=True)
     output_diff.write_text(
@@ -1023,6 +1043,7 @@ def run_collection_pipeline(
     shard_index: int = 0,
     shard_count: int = 1,
     write_partial_catalog: bool = False,
+    quarantine_ambiguous: bool = False,
     progress_interval: int = 0,
     progress_interval_seconds: float = 0.0,
     progress_stream: Any | None = None,
@@ -1084,6 +1105,7 @@ def run_collection_pipeline(
             progress_stream=progress_stream,
             target_hard_timeout=target_hard_timeout,
             connectivity_failure_min_samples=connectivity_failure_min_samples,
+            quarantine_ambiguous=quarantine_ambiguous,
         )
         observation_source = "data.go.kr catalog json-ld live observation"
 
@@ -1095,16 +1117,15 @@ def run_collection_pipeline(
     )
 
     unprocessed_targets = max(total_targets - (len(entries) + len(fetch_errors)), 0)
-    effective_error_count = len(fetch_errors) + unprocessed_targets
-    error_rate = effective_error_count / max(total_targets, 1)
-    threshold_exceeded = error_rate > max_error_rate
-    last_good_preserved = False
-
-    if threshold_exceeded and not write_partial_catalog:
-        # Fail closed: preserve existing last-good catalog if present.
-        if output_catalog.is_file() or baseline_catalog is not None:
-            last_good_preserved = True
-    else:
+    diff = compute_source_rights_diff(
+        baseline_catalog, catalog, generated_at=now, fetch_errors=fetch_errors,
+        fetch_error_count=len(fetch_errors) + unprocessed_targets,
+        total_targets=total_targets, max_error_rate=max_error_rate,
+    )
+    threshold_exceeded = diff["status"] == "failed_error_threshold"
+    if threshold_exceeded:
+        diff["last_good_preserved"] = baseline_catalog is not None or output_catalog.is_file()
+    if not threshold_exceeded or (write_partial_catalog and not output_catalog.exists()):
         if validate:
             resolved_schema = schema_path or (
                 pathlib.Path(__file__).resolve().parent.parent
@@ -1117,25 +1138,6 @@ def run_collection_pipeline(
                     and not write_partial_catalog and limit is None and spec_ids is None
                     and observations_input is None)
         _write_catalog(output_catalog, catalog, complete=complete)
-        if threshold_exceeded and baseline_catalog is not None:
-            last_good_preserved = True
-
-    diff = compute_source_rights_diff(
-        baseline_catalog,
-        catalog,
-        generated_at=now,
-        fetch_errors=fetch_errors,
-        total_targets=total_targets,
-        max_error_rate=max_error_rate,
-        last_good_preserved=last_good_preserved,
-    )
-    if effective_error_count != len(fetch_errors):
-        diff["observation_stats"]["fetch_error_count"] = effective_error_count
-        diff["observation_stats"]["error_rate"] = round(error_rate, 6)
-        diff["status"] = "failed_error_threshold" if threshold_exceeded else "ok"
-        diff["requires_review"] = bool(
-            diff["requires_review"] or effective_error_count
-        )
     diff["shard"] = {
         "index": shard_index,
         "count": shard_count,
@@ -1201,6 +1203,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--shard-index", type=int, default=0)
     parser.add_argument("--shard-count", type=int, default=1)
     parser.add_argument("--write-partial-catalog", action="store_true")
+    parser.add_argument("--quarantine-ambiguous", action="store_true",
+                        help="Record ambiguous live responses as ineligible errors without retrying.")
     parser.add_argument("--progress-interval", type=int, default=0)
     parser.add_argument("--progress-interval-seconds", type=float, default=0.0)
     parser.add_argument("--expected-shards", type=int, default=None)
@@ -1276,6 +1280,7 @@ def main(argv: list[str] | None = None) -> int:
             shard_index=args.shard_index,
             shard_count=args.shard_count,
             write_partial_catalog=args.write_partial_catalog,
+            quarantine_ambiguous=args.quarantine_ambiguous,
             progress_interval=args.progress_interval,
             progress_interval_seconds=args.progress_interval_seconds,
             generated_at=args.generated_at,
