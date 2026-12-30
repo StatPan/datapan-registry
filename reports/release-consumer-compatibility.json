@@ -104,7 +104,7 @@
       "kind": "source_runtime_remediation_map",
       "schema": "https://schemas.datapan.dev/datapan.source-runtime-remediation-map.v1.schema.json",
       "bytes": 8075,
-      "sha256": "f49ef93c482a447191b2f4bf486817b23378c898069df910f5e52a08a91f59ba",
+      "sha256": "979e924a33a72db1d03b575a7aea94119d30d7f6dae66b91689f54b12b60e78d",
       "required": true
     },
     {
@@ -176,7 +176,7 @@
       "kind": "credential_runtime_manual_review_acceptance",
       "schema": "https://schemas.datapan.dev/datapan.credential-runtime-manual-review-acceptance.v1.schema.json",
       "bytes": 8971,
-      "sha256": "e2e89f362987e9da2937ba74adfc0d1a92d088c6579f56dc15ea2440f9c389df",
+      "sha256": "d67ce20c66a25b4f2b25436517623d91c53af8d7c00af40150103e926023c49e",
       "required": true
     },
     {
@@ -194,7 +194,7 @@
       "kind": "registry_impact_plan",
       "schema": "https://schemas.datapan.dev/datapan.registry-impact-plan.v1.schema.json",
       "bytes": 11519,
-      "sha256": "6ef3b3edb490bd5cb8666b5b013b2307c9018c8cb275fa0f67c3856dcee38fe7",
+      "sha256": "a77849f19c2b8b9d5b21babc2dd53856362c6bb26cfe386d40edb90e6435262a",
       "required": true
     },
     {
@@ -211,8 +211,8 @@
       "path": "reports/source-report-inventory.json",
       "kind": "source_report_inventory",
       "schema": "https://schemas.datapan.dev/datapan.source-report-inventory.v1.schema.json",
-      "bytes": 59022,
-      "sha256": "73f08711f8635ee7a3d4064c0cf2b08a29e39a56402142c148976c563e1f753d",
+      "bytes": 59021,
+      "sha256": "21d636b14a6d977bc6f1e33f65493bdf6937f3dc6e30dd77aec62e284975d53e",
       "required": true
     },
     {
@@ -221,7 +221,7 @@
       "kind": "release_distribution_footprint",
       "schema": "https://schemas.datapan.dev/datapan.release-distribution-footprint.v1.schema.json",
       "bytes": 2201,
-      "sha256": "5e219edb1b5968e5af79a5b56a6825f7fe684be4609fbb78d82fbe09f505f636",
+      "sha256": "4d25ef7132447c6ae9a94e9482f9a5c82a6f8e9fe55454c35d6a6095d5d83239",
       "required": true
     },
     {
@@ -230,7 +230,7 @@
       "kind": "release_shard_consumer_proof",
       "schema": "https://schemas.datapan.dev/datapan.release-shard-consumer-proof.v1.schema.json",
       "bytes": 3864,
-      "sha256": "44b58e11d6327d375b9b996cf574f4e78090126af957e14d179d4b6d0e68af33",
+      "sha256": "801337d6c4a66deba531989341267f628c65dc7eb2cd4eedcf5f4c49d7eb50ea",
       "required": true
     },
     {
@@ -239,7 +239,7 @@
       "kind": "release_consumer_decision",
       "schema": "https://schemas.datapan.dev/datapan.release-consumer-decision.v1.schema.json",
       "bytes": 2884,
-      "sha256": "d6cc7e0855c591d4a699cf58229da355b1eb30977e5c44a47089cb9dcd29dba4",
+      "sha256": "c913f8907af41ab0b414b4fdb09e25ab39982f938e626a8352cb8ed0519b04a3",
       "required": true
     }
   ],
@@ -454,7 +454,7 @@
     "canonical_registry_required": true,
     "shard_assets_required": false,
     "checked_in_large_shards": false,
-    "canonical_registry_bytes": 141993484,
+    "canonical_registry_bytes": 142013036,
     "shard_archive_publication": "optional_release_asset",
     "workflow_contract_present": true,
     "consumer_effect": "shard_preferred_supported_with_canonical_fallback",
@@ -475,8 +475,8 @@
       "python scripts/package-registry-shards.py --check"
     ],
     "release_distribution_footprint": "reports/release-distribution-footprint.json",
-    "canonical_registry_bytes": 141993484,
-    "manifest_bound_bytes_excluding_self": 385714864,
+    "canonical_registry_bytes": 142013036,
+    "manifest_bound_bytes_excluding_self": 385736672,
     "large_monolith_threshold_bytes": 100000000,
     "registry_footprint_status": "large_monolith_shard_additive",
     "canonical_registry_required": true,

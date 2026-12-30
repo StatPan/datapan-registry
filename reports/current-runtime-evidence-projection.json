@@ -3,9 +3,9 @@
   "generated_at": "2026-12-29T03:54:44.791497Z",
   "inputs": {
     "registry": "data/data-go-kr.registry.json",
-    "registry_source_sha256": "11713fe915057b94a5a7b7084738a82e9ae79d14da4ad8b1800e9a77b2539d77",
+    "registry_source_sha256": "3db2f1b2b6f278f2351cd426a6af3aef9ea8dfefde5e08d9cdcc86e7dae51c8f",
     "operation_manifest": "reports/data-go-kr/operation-manifest.json",
-    "operation_manifest_sha256": "c3200dc4abec064934a38955da93a77dd3015024f3f1468990340a14caed2aea",
+    "operation_manifest_sha256": "91d5861f48146e06aeca9dee40a874c973e274710f930af9d30fa1369b8b052e",
     "latest_verification": "reports/latest-verification.json",
     "latest_verification_sha256": "9ecd2ac3249d82c733bf7c8f002f07594b399773ebb65205dbd94ce865aa8fb8"
   },
@@ -15,9 +15,9 @@
     "expire_days": 90
   },
   "current_contracts": {
-    "operation_count": 21489,
-    "complete_operation_count": 12852,
-    "contract_set_sha256": "0a52d885545546fbd6b01682219f40e3498930db3f87e6304bdb9009139f8ecd"
+    "operation_count": 21491,
+    "complete_operation_count": 12854,
+    "contract_set_sha256": "a44c37f380230e4aca2019216a693bc88cfea12b949832414e1f04f64bd6ed7d"
   },
   "provenance": {
     "admitted_runs": 29,
@@ -463980,6 +463980,50 @@
       "method_action_sha256": "6dca5f2e39e679c83d9d663e766a3d46e6034d99acb4ff93f09c41689066b192",
       "parameter_contract_sha256": "267f5100c4ae21196eaa2bae9e5de571ece1dd089cdd59b27c71fb2dc7799ccf",
       "contract_sha256": "81f6fa5bd9653602b3838f4d1ae296da2abe91282f69c7a5552b6740403c83cf",
+      "contract_complete": true,
+      "incomplete_reasons": []
+    },
+    {
+      "source_id": "data_go_kr",
+      "identity_key": "data_go_kr:15180000:74951",
+      "dataset_id": "15180000",
+      "operation": "K스포에듀 스포츠일반교육 과정 정보 조회",
+      "operation_seq": "74951",
+      "upstream_api_id": "uddi:8f795ff9-d410-4fff-8013-d47f7fd3d305",
+      "operation_manifest_id": "df804f0d6746e8ae1b39270ec7609777209d6f1845bad035015ef93bc90db7d0",
+      "upstream_operation_key": "74951",
+      "source_identity_sha256": "643b418857e698d25bb6b281502a2adcc8dd673f75c835ef6caca4f7535ede82",
+      "endpoint": {
+        "scheme": "https",
+        "host": "apis.data.go.kr",
+        "path": "/B551014/SRVC_KSPOEDU_SPORTS_CRSE/TODZ_KSPOEDU_SPORTS_CRSE",
+        "query_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "method_action_sha256": "cc323ac5218106b2952d6f3386603e08313a0fd436789164315fdaaa35dd3de6",
+      "parameter_contract_sha256": "3d040316d5ba7267b1043bda08dfeae90d8a193493cde0ad8241190d3defe589",
+      "contract_sha256": "bed85a047a51fbccb7f6bb2ea798b1e0b550d97f605420912d28f6bf478d9974",
+      "contract_complete": true,
+      "incomplete_reasons": []
+    },
+    {
+      "source_id": "data_go_kr",
+      "identity_key": "data_go_kr:15180008:74959",
+      "dataset_id": "15180008",
+      "operation": "국민체력100 체력증진교실 프로그램 조회",
+      "operation_seq": "74959",
+      "upstream_api_id": "uddi:229eb319-c75f-4361-92ed-df76451ec3f7",
+      "operation_manifest_id": "f1a8c2fcfb386044756f2042f7f2ee4108e0d8f33743736abb453c7b0ecb402a",
+      "upstream_operation_key": "74959",
+      "source_identity_sha256": "992993c3afd43a386195884e7a886af33932d45b8c0b9d11267573d15f6b49bd",
+      "endpoint": {
+        "scheme": "https",
+        "host": "apis.data.go.kr",
+        "path": "/B551014/SRVC_NFA_PROGRAM/TODZ_NFA_PROGRAM",
+        "query_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "method_action_sha256": "e434f4652e7aa6d9cca2cfc68ba4859e86e8073aadb85ee288832076f17abc8b",
+      "parameter_contract_sha256": "c460b47816df2d37acacbc76ee6e89105925b8df7f21f6dcbeea67b06722c57e",
+      "contract_sha256": "a6199ed983c96f4c931107cfaccfaaa091b7781dbae720395731524f36769efc",
       "contract_complete": true,
       "incomplete_reasons": []
     }

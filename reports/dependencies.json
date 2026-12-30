@@ -4,10 +4,10 @@
   "registry": "/home/runner/work/datapan-registry/datapan-registry/data/data-go-kr.registry.json",
   "limit": 0,
   "truncated": false,
-  "filtered_count": 21489,
+  "filtered_count": 21491,
   "summary": {
-    "operations_total": 21489,
-    "data_go_kr_gateway_operations": 12071,
+    "operations_total": 21491,
+    "data_go_kr_gateway_operations": 12073,
     "external_endpoint_operations": 9227,
     "service_root_operations": 19,
     "no_endpoint_operations": 123,
@@ -490584,6 +490584,31 @@
       ]
     },
     {
+      "dataset_id": "15180000",
+      "title": "서울올림픽기념국민체육진흥공단_K스포에듀 스포츠일반교육 과정 정보",
+      "organization": "서울올림픽기념국민체육진흥공단",
+      "source_category": "문화관광",
+      "operation": "K스포에듀 스포츠일반교육 과정 정보 조회",
+      "provider": "data.go.kr",
+      "endpoint": "https://apis.data.go.kr/B551014/SRVC_KSPOEDU_SPORTS_CRSE/TODZ_KSPOEDU_SPORTS_CRSE",
+      "endpoint_host": "apis.data.go.kr",
+      "dependency_class": "data_go_kr_gateway",
+      "adapter_status": "builtin",
+      "provider_family": "data.go.kr",
+      "api_type": "REST",
+      "data_format": "JSON+XML",
+      "dev_approval": "자동승인",
+      "prod_approval": "자동승인",
+      "approval_required": false,
+      "skip_reason": "missing_required_params",
+      "request_params_count": 6,
+      "response_params_count": 2,
+      "missing_params": [
+        "course_nm",
+        "mod_date"
+      ]
+    },
+    {
       "dataset_id": "15180002",
       "title": "서울올림픽기념국민체육진흥공단_K스포에듀 체육교육과정 소개",
       "organization": "서울올림픽기념국민체육진흥공단",
@@ -490662,6 +490687,33 @@
         "training_type",
         "training_name",
         "difficulty",
+        "mod_date"
+      ]
+    },
+    {
+      "dataset_id": "15180008",
+      "title": "서울올림픽기념국민체육진흥공단_국민체력100 체력증진교실 프로그램",
+      "organization": "서울올림픽기념국민체육진흥공단",
+      "source_category": "문화관광",
+      "operation": "국민체력100 체력증진교실 프로그램 조회",
+      "provider": "data.go.kr",
+      "endpoint": "https://apis.data.go.kr/B551014/SRVC_NFA_PROGRAM/TODZ_NFA_PROGRAM",
+      "endpoint_host": "apis.data.go.kr",
+      "dependency_class": "data_go_kr_gateway",
+      "adapter_status": "builtin",
+      "provider_family": "data.go.kr",
+      "api_type": "REST",
+      "data_format": "JSON+XML",
+      "dev_approval": "자동승인",
+      "prod_approval": "자동승인",
+      "approval_required": false,
+      "skip_reason": "missing_required_params",
+      "request_params_count": 8,
+      "response_params_count": 2,
+      "missing_params": [
+        "center_nm",
+        "class_nm",
+        "status_nm",
         "mod_date"
       ]
     },

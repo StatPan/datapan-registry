@@ -3,8 +3,8 @@
   "authority": "datapan-registry",
   "source_snapshot": {
     "path": "data/data-go-kr.registry.json",
-    "bytes": 141993484,
-    "sha256": "11713fe915057b94a5a7b7084738a82e9ae79d14da4ad8b1800e9a77b2539d77"
+    "bytes": 142013036,
+    "sha256": "3db2f1b2b6f278f2351cd426a6af3aef9ea8dfefde5e08d9cdcc86e7dae51c8f"
   },
   "identity_contract": {
     "algorithm": "sha256-length-prefixed-utf8-v1",
@@ -20,13 +20,13 @@
     ]
   },
   "summary": {
-    "api_operations": 13037,
+    "api_operations": 13039,
     "protocols": {
-      "REST": 13002,
+      "REST": 13004,
       "SOAP": 35
     },
     "eligibility": {
-      "approval_required": 12895,
+      "approval_required": 12897,
       "excluded": 142
     },
     "exclusions": {
@@ -725251,6 +725251,70 @@
       }
     },
     {
+      "operation_id": "df804f0d6746e8ae1b39270ec7609777209d6f1845bad035015ef93bc90db7d0",
+      "protocol": "REST",
+      "provenance": {
+        "provider": "data.go.kr",
+        "dataset_id": "15180000",
+        "operation_name": "K스포에듀 스포츠일반교육 과정 정보 조회",
+        "source_system": "data.go.kr",
+        "source_url": "https://www.data.go.kr/catalog/15180000/openapi.json",
+        "upstream_operation_key": "74951"
+      },
+      "transport": {
+        "endpoint": "https://apis.data.go.kr/B551014/SRVC_KSPOEDU_SPORTS_CRSE/TODZ_KSPOEDU_SPORTS_CRSE",
+        "method": "GET",
+        "action": null,
+        "method_evidence": "registry_default_get"
+      },
+      "call_readiness": {
+        "status": "approval_required",
+        "reason": "non_auth_request_parameters_require_explicit_value_approval"
+      },
+      "requirements": {
+        "auth_parameter_names": [
+          "serviceKey"
+        ],
+        "approval_parameter_names": [
+          "course_nm",
+          "mod_date",
+          "numOfRows",
+          "pageNo",
+          "resultType"
+        ],
+        "all_request_parameters": [
+          {
+            "name": "numOfRows",
+            "label": "한 페이지 결과 수"
+          },
+          {
+            "name": "resultType",
+            "label": "결과형식(xml 또는 json)"
+          },
+          {
+            "name": "course_nm",
+            "label": "교육과정명(일부 일치)"
+          },
+          {
+            "name": "mod_date",
+            "label": "수정일(YYYY-MM-DD) 이 날짜 이후(같은 날 포함) 수정된 자료"
+          },
+          {
+            "name": "serviceKey",
+            "label": "공공데이터포털에서 받은 인증키"
+          },
+          {
+            "name": "pageNo",
+            "label": "페이지번호"
+          }
+        ]
+      },
+      "eligibility": {
+        "status": "approval_required",
+        "excluded_reason": "required_parameter_approval"
+      }
+    },
+    {
       "operation_id": "df8f045f2b971f7a92b4850752200ee4420a1719f038318fc02044d9e2e9cb15",
       "protocol": "REST",
       "provenance": {
@@ -779972,6 +780036,80 @@
           {
             "name": "pageSize",
             "label": "페이지 크기"
+          }
+        ]
+      },
+      "eligibility": {
+        "status": "approval_required",
+        "excluded_reason": "required_parameter_approval"
+      }
+    },
+    {
+      "operation_id": "f1a8c2fcfb386044756f2042f7f2ee4108e0d8f33743736abb453c7b0ecb402a",
+      "protocol": "REST",
+      "provenance": {
+        "provider": "data.go.kr",
+        "dataset_id": "15180008",
+        "operation_name": "국민체력100 체력증진교실 프로그램 조회",
+        "source_system": "data.go.kr",
+        "source_url": "https://www.data.go.kr/catalog/15180008/openapi.json",
+        "upstream_operation_key": "74959"
+      },
+      "transport": {
+        "endpoint": "https://apis.data.go.kr/B551014/SRVC_NFA_PROGRAM/TODZ_NFA_PROGRAM",
+        "method": "GET",
+        "action": null,
+        "method_evidence": "registry_default_get"
+      },
+      "call_readiness": {
+        "status": "approval_required",
+        "reason": "non_auth_request_parameters_require_explicit_value_approval"
+      },
+      "requirements": {
+        "auth_parameter_names": [
+          "serviceKey"
+        ],
+        "approval_parameter_names": [
+          "center_nm",
+          "class_nm",
+          "mod_date",
+          "numOfRows",
+          "pageNo",
+          "resultType",
+          "status_nm"
+        ],
+        "all_request_parameters": [
+          {
+            "name": "resultType",
+            "label": "결과형식(xml 또는 json)"
+          },
+          {
+            "name": "center_nm",
+            "label": "체력인증센터명(일부 일치)"
+          },
+          {
+            "name": "class_nm",
+            "label": "프로그램명(일부 일치)"
+          },
+          {
+            "name": "status_nm",
+            "label": "모집상태(예정/모집중/마감)"
+          },
+          {
+            "name": "mod_date",
+            "label": "수정일(YYYY-MM-DD) 이 날짜 이후(같은 날 포함) 수정된 자료"
+          },
+          {
+            "name": "serviceKey",
+            "label": "공공데이터포털에서 받은 인증키"
+          },
+          {
+            "name": "pageNo",
+            "label": "페이지번호"
+          },
+          {
+            "name": "numOfRows",
+            "label": "한 페이지 결과 수"
           }
         ]
       },

@@ -14,12 +14,12 @@
     "expire_days": 90
   },
   "summary": {
-    "supported_operations": 21493,
+    "supported_operations": 21495,
     "fresh_verified": 349,
-    "queued": 21144,
+    "queued": 21146,
     "ambiguous_evidence_records": 3,
     "historical_evidence_records": 239,
-    "never_evidenced": 2376,
+    "never_evidenced": 2378,
     "unknown_timestamp": 8293,
     "stale": 886,
     "expired": 0,
@@ -259534,6 +259534,18 @@
     },
     {
       "source_id": "data_go_kr",
+      "dataset_id": "15180000",
+      "operation": "K스포에듀 스포츠일반교육 과정 정보 조회",
+      "operation_seq": "74951",
+      "identity_key": "data_go_kr:15180000:74951",
+      "classification": "never_evidenced",
+      "priority": 2,
+      "action": "collect_initial_evidence",
+      "last_status": null,
+      "last_verified_at": null
+    },
+    {
+      "source_id": "data_go_kr",
       "dataset_id": "15180002",
       "operation": "K스포에듀 체육교육과정 소개 조회",
       "operation_seq": "74953",
@@ -259562,6 +259574,18 @@
       "operation": "스포츠과학센터 훈련영상 정보 조회",
       "operation_seq": "74957",
       "identity_key": "data_go_kr:15180006:74957",
+      "classification": "never_evidenced",
+      "priority": 2,
+      "action": "collect_initial_evidence",
+      "last_status": null,
+      "last_verified_at": null
+    },
+    {
+      "source_id": "data_go_kr",
+      "dataset_id": "15180008",
+      "operation": "국민체력100 체력증진교실 프로그램 조회",
+      "operation_seq": "74959",
+      "identity_key": "data_go_kr:15180008:74959",
       "classification": "never_evidenced",
       "priority": 2,
       "action": "collect_initial_evidence",
