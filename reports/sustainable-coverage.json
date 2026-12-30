@@ -24,14 +24,14 @@
     "layers_total": 9,
     "layers_meeting_target": 7,
     "layers_below_target": 2,
-    "unknown_timestamp_records": 8296,
-    "stale_records": 887,
+    "unknown_timestamp_records": 8293,
+    "stale_records": 886,
     "expired_records": 0,
-    "unbound_evidence_records": 8541,
-    "contract_changed_evidence_records": 839,
+    "unbound_evidence_records": 8539,
+    "contract_changed_evidence_records": 843,
     "ambiguous_evidence_records": 3,
-    "historical_evidence_records": 237,
-    "unsupported_current_binding_operations": 8643
+    "historical_evidence_records": 239,
+    "unsupported_current_binding_operations": 8641
   },
   "layers": [
     {
@@ -56,8 +56,8 @@
     },
     {
       "id": "operation_routable",
-      "numerator": 21344,
-      "denominator": 21486,
+      "numerator": 21351,
+      "denominator": 21493,
       "percent": 99.3,
       "target_percent": 98.0,
       "meets_target": true,
@@ -96,8 +96,8 @@
     },
     {
       "id": "runtime_evidence_operation",
-      "numerator": 9910,
-      "denominator": 21486,
+      "numerator": 9906,
+      "denominator": 21493,
       "percent": 46.1,
       "target_percent": 80.0,
       "meets_target": false,
@@ -107,7 +107,7 @@
     {
       "id": "fresh_verified_operation",
       "numerator": 349,
-      "denominator": 21486,
+      "denominator": 21493,
       "percent": 1.6,
       "target_percent": 80.0,
       "meets_target": false,
@@ -130,9 +130,9 @@
     "fresh_days": 30,
     "expire_days": 90,
     "fresh": 727,
-    "stale": 887,
+    "stale": 886,
     "expired": 0,
-    "unknown_timestamp": 8296,
+    "unknown_timestamp": 8293,
     "fresh_verified": 349
   },
   "failure_recovery": {
@@ -150,7 +150,7 @@
       "catalog_denominator": true,
       "call_capability": true,
       "reviewed_runtime_receipt": true,
-      "runtime_evidence": 9910,
+      "runtime_evidence": 9906,
       "active_recovery_failures": 9231,
       "recovered_failures": 1
     },

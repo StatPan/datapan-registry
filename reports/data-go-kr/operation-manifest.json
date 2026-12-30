@@ -3,8 +3,8 @@
   "authority": "datapan-registry",
   "source_snapshot": {
     "path": "data/data-go-kr.registry.json",
-    "bytes": 141921308,
-    "sha256": "25a6a39d3b99d2e5f2ee83faff61d5f690f964db95643606df3591b852d6f0fb"
+    "bytes": 141993484,
+    "sha256": "11713fe915057b94a5a7b7084738a82e9ae79d14da4ad8b1800e9a77b2539d77"
   },
   "identity_contract": {
     "algorithm": "sha256-length-prefixed-utf8-v1",
@@ -20,17 +20,17 @@
     ]
   },
   "summary": {
-    "api_operations": 13028,
+    "api_operations": 13037,
     "protocols": {
-      "REST": 12993,
+      "REST": 13002,
       "SOAP": 35
     },
     "eligibility": {
-      "approval_required": 12886,
+      "approval_required": 12895,
       "excluded": 142
     },
     "exclusions": {
-      "link_operations": 8454,
+      "link_operations": 8452,
       "operationless_catalog_entries": 473,
       "filedata_catalog_entries": 0
     },
@@ -7742,6 +7742,70 @@
           {
             "name": "APT_NM",
             "label": "아파트 전기차 충전시설현황의 아파트 명"
+          }
+        ]
+      },
+      "eligibility": {
+        "status": "approval_required",
+        "excluded_reason": "required_parameter_approval"
+      }
+    },
+    {
+      "operation_id": "024e12e043a4484626e501e961525d090fc82a0d8d5a3f5ab9824c08b7b17add",
+      "protocol": "REST",
+      "provenance": {
+        "provider": "data.go.kr",
+        "dataset_id": "15098530",
+        "operation_name": "정류소별도착예정정보 목록 조회",
+        "source_system": "data.go.kr",
+        "source_url": "https://www.data.go.kr/catalog/15098530/openapi.json",
+        "upstream_operation_key": "74983"
+      },
+      "transport": {
+        "endpoint": "https://apis.data.go.kr/1613000/ArvlInfo/GetSttnAcctoArvlPrearngeInfoList",
+        "method": "GET",
+        "action": null,
+        "method_evidence": "registry_default_get"
+      },
+      "call_readiness": {
+        "status": "approval_required",
+        "reason": "non_auth_request_parameters_require_explicit_value_approval"
+      },
+      "requirements": {
+        "auth_parameter_names": [
+          "serviceKey"
+        ],
+        "approval_parameter_names": [
+          "_type",
+          "cityCode",
+          "nodeId",
+          "numOfRows",
+          "pageNo"
+        ],
+        "all_request_parameters": [
+          {
+            "name": "serviceKey",
+            "label": "서비스키 (공공데이터포털에서 받은 인증키)"
+          },
+          {
+            "name": "pageNo",
+            "label": "페이지 번호"
+          },
+          {
+            "name": "numOfRows",
+            "label": "한 페이지 결과 수"
+          },
+          {
+            "name": "_type",
+            "label": "데이터 타입(xml, json)"
+          },
+          {
+            "name": "cityCode",
+            "label": "도시코드. 도시코드 목록 조회로 확인"
+          },
+          {
+            "name": "nodeId",
+            "label": "정류소ID. 버스정류소정보에서 조회"
           }
         ]
       },
@@ -28379,6 +28443,90 @@
             "name": "cond[BPLC_NM::LIKE]",
             "label": "사업장명 을(를) 포함하는 값",
             "required": false
+          }
+        ]
+      },
+      "eligibility": {
+        "status": "approval_required",
+        "excluded_reason": "required_parameter_approval"
+      }
+    },
+    {
+      "operation_id": "08afe0f0f2662269b0e4cb8800f8a49597b1fb7c61a52181286056f80e1d79f2",
+      "protocol": "REST",
+      "provenance": {
+        "provider": "data.go.kr",
+        "dataset_id": "15180352",
+        "operation_name": "여객기 운항 현황 정보(연계용) (출발)",
+        "source_system": "data.go.kr",
+        "source_url": "https://www.data.go.kr/catalog/15180352/openapi.json",
+        "upstream_operation_key": "75365"
+      },
+      "transport": {
+        "endpoint": "https://apis.data.go.kr/B551177/StatusOfPassengerIdFlightsOdp/getPassengerIdDeparturesOdp",
+        "method": "GET",
+        "action": null,
+        "method_evidence": "registry_default_get"
+      },
+      "call_readiness": {
+        "status": "approval_required",
+        "reason": "non_auth_request_parameters_require_explicit_value_approval"
+      },
+      "requirements": {
+        "auth_parameter_names": [
+          "serviceKey"
+        ],
+        "approval_parameter_names": [
+          "airline",
+          "airport",
+          "flight_id",
+          "from_time",
+          "lang",
+          "numOfRows",
+          "pageNo",
+          "to_time",
+          "type"
+        ],
+        "all_request_parameters": [
+          {
+            "name": "type",
+            "label": "응답유형 [xml, json] default=xml"
+          },
+          {
+            "name": "serviceKey",
+            "label": "공공데이터포털에서 받은 인증키"
+          },
+          {
+            "name": "pageNo",
+            "label": "페이지번호"
+          },
+          {
+            "name": "numOfRows",
+            "label": "한 페이지 결과 수"
+          },
+          {
+            "name": "from_time",
+            "label": "검색 시작 시간 (HHMM)"
+          },
+          {
+            "name": "to_time",
+            "label": "검색 종료 시간 (HHMM)"
+          },
+          {
+            "name": "airport",
+            "label": "인천국제공항에서 출발하는 여객기 항공편의 상대공항(도착지공항) 코드(IATA)"
+          },
+          {
+            "name": "flight_id",
+            "label": "항공 편명"
+          },
+          {
+            "name": "airline",
+            "label": "항공사 코드"
+          },
+          {
+            "name": "lang",
+            "label": "국문=K, 영문=E, 중문=C, 일문=J, Default=K"
           }
         ]
       },
@@ -96283,75 +96431,6 @@
       }
     },
     {
-      "operation_id": "1de151ff1624a6def1818c81541784b86924bbcd60155b4e3d4126ca9e53b5ce",
-      "protocol": "REST",
-      "provenance": {
-        "provider": "data.go.kr",
-        "dataset_id": "15098530",
-        "operation_name": "정류소별특정노선버스 도착예정정보 목록조회",
-        "source_system": "data.go.kr",
-        "source_url": "https://www.data.go.kr/catalog/15098530/openapi.json",
-        "upstream_operation_key": "40188"
-      },
-      "transport": {
-        "endpoint": "https://apis.data.go.kr/1613000/ArvlInfoInqireService/getSttnAcctoSpcifyRouteBusArvlPrearngeInfoList",
-        "method": "GET",
-        "action": null,
-        "method_evidence": "registry_default_get"
-      },
-      "call_readiness": {
-        "status": "approval_required",
-        "reason": "non_auth_request_parameters_require_explicit_value_approval"
-      },
-      "requirements": {
-        "auth_parameter_names": [
-          "serviceKey"
-        ],
-        "approval_parameter_names": [
-          "_type",
-          "cityCode",
-          "nodeId",
-          "numOfRows",
-          "pageNo",
-          "routeId"
-        ],
-        "all_request_parameters": [
-          {
-            "name": "serviceKey",
-            "label": "공공데이터포털에서 받은 인증키"
-          },
-          {
-            "name": "pageNo",
-            "label": "페이지번호"
-          },
-          {
-            "name": "numOfRows",
-            "label": "한 페이지 결과 수"
-          },
-          {
-            "name": "_type",
-            "label": "데이터 타입(xml, json)"
-          },
-          {
-            "name": "cityCode",
-            "label": "도시코드 [상세기능3 도시코드 목록 조회]에서 조회 가능"
-          },
-          {
-            "name": "nodeId",
-            "label": "정류소ID [국토교통부(TAGO)_버스정류소정보]에서 조회가능"
-          },
-          {
-            "name": "routeId",
-            "label": "노선ID"
-          }
-        ]
-      },
-      "eligibility": {
-        "status": "approval_required",
-        "excluded_reason": "required_parameter_approval"
-      }
-    },
-    {
       "operation_id": "1de47183421d71ac84fbc16635eb169c48e0e1c847bdf82a911023a14c497278",
       "protocol": "REST",
       "provenance": {
@@ -103598,6 +103677,90 @@
           {
             "name": "numOfRows",
             "label": "한 페이지 결과 수(default: 10)"
+          }
+        ]
+      },
+      "eligibility": {
+        "status": "approval_required",
+        "excluded_reason": "required_parameter_approval"
+      }
+    },
+    {
+      "operation_id": "2024e3c100ab36c7ad93a049042ff09d69c7a5e2507bdfce863b26660fd38b87",
+      "protocol": "REST",
+      "provenance": {
+        "provider": "data.go.kr",
+        "dataset_id": "15180352",
+        "operation_name": "여객기 운항 현황 정보(연계용)(도착)",
+        "source_system": "data.go.kr",
+        "source_url": "https://www.data.go.kr/catalog/15180352/openapi.json",
+        "upstream_operation_key": "75363"
+      },
+      "transport": {
+        "endpoint": "https://apis.data.go.kr/B551177/StatusOfPassengerIdFlightsOdp/getPassengerIdArrivalsOdp",
+        "method": "GET",
+        "action": null,
+        "method_evidence": "registry_default_get"
+      },
+      "call_readiness": {
+        "status": "approval_required",
+        "reason": "non_auth_request_parameters_require_explicit_value_approval"
+      },
+      "requirements": {
+        "auth_parameter_names": [
+          "serviceKey"
+        ],
+        "approval_parameter_names": [
+          "airline",
+          "airport",
+          "flight_id",
+          "from_time",
+          "lang",
+          "numOfRows",
+          "pageNo",
+          "to_time",
+          "type"
+        ],
+        "all_request_parameters": [
+          {
+            "name": "serviceKey",
+            "label": "공공데이터포털에서 받은 인증키"
+          },
+          {
+            "name": "pageNo",
+            "label": "페이지번호"
+          },
+          {
+            "name": "numOfRows",
+            "label": "한 페이지 결과 수"
+          },
+          {
+            "name": "from_time",
+            "label": "검색 시작 시간 (HHMM)"
+          },
+          {
+            "name": "to_time",
+            "label": "검색 종료 시간 (HHMM)"
+          },
+          {
+            "name": "airport",
+            "label": "인천공항에 도착하는 편명의 출발지공항 코드 IATA 공식 홈페이지 참조"
+          },
+          {
+            "name": "flight_id",
+            "label": "항공 편명"
+          },
+          {
+            "name": "airline",
+            "label": "항공사 코드"
+          },
+          {
+            "name": "lang",
+            "label": "국문=K, 영문=E, 중문=C, 일문=J, Default=K"
+          },
+          {
+            "name": "type",
+            "label": "응답유형 [xml, json] default=xml"
           }
         ]
       },
@@ -143183,70 +143346,6 @@
           {
             "name": "ServiceKey",
             "label": "공공데이터포털에서 받은 인증키"
-          }
-        ]
-      },
-      "eligibility": {
-        "status": "approval_required",
-        "excluded_reason": "required_parameter_approval"
-      }
-    },
-    {
-      "operation_id": "2c77e48ce98a1a99612c83f9f74055d67da77c1ab2a96c97da98de29eb58152b",
-      "protocol": "REST",
-      "provenance": {
-        "provider": "data.go.kr",
-        "dataset_id": "15098530",
-        "operation_name": "정류소별도착예정정보 목록 조회",
-        "source_system": "data.go.kr",
-        "source_url": "https://www.data.go.kr/catalog/15098530/openapi.json",
-        "upstream_operation_key": "40187"
-      },
-      "transport": {
-        "endpoint": "https://apis.data.go.kr/1613000/ArvlInfoInqireService/getSttnAcctoArvlPrearngeInfoList",
-        "method": "GET",
-        "action": null,
-        "method_evidence": "registry_default_get"
-      },
-      "call_readiness": {
-        "status": "approval_required",
-        "reason": "non_auth_request_parameters_require_explicit_value_approval"
-      },
-      "requirements": {
-        "auth_parameter_names": [
-          "serviceKey"
-        ],
-        "approval_parameter_names": [
-          "_type",
-          "cityCode",
-          "nodeId",
-          "numOfRows",
-          "pageNo"
-        ],
-        "all_request_parameters": [
-          {
-            "name": "serviceKey",
-            "label": "공공데이터포털에서 받은 인증키"
-          },
-          {
-            "name": "pageNo",
-            "label": "페이지번호"
-          },
-          {
-            "name": "numOfRows",
-            "label": "한 페이지 결과 수"
-          },
-          {
-            "name": "_type",
-            "label": "데이터 타입(xml, json)"
-          },
-          {
-            "name": "cityCode",
-            "label": "도시코드 [상세기능3 도시코드 목록 조회]에서 조회 가능"
-          },
-          {
-            "name": "nodeId",
-            "label": "정류소ID [국토교통부(TAGO)_버스정류소정보]에서 조회가능"
           }
         ]
       },
@@ -201847,6 +201946,75 @@
       }
     },
     {
+      "operation_id": "3ed84bc54dd6cd21b1ddbc562f1b59b5dcf56e16c47c21a752a0a28783fc1414",
+      "protocol": "REST",
+      "provenance": {
+        "provider": "data.go.kr",
+        "dataset_id": "15180012",
+        "operation_name": "국민체력100 센터소식 조회",
+        "source_system": "data.go.kr",
+        "source_url": "https://www.data.go.kr/catalog/15180012/openapi.json",
+        "upstream_operation_key": "74963"
+      },
+      "transport": {
+        "endpoint": "https://apis.data.go.kr/B551014/SRVC_NFA_CENTER_NOTICE/TODZ_NFA_CENTER_NOTICE",
+        "method": "GET",
+        "action": null,
+        "method_evidence": "registry_default_get"
+      },
+      "call_readiness": {
+        "status": "approval_required",
+        "reason": "non_auth_request_parameters_require_explicit_value_approval"
+      },
+      "requirements": {
+        "auth_parameter_names": [
+          "serviceKey"
+        ],
+        "approval_parameter_names": [
+          "center_nm",
+          "mod_date",
+          "numOfRows",
+          "pageNo",
+          "resultType",
+          "title"
+        ],
+        "all_request_parameters": [
+          {
+            "name": "serviceKey",
+            "label": "공공데이터포털에서 받은 인증키"
+          },
+          {
+            "name": "pageNo",
+            "label": "페이지번호"
+          },
+          {
+            "name": "numOfRows",
+            "label": "한 페이지 결과 수"
+          },
+          {
+            "name": "resultType",
+            "label": "결과형식(xml 또는 json)"
+          },
+          {
+            "name": "center_nm",
+            "label": "체력인증센터명(일부 일치)"
+          },
+          {
+            "name": "title",
+            "label": "제목(일부 일치)"
+          },
+          {
+            "name": "mod_date",
+            "label": "수정일(YYYY-MM-DD) 이 날짜 이후(같은 날 포함) 수정된 자료"
+          }
+        ]
+      },
+      "eligibility": {
+        "status": "approval_required",
+        "excluded_reason": "required_parameter_approval"
+      }
+    },
+    {
       "operation_id": "3ede331bff0c4aae0f1c54b1d6d9ecf90cc4e2a8f5fd27d2560522be706c90cc",
       "protocol": "REST",
       "provenance": {
@@ -208150,6 +208318,55 @@
           {
             "name": "serviceKey",
             "label": "인증키(서비스키)"
+          }
+        ]
+      },
+      "eligibility": {
+        "status": "approval_required",
+        "excluded_reason": "required_parameter_approval"
+      }
+    },
+    {
+      "operation_id": "414c846745cbc0844f02828c0e20a1646ccf63601085de6fb9c8e3436718b970",
+      "protocol": "REST",
+      "provenance": {
+        "provider": "data.go.kr",
+        "dataset_id": "15180450",
+        "operation_name": "보험료지원사업 예산잔액현황 조회",
+        "source_system": "data.go.kr",
+        "source_url": "https://www.data.go.kr/catalog/15180450/openapi.json",
+        "upstream_operation_key": "75373"
+      },
+      "transport": {
+        "endpoint": "https://apis.data.go.kr/B552696/premiumSupport/getPremiumSupport",
+        "method": "GET",
+        "action": null,
+        "method_evidence": "registry_default_get"
+      },
+      "call_readiness": {
+        "status": "approval_required",
+        "reason": "non_auth_request_parameters_require_explicit_value_approval"
+      },
+      "requirements": {
+        "auth_parameter_names": [
+          "serviceKey"
+        ],
+        "approval_parameter_names": [
+          "numOfRows",
+          "pageNo"
+        ],
+        "all_request_parameters": [
+          {
+            "name": "serviceKey",
+            "label": "공공데이터포털에서 받은 인증키"
+          },
+          {
+            "name": "pageNo",
+            "label": "페이지번호"
+          },
+          {
+            "name": "numOfRows",
+            "label": "한 페이지 결과 수"
           }
         ]
       },
@@ -231885,6 +232102,80 @@
           {
             "name": "resultType",
             "label": "결과형식 ( xml/json ) - 소문자로 입력"
+          }
+        ]
+      },
+      "eligibility": {
+        "status": "approval_required",
+        "excluded_reason": "required_parameter_approval"
+      }
+    },
+    {
+      "operation_id": "483c74114d9011a25a155ced9c657fbb1c7781b446c256010394b22e74f0e9c1",
+      "protocol": "REST",
+      "provenance": {
+        "provider": "data.go.kr",
+        "dataset_id": "15180006",
+        "operation_name": "스포츠과학센터 훈련영상 정보 조회",
+        "source_system": "data.go.kr",
+        "source_url": "https://www.data.go.kr/catalog/15180006/openapi.json",
+        "upstream_operation_key": "74957"
+      },
+      "transport": {
+        "endpoint": "https://apis.data.go.kr/B551014/SRVC_CSS_TRNG_VIDEO/TODZ_CSS_TRNG_VIDEO",
+        "method": "GET",
+        "action": null,
+        "method_evidence": "registry_default_get"
+      },
+      "call_readiness": {
+        "status": "approval_required",
+        "reason": "non_auth_request_parameters_require_explicit_value_approval"
+      },
+      "requirements": {
+        "auth_parameter_names": [
+          "serviceKey"
+        ],
+        "approval_parameter_names": [
+          "difficulty",
+          "mod_date",
+          "numOfRows",
+          "pageNo",
+          "resultType",
+          "training_name",
+          "training_type"
+        ],
+        "all_request_parameters": [
+          {
+            "name": "numOfRows",
+            "label": "한 페이지 결과 수"
+          },
+          {
+            "name": "resultType",
+            "label": "결과형식(xml 또는 json)"
+          },
+          {
+            "name": "training_type",
+            "label": "훈련구분"
+          },
+          {
+            "name": "training_name",
+            "label": "훈련명(일부 일치)"
+          },
+          {
+            "name": "difficulty",
+            "label": "난이도(초급/중급/고급)"
+          },
+          {
+            "name": "mod_date",
+            "label": "수정일(YYYY-MM-DD) 이 날짜 이후(같은 날 포함) 수정된 자료"
+          },
+          {
+            "name": "serviceKey",
+            "label": "공공데이터포털에서 받은 인증키"
+          },
+          {
+            "name": "pageNo",
+            "label": "페이지번호"
           }
         ]
       },
@@ -258554,6 +258845,75 @@
           {
             "name": "crno",
             "label": "법인등록번호"
+          }
+        ]
+      },
+      "eligibility": {
+        "status": "approval_required",
+        "excluded_reason": "required_parameter_approval"
+      }
+    },
+    {
+      "operation_id": "504ced511ccc83425bffd11cec8be2a925c027ddb5e9a6ce80ec6ed20919ae59",
+      "protocol": "REST",
+      "provenance": {
+        "provider": "data.go.kr",
+        "dataset_id": "15098530",
+        "operation_name": "정류소별특정노선버스 도착예정정보 목록조회",
+        "source_system": "data.go.kr",
+        "source_url": "https://www.data.go.kr/catalog/15098530/openapi.json",
+        "upstream_operation_key": "74985"
+      },
+      "transport": {
+        "endpoint": "https://apis.data.go.kr/1613000/ArvlInfo/GetSttnAcctoSpcifyRouteBusArvlPrearngeInfoList",
+        "method": "GET",
+        "action": null,
+        "method_evidence": "registry_default_get"
+      },
+      "call_readiness": {
+        "status": "approval_required",
+        "reason": "non_auth_request_parameters_require_explicit_value_approval"
+      },
+      "requirements": {
+        "auth_parameter_names": [
+          "serviceKey"
+        ],
+        "approval_parameter_names": [
+          "_type",
+          "cityCode",
+          "nodeId",
+          "numOfRows",
+          "pageNo",
+          "routeId"
+        ],
+        "all_request_parameters": [
+          {
+            "name": "serviceKey",
+            "label": "서비스키 (공공데이터포털에서 받은 인증키)"
+          },
+          {
+            "name": "pageNo",
+            "label": "페이지 번호"
+          },
+          {
+            "name": "numOfRows",
+            "label": "한 페이지 결과 수"
+          },
+          {
+            "name": "_type",
+            "label": "데이터 타입(xml, json)"
+          },
+          {
+            "name": "cityCode",
+            "label": "도시코드. 도시코드 목록 조회로 확인"
+          },
+          {
+            "name": "nodeId",
+            "label": "정류소ID. 버스정류소정보에서 조회"
+          },
+          {
+            "name": "routeId",
+            "label": "노선ID"
           }
         ]
       },
@@ -389798,95 +390158,6 @@
       }
     },
     {
-      "operation_id": "78e97cab52f70ddd1dbde6068e7f358d550c880a457bad44f1180f6694f43057",
-      "protocol": "REST",
-      "provenance": {
-        "provider": "data.go.kr",
-        "dataset_id": "15056611",
-        "operation_name": "변경등록 통계 조회",
-        "source_system": "data.go.kr",
-        "source_url": "https://www.data.go.kr/catalog/15056611/openapi.json",
-        "upstream_operation_key": "73223"
-      },
-      "transport": {
-        "endpoint": "https://apis.data.go.kr/B553881/changeRegistlnfoService_02/changeRegistlnfoService02",
-        "method": "GET",
-        "action": null,
-        "method_evidence": "registry_default_get"
-      },
-      "call_readiness": {
-        "status": "approval_required",
-        "reason": "non_auth_request_parameters_require_explicit_value_approval"
-      },
-      "requirements": {
-        "auth_parameter_names": [
-          "serviceKey"
-        ],
-        "approval_parameter_names": [
-          "agrde",
-          "cnmCode",
-          "prposSeNm",
-          "registGrcCode",
-          "registMt",
-          "registYy",
-          "sexdstn",
-          "transrRegistSeNm",
-          "useFuelCode",
-          "vhctyAsortCode"
-        ],
-        "all_request_parameters": [
-          {
-            "name": "serviceKey",
-            "label": "공공데이터포털에서 발급받은 인증키"
-          },
-          {
-            "name": "registYy",
-            "label": "등록된 년도(YYYY)"
-          },
-          {
-            "name": "registMt",
-            "label": "등록된 월(MM)"
-          },
-          {
-            "name": "vhctyAsortCode",
-            "label": "차량의 종류별 구분"
-          },
-          {
-            "name": "registGrcCode",
-            "label": "광역시도 구분 코드"
-          },
-          {
-            "name": "useFuelCode",
-            "label": "연료 종류 구분 코드"
-          },
-          {
-            "name": "cnmCode",
-            "label": "차명 구분 위한 코드"
-          },
-          {
-            "name": "prposSeNm",
-            "label": "차량 유형 코드"
-          },
-          {
-            "name": "sexdstn",
-            "label": "성별구분"
-          },
-          {
-            "name": "agrde",
-            "label": "등록자 연령대"
-          },
-          {
-            "name": "transrRegistSeNm",
-            "label": "이전 등록 구분 코드"
-          }
-        ]
-      },
-      "eligibility": {
-        "status": "approval_required",
-        "excluded_reason": "required_parameter_approval"
-      }
-    },
-    {
       "operation_id": "78f2448c07b26b90e5d7ed1d63bac4395cbe964be3114ed8becc6d95f6d06049",
       "protocol": "REST",
       "provenance": {
@@ -401793,6 +402064,60 @@
           {
             "name": "returnType",
             "label": "응답타입(json,xml)"
+          }
+        ]
+      },
+      "eligibility": {
+        "status": "approval_required",
+        "excluded_reason": "required_parameter_approval"
+      }
+    },
+    {
+      "operation_id": "7c72368ceb47d1fa2c292bb096c29b1b926221233194a2e850f95dac9a7b96ea",
+      "protocol": "REST",
+      "provenance": {
+        "provider": "data.go.kr",
+        "dataset_id": "15098530",
+        "operation_name": "도시코드 목록 조회",
+        "source_system": "data.go.kr",
+        "source_url": "https://www.data.go.kr/catalog/15098530/openapi.json",
+        "upstream_operation_key": "74987"
+      },
+      "transport": {
+        "endpoint": "https://apis.data.go.kr/1613000/ArvlInfo/GetCtyCodeList",
+        "method": "GET",
+        "action": null,
+        "method_evidence": "registry_default_get"
+      },
+      "call_readiness": {
+        "status": "approval_required",
+        "reason": "non_auth_request_parameters_require_explicit_value_approval"
+      },
+      "requirements": {
+        "auth_parameter_names": [
+          "serviceKey"
+        ],
+        "approval_parameter_names": [
+          "_type",
+          "numOfRows",
+          "pageNo"
+        ],
+        "all_request_parameters": [
+          {
+            "name": "serviceKey",
+            "label": "서비스키 (공공데이터포털에서 받은 인증키)"
+          },
+          {
+            "name": "pageNo",
+            "label": "페이지 번호"
+          },
+          {
+            "name": "numOfRows",
+            "label": "한 페이지 결과 수"
+          },
+          {
+            "name": "_type",
+            "label": "데이터 타입(xml, json)"
           }
         ]
       },
@@ -478868,50 +479193,6 @@
       }
     },
     {
-      "operation_id": "93aa9fdb6379b5847318a8e349e669ffc6a8b257cadd43ccb208cc856ea91b35",
-      "protocol": "REST",
-      "provenance": {
-        "provider": "data.go.kr",
-        "dataset_id": "15098530",
-        "operation_name": "도시코드 목록 조회",
-        "source_system": "data.go.kr",
-        "source_url": "https://www.data.go.kr/catalog/15098530/openapi.json",
-        "upstream_operation_key": "40189"
-      },
-      "transport": {
-        "endpoint": "https://apis.data.go.kr/1613000/ArvlInfoInqireService/getCtyCodeList",
-        "method": "GET",
-        "action": null,
-        "method_evidence": "registry_default_get"
-      },
-      "call_readiness": {
-        "status": "approval_required",
-        "reason": "non_auth_request_parameters_require_explicit_value_approval"
-      },
-      "requirements": {
-        "auth_parameter_names": [
-          "serviceKey"
-        ],
-        "approval_parameter_names": [
-          "_type"
-        ],
-        "all_request_parameters": [
-          {
-            "name": "serviceKey",
-            "label": "공공데이터포털에서 받은 인증키"
-          },
-          {
-            "name": "_type",
-            "label": "데이터 타입(xml, json)"
-          }
-        ]
-      },
-      "eligibility": {
-        "status": "approval_required",
-        "excluded_reason": "required_parameter_approval"
-      }
-    },
-    {
       "operation_id": "93ab2d0501c5b90478af4fd8891a85ddac6a167ea78939850e49c6c30483db3a",
       "protocol": "REST",
       "provenance": {
@@ -487252,6 +487533,90 @@
           {
             "name": "lineid",
             "label": "노선 아이디"
+          }
+        ]
+      },
+      "eligibility": {
+        "status": "approval_required",
+        "excluded_reason": "required_parameter_approval"
+      }
+    },
+    {
+      "operation_id": "95fa1a59ef3e7075a4f5967dec042c5be63abb0cc4e6a186315d006e5f36fbb4",
+      "protocol": "REST",
+      "provenance": {
+        "provider": "data.go.kr",
+        "dataset_id": "15180004",
+        "operation_name": "소마미술관 온라인미술관 작품 정보 조회",
+        "source_system": "data.go.kr",
+        "source_url": "https://www.data.go.kr/catalog/15180004/openapi.json",
+        "upstream_operation_key": "74955"
+      },
+      "transport": {
+        "endpoint": "https://apis.data.go.kr/B551014/SRVC_SOMA_ONLN_SCLPTR/TODZ_SOMA_ONLN_SCLPTR",
+        "method": "GET",
+        "action": null,
+        "method_evidence": "registry_default_get"
+      },
+      "call_readiness": {
+        "status": "approval_required",
+        "reason": "non_auth_request_parameters_require_explicit_value_approval"
+      },
+      "requirements": {
+        "auth_parameter_names": [
+          "serviceKey"
+        ],
+        "approval_parameter_names": [
+          "artist_en_nm",
+          "artist_ko_nm",
+          "mod_date",
+          "nation_nm",
+          "numOfRows",
+          "pageNo",
+          "resultType",
+          "title_en_nm",
+          "title_ko_nm"
+        ],
+        "all_request_parameters": [
+          {
+            "name": "mod_date",
+            "label": "수정일(YYYY-MM-DD) 이 날짜 이후(같은 날 포함) 수정된 자료"
+          },
+          {
+            "name": "title_ko_nm",
+            "label": "작품명 국문(일부 일치)"
+          },
+          {
+            "name": "title_en_nm",
+            "label": "작품명 영문(일부 일치)"
+          },
+          {
+            "name": "artist_ko_nm",
+            "label": "작가명 국문(일부 일치)"
+          },
+          {
+            "name": "artist_en_nm",
+            "label": "작가명 영문(일부 일치)"
+          },
+          {
+            "name": "nation_nm",
+            "label": "작가 국적(일부 일치)"
+          },
+          {
+            "name": "serviceKey",
+            "label": "공공데이터포털에서 받은 인증키"
+          },
+          {
+            "name": "pageNo",
+            "label": "페이지번호"
+          },
+          {
+            "name": "numOfRows",
+            "label": "한 페이지 결과 수"
+          },
+          {
+            "name": "resultType",
+            "label": "결과형식(xml 또는 json)"
           }
         ]
       },
@@ -528784,6 +529149,75 @@
           {
             "name": "month",
             "label": "조회월"
+          }
+        ]
+      },
+      "eligibility": {
+        "status": "approval_required",
+        "excluded_reason": "required_parameter_approval"
+      }
+    },
+    {
+      "operation_id": "a23802f736574d00c9526130fef194e8b26012fcfb80d409c93dfacc0fd0dba1",
+      "protocol": "REST",
+      "provenance": {
+        "provider": "data.go.kr",
+        "dataset_id": "15180014",
+        "operation_name": "소마미술관 소식 조회",
+        "source_system": "data.go.kr",
+        "source_url": "https://www.data.go.kr/catalog/15180014/openapi.json",
+        "upstream_operation_key": "74965"
+      },
+      "transport": {
+        "endpoint": "https://apis.data.go.kr/B551014/SRVC_SOMA_NEWS/TODZ_SOMA_NEWS",
+        "method": "GET",
+        "action": null,
+        "method_evidence": "registry_default_get"
+      },
+      "call_readiness": {
+        "status": "approval_required",
+        "reason": "non_auth_request_parameters_require_explicit_value_approval"
+      },
+      "requirements": {
+        "auth_parameter_names": [
+          "serviceKey"
+        ],
+        "approval_parameter_names": [
+          "mod_date",
+          "ntt_sj",
+          "ntt_type",
+          "numOfRows",
+          "pageNo",
+          "resultType"
+        ],
+        "all_request_parameters": [
+          {
+            "name": "serviceKey",
+            "label": "공공데이터포털에서 받은 인증키"
+          },
+          {
+            "name": "pageNo",
+            "label": "페이지번호"
+          },
+          {
+            "name": "numOfRows",
+            "label": "한 페이지 결과 수"
+          },
+          {
+            "name": "resultType",
+            "label": "결과형식(xml 또는 json)"
+          },
+          {
+            "name": "ntt_type",
+            "label": "구분(전시/행사/교육/기타)"
+          },
+          {
+            "name": "ntt_sj",
+            "label": "제목(일부 일치)"
+          },
+          {
+            "name": "mod_date",
+            "label": "수정일(YYYY-MM-DD) 이 날짜 이후(같은 날 포함) 수정된 자료"
           }
         ]
       },
@@ -661173,6 +661607,95 @@
       }
     },
     {
+      "operation_id": "cbcc3c9820bdf9619932552407791c1b11cbbf9065fa68b8222c812500d29701",
+      "protocol": "REST",
+      "provenance": {
+        "provider": "data.go.kr",
+        "dataset_id": "15056611",
+        "operation_name": "변경등록 통계 조회",
+        "source_system": "data.go.kr",
+        "source_url": "https://www.data.go.kr/catalog/15056611/openapi.json",
+        "upstream_operation_key": "74863"
+      },
+      "transport": {
+        "endpoint": "https://apis.data.go.kr/B553881/changeRegistlnfoService_03/changeRegistlnfoService03",
+        "method": "GET",
+        "action": null,
+        "method_evidence": "registry_default_get"
+      },
+      "call_readiness": {
+        "status": "approval_required",
+        "reason": "non_auth_request_parameters_require_explicit_value_approval"
+      },
+      "requirements": {
+        "auth_parameter_names": [
+          "serviceKey"
+        ],
+        "approval_parameter_names": [
+          "agrde",
+          "cnmCode",
+          "prposSeNm",
+          "registGrcCode",
+          "registMt",
+          "registYy",
+          "sexdstn",
+          "transrRegistSeNm",
+          "useFuelCode",
+          "vhctyAsortCode"
+        ],
+        "all_request_parameters": [
+          {
+            "name": "registGrcCode",
+            "label": "광역시도 구분 코드"
+          },
+          {
+            "name": "useFuelCode",
+            "label": "연료 종류 구분 코드"
+          },
+          {
+            "name": "cnmCode",
+            "label": "차명 구분 위한 코드"
+          },
+          {
+            "name": "prposSeNm",
+            "label": "차량 유형 코드"
+          },
+          {
+            "name": "sexdstn",
+            "label": "성별구분"
+          },
+          {
+            "name": "agrde",
+            "label": "등록자 연령대"
+          },
+          {
+            "name": "transrRegistSeNm",
+            "label": "이전 등록 구분 코드"
+          },
+          {
+            "name": "serviceKey",
+            "label": "공공데이터포털에서 발급받은 인증키"
+          },
+          {
+            "name": "registYy",
+            "label": "등록된 년도(YYYY)"
+          },
+          {
+            "name": "registMt",
+            "label": "등록된 월(MM)"
+          },
+          {
+            "name": "vhctyAsortCode",
+            "label": "차량의 종류별 구분"
+          }
+        ]
+      },
+      "eligibility": {
+        "status": "approval_required",
+        "excluded_reason": "required_parameter_approval"
+      }
+    },
+    {
       "operation_id": "cbd2fafa0323e293a0d447dfa00edb8ec0a39fcd44b2e4bff929899eefed0cd2",
       "protocol": "REST",
       "provenance": {
@@ -719296,6 +719819,80 @@
       }
     },
     {
+      "operation_id": "ddd28e714dc6893653cab43ebe5f49a75b96719507a1c63a516fb53c85f91fad",
+      "protocol": "REST",
+      "provenance": {
+        "provider": "data.go.kr",
+        "dataset_id": "15180010",
+        "operation_name": "국민체력100 채용공고 조회",
+        "source_system": "data.go.kr",
+        "source_url": "https://www.data.go.kr/catalog/15180010/openapi.json",
+        "upstream_operation_key": "74961"
+      },
+      "transport": {
+        "endpoint": "https://apis.data.go.kr/B551014/SRVC_NFA_RECRUIT/TODZ_NFA_RECRUIT",
+        "method": "GET",
+        "action": null,
+        "method_evidence": "registry_default_get"
+      },
+      "call_readiness": {
+        "status": "approval_required",
+        "reason": "non_auth_request_parameters_require_explicit_value_approval"
+      },
+      "requirements": {
+        "auth_parameter_names": [
+          "serviceKey"
+        ],
+        "approval_parameter_names": [
+          "center_nm",
+          "mod_date",
+          "numOfRows",
+          "pageNo",
+          "resultType",
+          "status_nm",
+          "title"
+        ],
+        "all_request_parameters": [
+          {
+            "name": "serviceKey",
+            "label": "공공데이터포털에서 받은 인증키"
+          },
+          {
+            "name": "numOfRows",
+            "label": "한 페이지 결과 수"
+          },
+          {
+            "name": "resultType",
+            "label": "결과형식(xml 또는 json)"
+          },
+          {
+            "name": "center_nm",
+            "label": "체력인증센터명(일부 일치)"
+          },
+          {
+            "name": "title",
+            "label": "제목(일부 일치)"
+          },
+          {
+            "name": "status_nm",
+            "label": "접수상태(접수예정/접수중/접수마감)"
+          },
+          {
+            "name": "mod_date",
+            "label": "수정일(YYYY-MM-DD) 이 날짜 이후(같은 날 포함) 수정된 자료"
+          },
+          {
+            "name": "pageNo",
+            "label": "페이지번호"
+          }
+        ]
+      },
+      "eligibility": {
+        "status": "approval_required",
+        "excluded_reason": "required_parameter_approval"
+      }
+    },
+    {
       "operation_id": "ddd32d4b22107ffad942100108bce52eddfd17853443288db50851d309f66e2a",
       "protocol": "REST",
       "provenance": {
@@ -736476,6 +737073,75 @@
           {
             "name": "pageNo",
             "label": "페이지 번호"
+          }
+        ]
+      },
+      "eligibility": {
+        "status": "approval_required",
+        "excluded_reason": "required_parameter_approval"
+      }
+    },
+    {
+      "operation_id": "e376a26690681885375b588fc31acc1d86ef8d595745bc4014978a7c977673d9",
+      "protocol": "REST",
+      "provenance": {
+        "provider": "data.go.kr",
+        "dataset_id": "15180002",
+        "operation_name": "K스포에듀 체육교육과정 소개 조회",
+        "source_system": "data.go.kr",
+        "source_url": "https://www.data.go.kr/catalog/15180002/openapi.json",
+        "upstream_operation_key": "74953"
+      },
+      "transport": {
+        "endpoint": "https://apis.data.go.kr/B551014/SRVC_KSPOEDU_CRSE_INTRCN/TODZ_KSPOEDU_CRSE_INTRCN",
+        "method": "GET",
+        "action": null,
+        "method_evidence": "registry_default_get"
+      },
+      "call_readiness": {
+        "status": "approval_required",
+        "reason": "non_auth_request_parameters_require_explicit_value_approval"
+      },
+      "requirements": {
+        "auth_parameter_names": [
+          "serviceKey"
+        ],
+        "approval_parameter_names": [
+          "course_nm",
+          "mod_date",
+          "numOfRows",
+          "pageNo",
+          "resultType",
+          "status_nm"
+        ],
+        "all_request_parameters": [
+          {
+            "name": "serviceKey",
+            "label": "공공데이터포털에서 받은 인증키"
+          },
+          {
+            "name": "pageNo",
+            "label": "페이지번호"
+          },
+          {
+            "name": "numOfRows",
+            "label": "한 페이지 결과 수"
+          },
+          {
+            "name": "resultType",
+            "label": "결과형식(xml 또는 json)"
+          },
+          {
+            "name": "course_nm",
+            "label": "과정명(일부 일치)"
+          },
+          {
+            "name": "status_nm",
+            "label": "접수현황(준비중/접수예정/접수중/접수종료)"
+          },
+          {
+            "name": "mod_date",
+            "label": "수정일(YYYY-MM-DD) 이 날짜 이후(같은 날 포함) 수정된 자료"
           }
         ]
       },

@@ -15,19 +15,19 @@
     "provider_index": "data/provider-index.json"
   },
   "coverage": {
-    "operations": 21482,
-    "callable_operations": 21340,
-    "data_go_kr_gateway_operations": 12062,
-    "external_endpoint_operations": 9229,
-    "registered_adapter_operations": 9219,
+    "operations": 21489,
+    "callable_operations": 21347,
+    "data_go_kr_gateway_operations": 12071,
+    "external_endpoint_operations": 9227,
+    "registered_adapter_operations": 9217,
     "call_capable_adapters": 23
   },
   "evidence": {
     "scope": "current_contract_bound_within_expiry",
-    "total": 1614,
-    "current_bound_observations": 1614,
+    "total": 1613,
+    "current_bound_observations": 1613,
     "fresh_verified": 349,
-    "verified": 648,
+    "verified": 647,
     "failed": 676,
     "skipped": 290,
     "unknown": 0,
@@ -36,7 +36,7 @@
     "by_kind": [
       {
         "key": "data_go_kr_gateway",
-        "count": 1131
+        "count": 1130
       },
       {
         "key": "external_endpoint",
@@ -55,7 +55,7 @@
   "verification_plan": {
     "planned_batches": 37,
     "planned_operations": 229,
-    "uncovered_gateway_candidates": 3711,
+    "uncovered_gateway_candidates": 2197,
     "uncovered_adapter_candidates": 4363,
     "missing_adapter_hosts": 11,
     "planned_by_kind": [
@@ -72,8 +72,8 @@
       {
         "label": "gateway",
         "kind": "data_go_kr_gateway",
-        "candidates": 12062,
-        "uncovered_candidates": 3711,
+        "candidates": 12071,
+        "uncovered_candidates": 2197,
         "planned_operations": 10,
         "output": ".datapan/verification/gateway-next.json"
       },
@@ -126,7 +126,7 @@
         "label": "ex",
         "provider": "ex",
         "kind": "external_endpoint",
-        "candidates": 279,
+        "candidates": 277,
         "uncovered_candidates": 1,
         "planned_operations": 1,
         "output": ".datapan/verification/ex-next.json"
@@ -450,9 +450,9 @@
     ]
   },
   "evidence_dispositions": {
-    "unbound": 8541,
-    "contract_changed": 839,
+    "unbound": 8539,
+    "contract_changed": 843,
     "ambiguous": 3,
-    "historical": 237
+    "historical": 239
   }
 }

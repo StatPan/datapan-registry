@@ -1,21 +1,21 @@
 {
-  "generated_at": "2026-12-27T00:06:02Z",
+  "generated_at": "2026-12-30T12:06:01Z",
   "provider": "data.go.kr",
   "registry": "/home/runner/work/datapan-registry/datapan-registry/data/data-go-kr.registry.json",
   "source": "flag",
   "verification": "/home/runner/work/datapan-registry/datapan-registry/reports/latest-verification.json",
   "route_disposition": "/home/runner/work/datapan-registry/datapan-registry/reports/route-disposition.json",
   "summary": {
-    "specs": 12513,
-    "operations": 21482,
-    "callable_operations": 21340,
+    "specs": 12521,
+    "operations": 21489,
+    "callable_operations": 21347,
     "callable_operation_percent": 99.3,
-    "data_go_kr_gateway_operations": 12062,
-    "external_endpoint_operations": 9229,
-    "registered_adapter_operations": 9219,
+    "data_go_kr_gateway_operations": 12071,
+    "external_endpoint_operations": 9227,
+    "registered_adapter_operations": 9217,
     "missing_adapter_operations": 29,
     "external_adapter_coverage_percent": 99.7,
-    "approval_required_operations": 8146,
+    "approval_required_operations": 8147,
     "no_endpoint_operations": 123,
     "service_root_operations": 19,
     "unsupported_protocol_operations": 158,
@@ -41,14 +41,14 @@
   },
   "evidence": {
     "present": true,
-    "generated_at": "2026-12-27T00:45:53.281336Z",
-    "total": 26381,
-    "verified": 4436,
-    "failed": 1730,
-    "skipped": 20215,
+    "generated_at": "2026-12-29T03:54:44.791497Z",
+    "total": 27981,
+    "verified": 4536,
+    "failed": 1856,
+    "skipped": 21589,
     "unknown": 0,
-    "verified_percent": 16.8,
-    "evidence_operation_percent": 62.1
+    "verified_percent": 16.2,
+    "evidence_operation_percent": 69.1
   },
   "route_evidence": {
     "present": true,
@@ -375,23 +375,6 @@
         ]
       },
       {
-        "host": "data.ex.co.kr",
-        "provider": "ex",
-        "kinds": [
-          "external_endpoint"
-        ],
-        "adapter_status": "adapter",
-        "specs": 100,
-        "operations": 279,
-        "external_endpoint_operations": 279,
-        "approval_required_operations": 271,
-        "sample_ids": [
-          "15040463",
-          "15040465",
-          "15040468"
-        ]
-      },
-      {
         "host": "open.assembly.go.kr",
         "provider": "open-assembly",
         "kinds": [
@@ -408,6 +391,23 @@
           "15125862",
           "15125863",
           "15125866"
+        ]
+      },
+      {
+        "host": "data.ex.co.kr",
+        "provider": "ex",
+        "kinds": [
+          "external_endpoint"
+        ],
+        "adapter_status": "adapter",
+        "specs": 100,
+        "operations": 277,
+        "external_endpoint_operations": 277,
+        "approval_required_operations": 269,
+        "sample_ids": [
+          "15040463",
+          "15040465",
+          "15040468"
         ]
       },
       {
@@ -2992,7 +2992,7 @@
     ]
   },
   "adapters": {
-    "generated_at": "2026-12-27T02:16:12Z",
+    "generated_at": "2026-12-30T13:13:57Z",
     "datapan_version": "0.1.0-dev",
     "adapter_count": 138,
     "host_count": 173,

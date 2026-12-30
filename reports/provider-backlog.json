@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-27T00:06:02Z",
+  "generated_at": "2026-12-30T12:06:01Z",
   "provider": "data.go.kr",
   "registry": "/home/runner/work/datapan-registry/datapan-registry/data/data-go-kr.registry.json",
   "limit": 0,
@@ -17,7 +17,7 @@
     "needs_adapter_operations": 29,
     "service_root_operations": 19,
     "unsupported_protocol_operations": 158,
-    "approval_required_operations": 8146,
+    "approval_required_operations": 8147,
     "malformed_source_url_count": 703
   },
   "providers": [
@@ -330,23 +330,6 @@
       ]
     },
     {
-      "host": "data.ex.co.kr",
-      "provider": "ex",
-      "kinds": [
-        "external_endpoint"
-      ],
-      "adapter_status": "adapter",
-      "specs": 100,
-      "operations": 279,
-      "external_endpoint_operations": 279,
-      "approval_required_operations": 271,
-      "sample_ids": [
-        "15040463",
-        "15040465",
-        "15040468"
-      ]
-    },
-    {
       "host": "open.assembly.go.kr",
       "provider": "open-assembly",
       "kinds": [
@@ -363,6 +346,23 @@
         "15125862",
         "15125863",
         "15125866"
+      ]
+    },
+    {
+      "host": "data.ex.co.kr",
+      "provider": "ex",
+      "kinds": [
+        "external_endpoint"
+      ],
+      "adapter_status": "adapter",
+      "specs": 100,
+      "operations": 277,
+      "external_endpoint_operations": 277,
+      "approval_required_operations": 269,
+      "sample_ids": [
+        "15040463",
+        "15040465",
+        "15040468"
       ]
     },
     {
@@ -3021,6 +3021,21 @@
       ]
     },
     {
+      "host": "odp.airport.kr",
+      "kinds": [
+        "external_guide"
+      ],
+      "adapter_status": "guide_only",
+      "specs": 25,
+      "operations": 0,
+      "external_guide_specs": 25,
+      "sample_ids": [
+        "15095049",
+        "15095066",
+        "15098224"
+      ]
+    },
+    {
       "host": "www.gwangyang.go.kr",
       "kinds": [
         "external_guide"
@@ -3033,21 +3048,6 @@
         "15076276",
         "15076278",
         "15076279"
-      ]
-    },
-    {
-      "host": "odp.airport.kr",
-      "kinds": [
-        "external_guide"
-      ],
-      "adapter_status": "guide_only",
-      "specs": 24,
-      "operations": 0,
-      "external_guide_specs": 24,
-      "sample_ids": [
-        "15095049",
-        "15095066",
-        "15098224"
       ]
     },
     {
@@ -5064,10 +5064,10 @@
         "data_go_kr_gateway"
       ],
       "adapter_status": "builtin",
-      "specs": 7231,
-      "operations": 12066,
+      "specs": 7239,
+      "operations": 12075,
       "wms_operations": 7,
-      "approval_required_operations": 4201,
+      "approval_required_operations": 4204,
       "sample_ids": [
         "15000115",
         "15000415",
