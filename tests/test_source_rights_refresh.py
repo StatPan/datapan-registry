@@ -361,6 +361,163 @@ class TestSourceRightsCollectorAndDiff(unittest.TestCase):
                     )
                 fetch.assert_called_once_with("unused")
 
+    def test_mixed_shard_quarantines_ambiguous_responses_without_retry(self):
+        stamp = "2026-12-26T08:30:00Z"
+        safe = {"@type": "Dataset", "license": "제한없음", "isAccessibleForFree": True}
+        ambiguous = {
+            "15000001": json.dumps(safe),
+            "15000003": ('{"identifier":"other","identifier":"15000003",'
+                         '"license":"제한없음","isAccessibleForFree":true}'),
+        }
+        keys = [f"1500000{i}" for i in range(1, 6)]
+        calls = []
+
+        def fetch(url):
+            key = url.split("/")[-2]
+            calls.append(key)
+            return 200, ambiguous.get(key, json.dumps(safe | {"identifier": key}))
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            registry = root / "registry.json"
+            registry.write_text(json.dumps([{"id": key, "source": {}} for key in keys]))
+            baseline = root / "baseline.json"
+            original = json.dumps(snapshot([
+                GENERATOR.parse_catalog_jsonld(key, safe | {"identifier": key}, observed_at=stamp)
+                for key in keys
+            ], stamp))
+            baseline.write_text(original)
+            shards = root / "shards"
+            for index in range(2):
+                folder = shards / str(index)
+                code, diff = COLLECTOR.run_collection_pipeline(
+                    registry_path=registry, observations_input=None,
+                    baseline_path=baseline if index == 0 else None,
+                    output_catalog=folder / "data-go-kr.source-rights.v1.json",
+                    output_diff=folder / "source-rights-diff.v1.json",
+                    generated_at=stamp, fetcher=fetch, workers=3, retries=2, retry_delay=0,
+                    connectivity_failure_min_samples=2, write_partial_catalog=True, validate=True,
+                    shard_index=index, shard_count=2, quarantine_ambiguous=True,
+                )
+                self.assertEqual(code, 2 if index == 0 else 0)
+                self.assertEqual(diff["shard"]["status"], "complete")
+                self.assertEqual(diff["requires_review"], index == 0)
+                self.assertEqual(diff["last_good_preserved"], index == 0)
+                self.assertFalse(list(folder.glob("*.sha256")))
+            self.assertCountEqual(calls, keys)
+            self.assertEqual(COLLECTOR.list_incomplete_shards(shards, 2), [])
+            merged = root / "merged.json"
+            code, report = COLLECTOR.merge_shard_outputs(
+                shards, baseline_path=baseline, expected_shards=2, output_catalog=merged,
+                output_diff=root / "diff.json", generated_at=stamp, validate=True,
+            )
+            self.assertEqual(code, 2)
+            self.assertEqual(report["status"], "failed_error_threshold")
+            self.assertTrue(report["last_good_preserved"])
+            self.assertEqual(baseline.read_text(), original)
+            self.assertFalse(merged.exists() or merged.with_suffix(".json.sha256").exists())
+            stats = report["observation_stats"]
+            self.assertEqual(stats["observed_entries"] + stats["fetch_error_count"], 5)
+            self.assertEqual(stats["quarantined_ambiguous_count"], 2)
+            self.assertEqual(stats["error_rate"], 0.4)
+            self.assertEqual(report["change_counts"]["ok_to_error"], 2)
+            self.assertEqual({row["spec_id"] for row in report["quarantined_ambiguous"]}, set(ambiguous))
+            for row in report["quarantined_ambiguous"]:
+                self.assertIn(row["spec_id"], row["source_url"])
+                self.assertEqual(row["reason"], "ambiguous_evidence")
+
+    def test_error_budget_combines_transport_and_quarantine_without_double_counting(self):
+        stamp = "2026-12-26T08:30:00Z"
+        catalog = snapshot([{"spec_id": str(i), "fetch_status": "error" if i == 0 else "not_found"}
+                            for i in range(39)], stamp)
+        for failures, expected in ((1, "ok"), (2, "failed_error_threshold")):
+            diff = COLLECTOR.compute_source_rights_diff(
+                None, catalog, generated_at=stamp, fetch_error_count=failures, total_targets=39 + failures,
+            )
+            self.assertEqual(diff["status"], expected)
+            stats = diff["observation_stats"]
+            self.assertEqual(stats["error_rate"], (1 + failures) / (39 + failures))
+            self.assertEqual(stats["observed_entries"] + stats["fetch_error_count"], stats["total_targets"])
+
+    def test_limit_quarantine_hard_timeout_and_no_retry(self):
+        from unittest.mock import patch
+
+        root = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory()))
+        registry = root / "registry.json"
+        registry.write_text(json.dumps([{"id": str(i)} for i in range(7)]))
+        folder = root / "shard"
+        catalog = folder / "data-go-kr.source-rights.v1.json"
+        report = folder / "source-rights-diff.v1.json"
+        bodies = ['[]', '{"identifier":"wrong"}'] * 3
+        with patch.object(COLLECTOR, "default_http_fetch", side_effect=[(200, b) for b in bodies]) as fetch:
+            with contextlib.redirect_stdout(io.StringIO()):
+                code = COLLECTOR.main([
+                    "--registry", str(registry), "--limit", "6", "--quarantine-ambiguous",
+                    "--write-partial-catalog", "--target-hard-timeout", "2", "--retry-delay", "0",
+                    "--output-catalog", str(catalog), "--output-diff", str(report),
+                ])
+        self.assertEqual(fetch.call_count, 6)
+        self.assertEqual(code, 2)
+        diff = json.loads(report.read_text())
+        self.assertEqual(diff["status"], "failed_error_threshold")
+        self.assertEqual(diff["observation_stats"]["error_rate"], 1)
+        self.assertEqual(diff["observation_stats"]["quarantined_ambiguous_count"], 6)
+        self.assertEqual(COLLECTOR.list_incomplete_shards(root, 1), [])
+        self.assertFalse(list(folder.glob("*.sha256")))
+
+    def test_below_threshold_quarantine_stays_byo_in_pinned_consumers(self):
+        from datetime import datetime
+        from rights_snapshot import load_rights_snapshot
+
+        stamp = "2026-12-26T08:30:00Z"
+        now = datetime.fromisoformat(stamp)
+        keys = [str(15000000 + i) for i in range(25)]
+        rows = [{"id": key, "provider": "data.go.kr", "title": key,
+                 "source": {"raw": {"api_type": "REST"}},
+                 "operations": [{"name": "query", "endpoint": f"https://apis.data.go.kr/test/{key}"}]}
+                for key in keys]
+        manifest, registry, _ = bound_inputs(self, rows, None)
+        root = manifest.parent
+        folder = root / "shards" / "0"
+
+        def fetch(url):
+            key = url.split("/")[-2]
+            body = {"@type": "Dataset", "license": "제한없음", "isAccessibleForFree": True}
+            if key != keys[0]:
+                body["identifier"] = key
+            return 200, json.dumps(body)
+
+        code, diff = COLLECTOR.run_collection_pipeline(
+            registry_path=registry, observations_input=None, baseline_path=None,
+            output_catalog=folder / "data-go-kr.source-rights.v1.json",
+            output_diff=folder / "source-rights-diff.v1.json", generated_at=stamp,
+            fetcher=fetch, quarantine_ambiguous=True, write_partial_catalog=True, validate=True,
+        )
+        self.assertEqual(code, 0)
+        self.assertTrue(diff["requires_review"])
+        merged = root / "merged.json"
+        code, report = COLLECTOR.merge_shard_outputs(
+            folder.parent, baseline_path=None, expected_shards=1, output_catalog=merged,
+            output_diff=root / "diff.json", generated_at=stamp, validate=True,
+        )
+        self.assertEqual(code, 0)
+        self.assertTrue(report["requires_review"])
+        self.assertEqual(report["observation_stats"]["error_rate"], 0.04)
+        self.assertEqual(report["observation_stats"]["quarantined_ambiguous_count"], 1)
+        _, admitted, _ = load_rights_snapshot(merged, {r["id"]: r for r in rows}, now)
+        rejected = admitted[keys[0]]
+        self.assertEqual(rejected["fetch_status"], "error")
+        self.assertIsNone(rejected["commercial_ok"])
+        self.assertEqual(INDEX_BUILDER.derive_distribution_policy(rejected, now=stamp)[0], "manual_review")
+        resolvers = _load_script("generate-dataset-resolvers.py")
+        unified = _load_script("build-unified-api-specs.py")
+        _, index = resolvers.build_resolver_payloads(manifest, registry=registry, rights_snapshot=merged, now=now)
+        specs = unified.compile_data_go_kr(manifest, registry, stamp, source_rights_path=merged, now=now)
+        by_id = {row["dataset_id"]: row for row in specs["datasets"]}
+        for datasets in (index["datasets"], by_id):
+            self.assertEqual(datasets[keys[0]]["distribution_policy"], "byo_local_only")
+            self.assertEqual(datasets[keys[1]]["distribution_policy"], "hosted_pack_ok")
+
     def test_source_identifier_required_before_pinning(self):
         stamp = "2026-12-26T08:30:00Z"
         key = "15157820"
@@ -985,6 +1142,9 @@ class TestPublicCatalogIndexBuilder(unittest.TestCase):
 
     def test_source_rights_workflow_bounds_shards_and_requires_complete_set(self) -> None:
         workflow = (ROOT / ".github/workflows/source-rights-refresh.yml").read_text(encoding="utf-8")
+        self.assertEqual(workflow.count("--quarantine-ambiguous"), 4)
+        self.assertIn("jq -r .requires_review", workflow)
+        self.assertIn("jq -r .observation_stats.quarantined_ambiguous_count", workflow)
         matrix_line = next(line for line in workflow.splitlines() if "shard: ${{" in line)
         self.assertIn(
             "'[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]'",
