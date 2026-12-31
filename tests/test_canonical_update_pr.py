@@ -936,5 +936,29 @@ class CanonicalUpdatePromotionTests(unittest.TestCase):
                     PROMOTION.validate_revision_links(altered)
 
 
+class VerifiedPayloadReadbackTests(unittest.TestCase):
+    def test_accepts_hugging_face_immutable_readback_and_legacy_lfs(self) -> None:
+        hf = {
+            "status": "verified", "provider": "huggingface-dataset",
+            "readback": "anonymous_hf_resolve_sha256_verified", "revision": "a" * 40,
+        }
+        legacy = {"status": "verified", "provider": "github-git-lfs", "readback": "isolated_lfs_storage_verified"}
+        self.assertTrue(PROMOTION.verified_payload_readback(hf))
+        self.assertTrue(PROMOTION.verified_payload_readback(legacy))
+
+    def test_rejects_unverified_or_zero_hf_revision(self) -> None:
+        for value in (
+            {},
+            {"status": "uploaded", "provider": "huggingface-dataset",
+             "readback": "anonymous_hf_resolve_sha256_verified", "revision": "a" * 40},
+            {"status": "verified", "provider": "huggingface-dataset",
+             "readback": "anonymous_hf_resolve_sha256_verified", "revision": "0" * 40},
+            {"status": "verified", "provider": "github-git-lfs",
+             "readback": "anonymous_hf_resolve_sha256_verified", "revision": "a" * 40},
+        ):
+            with self.subTest(value=value):
+                self.assertFalse(PROMOTION.verified_payload_readback(value))
+
+
 if __name__ == "__main__":
     unittest.main()

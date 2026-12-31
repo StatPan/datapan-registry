@@ -1,6 +1,6 @@
 {
   "schema_version": "datapan.source-report-inventory.v1",
-  "generated_at": "2026-12-23T01:27:13.013058Z",
+  "generated_at": "2026-12-31T12:05:59Z",
   "provider": "multi-source",
   "generation_inputs": {
     "source_profiles_glob": "sources/*.json",
@@ -47,8 +47,8 @@
   "schema_index_input": {
     "path": "schemas/index.json",
     "schemas": 128,
-    "bytes": 53104,
-    "sha256": "5299e5c83d3551f246b4e1463dbb10ef4c9952db02ee1d5bbbbfd9b097be2b4b"
+    "bytes": 53105,
+    "sha256": "b43177ae86082e03341c3845e48ac74744ccc05bb793765b77dc539f2a557804"
   },
   "recommended_reports": [
     "adapter-targets.json",
@@ -104,25 +104,25 @@
           "name": "adapter-targets.json",
           "path": "reports/adapter-targets.json",
           "bytes": 15979,
-          "sha256": "1b208c0cbcab976badda4015789b665b337d4000c9a3b300bac9efcbe8804cc1"
+          "sha256": "cca0e89faec778bad03e972ce6fc44967ace4cf342c834d50dd625c83611be19"
         },
         {
           "name": "catalog-audit.json",
           "path": "reports/catalog-audit.json",
           "bytes": 16230,
-          "sha256": "4d2d8caec473be77b3e97930e101b5fc3f0adda30bb10a077745035bd21981ec"
+          "sha256": "ecd2bd69098008ef0415f6b6980086f8c1a134e88b3c6793582cbd4f87b0c085"
         },
         {
           "name": "catalog-diff.json",
           "path": "reports/catalog-diff.json",
-          "bytes": 54230,
-          "sha256": "43d65c753c1098997fc752bcc474e0106c202fe68826a756ae79129105728c63"
+          "bytes": 3430,
+          "sha256": "ae3bfbf3f96c53e400752b2bb428312ac06fd01a2b027ffa52f8b8e4fbd6d4a6"
         },
         {
           "name": "coverage.json",
           "path": "reports/coverage.json",
           "bytes": 103555,
-          "sha256": "c12bb6f271b269a9a1ac842a7b0c72b079e8fbb35c50e519e246070c7bcb1f3b"
+          "sha256": "e626a979a16cd6e6e5f69ab355c094fb10314d563f5b0d233e1dd05e97f043cf"
         },
         {
           "name": "acrc-verification-summary.json",
@@ -688,7 +688,7 @@
           "name": "operation-denominator.json",
           "path": "reports/data-go-kr/operation-denominator.json",
           "bytes": 816,
-          "sha256": "1e15e68aeb5c5a10561a2fb59c39a1c329062ce0b3d897f79cd7c17b9bb12fec",
+          "sha256": "ac6b972db0286c73fa4308502ee6c5199fc7700ac13048bc04b1aa9920c46521",
           "schema_version": "datapan.operation-denominator.v1",
           "expected_schema_id": "https://schemas.datapan.dev/datapan.operation-denominator.v1.schema.json",
           "expected_schema_path": "schemas/datapan.operation-denominator.v1.schema.json",
@@ -697,8 +697,8 @@
         {
           "name": "operation-manifest.json",
           "path": "reports/data-go-kr/operation-manifest.json",
-          "bytes": 25163497,
-          "sha256": "7bcb3f283e5fcbd23fb78b56aba5992ed5a13e1027024c0316374cbea9a763ca",
+          "bytes": 25295819,
+          "sha256": "ea789cad112ffe88880b7fdee3b3c100f014f460805d9b919a313e28abab1c81",
           "schema_version": "datapan.data-go-kr-operation-manifest.v1",
           "expected_schema_id": "https://schemas.datapan.dev/datapan.data-go-kr-operation-manifest.v1.schema.json",
           "expected_schema_path": "schemas/datapan.data-go-kr-operation-manifest.v1.schema.json",
@@ -751,8 +751,8 @@
         {
           "name": "runtime-evidence-growth.json",
           "path": "reports/data-go-kr/runtime-evidence-growth.json",
-          "bytes": 13152,
-          "sha256": "d7951b1b8e5fd7e58f67eeda70a967c784feed41187cbe0095ae35a8c9bd1903",
+          "bytes": 13153,
+          "sha256": "76bdb177d7ea1dbc08efcbe980effa705e520bbaf0cae05ef86df424cdd2195d",
           "schema_version": "datapan.runtime-evidence-growth.v1",
           "expected_schema_id": "https://schemas.datapan.dev/datapan.runtime-evidence-growth.v1.schema.json",
           "expected_schema_path": "schemas/datapan.runtime-evidence-growth.v1.schema.json",
@@ -911,44 +911,44 @@
         {
           "name": "dependencies.json",
           "path": "reports/dependencies.json",
-          "bytes": 19124298,
-          "sha256": "9609b029e49cdf4b64b3a5268b9acfc16285c7d3871e2bdd80101c2709cb8ce7"
+          "bytes": 19167176,
+          "sha256": "2e0596a2139e2b275dcfc930b283898fa25b911384d323401ebc0163edacb032"
         },
         {
           "name": "error-catalog.json",
           "path": "reports/error-catalog.json",
-          "bytes": 3298819,
-          "sha256": "b6e32307764bfb47adc846bbadd602cf8e2d13488ca047b2f2bdceb2969d19cb"
+          "bytes": 3284082,
+          "sha256": "ce7e34ee5a0ab7a1e84bb6e7a7bcf8435595efa52e3213dbe30cb894f455d6a8"
         },
         {
           "name": "latest-verification-summary.json",
           "path": "reports/latest-verification-summary.json",
-          "bytes": 113174,
-          "sha256": "310b99f0525598bd03189591d38620c74267e92b421eb10acecfd271a0d06fa1"
+          "bytes": 150997,
+          "sha256": "c2e6105098bd909fbfdf13e006ebc124736d1456a4cc3266b1d8a01b43c52fe6"
         },
         {
           "name": "latest-verification.json",
           "path": "reports/latest-verification.json",
-          "bytes": 32015477,
-          "sha256": "33f7035791aa0e4c303ae1332bd3ab8a732e882a63b6c0e1c323829ead7b628f"
+          "bytes": 40467496,
+          "sha256": "c684b532422fef01e7d8b67200cc1016c542b4ed3e5e0262ec4795fe2584c9b3"
         },
         {
           "name": "provider-backlog.json",
           "path": "reports/provider-backlog.json",
-          "bytes": 108556,
-          "sha256": "a9e53731bbecda1e26462906a97ee05238b170c09cbf3aee014ce9c747e71b49"
+          "bytes": 108573,
+          "sha256": "0f769212e38e10b21e3775a7ea6ea26fc921dd047d67e45b1456bcb2bcae8318"
         },
         {
           "name": "route-disposition.json",
           "path": "reports/route-disposition.json",
           "bytes": 22918,
-          "sha256": "adb06b6fab043a6ad5caf5ab4f10c729ced0f7038185e03fda09fb1832a79052"
+          "sha256": "7de9baccdc2dc21dfa18c49784a40ea6a039efc1b492d29aa320633c27a1f100"
         },
         {
           "name": "verification-plan.json",
           "path": "reports/verification-plan.json",
           "bytes": 26862,
-          "sha256": "a2de6a0288655402ef71733cd3d41d548ae0253bda1df583873f13331188d432"
+          "sha256": "2d2eca6c11bdabd8da01cdad6c05e23d0793a2b2e19a05e845c7e9a53376e77a"
         }
       ],
       "present_recommended_reports": [

@@ -120,15 +120,18 @@ FAST_PRELUDE = (
     Command(("python3", "scripts/generate-operation-observation-plan-fixtures.py")),
 )
 
-# After the operation manifest exists, the pinned compiler and completeness
-# rollup consume distinct inputs/outputs. Run them together; join before
-# registering the plan and finalizing release evidence in the manifest.
+# The projection reads the refreshed operation manifest and runtime inputs,
+# not the plan or completeness outputs. Join all three before registering
+# the plan or consuming the projection in the freshness queue.
 _plan_regen = Command(("python3", "scripts/regen-pinned-observation-plan.py"))
 _plan_register = Command(("python3", "scripts/register-operation-observation-plan-artifacts.py", "--write"))
 _completeness = WRITE_COMMANDS.index(Command(("python3", "scripts/generate-completeness-proof-rollup.py", "--write")))
+_projection = WRITE_COMMANDS.index(Command(("python3", "scripts/generate-current-runtime-evidence-projection.py")))
+if _projection != _completeness + 1:
+    raise ValueError("review parallel generator dependencies after inventory reorder")
 FAST_WRITE_BATCHES: tuple[tuple[Command, ...], ...] = (
     *((command,) for command in (*FAST_PRELUDE, *WRITE_COMMANDS[:_completeness])),
-    (WRITE_COMMANDS[_completeness], _plan_regen),
+    (WRITE_COMMANDS[_completeness], _plan_regen, WRITE_COMMANDS[_projection]),
     (_plan_register,),
-    *((command,) for command in WRITE_COMMANDS[_completeness + 1:]),
+    *((command,) for command in WRITE_COMMANDS[_projection + 1:]),
 )

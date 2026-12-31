@@ -36,6 +36,9 @@ from typing import Any
 
 import yaml
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import atomic_output
+
 os.environ.setdefault("PYTHONDONTWRITEBYTECODE", "1")
 
 PROCESSOR_SCHEMA = "datapan.upstream-catalogue-checkpoint.v1"
@@ -1788,7 +1791,7 @@ def registry_sha_from_worktree(root: pathlib.Path) -> tuple[int, str]:
 
 def registry_sha_from_path(path: pathlib.Path) -> tuple[int, str]:
     data = path.read_bytes()
-    if data.startswith(b"version https://git-lfs.github.com/spec/v1"):
+    if data.startswith((b"version https://huggingface.co/datasets/StatPan/datapan-registry/spec/v1", b"version https://git-lfs.github.com/spec/v1")):
         raise PromotionError("baseline registry did not materialize from its declared immutable source")
     try:
         value = json.loads(data)
@@ -1878,9 +1881,6 @@ def authenticated_current_canonical_registry(
             sys.executable,
             str(root / "scripts/materialize-canonical-registry.py"),
             "--output", str(canonical_path),
-            "--backend", "github-git-lfs",
-            "--candidate-commit", expected_main_sha,
-            "--expected-manifest-sha256", manifest_sha,
         ), root)
     if not canonical_path.is_file() or canonical_path.is_symlink():
         raise PromotionError("current canonical registry materialization is not a regular file")
@@ -2191,7 +2191,7 @@ def parse_git_lfs_pointer_identity(pointer: bytes) -> tuple[str, int]:
             raise PromotionError("pinned Git LFS registry pointer contains duplicate fields")
         values[key] = value
     oid = values.get("oid", "")
-    if values.get("version") != "https://git-lfs.github.com/spec/v1" or not oid.startswith("sha256:"):
+    if values.get("version") not in {"https://git-lfs.github.com/spec/v1", "https://huggingface.co/datasets/StatPan/datapan-registry/spec/v1"} or not oid.startswith("sha256:"):
         raise PromotionError("pinned main registry blob is not a supported Git LFS pointer")
     digest = oid.removeprefix("sha256:")
     if not re.fullmatch(r"[a-f0-9]{64}", digest):
@@ -2245,16 +2245,40 @@ def stage_candidate_outputs(root: pathlib.Path, generation_id: str) -> list[str]
 
 
 def update_registry_review_artifacts(root: pathlib.Path, generation_id: str, bundle_dir: pathlib.Path) -> pathlib.Path:
-    target = root / REVIEW_DIR / generation_id
-    target.mkdir(parents=True, exist_ok=True)
-    if target.is_symlink() or not target.is_dir():
-        raise PromotionError("generation review artifact directory is not a regular owned directory")
-    allowed = {"semantic-diff.json", "regeneration-queue.json", "quarantine.json", "composition-receipt.json"}
-    for child in target.iterdir():
-        if child.name not in allowed or child.is_symlink() or not child.is_file():
-            raise PromotionError("generation review artifact directory contains an unexpected entry")
-    for name in ("semantic-diff.json", "regeneration-queue.json", "quarantine.json", "composition-receipt.json"):
-        (target / name).write_bytes((bundle_dir / name).read_bytes())
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}", generation_id):
+        raise PromotionError("unsafe generation identity")
+    parent = root / REVIEW_DIR
+    parent.mkdir(parents=True, exist_ok=True)
+    target = parent / generation_id
+    stage = parent / f".{generation_id}.datapan-stage"
+    names = ("semantic-diff.json", "regeneration-queue.json", "quarantine.json", "composition-receipt.json")
+
+    def check(directory: pathlib.Path, allowed: set[str]) -> None:
+        if directory.is_symlink() or not directory.is_dir():
+            raise PromotionError("generation review artifact directory is not a regular owned directory")
+        for child in directory.iterdir():
+            if child.name not in allowed or child.is_symlink() or not child.is_file():
+                raise PromotionError("generation review artifact directory contains an unexpected entry")
+
+    def clean_stage() -> None:
+        if stage.exists() or stage.is_symlink():
+            check(stage, set(names) | {atomic_output.temporary_name(n) for n in names})
+            for child in stage.iterdir():
+                child.unlink()
+            stage.rmdir()
+
+    with atomic_output.locked_directory(parent) as directory:
+        if target.exists() or target.is_symlink():
+            check(target, set(names))
+        clean_stage()
+        stage.mkdir()
+        try:
+            for name in names:
+                atomic_output.atomic_write(stage / name, (bundle_dir / name).read_bytes())
+            atomic_output.activate_directory(stage, target)
+            os.fsync(directory)
+        finally:
+            clean_stage()
     return target
 
 
@@ -2595,7 +2619,7 @@ def persist_journal_record(
         )
         helper.validate_journal(updated, schema)
         journal_path.parent.mkdir(parents=True, exist_ok=True)
-        journal_path.write_bytes(json.dumps(updated, ensure_ascii=False, indent=2).encode("utf-8") + b"\n")
+        atomic_output.atomic_write(journal_path, json.dumps(updated, ensure_ascii=False, indent=2).encode("utf-8") + b"\n")
         command(("git", "-C", str(path), "add", "--", JOURNAL_PATH.as_posix()), root)
         staged = command(("git", "-C", str(path), "diff", "--cached", "--quiet"), root, allowed_returncodes=frozenset({0, 1}))
         if staged.returncode == 0:
@@ -3063,6 +3087,45 @@ def validate_existing_pr_api_readback(
     refresh_pr_phase(intents[0], receipt, observed, helper)
 
 
+def validate_payload_readback_proof(
+    payload: Any,
+    *,
+    repository: str,
+    head_sha: str,
+    manifest_sha256: str,
+    registry_path: str,
+    registry_bytes: int,
+    registry_sha256: str,
+) -> None:
+    if not isinstance(payload, Mapping) or any(payload.get(key) != value for key, value in {
+        "status": "verified",
+        "repository": repository,
+        "source_sha": head_sha,
+        "manifest_sha256": manifest_sha256,
+        "path": registry_path,
+        "bytes": registry_bytes,
+        "sha256": registry_sha256,
+        "policy_path": "policy/registry-distribution.json",
+    }.items()):
+        raise PromotionError("prepared PR recovery lost the exact verified payload proof")
+    provider = payload.get("provider")
+    readback = payload.get("readback")
+    if provider == "github-git-lfs":
+        if payload.get("remote") != "origin" or payload.get("lfs_oid") != registry_sha256 or readback != "isolated_lfs_storage_verified":
+            raise PromotionError("prepared PR recovery lost the exact verified Git LFS payload proof")
+    elif provider == "huggingface-dataset":
+        revision = payload.get("revision")
+        if (
+            readback != "anonymous_hf_resolve_sha256_verified"
+            or not isinstance(revision, str)
+            or re.fullmatch(r"[a-f0-9]{40}", revision) is None
+            or revision == "0" * 40
+        ):
+            raise PromotionError("prepared PR recovery lost the exact verified Hugging Face payload proof")
+    else:
+        raise PromotionError("prepared PR recovery has an unsupported payload readback backend")
+
+
 def validate_prepared_create_pr_readback(
     receipt: Mapping[str, Any],
     pull_requests: Sequence[Mapping[str, Any]],
@@ -3203,21 +3266,11 @@ def validate_prepared_create_pr_readback(
         raise PromotionError("prepared PR recovery body is missing the exact owner and generation marker")
 
     payload = candidate.get("payload_readback")
-    if not isinstance(payload, Mapping) or any(payload.get(key) != value for key, value in {
-        "status": "verified",
-        "provider": "github-git-lfs",
-        "repository": repository,
-        "remote": "origin",
-        "source_sha": candidate["head_sha"],
-        "manifest_sha256": candidate["manifest_sha256"],
-        "path": registry_path,
-        "bytes": registry_bytes,
-        "sha256": registry_sha256,
-        "lfs_oid": registry_sha256,
-        "readback": "isolated_lfs_storage_verified",
-        "policy_path": "policy/registry-distribution.json",
-    }.items()):
-        raise PromotionError("prepared PR recovery lost the exact verified Git LFS payload proof")
+    validate_payload_readback_proof(
+        payload, repository=repository, head_sha=candidate["head_sha"],
+        manifest_sha256=candidate["manifest_sha256"], registry_path=registry_path,
+        registry_bytes=registry_bytes, registry_sha256=registry_sha256,
+    )
     if (
         isinstance(payload.get("policy_bytes"), bool)
         or not isinstance(payload.get("policy_bytes"), int)
@@ -3227,7 +3280,7 @@ def validate_prepared_create_pr_readback(
         or not isinstance(payload.get("observed_at"), str)
         or not payload["observed_at"]
     ):
-        raise PromotionError("prepared PR recovery has an invalid Git LFS policy proof")
+        raise PromotionError("prepared PR recovery has an invalid payload policy proof")
 
     checks = receipt.get("checks")
     if not isinstance(checks, Mapping) or any(checks.get(name) != "passed" for name in helper.REQUIRED_CHECKS):

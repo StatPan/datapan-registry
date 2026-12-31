@@ -8,6 +8,8 @@ import json
 import pathlib
 import tempfile
 import unittest
+
+from tests.rights_fixture import write_rights, bind_registry, complete_manifest, registry_rows, snapshot
 from typing import Any
 
 import jsonschema
@@ -80,8 +82,12 @@ class UnifiedApiSpecsTest(unittest.TestCase):
         self.assertEqual(len(datasets), 274)
         hosted = [d for d in datasets if d["distribution_policy"] == "hosted_pack_ok"]
         byo = [d for d in datasets if d["distribution_policy"] == "byo_local_only"]
-        self.assertEqual(len(hosted), 273)
-        self.assertEqual(len(byo), 1)
+        # open_assembly is clearance_status=unreviewed in policy/source-legal-clearance.v1.json,
+        # so all 274 datasets resolve fail-closed to byo_local_only while preserving observed rights.
+        self.assertEqual(len(hosted), 0)
+        self.assertEqual(len(byo), 274)
+        self.assertEqual(sum(1 for d in datasets if d["rights"]["license_code"] == "kogl_1"), 273)
+        self.assertEqual(sum(1 for d in datasets if d["rights"]["license_code"] == "kogl_2"), 1)
         for ds in datasets:
             op = ds["operations"][0]
             self.assertEqual(op["response_hint"]["item_key"], "row")
@@ -117,14 +123,22 @@ class UnifiedApiSpecsTest(unittest.TestCase):
                 {
                     "operation_id": "op-rest-1",
                     "protocol": "REST",
-                    "provenance": {"provider": "data.go.kr", "dataset_id": "15084084", "operation_name": "단기예보조회"},
+                    "provenance": {
+                        "provider": "data.go.kr", "dataset_id": "15084084",
+                        "source_system": "data.go.kr",
+                        "upstream_operation_key": "단기예보조회", "operation_name": "단기예보조회",
+                    },
                     "transport": {"endpoint": "https://apis.data.go.kr/1360000/VilageFcstInfoService_2.0/getVilageFcst", "method": "GET"},
                     "requirements": {"auth_parameter_names": ["serviceKey"], "approval_parameter_names": ["base_date"]},
                 },
                 {
                     "operation_id": "op-soap-1",
                     "protocol": "SOAP",
-                    "provenance": {"provider": "data.go.kr", "dataset_id": "15084085", "operation_name": "비누조회"},
+                    "provenance": {
+                        "provider": "data.go.kr", "dataset_id": "15084085",
+                        "source_system": "data.go.kr",
+                        "upstream_operation_key": "비누조회", "operation_name": "비누조회",
+                    },
                     "transport": {"endpoint": "https://apis.data.go.kr/soap/Service", "method": None},
                     "requirements": {"auth_parameter_names": ["serviceKey"], "approval_parameter_names": []},
                 },
@@ -150,7 +164,8 @@ class UnifiedApiSpecsTest(unittest.TestCase):
                         "response_params": [{"name": "fcstValue", "label": "예보 값"}],
                     }
                 ],
-            }
+            },
+            {"id": "15084085", "provider": "data.go.kr", "operations": [{"name": "비누조회"}]},
         ]
         with tempfile.TemporaryDirectory() as tmp:
             root = pathlib.Path(tmp)
@@ -160,8 +175,13 @@ class UnifiedApiSpecsTest(unittest.TestCase):
                 (specs_dir / name).write_text((ROOT / "specs/v1" / name).read_text(encoding="utf-8"), encoding="utf-8")
             m_path = root / "operation-manifest.json"
             r_path = root / "registry.json"
+            for row, source in zip(registry, registry_rows(manifest), strict=True):
+                row.setdefault("source", {}).update(source["source"])
+                row["operations"][0] = source["operations"][0] | row["operations"][0]
+            manifest = complete_manifest(manifest, registry)
             m_path.write_text(json.dumps(manifest), encoding="utf-8")
             r_path.write_text(json.dumps(registry), encoding="utf-8")
+            bind_registry(m_path, r_path)
 
             archive_dir = root / "archives"
             index_payload = MODULE.build_archives(
@@ -202,12 +222,170 @@ class UnifiedApiSpecsTest(unittest.TestCase):
             self.assertEqual(u2, "https://www.law.go.kr/DRF/lawSearch.do")
             self.assertEqual(q2, {"target": "eflaw", "OC": "user-oc", "page": 1, "display": 20, "type": "xml", "query": "민법"})
 
-            m3, u3, q3 = build_generic_request(compiled, "op-rest-1", "dgk-key", params={"base_date": "20261216", "nx": 60})
+            m3, u3, q3 = build_generic_request(compiled, manifest["operations"][0]["operation_id"], "dgk-key", params={"base_date": "20261216", "nx": 60})
             self.assertEqual(m3, "GET")
             self.assertEqual(u3, "https://apis.data.go.kr/1360000/VilageFcstInfoService_2.0/getVilageFcst")
             self.assertEqual(
                 q3,
                 {"serviceKey": "dgk-key", "pageNo": 1, "numOfRows": 10, "resultType": "json", "base_date": "20261216", "nx": 60},
+            )
+
+    def test_classify_distribution_policy_requires_allowlisted_explicit_rights(self) -> None:
+        base = {
+            "commercial_ok": True,
+            "derivative_ok": True,
+            "third_party_rights": False,
+            "license_code": "kogl_1",
+        }
+        self.assertEqual(MODULE.classify_distribution_policy("data.go.kr", None), "byo_local_only")
+        for allowed in ("unrestricted", "kogl_1"):
+            self.assertEqual(
+                MODULE.classify_distribution_policy(
+                    "data.go.kr", {**base, "license_code": allowed}
+                ),
+                "hosted_pack_ok",
+                msg=allowed,
+            )
+        for rejected in (
+            None,
+            "",
+            "   ",
+            "missing",
+            "other",
+            "unknown",
+            "COPYRIGHT_ART7",
+            "KOGL_1",
+            "kogl_0",
+            "kogl_2",
+            "kogl_3",
+            "kogl_4",
+            "cc_by_nc_sa",
+        ):
+            self.assertEqual(
+                MODULE.classify_distribution_policy(
+                    "data.go.kr", {**base, "license_code": rejected}
+                ),
+                "byo_local_only",
+                msg=repr(rejected),
+            )
+        for field, value in (
+            ("commercial_ok", None),
+            ("derivative_ok", None),
+            ("derivative_ok", False),
+            ("third_party_rights", None),
+            ("third_party_rights", True),
+        ):
+            self.assertEqual(
+                MODULE.classify_distribution_policy(
+                    "data.go.kr", {**base, field: value}
+                ),
+                "byo_local_only",
+                msg=f"{field}={value!r}",
+            )
+
+    def test_hosted_schema_requires_explicit_safe_rights(self) -> None:
+        base = json.loads(json.dumps(self.open_assembly))
+        base["datasets"][0]["distribution_policy"] = "hosted_pack_ok"
+        base["datasets"][0]["rights"] = {
+            "commercial_ok": True,
+            "derivative_ok": True,
+            "third_party_rights": False,
+            "license_code": "kogl_1",
+            "observed_at": "2026-12-27T00:00:00Z",
+            "fetch_status": "ok",
+            "is_free": True,
+        }
+        self.spec_validator.validate(base)
+        for field in ("fetch_status", "is_free", "observed_at"):
+            with self.subTest(missing=field):
+                bad = json.loads(json.dumps(base))
+                del bad["datasets"][0]["rights"][field]
+                with self.assertRaises(jsonschema.ValidationError):
+                    self.spec_validator.validate(bad)
+        mutations = (
+            ("observed_at", None),
+            ("observed_at", ""),
+            ("observed_at", "   "),
+            ("observed_at", "unknown"),
+            ("observed_at", "unverified"),
+            ("observed_at", "not-a-timestamp"),
+            ("license_code", None),
+            ("license_code", ""),
+            ("license_code", "COPYRIGHT_ART7"),
+            ("license_code", "kogl_0"),
+            ("fetch_status", "error"),
+            ("is_free", False),
+            ("commercial_ok", None),
+            ("derivative_ok", None),
+            ("third_party_rights", None),
+        )
+        for field, value in mutations:
+            with self.subTest(field=field, value=value):
+                bad = json.loads(json.dumps(base))
+                bad["datasets"][0]["rights"][field] = value
+                with self.assertRaises(jsonschema.ValidationError):
+                    self.spec_validator.validate(bad)
+
+    def test_source_clearance_gates_hosted_policy_fail_closed(self) -> None:
+        rights = {
+            "commercial_ok": True,
+            "derivative_ok": True,
+            "third_party_rights": False,
+            "license_code": "kogl_1",
+            "observed_at": "2026-12-27T00:00:00Z",
+        }
+        self.assertEqual(MODULE.classify_distribution_policy("data_go_kr", rights), "hosted_pack_ok")
+        for source_id in ("open_assembly", "law_go_kr", "unknown_source"):
+            self.assertEqual(
+                MODULE.classify_distribution_policy(source_id, rights), "byo_local_only", msg=source_id
+            )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            source_dir = root / "assembly"
+            source_dir.mkdir()
+            (source_dir / "all_apis.json").write_text(
+                json.dumps(
+                    {
+                        "OPENSRVAPI": [
+                            None,
+                            {
+                                "row": [
+                                    {
+                                        "INF_ID": "X1",
+                                        "SRV_URL": "https://open.assembly.go.kr/x",
+                                        "LOAD_DTTM": "2026-12-27",
+                                        "INF_NM": "fixture",
+                                        "CCL_NM": "출처표시",
+                                    }
+                                ]
+                            },
+                        ]
+                    }
+                ),
+                encoding="utf-8",
+            )
+            (source_dir / "X1.json").write_text(
+                json.dumps(
+                    {
+                        "endpoint_url": "https://open.assembly.go.kr/X1",
+                        "endpoint": "X1",
+                        "request_params": [],
+                        "response_fields": [],
+                    }
+                ),
+                encoding="utf-8",
+            )
+            payload = MODULE.import_open_assembly(source_dir, "2026-12-27T00:00:00Z")
+            self.spec_validator.validate(payload)
+            dataset = payload["datasets"][0]
+            self.assertEqual(dataset["rights"]["license_code"], "kogl_1")
+            self.assertEqual(dataset["distribution_policy"], "byo_local_only")
+            malformed = root / "malformed.json"
+            malformed.write_text("{}\n", encoding="utf-8")
+            self.assertEqual(
+                MODULE.classify_distribution_policy("data_go_kr", rights, clearance_path=malformed),
+                "byo_local_only",
             )
 
     def test_compile_data_go_kr_fail_closed_source_rights_whitelist(self) -> None:
@@ -218,7 +396,11 @@ class UnifiedApiSpecsTest(unittest.TestCase):
                 {
                     "operation_id": f"op-{idx}",
                     "protocol": "REST",
-                    "provenance": {"provider": "data.go.kr", "dataset_id": ds_id, "operation_name": f"op_{idx}"},
+                    "provenance": {
+                        "provider": "data.go.kr", "dataset_id": ds_id,
+                        "source_system": "data.go.kr",
+                        "upstream_operation_key": f"key-{idx}", "operation_name": f"op_{idx}",
+                    },
                     "transport": {"endpoint": f"https://apis.data.go.kr/test/{ds_id}", "method": "GET"},
                     "requirements": {"auth_parameter_names": ["serviceKey"], "approval_parameter_names": []},
                 }
@@ -228,7 +410,8 @@ class UnifiedApiSpecsTest(unittest.TestCase):
                 )
             ],
         }
-        registry = [{"id": str(i), "title": f"ds-{i}", "provider": "data.go.kr"} for i in range(1001, 1007)]
+        registry = [{"id": str(i), "title": f"ds-{i}", "provider": "data.go.kr",
+                     "operations": [{"name": f"op_{i - 1000}"}]} for i in range(1001, 1007)]
         source_rights = {
             "schema_version": "datapan.source-rights.v1",
             "entries": [
@@ -287,10 +470,19 @@ class UnifiedApiSpecsTest(unittest.TestCase):
             m_path = root / "operation-manifest.json"
             r_path = root / "registry.json"
             sr_path = root / "source-rights.json"
+            for row, source in zip(registry, registry_rows(manifest), strict=True):
+                row.update(source)
+            manifest = complete_manifest(manifest, registry)
             m_path.write_text(json.dumps(manifest), encoding="utf-8")
             r_path.write_text(json.dumps(registry), encoding="utf-8")
-            sr_path.write_text(json.dumps(source_rights), encoding="utf-8")
+            bind_registry(m_path, r_path)
+            write_rights(sr_path, json.dumps(snapshot(source_rights["entries"])), encoding="utf-8")
 
+            with self.assertRaisesRegex(ValueError, "conflicting rights provider"):
+                MODULE.compile_data_go_kr(m_path, r_path, "2026-12-16T00:00:00Z", source_rights_path=sr_path)
+            # Retry with consistent provenance but an explicitly restricted license.
+            source_rights["entries"][-1].update(provider="data.go.kr", license_code="kogl_3")
+            write_rights(sr_path, json.dumps(snapshot(source_rights["entries"])), encoding="utf-8")
             compiled = MODULE.compile_data_go_kr(
                 m_path, r_path, "2026-12-16T00:00:00Z", source_rights_path=sr_path
             )

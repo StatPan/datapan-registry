@@ -22,6 +22,14 @@ from collections import Counter, defaultdict
 from datetime import UTC, datetime
 from typing import Any
 
+SCRIPTS_DIR = pathlib.Path(__file__).resolve().parent
+if str(SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS_DIR))
+
+from rights_inputs import parse_unique_json, unique_index  # noqa: E402
+from rights_snapshot import check_time, load_rights_snapshot  # noqa: E402
+from source_legal_clearance import classify_distribution_policy, load_source_legal_clearance  # noqa: E402
+
 SCHEMA_VERSION = "datapan.health-coverage-inventory.v1"
 DEFAULT_OUTPUT = pathlib.Path("data/health-coverage-inventory.json")
 DEFAULT_CADENCE_SNAPSHOT = pathlib.Path("data/data-go-kr.cadence-snapshot.v1.json")
@@ -113,13 +121,11 @@ def _git_last_commit_utc(path: pathlib.Path) -> str:
         return ""
 
 
-def _load_clearance_by_source(clearance_path: pathlib.Path) -> dict[str, dict[str, Any]]:
-    payload = json.loads(clearance_path.read_text(encoding="utf-8"))
-    return {
-        str(entry["source_id"]): entry
-        for entry in payload.get("sources", [])
-        if isinstance(entry, dict) and entry.get("source_id")
-    }
+def _load_clearance(clearance_path: pathlib.Path) -> tuple[dict[str, dict[str, Any]], str]:
+    # Derive scope and timestamp from the same validated policy snapshot.
+    policy = load_source_legal_clearance(clearance_path) or {}
+    rows = {entry["source_id"]: entry for entry in policy.get("sources", [])}
+    return rows, policy.get("updated_at") or "1970-01-01T00:00:00Z"
 
 
 def _load_probed_dataset_ids(probe_catalog_path: pathlib.Path) -> set[str]:
@@ -255,29 +261,36 @@ def compute_sweep_eligibility_breakdown(entries: list[dict[str, Any]]) -> dict[s
     return dict(sorted(Counter(str(e.get("sweep_eligibility") or "eligible") for e in entries).items()))
 
 
-def _load_source_rights_by_spec_id(source_rights_path: pathlib.Path | None) -> dict[str, dict[str, Any]]:
-    if source_rights_path is None or not source_rights_path.is_file():
-        return {}
-    payload = json.loads(source_rights_path.read_text(encoding="utf-8"))
-    by_spec: dict[str, dict[str, Any]] = {}
-    for entry in payload.get("entries", []):
-        if not isinstance(entry, dict):
-            continue
-        spec_id = str(entry.get("spec_id") or "").strip()
-        if spec_id:
-            by_spec[spec_id] = entry
-    return by_spec
-
-
 def _public_scope_for_source(clearance: dict[str, Any] | None) -> str:
-    if not clearance:
+    if not isinstance(clearance, dict):
         return "unreviewed_byo_local"
-    status = str(clearance.get("clearance_status") or "unreviewed")
-    modes = clearance.get("allowed_delivery_modes") or []
-    allowed_lics = (clearance.get("allowed_rights_scope") or {}).get("allowed_licenses") or []
-    if status == "cleared" and "hosted_derived_layer" in modes:
-        return f"cleared_whitelist:{','.join(allowed_lics)}"
-    return "unreviewed_byo_local"
+    if clearance.get("clearance_status") != "cleared":
+        return "unreviewed_byo_local"
+    policy = load_source_legal_clearance()
+    if not policy or clearance not in policy["sources"]:
+        return "unreviewed_byo_local"
+    if "hosted_derived_layer" not in clearance["allowed_delivery_modes"]:
+        return "unreviewed_byo_local"
+    rights = clearance["allowed_rights_scope"]
+    if rights["require_third_party_rights_clear"] is not True or not rights["allowed_licenses"]:
+        return "unreviewed_byo_local"
+    return f"cleared_whitelist:{','.join(rights['allowed_licenses'])}"
+
+
+def _dataset_public_scope(source_scope: str, rights: dict[str, Any] | None, dataset: dict[str, Any], now: str) -> str:
+    # Cadence observations are not evidence of a dataset's usage rights.
+    if not rights or not source_scope.startswith("cleared_whitelist:"):
+        return "unreviewed_byo_local"
+    if rights.get("provider") != "data.go.kr" or rights.get("fetch_status") != "ok":
+        return "unreviewed_byo_local"
+    try:
+        check_time(rights, "observed_at", now)
+    except ValueError:
+        return "unreviewed_byo_local"
+    policy = classify_distribution_policy(
+        "data_go_kr", rights, dataset=dataset, now=now, require_fetch_ok=True, require_is_free=True,
+    )
+    return source_scope if policy == "hosted_pack_ok" else "unreviewed_byo_local"
 
 
 def _is_field_empty(field: str, value: Any) -> bool:
@@ -473,23 +486,30 @@ def build_inventory(
     registry_recorded_at: str | None = None,
     generated_at: str | None = None,
 ) -> dict[str, Any]:
-    clearance_by_source = _load_clearance_by_source(clearance_path)
+    clearance_by_source, updated_at = _load_clearance(clearance_path)
     probed_dataset_ids = _load_probed_dataset_ids(probe_catalog_path)
     snapshot_meta, snapshot_by_spec = _load_cadence_snapshot(cadence_snapshot_path)
     deleted_replacements = _load_deleted_replacements(deleted_replacements_path)
-    rights_by_spec = dict(snapshot_by_spec)
-    for spec_id, override in _load_source_rights_by_spec_id(source_rights_path).items():
-        merged = dict(rights_by_spec.get(spec_id) or {})
-        merged.update(override)
-        rights_by_spec[spec_id] = merged
     registry_bytes = registry_path.read_bytes()
     registry_sha256 = hashlib.sha256(registry_bytes).hexdigest()
-    registry_entries = json.loads(registry_bytes.decode("utf-8"))
+    registry_entries = parse_unique_json(registry_bytes)
     if not isinstance(registry_entries, list):
         raise ValueError(f"Expected list in {registry_path}")
 
-    clearance_raw = json.loads(clearance_path.read_text(encoding="utf-8"))
-    effective_generated_at = generated_at or str(clearance_raw.get("updated_at") or "1970-01-01T00:00:00Z")
+    source_rights = {}
+    rights_digest = None
+    effective_generated_at = generated_at or updated_at
+    # Output timestamps must never rewind the admission clock.
+    validation_time = datetime.now(UTC).isoformat()
+    if source_rights_path is not None:
+        rights_snapshot, source_rights, rights_digest = load_rights_snapshot(
+            source_rights_path, unique_index(registry_entries, "id"), validation_time,
+        )
+        effective_generated_at = generated_at or rights_snapshot["generated_at"]
+    rights_by_spec = dict(snapshot_by_spec)
+    for spec_id, override in source_rights.items():
+        rights_by_spec[spec_id] = (snapshot_by_spec.get(spec_id) or {}) | override
+
     effective_registry_recorded_at = (
         _normalize_iso_utc(registry_recorded_at)
         if registry_recorded_at
@@ -590,7 +610,9 @@ def build_inventory(
             "cadence_days": cadence_days,
             "cadence_source": cadence_source,
             "cadence_is_inferred": cadence_inferred,
-            "public_scope": data_go_kr_scope,
+            "public_scope": _dataset_public_scope(
+                data_go_kr_scope, source_rights.get(spec_id) if not is_deleted else None, item, validation_time,
+            ),
             "status": status,
             "sweep_eligibility": sweep_eligibility,
             "exclusion_reason": exclusion_reason,
@@ -656,11 +678,7 @@ def build_inventory(
         "registry_recorded_at": effective_registry_recorded_at,
         "source_registry_sha256": registry_sha256,
         "probe_catalog_sha256": _sha256_file(probe_catalog_path) if probe_catalog_path.is_file() else None,
-        "source_rights_sha256": (
-            _sha256_file(source_rights_path)
-            if source_rights_path is not None and source_rights_path.is_file()
-            else None
-        ),
+        "source_rights_sha256": rights_digest,
         "deleted_replacements_sha256": (
             _sha256_file(deleted_replacements_path)
             if deleted_replacements_path is not None and deleted_replacements_path.is_file()
@@ -719,7 +737,7 @@ def main(argv: list[str] | None = None) -> int:
         "--source-rights",
         type=pathlib.Path,
         default=None,
-        help="Optional datapan.source-rights.v1 catalog JSON overriding cadence snapshot entries",
+        help="Optional datapan.source-rights.v1 catalog with required adjacent .sha256 digest",
     )
     parser.add_argument(
         "--registry-recorded-at",

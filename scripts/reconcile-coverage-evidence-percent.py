@@ -27,12 +27,12 @@ DEFAULT_COVERAGE = pathlib.Path("reports/coverage.json")
 DEFAULT_REGISTRY = pathlib.Path("data/data-go-kr.registry.json")
 DEFAULT_VERIFICATION = pathlib.Path("reports/latest-verification.json")
 DEFAULT_SCHEMA = pathlib.Path("schemas/datapan.coverage.v1.schema.json")
-LFS_POINTER_PREFIX = b"version https://git-lfs.github.com/spec/v1"
+POINTER_PREFIXES = (b"version https://huggingface.co/datasets/StatPan/datapan-registry/spec/v1", b"version https://git-lfs.github.com/spec/v1")
 
 
 def load_json_object(path: pathlib.Path, *, label: str) -> dict[str, Any]:
     raw = path.read_bytes()
-    if raw.startswith(LFS_POINTER_PREFIX):
+    if raw.startswith(POINTER_PREFIXES):
         raise ValueError(f"{label} is an unmaterialized Git LFS pointer: {path}")
     data = json.loads(raw.decode("utf-8"))
     if not isinstance(data, dict):
@@ -42,7 +42,7 @@ def load_json_object(path: pathlib.Path, *, label: str) -> dict[str, Any]:
 
 def load_registry_operations(path: pathlib.Path) -> set[tuple[str, str]]:
     raw = path.read_bytes()
-    if raw.startswith(LFS_POINTER_PREFIX):
+    if raw.startswith(POINTER_PREFIXES):
         raise ValueError(f"registry is an unmaterialized Git LFS pointer: {path}")
     data = json.loads(raw.decode("utf-8"))
     if not isinstance(data, list):

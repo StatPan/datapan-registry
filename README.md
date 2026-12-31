@@ -7,6 +7,9 @@ This repository is the portable registry side of Datapan. It lets CLI, SDK,
 agent, Studio, and downstream tooling consume a released registry without
 re-importing the upstream data.go.kr catalog every time.
 
+For consumers comparing dataset fields across versions, see the
+[versioned reuse inputs](specs/reuse/README.md). The initial dataset is synthetic.
+
 ## Open-source and source rights
 
 Original Datapan-authored code, scripts, documentation, schemas, and examples
@@ -44,17 +47,21 @@ leaving sustainable coverage stale.
   `datapan.studio-bundle.v1`
 - Catalog diff: `reports/catalog-diff.json`
 
-`data/data-go-kr.registry.json` is tracked with Git LFS only as a source-tree
-compatibility pointer. The canonical consumer distribution is the public
+`data/data-go-kr.registry.json` is committed as a small source-tree pointer
+(three lines using the Hugging Face registry-pointer version, not the legacy Git LFS
+pointer version that GitHub's LFS hook requires an uploaded LFS object for) and is no
+longer tracked by Git LFS.
+The canonical consumer distribution is the public
 [`StatPan/datapan-registry` Hugging Face Dataset](https://huggingface.co/datasets/StatPan/datapan-registry),
 and CI and release operators do not depend on Git LFS availability.
 `scripts/materialize-canonical-registry.py`
 downloads the public Hugging Face Dataset object at the immutable commit pinned
 in `policy/registry-distribution.json`, then requires its bytes and SHA-256 to
-match `manifest.json` before replacing the LFS pointer. Availability failures
+match `manifest.json` before replacing the pointer. Availability failures
 exit with code `20`; manifest, policy, size, or checksum failures exit with code
 `21`, so an unavailable mirror cannot be mistaken for corrupt registry bytes.
-The normalized registry is larger than GitHub's normal blob limit.
+The normalized registry is larger than GitHub's normal blob limit; the
+pointer-only Git commit keeps repository history free of large binary blobs.
 
 Hugging Face publication uses a two-commit trust boundary. The first commit
 contains the canonical Registry plus every manifest-bound release artifact and
@@ -83,7 +90,7 @@ pipeline or publication evidence. A local candidate inventory is context only;
 missing authority or stale evidence stays unknown or blocked, and historical
 publication does not imply that the current release was published or read back.
 The repository catalog snapshot pins an exact 40-character `subject.source_revision`
-that must remain in trusted `origin/main` history and whose committed LFS pointer
+that must remain in trusted `origin/main` history and whose committed registry pointer
 must match the indexed catalog bytes. Its `catalog_binding_witness` establishes
 catalog identity only; it does not establish current-release applicability or
 renew publication, review, or runtime authority.
@@ -122,8 +129,9 @@ datapan catalog release readiness --manifest manifest.json --output reports/late
 
 The same checks run in GitHub Actions on pushes, pull requests, version tags,
 manual dispatches, and a weekly scheduled release-health check. The workflow
-checks out this repository with Git LFS enabled, verifies that
-`data/data-go-kr.registry.json` is materialized as the full registry file, runs
+checks out this repository without Git LFS, materializes
+`data/data-go-kr.registry.json` from the immutable Hugging Face distribution
+revision, verifies that it is the full registry file, runs
 provider-specific verification summary checks, runs release verification and
 readiness through `datapan-cli`, packages the current checkout as
 `.datapan/release-assets/datapan-registry-snapshot.zip`, and installs that zip
@@ -359,7 +367,7 @@ A release is publishable when:
 - downstream impact action hints are manifest-bound release evidence;
 - top-level schema-backed release reports are either manifest-bound or explicit
   manifest-derived receipts;
-- registry size and LFS handling are explicit;
+- registry size and pointer/storage handling are explicit;
 - verification evidence is attached or documented;
 - generated artifacts do not contain credentials.
 - the `Verify registry release` workflow passes for the commit or tag.

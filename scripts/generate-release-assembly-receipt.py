@@ -33,7 +33,7 @@ PHASES: list[dict[str, Any]] = [
         "id": "materialize_canonical_registry",
         "coverage": ["registry"],
         "operator_commands": [
-            "git lfs pull --include data/data-go-kr.registry.json",
+            "python3 scripts/materialize-canonical-registry.py",
         ],
         "check_commands": [
             "test $(wc -c < data/data-go-kr.registry.json) -gt 100000000",

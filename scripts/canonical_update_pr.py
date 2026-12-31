@@ -58,6 +58,25 @@ class AdmissionError(ValueError):
     pass
 
 
+def verified_payload_readback(readback: Any) -> bool:
+    """Accept a verified immutable Hugging Face read-back or a historical Git LFS proof."""
+    if not isinstance(readback, Mapping) or readback.get("status") != "verified":
+        return False
+    marker = readback.get("readback")
+    provider = readback.get("provider")
+    if marker == "isolated_lfs_storage_verified":
+        return provider in {None, "github-git-lfs"}
+    if marker == "anonymous_hf_resolve_sha256_verified":
+        revision = readback.get("revision")
+        return (
+            provider == "huggingface-dataset"
+            and isinstance(revision, str)
+            and SHA1_RE.fullmatch(revision) is not None
+            and revision != "0" * 40
+        )
+    return False
+
+
 def load_object(path: pathlib.Path) -> dict[str, Any]:
     value = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(value, dict):
@@ -165,7 +184,7 @@ def render_pr_body(candidate: Mapping[str, Any], identity: str | None = None, is
         "## Validation and promotion state",
         *check_lines,
         "",
-        "The candidate passed source-snapshot validation and an isolated Git LFS remote read-back before this branch was advanced. Publication and merge remain behind the repository's reviewed gates.",
+        "The candidate passed source-snapshot validation and a verified immutable payload read-back before this branch was advanced. Publication and merge remain behind the repository's reviewed gates.",
     ]
     if issue_number > 0:
         body.extend(("", f"Closes #{issue_number}"))
@@ -500,27 +519,25 @@ def validate_candidate(
         raise AdmissionError("source-refresh evidence is missing a required native source report")
     readback = candidate.get("payload_readback")
     if require_payload_readback:
-        if not isinstance(readback, dict) or readback.get("status") != "verified":
-            raise AdmissionError("candidate payload has no verified Git LFS remote readback")
+        if not verified_payload_readback(readback):
+            raise AdmissionError("candidate payload has no verified remote readback")
         if readback.get("path") != candidate["registry_path"] or readback.get("sha256") != candidate["registry_sha256"]:
-            raise AdmissionError("Git LFS readback identity does not match the candidate registry")
+            raise AdmissionError("payload readback identity does not match the candidate registry")
         if readback.get("manifest_sha256") != candidate["manifest_sha256"]:
-            raise AdmissionError("Git LFS readback is not bound to the exact release manifest")
+            raise AdmissionError("payload readback is not bound to the exact release manifest")
         if readback.get("source_sha") != candidate["head_sha"]:
-            raise AdmissionError("Git LFS readback is not bound to the candidate source commit")
+            raise AdmissionError("payload readback is not bound to the candidate source commit")
         if (readback.get("bytes"), readback.get("sha256")) != (
             candidate["registry_bytes"], candidate["registry_sha256"]
         ):
-            raise AdmissionError("Git LFS readback bytes/hash do not match the candidate registry")
-        if readback.get("readback") != "isolated_lfs_storage_verified":
-            raise AdmissionError("Git LFS readback did not use an isolated empty storage root")
+            raise AdmissionError("payload readback bytes/hash do not match the candidate registry")
         if readback.get("policy_path") != "policy/registry-distribution.json":
-            raise AdmissionError("Git LFS readback does not bind the canonical candidate distribution policy")
+            raise AdmissionError("payload readback does not bind the canonical candidate distribution policy")
         if isinstance(readback.get("policy_bytes"), bool) or not isinstance(readback.get("policy_bytes"), int) or readback["policy_bytes"] < 1:
-            raise AdmissionError("Git LFS readback has an invalid distribution policy byte count")
+            raise AdmissionError("payload readback has an invalid distribution policy byte count")
         valid_sha(readback.get("policy_sha256"), SHA256_RE, "candidate distribution policy digest")
         if not isinstance(readback.get("observed_at"), str) or not readback["observed_at"]:
-            raise AdmissionError("Git LFS readback is missing its observation timestamp")
+            raise AdmissionError("payload readback is missing its observation timestamp")
 
 
 def decide_existing_prs(candidate: Mapping[str, Any], existing: list[Mapping[str, Any]]) -> dict[str, Any]:
@@ -644,20 +661,20 @@ def push_owned_branch(
     remote: str = "origin",
     materializer: Any | None = None,
 ) -> dict[str, Any]:
-    """Advance only the reviewed owned ref, with a final main/branch CAS after LFS read-back."""
+    """Advance only the reviewed owned ref, with a final main/branch CAS after payload read-back."""
     proof = receipt.get("candidate", {}).get("payload_readback")
-    if not isinstance(proof, dict) or proof.get("status") != "verified" or proof.get("readback") != "isolated_lfs_storage_verified":
-        raise AdmissionError("candidate branch cannot advance without isolated Git LFS read-back")
+    if not verified_payload_readback(proof):
+        raise AdmissionError("candidate branch cannot advance without verified payload read-back")
     module = materializer or load_materializer(repository_root)
     decision = decide_existing_prs(candidate, existing_prs)
     if decision["action"] != receipt.get("action") or decision["owner_id"] != receipt.get("ownership", {}).get("owner_id"):
-        raise AdmissionError("PR ownership changed after LFS validation; preserve the existing branch and re-read")
+        raise AdmissionError("PR ownership changed after payload read-back; preserve the existing branch and re-read")
     branch = decision["branch"]
     if receipt.get("ownership", {}).get("branch") != branch:
         raise AdmissionError("candidate branch name differs from the validated automation ownership receipt")
     current_main = remote_ref_sha(module, repository_root, remote, "refs/heads/main")
     if current_main != observed_base_sha:
-        raise AdmissionError("stale_base: remote main moved after LFS read-back; recompose and revalidate")
+        raise AdmissionError("stale_base: remote main moved after payload read-back; recompose and revalidate")
     ref = f"refs/heads/{branch}"
     current_branch = remote_ref_sha(module, repository_root, remote, ref)
     expected = decision["expected_head_sha"]
@@ -667,7 +684,7 @@ def push_owned_branch(
         # PR/state receipt write. Exact commit identity makes this retry safe.
         pass
     elif current_branch != expected_remote:
-        raise AdmissionError("automation branch compare-and-swap conflict after LFS read-back; preserve the current branch")
+        raise AdmissionError("automation branch compare-and-swap conflict after payload read-back; preserve the current branch")
     else:
         lease = f"--force-with-lease={ref}:{expected_remote or ''}"
         try:
@@ -797,136 +814,6 @@ def load_materializer(root: pathlib.Path) -> Any:
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
-
-
-def prepare_lfs_upload(
-    candidate: dict[str, Any],
-    existing: list[Mapping[str, Any]],
-    observed_base_sha: str,
-    composition_schema: Mapping[str, Any],
-    *,
-    repository_root: pathlib.Path,
-    policy_path: pathlib.Path,
-    remote: str = "origin",
-    upload: bool,
-    issue_number: int = 0,
-    issue_url: str = "",
-    materializer: Any | None = None,
-) -> tuple[dict[str, Any], dict[str, Any]]:
-    """Optionally upload exactly one validated LFS OID, then prove it from a fresh store."""
-    validate_candidate(candidate, observed_base_sha, composition_schema, require_payload_readback=False)
-    decision = decide_existing_prs(candidate, existing)
-    branch = decision["branch"]
-    module = materializer or load_materializer(repository_root)
-    head = module.git_output(["rev-parse", "HEAD"], repository_root).decode("ascii", errors="replace").strip()
-    if head != candidate["head_sha"]:
-        raise AdmissionError("candidate commit is not the exact checked-out HEAD")
-    base_ancestor = module.run_git(["merge-base", "--is-ancestor", observed_base_sha, head], repository_root)
-    if base_ancestor.returncode != 0:
-        raise AdmissionError("candidate head is not based on the observed main sha")
-    current_main = remote_ref_sha(module, repository_root, remote, "refs/heads/main")
-    if current_main != observed_base_sha:
-        raise AdmissionError("stale_base: remote main moved; recompose and revalidate before LFS upload")
-    remote_branch = remote_ref_sha(module, repository_root, remote, f"refs/heads/{branch}")
-    expected_head = decision["expected_head_sha"]
-    expected_remote = None if expected_head == "0" * 40 else expected_head
-    if remote_branch not in {expected_remote, candidate["head_sha"]}:
-        raise AdmissionError("automation branch compare-and-swap conflict; preserve the current branch and re-read PR ownership")
-
-    manifest_path = repository_root / "manifest.json"
-    manifest = module.load_object(manifest_path)
-    registry_path, expected_bytes, expected_registry_sha = module.registry_identity(manifest)
-    if (registry_path.as_posix(), expected_bytes, expected_registry_sha) != (
-        candidate["registry_path"], candidate["registry_bytes"], candidate["registry_sha256"]
-    ):
-        raise AdmissionError("checked-out manifest registry artifact does not match the validated candidate")
-    expected_manifest_sha = module.manifest_sha256(manifest_path)
-    if expected_manifest_sha != candidate["manifest_sha256"]:
-        raise AdmissionError("checked-out release manifest digest does not match the validated candidate")
-    if policy_path.is_symlink():
-        raise AdmissionError("candidate distribution policy must be a tracked regular file")
-    policy_path = policy_path.resolve()
-    policy_identity = module.tracked_policy_binding(policy_path, repository_root, head)
-    if policy_identity.get("policy_path") != "policy/registry-distribution.json":
-        raise AdmissionError("candidate preparation must use the repository's canonical distribution policy path")
-    try:
-        base_policy_bytes = module.git_output(
-            ["show", f"{candidate['base_sha']}:{policy_identity['policy_path']}"], repository_root
-        )
-        base_policy = json.loads(base_policy_bytes)
-    except (module.IntegrityError, json.JSONDecodeError) as exc:
-        raise AdmissionError("candidate base commit has no valid canonical distribution policy") from exc
-    policy = module.load_object(policy_path)
-    if not isinstance(base_policy, dict) or policy.get("canonical_registry") != base_policy.get("canonical_registry"):
-        raise AdmissionError("candidate preparation changed the immutable published Hugging Face pin")
-    backend = module.preparation_backend(policy, registry_path)
-    remote_url = module.git_output(["remote", "get-url", remote], repository_root).decode("utf-8", errors="replace").strip()
-    if module.repository_from_remote(remote_url).lower() != backend["repository"].lower():
-        raise AdmissionError("Git LFS remote does not match the declared preparation repository")
-    pointer_result = module.git_output(["show", f"{head}:{registry_path.as_posix()}"], repository_root)
-    oid, pointer_bytes = module.parse_lfs_pointer(pointer_result)
-    if (oid, pointer_bytes) != (expected_registry_sha, expected_bytes):
-        raise AdmissionError("candidate Git LFS pointer does not match the exact manifest artifact")
-    local_storage = module.lfs_storage_from_env(repository_root)
-    local_object = module.lfs_object_path(local_storage, oid)
-    try:
-        module.validate(local_object, expected_bytes, expected_registry_sha)
-    except module.IntegrityError as exc:
-        raise AdmissionError("validated candidate payload is missing from local Git LFS storage") from exc
-
-    if upload:
-        try:
-            module.git_output(["lfs", "push", "--object-id", remote, oid], repository_root, availability=True)
-        except module.AvailabilityError as exc:
-            raise AdmissionError("GitHub Git LFS object upload failed; candidate remains unprepared") from exc
-
-    with tempfile.TemporaryDirectory(prefix="datapan-lfs-pr-preparation-") as raw:
-        output = pathlib.Path(raw) / "registry.json"
-        try:
-            readback = module.github_lfs_materialize(
-                policy,
-                policy_path,
-                manifest_path,
-                registry_path,
-                expected_bytes,
-                expected_registry_sha,
-                output,
-                candidate_commit=head,
-                expected_manifest_sha256=expected_manifest_sha,
-                remote=remote,
-                check_only=False,
-            )
-        except module.AvailabilityError as exc:
-            raise AdmissionError("fresh GitHub Git LFS readback failed; candidate remains unprepared") from exc
-        except module.IntegrityError as exc:
-            raise AdmissionError("fresh GitHub Git LFS readback identity mismatch; candidate remains unprepared") from exc
-        module.validate(output, expected_bytes, expected_registry_sha)
-    if any(readback.get(key) != value for key, value in policy_identity.items()):
-        raise AdmissionError("fresh GitHub Git LFS read-back used a different distribution policy than the candidate HEAD")
-    payload_readback = {
-        "status": "verified" if upload else "verified",
-        "provider": backend["provider"],
-        "repository": backend["repository"],
-        "remote": remote,
-        "source_sha": head,
-        "manifest_sha256": expected_manifest_sha,
-        "path": registry_path.as_posix(),
-        "bytes": expected_bytes,
-        "sha256": expected_registry_sha,
-        "lfs_oid": oid,
-        "upload_attempted": upload,
-        "readback": readback["readback"],
-        **policy_identity,
-        "observed_at": dt.datetime.now(dt.timezone.utc).isoformat(),
-    }
-    admitted_candidate = dict(candidate)
-    admitted_candidate["payload_readback"] = payload_readback
-    prepared = build_receipt(
-        admitted_candidate, observed_base_sha, existing, composition_schema,
-        issue_number=issue_number, issue_url=issue_url,
-    )
-    prepared["ownership"]["branch"] = branch
-    return prepared, payload_readback
 
 
 def resolve_interrupted_pr_creation(readback: list[Mapping[str, Any]], expected_owner: str, generation_id: str) -> dict[str, Any]:

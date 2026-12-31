@@ -233,7 +233,7 @@ check. That workflow:
 - checks out `datapan-registry` without fetching Git LFS and materializes the
   manifest-bound canonical registry from the immutable public mirror;
 - checks that `data/data-go-kr.registry.json` is the full materialized file,
-  not an LFS pointer;
+  not only the committed registry pointer;
 - checks out `StatPan/datapan-cli`;
 - rereads provider-specific verification reports and regenerates bounded
   summaries for qnet, epost, ekape, emuseum, forest, folk, garak, airport,
@@ -243,7 +243,10 @@ check. That workflow:
   ulsan, work24, and the merged latest report;
 - regenerates and validates `reports/error-action-routing-rollup.json` from
   checked-in source error-action catalogs so provider failures remain routed to
-  bounded release, documentation, or adapter work;
+  bounded release, documentation, or adapter work; the checked-in data.go.kr
+  error action catalog is also manifest-bound with kind `error_action_catalog`
+  and verified through manifest staging instead of a distribution `--extra`
+  override;
 - runs `catalog release verify`;
 - runs `catalog release readiness`;
 - packages the current checkout as
@@ -391,6 +394,9 @@ with identical inputs and producer run identity is a byte-identical no-op.
   `scripts/validate-release-report-artifacts.py`, so new release reports cannot
   stay outside `manifest.json` or carry stale schema, bytes, or sha256 metadata
   unless they are explicit manifest-derived verification/readiness receipts;
+  it also verifies that `reports/data-go-kr/error-action-catalog.json` is
+  manifest-bound with kind `error_action_catalog` and its exact schema, bytes,
+  and sha256;
 - checks non-schema manifest artifact bytes and sha256 with
   `scripts/sync-release-manifest-artifacts.py --check`, keeping checked-in
   report digests reproducible instead of hand-maintained during release
@@ -706,7 +712,7 @@ key registration requirements, or upstream provider HTML responses.
 5. Attach the `datapan-registry-snapshot.zip` archive produced by the
    `Draft registry release` workflow, renaming it to the tag-specific release
    asset name if needed, so users can consume the snapshot without relying on
-   Git LFS.
+   Git LFS or registry-sized Git blobs.
 6. If shard publication is desired, attach the
    `data-go-kr-shards.tar.gz` archive from the same `Draft registry release`
    run after confirming `release-asset-consistency-check.txt` passed.
@@ -715,7 +721,8 @@ key registration requirements, or upstream provider HTML responses.
 Shard-aware registry artifacts, when generated, must remain additive during the
 compatibility period described in
 `docs/registry-shard-artifact-strategy.md`. Full release verification continues
-to require the canonical LFS registry until the release verifier, install path,
+to require the canonical registry (materialized from the immutable Hugging Face
+revision) until the release verifier, install path,
 doctor checks, and downstream consumers explicitly support shard-preferred
 fallback behavior.
 
@@ -723,7 +730,7 @@ The `Registry shard validation` workflow is intentionally separate from the
 full release gate. It checks shard generator and validator behavior against a
 small fixture without Git LFS, credentials, release install, or doctor checks.
 It does not prove release readiness. The `Verify registry release` workflow
-remains the full LFS-backed release and install gate.
+remains the full release and install gate.
 
 Shard files should not be committed as ordinary Git blobs. The first
 publication mode is a compressed GitHub Release asset named
