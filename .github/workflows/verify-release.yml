@@ -81,7 +81,7 @@ jobs:
     needs: scope
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 6
     steps:
       - name: Check dispatched candidate head
         if: github.event_name == 'workflow_dispatch' && inputs.expected_head_sha != ''
