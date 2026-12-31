@@ -3,8 +3,8 @@
   "authority": "datapan-registry",
   "source_snapshot": {
     "path": "data/data-go-kr.registry.json",
-    "bytes": 142062967,
-    "sha256": "8a078d6c7e6403b391a40ac16056a437d03fd9f02c2c2aeb54f17e37ada71259"
+    "bytes": 142073569,
+    "sha256": "917eefd267f2187d684d9e8dbcbdabd6d543203e8e68197d47939521e4e5481b"
   },
   "identity_contract": {
     "algorithm": "sha256-length-prefixed-utf8-v1",
@@ -20,13 +20,13 @@
     ]
   },
   "summary": {
-    "api_operations": 13048,
+    "api_operations": 13049,
     "protocols": {
-      "REST": 13013,
+      "REST": 13014,
       "SOAP": 35
     },
     "eligibility": {
-      "approval_required": 12906,
+      "approval_required": 12907,
       "excluded": 142
     },
     "exclusions": {
@@ -720253,6 +720253,65 @@
           {
             "name": "_type",
             "label": "데이터형식변경"
+          }
+        ]
+      },
+      "eligibility": {
+        "status": "approval_required",
+        "excluded_reason": "required_parameter_approval"
+      }
+    },
+    {
+      "operation_id": "ddd8914c9efbe2438d838b671c7d6fbbc9b7835ab1302408e07f6900264a60d6",
+      "protocol": "REST",
+      "provenance": {
+        "provider": "data.go.kr",
+        "dataset_id": "15180480",
+        "operation_name": "전략기술_통제번호_연계표_조회",
+        "source_system": "data.go.kr",
+        "source_url": "https://www.data.go.kr/catalog/15180480/openapi.json",
+        "upstream_operation_key": "75385"
+      },
+      "transport": {
+        "endpoint": "https://apis.data.go.kr/B555257/techControl/mappings",
+        "method": "GET",
+        "action": null,
+        "method_evidence": "registry_default_get"
+      },
+      "call_readiness": {
+        "status": "approval_required",
+        "reason": "non_auth_request_parameters_require_explicit_value_approval"
+      },
+      "requirements": {
+        "auth_parameter_names": [
+          "serviceKey"
+        ],
+        "approval_parameter_names": [
+          "numOfRows",
+          "pageNo",
+          "resultType",
+          "techCntrlNo"
+        ],
+        "all_request_parameters": [
+          {
+            "name": "numOfRows",
+            "label": "한 페이지 결과 수(1~1000 정수, 기본값 10)"
+          },
+          {
+            "name": "resultType",
+            "label": "결과 형식(json 또는 xml, 기본값 json)"
+          },
+          {
+            "name": "techCntrlNo",
+            "label": "기술통제번호(끝의 점까지 입력). 같은 값만 조회"
+          },
+          {
+            "name": "serviceKey",
+            "label": "공공데이터포털에서 받은 인증키"
+          },
+          {
+            "name": "pageNo",
+            "label": "페이지 번호(1 이상 정수, 기본값 1)"
           }
         ]
       },

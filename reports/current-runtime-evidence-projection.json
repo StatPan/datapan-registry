@@ -3,9 +3,9 @@
   "generated_at": "2026-12-31T01:52:18.535366Z",
   "inputs": {
     "registry": "data/data-go-kr.registry.json",
-    "registry_source_sha256": "8a078d6c7e6403b391a40ac16056a437d03fd9f02c2c2aeb54f17e37ada71259",
+    "registry_source_sha256": "917eefd267f2187d684d9e8dbcbdabd6d543203e8e68197d47939521e4e5481b",
     "operation_manifest": "reports/data-go-kr/operation-manifest.json",
-    "operation_manifest_sha256": "c4e36e15a2bac41452385e4d90414ae164268ad99290b69fea958c3fc6edc008",
+    "operation_manifest_sha256": "3b12fc7e327476e2ef5f9294e550f5de1d6d7139415101e0537ba78d480e410d",
     "latest_verification": "reports/latest-verification.json",
     "latest_verification_sha256": "c684b532422fef01e7d8b67200cc1016c542b4ed3e5e0262ec4795fe2584c9b3"
   },
@@ -15,9 +15,9 @@
     "expire_days": 90
   },
   "current_contracts": {
-    "operation_count": 21500,
-    "complete_operation_count": 12863,
-    "contract_set_sha256": "ce5eab1ab1cc5d08ada45b213b784a955ee2ffcd1fff283c8fd5ce2ffb8c688b"
+    "operation_count": 21501,
+    "complete_operation_count": 12864,
+    "contract_set_sha256": "e1f69094381d3464272ad3628eb46e0eb7d1366266189c1ad31d96d5e7fb362d"
   },
   "provenance": {
     "admitted_runs": 30,
@@ -464222,6 +464222,28 @@
       "method_action_sha256": "df36f3abb810015218b515839242ead5136a9e88d5e3a9a33353274ad3c8f984",
       "parameter_contract_sha256": "32dc3bdc90ec4d0c09d90bd5f80913a4c6e67b0f9dcb05deae75453892453a5b",
       "contract_sha256": "5875ca60891c5be09d622269a8cab128d5973cb8cbf05180fe28a5942341e862",
+      "contract_complete": true,
+      "incomplete_reasons": []
+    },
+    {
+      "source_id": "data_go_kr",
+      "identity_key": "data_go_kr:15180480:75385",
+      "dataset_id": "15180480",
+      "operation": "전략기술_통제번호_연계표_조회",
+      "operation_seq": "75385",
+      "upstream_api_id": "uddi:2fa97161-2321-45d7-9cd4-a6c1f1ad33a6",
+      "operation_manifest_id": "ddd8914c9efbe2438d838b671c7d6fbbc9b7835ab1302408e07f6900264a60d6",
+      "upstream_operation_key": "75385",
+      "source_identity_sha256": "39bd14bdaaa3bb39fdaf2004d67488668ad747402043bc36a74618880fddcdcd",
+      "endpoint": {
+        "scheme": "https",
+        "host": "apis.data.go.kr",
+        "path": "/B555257/techControl/mappings",
+        "query_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "method_action_sha256": "089fadabed482148beb7897f43d31cf99a2ed22b190922f85370e73135efb493",
+      "parameter_contract_sha256": "a6ebf36bcc572eac6befee4dd270c7fcef7103ab67f170cc5f267175552344bb",
+      "contract_sha256": "3182b69568e011a531018002022aad4b546e15eb1d922b934e23cc558cdddd91",
       "contract_complete": true,
       "incomplete_reasons": []
     }
