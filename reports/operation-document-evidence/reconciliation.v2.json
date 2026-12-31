@@ -1,8 +1,8 @@
 {
   "manifest_binding": {
     "path": "reports/data-go-kr/operation-manifest.json",
-    "sha256": "47e4d0331822f78eedb8ec5026c3c43e36c66af3f7bed558a1a2a0062da3722c",
-    "source_snapshot_sha256": "04120f72a1ce20882051df356d34a3867454fd06db442d1aed046cf4f88ccb13"
+    "sha256": "c4e36e15a2bac41452385e4d90414ae164268ad99290b69fea958c3fc6edc008",
+    "source_snapshot_sha256": "8a078d6c7e6403b391a40ac16056a437d03fd9f02c2c2aeb54f17e37ada71259"
   },
   "schema_version": "datapan.operation-document-reconciliation.v2",
   "scope": {
@@ -11,7 +11,7 @@
     "operationless_catalog_entries_excluded": 473,
     "provider": "data.go.kr",
     "registered_protocols": {
-      "REST": 13004,
+      "REST": 13013,
       "SOAP": 35
     },
     "worldwide_provider_apis_included": false
@@ -45,7 +45,7 @@
   "summary": {
     "coverage_complete": false,
     "invalid_artifacts_not_bound_to_registered_identity": 0,
-    "registered_api_operations": 13039,
+    "registered_api_operations": 13048,
     "statuses": {
       "acquired": 0,
       "ambiguous": 60,
@@ -53,7 +53,7 @@
       "missing": 6,
       "parsed_complete": 0,
       "parsed_with_unknowns": 167,
-      "pending": 12771,
+      "pending": 12780,
       "retryable": 14,
       "unsupported": 21
     }

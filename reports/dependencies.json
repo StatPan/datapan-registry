@@ -1,13 +1,13 @@
 {
-  "generated_at": "2026-12-30T12:06:01Z",
+  "generated_at": "2026-12-31T00:05:59Z",
   "provider": "data.go.kr",
   "registry": "/home/runner/work/datapan-registry/datapan-registry/data/data-go-kr.registry.json",
   "limit": 0,
   "truncated": false,
-  "filtered_count": 21491,
+  "filtered_count": 21500,
   "summary": {
-    "operations_total": 21491,
-    "data_go_kr_gateway_operations": 12073,
+    "operations_total": 21500,
+    "data_go_kr_gateway_operations": 12082,
     "external_endpoint_operations": 9227,
     "service_root_operations": 19,
     "no_endpoint_operations": 123,
@@ -195770,9 +195770,9 @@
       "source_category": "교육",
       "operation": "교사 등 시설 현황",
       "provider": "data.go.kr",
-      "endpoint": "https://apis.data.go.kr/B552881/cbinfoAllimiService1/getPbanTcrFaPnstaList",
+      "endpoint": "https://apis.data.go.kr/B552881/cbinfoAllimiService2/getPbanTcrFaPnstaList2",
       "endpoint_host": "apis.data.go.kr",
-      "guide_host": "www.cbinfo.or.kr",
+      "guide_host": "info.cb.or.kr",
       "dependency_class": "data_go_kr_gateway",
       "adapter_status": "builtin",
       "provider_family": "data.go.kr",
@@ -195782,7 +195782,7 @@
       "prod_approval": "자동승인",
       "approval_required": false,
       "request_params_count": 4,
-      "response_params_count": 13
+      "response_params_count": 2
     },
     {
       "dataset_id": "15034004",
@@ -195791,9 +195791,9 @@
       "source_category": "교육",
       "operation": "교수 또는 강사 강의료",
       "provider": "data.go.kr",
-      "endpoint": "https://apis.data.go.kr/B552881/cbinfoAllimiService1/getPbanTuitInfoList",
+      "endpoint": "https://apis.data.go.kr/B552881/cbinfoAllimiService2/getPbanTuitInfoList2",
       "endpoint_host": "apis.data.go.kr",
-      "guide_host": "www.cbinfo.or.kr",
+      "guide_host": "info.cb.or.kr",
       "dependency_class": "data_go_kr_gateway",
       "adapter_status": "builtin",
       "provider_family": "data.go.kr",
@@ -195803,7 +195803,7 @@
       "prod_approval": "자동승인",
       "approval_required": false,
       "request_params_count": 4,
-      "response_params_count": 12
+      "response_params_count": 2
     },
     {
       "dataset_id": "15034004",
@@ -195812,9 +195812,9 @@
       "source_category": "교육",
       "operation": "교수 또는 강사의 강의 담당 현황",
       "provider": "data.go.kr",
-      "endpoint": "https://apis.data.go.kr/B552881/cbinfoAllimiService1/getPbanLectTchrPnstaList",
+      "endpoint": "https://apis.data.go.kr/B552881/cbinfoAllimiService2/getPbanLectTchrPnstaList2",
       "endpoint_host": "apis.data.go.kr",
-      "guide_host": "www.cbinfo.or.kr",
+      "guide_host": "info.cb.or.kr",
       "dependency_class": "data_go_kr_gateway",
       "adapter_status": "builtin",
       "provider_family": "data.go.kr",
@@ -195824,7 +195824,7 @@
       "prod_approval": "자동승인",
       "approval_required": false,
       "request_params_count": 4,
-      "response_params_count": 14
+      "response_params_count": 2
     },
     {
       "dataset_id": "15034004",
@@ -195833,9 +195833,9 @@
       "source_category": "교육",
       "operation": "교수 또는 강사의 수",
       "provider": "data.go.kr",
-      "endpoint": "https://apis.data.go.kr/B552881/cbinfoAllimiService1/getPbanProfLectrNumList",
+      "endpoint": "https://apis.data.go.kr/B552881/cbinfoAllimiService2/getPbanProfLectrNumList2",
       "endpoint_host": "apis.data.go.kr",
-      "guide_host": "www.cbinfo.or.kr",
+      "guide_host": "info.cb.or.kr",
       "dependency_class": "data_go_kr_gateway",
       "adapter_status": "builtin",
       "provider_family": "data.go.kr",
@@ -195845,7 +195845,7 @@
       "prod_approval": "자동승인",
       "approval_required": false,
       "request_params_count": 4,
-      "response_params_count": 16
+      "response_params_count": 2
     },
     {
       "dataset_id": "15034004",
@@ -195854,9 +195854,9 @@
       "source_category": "교육",
       "operation": "교육훈련기관 전체 교수 또는 강사 대비 해당 교육훈련기관 소속 교수 또는 강사 현황",
       "provider": "data.go.kr",
-      "endpoint": "https://apis.data.go.kr/B552881/cbinfoAllimiService1/getPbanProfLectrPnstaList",
+      "endpoint": "https://apis.data.go.kr/B552881/cbinfoAllimiService2/getPbanProfLectrPnstaList2",
       "endpoint_host": "apis.data.go.kr",
-      "guide_host": "www.cbinfo.or.kr",
+      "guide_host": "info.cb.or.kr",
       "dependency_class": "data_go_kr_gateway",
       "adapter_status": "builtin",
       "provider_family": "data.go.kr",
@@ -195866,7 +195866,7 @@
       "prod_approval": "자동승인",
       "approval_required": false,
       "request_params_count": 4,
-      "response_params_count": 12
+      "response_params_count": 2
     },
     {
       "dataset_id": "15034004",
@@ -195875,9 +195875,9 @@
       "source_category": "교육",
       "operation": "연간 학습과정 운영 일정",
       "provider": "data.go.kr",
-      "endpoint": "https://apis.data.go.kr/B552881/cbinfoAllimiService1/getPbanAnulStudOperInfoList",
+      "endpoint": "https://apis.data.go.kr/B552881/cbinfoAllimiService2/getPbanAnulStudOperInfoList2",
       "endpoint_host": "apis.data.go.kr",
-      "guide_host": "www.cbinfo.or.kr",
+      "guide_host": "info.cb.or.kr",
       "dependency_class": "data_go_kr_gateway",
       "adapter_status": "builtin",
       "provider_family": "data.go.kr",
@@ -195887,7 +195887,7 @@
       "prod_approval": "자동승인",
       "approval_required": false,
       "request_params_count": 4,
-      "response_params_count": 13
+      "response_params_count": 2
     },
     {
       "dataset_id": "15034004",
@@ -195896,9 +195896,9 @@
       "source_category": "교육",
       "operation": "예산 및 결산_결산(8월)",
       "provider": "data.go.kr",
-      "endpoint": "https://apis.data.go.kr/B552881/cbinfoAllimiService1/getPbanStactBbookList",
+      "endpoint": "https://apis.data.go.kr/B552881/cbinfoAllimiService2/getPbanStactBbookList2",
       "endpoint_host": "apis.data.go.kr",
-      "guide_host": "www.cbinfo.or.kr",
+      "guide_host": "info.cb.or.kr",
       "dependency_class": "data_go_kr_gateway",
       "adapter_status": "builtin",
       "provider_family": "data.go.kr",
@@ -195908,7 +195908,7 @@
       "prod_approval": "자동승인",
       "approval_required": false,
       "request_params_count": 4,
-      "response_params_count": 27
+      "response_params_count": 2
     },
     {
       "dataset_id": "15034004",
@@ -195917,9 +195917,9 @@
       "source_category": "교육",
       "operation": "예산 및 결산_예산(6월)",
       "provider": "data.go.kr",
-      "endpoint": "https://apis.data.go.kr/B552881/cbinfoAllimiService1/getPbanBdgBbookList",
+      "endpoint": "https://apis.data.go.kr/B552881/cbinfoAllimiService2/getPbanBdgBbookList2",
       "endpoint_host": "apis.data.go.kr",
-      "guide_host": "www.cbinfo.or.kr",
+      "guide_host": "info.cb.or.kr",
       "dependency_class": "data_go_kr_gateway",
       "adapter_status": "builtin",
       "provider_family": "data.go.kr",
@@ -195929,7 +195929,7 @@
       "prod_approval": "자동승인",
       "approval_required": false,
       "request_params_count": 4,
-      "response_params_count": 18
+      "response_params_count": 2
     },
     {
       "dataset_id": "15034004",
@@ -195938,9 +195938,9 @@
       "source_category": "교육",
       "operation": "원격교육 실시 관련 시설 설비 현황 서버 및 네트워크 설비현황",
       "provider": "data.go.kr",
-      "endpoint": "https://apis.data.go.kr/B552881/cbinfoAllimiService1/getPbanRmtFaEqpPnstaHwList",
+      "endpoint": "https://apis.data.go.kr/B552881/cbinfoAllimiService2/getPbanRmtFaEqpPnstaHwList2",
       "endpoint_host": "apis.data.go.kr",
-      "guide_host": "www.cbinfo.or.kr",
+      "guide_host": "info.cb.or.kr",
       "dependency_class": "data_go_kr_gateway",
       "adapter_status": "builtin",
       "provider_family": "data.go.kr",
@@ -195950,7 +195950,7 @@
       "prod_approval": "자동승인",
       "approval_required": false,
       "request_params_count": 4,
-      "response_params_count": 16
+      "response_params_count": 2
     },
     {
       "dataset_id": "15034004",
@@ -195959,9 +195959,9 @@
       "source_category": "교육",
       "operation": "원격교육 실시 관련 시설 설비 현황 소프트웨어 설비현황",
       "provider": "data.go.kr",
-      "endpoint": "https://apis.data.go.kr/B552881/cbinfoAllimiService1/getPbanRmtFaEqpPnstaSwList",
+      "endpoint": "https://apis.data.go.kr/B552881/cbinfoAllimiService2/getPbanRmtFaEqpPnstaSwList2",
       "endpoint_host": "apis.data.go.kr",
-      "guide_host": "www.cbinfo.or.kr",
+      "guide_host": "info.cb.or.kr",
       "dependency_class": "data_go_kr_gateway",
       "adapter_status": "builtin",
       "provider_family": "data.go.kr",
@@ -195971,7 +195971,7 @@
       "prod_approval": "자동승인",
       "approval_required": false,
       "request_params_count": 4,
-      "response_params_count": 13
+      "response_params_count": 2
     },
     {
       "dataset_id": "15034004",
@@ -195980,9 +195980,9 @@
       "source_category": "교육",
       "operation": "원격교육 실시 관련 시설 설비 현황 신분인식 및 인증 설비현황",
       "provider": "data.go.kr",
-      "endpoint": "https://apis.data.go.kr/B552881/cbinfoAllimiService1/getPbanRmtInfoEqpPnsta2List",
+      "endpoint": "https://apis.data.go.kr/B552881/cbinfoAllimiService2/getPbanRmtInfoEqpPnsta2List2",
       "endpoint_host": "apis.data.go.kr",
-      "guide_host": "www.cbinfo.or.kr",
+      "guide_host": "info.cb.or.kr",
       "dependency_class": "data_go_kr_gateway",
       "adapter_status": "builtin",
       "provider_family": "data.go.kr",
@@ -195992,7 +195992,7 @@
       "prod_approval": "자동승인",
       "approval_required": false,
       "request_params_count": 4,
-      "response_params_count": 13
+      "response_params_count": 2
     },
     {
       "dataset_id": "15034004",
@@ -196001,9 +196001,9 @@
       "source_category": "교육",
       "operation": "원격교육 실시 관련 시설 설비 현황 원격교육용 정보보호시스템 설비현황",
       "provider": "data.go.kr",
-      "endpoint": "https://apis.data.go.kr/B552881/cbinfoAllimiService1/getPbanRmtInfoEqpPnsta1List",
+      "endpoint": "https://apis.data.go.kr/B552881/cbinfoAllimiService2/getPbanRmtInfoEqpPnsta1List2",
       "endpoint_host": "apis.data.go.kr",
-      "guide_host": "www.cbinfo.or.kr",
+      "guide_host": "info.cb.or.kr",
       "dependency_class": "data_go_kr_gateway",
       "adapter_status": "builtin",
       "provider_family": "data.go.kr",
@@ -196013,7 +196013,7 @@
       "prod_approval": "자동승인",
       "approval_required": false,
       "request_params_count": 4,
-      "response_params_count": 13
+      "response_params_count": 2
     },
     {
       "dataset_id": "15034004",
@@ -196022,9 +196022,9 @@
       "source_category": "교육",
       "operation": "위반내용 및 조치결과",
       "provider": "data.go.kr",
-      "endpoint": "https://apis.data.go.kr/B552881/cbinfoAllimiService1/getPbanVioltCntntsMesrRsltList",
+      "endpoint": "https://apis.data.go.kr/B552881/cbinfoAllimiService2/getPbanVioltCntntsMesrRsltList2",
       "endpoint_host": "apis.data.go.kr",
-      "guide_host": "www.cbinfo.or.kr",
+      "guide_host": "info.cb.or.kr",
       "dependency_class": "data_go_kr_gateway",
       "adapter_status": "builtin",
       "provider_family": "data.go.kr",
@@ -196034,7 +196034,7 @@
       "prod_approval": "자동승인",
       "approval_required": false,
       "request_params_count": 4,
-      "response_params_count": 13
+      "response_params_count": 2
     },
     {
       "dataset_id": "15034004",
@@ -196043,9 +196043,9 @@
       "source_category": "교육",
       "operation": "장학금 지급 현황",
       "provider": "data.go.kr",
-      "endpoint": "https://apis.data.go.kr/B552881/cbinfoAllimiService1/getPbanSchoPymPnstaList",
+      "endpoint": "https://apis.data.go.kr/B552881/cbinfoAllimiService2/getPbanSchoPymPnstaList2",
       "endpoint_host": "apis.data.go.kr",
-      "guide_host": "www.cbinfo.or.kr",
+      "guide_host": "info.cb.or.kr",
       "dependency_class": "data_go_kr_gateway",
       "adapter_status": "builtin",
       "provider_family": "data.go.kr",
@@ -196055,7 +196055,7 @@
       "prod_approval": "자동승인",
       "approval_required": false,
       "request_params_count": 4,
-      "response_params_count": 23
+      "response_params_count": 2
     },
     {
       "dataset_id": "15034004",
@@ -196064,9 +196064,9 @@
       "source_category": "교육",
       "operation": "직원 수",
       "provider": "data.go.kr",
-      "endpoint": "https://apis.data.go.kr/B552881/cbinfoAllimiService1/getPbanEmpFgrList",
+      "endpoint": "https://apis.data.go.kr/B552881/cbinfoAllimiService2/getPbanEmpFgrList2",
       "endpoint_host": "apis.data.go.kr",
-      "guide_host": "www.cbinfo.or.kr",
+      "guide_host": "info.cb.or.kr",
       "dependency_class": "data_go_kr_gateway",
       "adapter_status": "builtin",
       "provider_family": "data.go.kr",
@@ -196076,7 +196076,7 @@
       "prod_approval": "자동승인",
       "approval_required": false,
       "request_params_count": 4,
-      "response_params_count": 16
+      "response_params_count": 2
     },
     {
       "dataset_id": "15034004",
@@ -196085,9 +196085,9 @@
       "source_category": "교육",
       "operation": "평가인정 학습과정 현황",
       "provider": "data.go.kr",
-      "endpoint": "https://apis.data.go.kr/B552881/cbinfoAllimiService1/getPbanEvlRcognStudInfoList",
+      "endpoint": "https://apis.data.go.kr/B552881/cbinfoAllimiService2/getPbanEvlRcognStudInfoList2",
       "endpoint_host": "apis.data.go.kr",
-      "guide_host": "www.cbinfo.or.kr",
+      "guide_host": "info.cb.or.kr",
       "dependency_class": "data_go_kr_gateway",
       "adapter_status": "builtin",
       "provider_family": "data.go.kr",
@@ -196097,7 +196097,7 @@
       "prod_approval": "자동승인",
       "approval_required": false,
       "request_params_count": 4,
-      "response_params_count": 19
+      "response_params_count": 2
     },
     {
       "dataset_id": "15034004",
@@ -196106,9 +196106,9 @@
       "source_category": "교육",
       "operation": "학습과정별 학습 수 및 학습자 수",
       "provider": "data.go.kr",
-      "endpoint": "https://apis.data.go.kr/B552881/cbinfoAllimiService1/getPbanStudCrseInfoList",
+      "endpoint": "https://apis.data.go.kr/B552881/cbinfoAllimiService2/getPbanStudCrseInfoList2",
       "endpoint_host": "apis.data.go.kr",
-      "guide_host": "www.cbinfo.or.kr",
+      "guide_host": "info.cb.or.kr",
       "dependency_class": "data_go_kr_gateway",
       "adapter_status": "builtin",
       "provider_family": "data.go.kr",
@@ -196118,7 +196118,7 @@
       "prod_approval": "자동승인",
       "approval_required": false,
       "request_params_count": 4,
-      "response_params_count": 20
+      "response_params_count": 2
     },
     {
       "dataset_id": "15034004",
@@ -196127,9 +196127,9 @@
       "source_category": "교육",
       "operation": "학습과정별 학습비",
       "provider": "data.go.kr",
-      "endpoint": "https://apis.data.go.kr/B552881/cbinfoAllimiService1/getPbanStudCrseEdeList",
+      "endpoint": "https://apis.data.go.kr/B552881/cbinfoAllimiService2/getPbanStudCrseEdeList2",
       "endpoint_host": "apis.data.go.kr",
-      "guide_host": "www.cbinfo.or.kr",
+      "guide_host": "info.cb.or.kr",
       "dependency_class": "data_go_kr_gateway",
       "adapter_status": "builtin",
       "provider_family": "data.go.kr",
@@ -196139,7 +196139,7 @@
       "prod_approval": "자동승인",
       "approval_required": false,
       "request_params_count": 4,
-      "response_params_count": 15
+      "response_params_count": 2
     },
     {
       "dataset_id": "15034004",
@@ -196148,9 +196148,9 @@
       "source_category": "교육",
       "operation": "학습비 반환 현황",
       "provider": "data.go.kr",
-      "endpoint": "https://apis.data.go.kr/B552881/cbinfoAllimiService1/getPbanEdeRfndPnstaList",
+      "endpoint": "https://apis.data.go.kr/B552881/cbinfoAllimiService2/getPbanEdeRfndPnstaList2",
       "endpoint_host": "apis.data.go.kr",
-      "guide_host": "www.cbinfo.or.kr",
+      "guide_host": "info.cb.or.kr",
       "dependency_class": "data_go_kr_gateway",
       "adapter_status": "builtin",
       "provider_family": "data.go.kr",
@@ -196160,7 +196160,7 @@
       "prod_approval": "자동승인",
       "approval_required": false,
       "request_params_count": 4,
-      "response_params_count": 15
+      "response_params_count": 2
     },
     {
       "dataset_id": "15034008",
@@ -233137,27 +233137,6 @@
       "source_category": "국토관리",
       "operation": "분양현장조회",
       "provider": "data.go.kr",
-      "endpoint": "https://apis.data.go.kr/B551971/houseSaleManagement/salespot",
-      "endpoint_host": "apis.data.go.kr",
-      "guide_host": "jbdc.co.kr",
-      "dependency_class": "data_go_kr_gateway",
-      "adapter_status": "builtin",
-      "provider_family": "data.go.kr",
-      "api_type": "REST",
-      "data_format": "XML",
-      "dev_approval": "자동승인",
-      "prod_approval": "자동승인",
-      "approval_required": false,
-      "request_params_count": 3,
-      "response_params_count": 18
-    },
-    {
-      "dataset_id": "15062034",
-      "title": "전북개발공사_주택분양 정보 조회 서비스",
-      "organization": "전북개발공사",
-      "source_category": "국토관리",
-      "operation": "분양현장조회",
-      "provider": "data.go.kr",
       "endpoint": "https://apis.data.go.kr/B551971/houseSaleManagement/guide",
       "endpoint_host": "apis.data.go.kr",
       "guide_host": "jbdc.co.kr",
@@ -233176,6 +233155,27 @@
         "spotCode",
         "saleCode"
       ]
+    },
+    {
+      "dataset_id": "15062034",
+      "title": "전북개발공사_주택분양 정보 조회 서비스",
+      "organization": "전북개발공사",
+      "source_category": "국토관리",
+      "operation": "분양현장조회",
+      "provider": "data.go.kr",
+      "endpoint": "https://apis.data.go.kr/B551971/houseSaleManagement/salespot",
+      "endpoint_host": "apis.data.go.kr",
+      "guide_host": "jbdc.co.kr",
+      "dependency_class": "data_go_kr_gateway",
+      "adapter_status": "builtin",
+      "provider_family": "data.go.kr",
+      "api_type": "REST",
+      "data_format": "XML",
+      "dev_approval": "자동승인",
+      "prod_approval": "자동승인",
+      "approval_required": false,
+      "request_params_count": 3,
+      "response_params_count": 18
     },
     {
       "dataset_id": "15062034",
@@ -486551,7 +486551,7 @@
       "source_category": "문화관광",
       "operation": "메타정보 조회",
       "provider": "data.go.kr",
-      "endpoint": "https://apis.data.go.kr/1371029/documentDataset_v1/info_v1",
+      "endpoint": "https://apis.data.go.kr/1371029/documentDataset/info",
       "endpoint_host": "apis.data.go.kr",
       "dependency_class": "data_go_kr_gateway",
       "adapter_status": "builtin",
@@ -486569,9 +486569,9 @@
         "cond[data_nm::LIKE]",
         "cond[doc_type_nm::EQ]",
         "cond[pblcn_yr::EQ]",
+        "cond[dmst_othr_cd::EQ]",
         "cond[fwk_lclsf_ary::OBJECT_EQ]",
-        "cond[ispl_nm::LIKE]",
-        "cond[dmst_othr_cd::EQ]"
+        "cond[ispl_nm::LIKE]"
       ]
     },
     {
@@ -486581,7 +486581,7 @@
       "source_category": "문화관광",
       "operation": "질의응답 조회",
       "provider": "data.go.kr",
-      "endpoint": "https://apis.data.go.kr/1371029/documentDataset_v1/qa_v1",
+      "endpoint": "https://apis.data.go.kr/1371029/documentDataset/qa",
       "endpoint_host": "apis.data.go.kr",
       "dependency_class": "data_go_kr_gateway",
       "adapter_status": "builtin",
@@ -491097,6 +491097,222 @@
       "skip_reason": "approval_required",
       "request_params_count": 3,
       "response_params_count": 2
+    },
+    {
+      "dataset_id": "15180468",
+      "title": "무역안보관리원_HS(HSK)_통제번호_연계표_조회서비스",
+      "organization": "무역안보관리원",
+      "source_category": "재정금융",
+      "operation": "HS(HSK)_통제번호_연계표_조회",
+      "provider": "data.go.kr",
+      "endpoint": "https://apis.data.go.kr/B555257/hsControl/mappings",
+      "endpoint_host": "apis.data.go.kr",
+      "dependency_class": "data_go_kr_gateway",
+      "adapter_status": "builtin",
+      "provider_family": "data.go.kr",
+      "api_type": "REST",
+      "data_format": "JSON+XML",
+      "dev_approval": "자동승인",
+      "prod_approval": "자동승인",
+      "approval_required": false,
+      "skip_reason": "missing_required_params",
+      "request_params_count": 6,
+      "response_params_count": 2,
+      "missing_params": [
+        "hskCd",
+        "cntrlNo"
+      ]
+    },
+    {
+      "dataset_id": "15180470",
+      "title": "무역안보관리원_통제번호_국제수출통제체제_연계표_조회서비스",
+      "organization": "무역안보관리원",
+      "source_category": "재정금융",
+      "operation": "통제번호_국제수출통제체제_연계표_조회",
+      "provider": "data.go.kr",
+      "endpoint": "https://apis.data.go.kr/B555257/controlRegime/mappings",
+      "endpoint_host": "apis.data.go.kr",
+      "dependency_class": "data_go_kr_gateway",
+      "adapter_status": "builtin",
+      "provider_family": "data.go.kr",
+      "api_type": "REST",
+      "data_format": "JSON+XML",
+      "dev_approval": "자동승인",
+      "prod_approval": "자동승인",
+      "approval_required": false,
+      "skip_reason": "missing_required_params",
+      "request_params_count": 5,
+      "response_params_count": 2,
+      "missing_params": [
+        "cntrlNo"
+      ]
+    },
+    {
+      "dataset_id": "15180472",
+      "title": "무역안보관리원_통제번호_CAS_번호_연계표_조회서비스",
+      "organization": "무역안보관리원",
+      "source_category": "재정금융",
+      "operation": "통제번호_CAS_번호_연계표_조회",
+      "provider": "data.go.kr",
+      "endpoint": "https://apis.data.go.kr/B555257/controlCas/mappings",
+      "endpoint_host": "apis.data.go.kr",
+      "dependency_class": "data_go_kr_gateway",
+      "adapter_status": "builtin",
+      "provider_family": "data.go.kr",
+      "api_type": "REST",
+      "data_format": "JSON+XML",
+      "dev_approval": "자동승인",
+      "prod_approval": "자동승인",
+      "approval_required": false,
+      "request_params_count": 3,
+      "response_params_count": 2
+    },
+    {
+      "dataset_id": "15180474",
+      "title": "무역안보관리원_전략물자_용어집_조회서비스",
+      "organization": "무역안보관리원",
+      "source_category": "재정금융",
+      "operation": "전략물자_용어_조회",
+      "provider": "data.go.kr",
+      "endpoint": "https://apis.data.go.kr/B555257/strategicTerm/glossary",
+      "endpoint_host": "apis.data.go.kr",
+      "dependency_class": "data_go_kr_gateway",
+      "adapter_status": "builtin",
+      "provider_family": "data.go.kr",
+      "api_type": "REST",
+      "data_format": "JSON+XML",
+      "dev_approval": "자동승인",
+      "prod_approval": "자동승인",
+      "approval_required": false,
+      "skip_reason": "missing_required_params",
+      "request_params_count": 5,
+      "response_params_count": 2,
+      "missing_params": [
+        "cntrlNo"
+      ]
+    },
+    {
+      "dataset_id": "15180476",
+      "title": "무역안보관리원_품목_키워드_통제번호_연계표_조회서비스",
+      "organization": "무역안보관리원",
+      "source_category": "재정금융",
+      "operation": "품목_키워드_통제번호_연계표_조회",
+      "provider": "data.go.kr",
+      "endpoint": "https://apis.data.go.kr/B555257/itemKeyword/mappings",
+      "endpoint_host": "apis.data.go.kr",
+      "dependency_class": "data_go_kr_gateway",
+      "adapter_status": "builtin",
+      "provider_family": "data.go.kr",
+      "api_type": "REST",
+      "data_format": "JSON+XML",
+      "dev_approval": "자동승인",
+      "prod_approval": "자동승인",
+      "approval_required": false,
+      "skip_reason": "missing_required_params",
+      "request_params_count": 5,
+      "response_params_count": 2,
+      "missing_params": [
+        "itemKywdNm"
+      ]
+    },
+    {
+      "dataset_id": "15180482",
+      "title": "무역안보관리원_통제번호_국가과학기술표준분류_및_표준산업분류_연계표_조회서비스",
+      "organization": "무역안보관리원",
+      "source_category": "재정금융",
+      "operation": "통제번호_과학기술_및_산업분류_연계표_조회",
+      "provider": "data.go.kr",
+      "endpoint": "https://apis.data.go.kr/B555257/scienceIndustryClass/mappings",
+      "endpoint_host": "apis.data.go.kr",
+      "dependency_class": "data_go_kr_gateway",
+      "adapter_status": "builtin",
+      "provider_family": "data.go.kr",
+      "api_type": "REST",
+      "data_format": "JSON+XML",
+      "dev_approval": "자동승인",
+      "prod_approval": "자동승인",
+      "approval_required": false,
+      "skip_reason": "missing_required_params",
+      "request_params_count": 7,
+      "response_params_count": 2,
+      "missing_params": [
+        "cntrlNo",
+        "fstLinkSclsfCd",
+        "secLinkSclsfCd"
+      ]
+    },
+    {
+      "dataset_id": "15180486",
+      "title": "무역안보관리원_상황허가_대상품목_HSK_통제번호_참조표_조회서비스",
+      "organization": "무역안보관리원",
+      "source_category": "재정금융",
+      "operation": "상황허가_대상품목_참조표_조회",
+      "provider": "data.go.kr",
+      "endpoint": "https://apis.data.go.kr/B555257/situationHsControl/mappings",
+      "endpoint_host": "apis.data.go.kr",
+      "dependency_class": "data_go_kr_gateway",
+      "adapter_status": "builtin",
+      "provider_family": "data.go.kr",
+      "api_type": "REST",
+      "data_format": "JSON+XML",
+      "dev_approval": "자동승인",
+      "prod_approval": "자동승인",
+      "approval_required": false,
+      "skip_reason": "missing_required_params",
+      "request_params_count": 5,
+      "response_params_count": 2,
+      "missing_params": [
+        "hskCd"
+      ]
+    },
+    {
+      "dataset_id": "15180488",
+      "title": "무역안보관리원_전략물자_비해당_HSK_목록_조회서비스",
+      "organization": "무역안보관리원",
+      "source_category": "재정금융",
+      "operation": "비해당_HSK_코드_조회",
+      "provider": "data.go.kr",
+      "endpoint": "https://apis.data.go.kr/B555257/nonControlHs/codes",
+      "endpoint_host": "apis.data.go.kr",
+      "dependency_class": "data_go_kr_gateway",
+      "adapter_status": "builtin",
+      "provider_family": "data.go.kr",
+      "api_type": "REST",
+      "data_format": "JSON+XML",
+      "dev_approval": "자동승인",
+      "prod_approval": "자동승인",
+      "approval_required": false,
+      "skip_reason": "missing_required_params",
+      "request_params_count": 5,
+      "response_params_count": 2,
+      "missing_params": [
+        "hskCd"
+      ]
+    },
+    {
+      "dataset_id": "15180494",
+      "title": "무역안보관리원_국가별_수출통제체제_가입_현황_조회서비스",
+      "organization": "무역안보관리원",
+      "source_category": "재정금융",
+      "operation": "국가별_수출통제체제_가입_여부_조회",
+      "provider": "data.go.kr",
+      "endpoint": "https://apis.data.go.kr/B555257/nationRegime/memberships",
+      "endpoint_host": "apis.data.go.kr",
+      "dependency_class": "data_go_kr_gateway",
+      "adapter_status": "builtin",
+      "provider_family": "data.go.kr",
+      "api_type": "REST",
+      "data_format": "JSON+XML",
+      "dev_approval": "자동승인",
+      "prod_approval": "자동승인",
+      "approval_required": false,
+      "skip_reason": "missing_required_params",
+      "request_params_count": 6,
+      "response_params_count": 2,
+      "missing_params": [
+        "kornNtnNm",
+        "ntnCd"
+      ]
     },
     {
       "dataset_id": "3033869",

@@ -3,8 +3,8 @@
   "authority": "datapan-registry",
   "source_snapshot": {
     "path": "data/data-go-kr.registry.json",
-    "bytes": 142013830,
-    "sha256": "04120f72a1ce20882051df356d34a3867454fd06db442d1aed046cf4f88ccb13"
+    "bytes": 142062967,
+    "sha256": "8a078d6c7e6403b391a40ac16056a437d03fd9f02c2c2aeb54f17e37ada71259"
   },
   "identity_contract": {
     "algorithm": "sha256-length-prefixed-utf8-v1",
@@ -20,13 +20,13 @@
     ]
   },
   "summary": {
-    "api_operations": 13039,
+    "api_operations": 13048,
     "protocols": {
-      "REST": 13004,
+      "REST": 13013,
       "SOAP": 35
     },
     "eligibility": {
-      "approval_required": 12897,
+      "approval_required": 12906,
       "excluded": 142
     },
     "exclusions": {
@@ -79949,70 +79949,6 @@
       }
     },
     {
-      "operation_id": "19073f0f6f91a7d6f4690144de50b0eba24c3813a4fa90324b1068530166812c",
-      "protocol": "REST",
-      "provenance": {
-        "provider": "data.go.kr",
-        "dataset_id": "15179060",
-        "operation_name": "질의응답 조회",
-        "source_system": "data.go.kr",
-        "source_url": "https://www.data.go.kr/catalog/15179060/openapi.json",
-        "upstream_operation_key": "73635"
-      },
-      "transport": {
-        "endpoint": "https://apis.data.go.kr/1371029/documentDataset_v1/qa_v1",
-        "method": "GET",
-        "action": null,
-        "method_evidence": "registry_default_get"
-      },
-      "call_readiness": {
-        "status": "approval_required",
-        "reason": "non_auth_request_parameters_require_explicit_value_approval"
-      },
-      "requirements": {
-        "auth_parameter_names": [
-          "serviceKey"
-        ],
-        "approval_parameter_names": [
-          "cond[doc_ctrl_no::EQ]",
-          "cond[qna_type_cd::EQ]",
-          "numOfRows",
-          "pageNo",
-          "returnType"
-        ],
-        "all_request_parameters": [
-          {
-            "name": "serviceKey",
-            "label": "공공데이터포털에서 받은 인증키"
-          },
-          {
-            "name": "pageNo",
-            "label": "API 호출에 사용되는 페이지번호"
-          },
-          {
-            "name": "numOfRows",
-            "label": "API 호출에 사용되는 페이지크기"
-          },
-          {
-            "name": "returnType",
-            "label": "API 호출에 사용되는 응답유형"
-          },
-          {
-            "name": "cond[doc_ctrl_no::EQ]",
-            "label": "입력 값과 문서제어번호가 같은 값을 검색"
-          },
-          {
-            "name": "cond[qna_type_cd::EQ]",
-            "label": "입력 값과 질의응답유형코드가 같은 값을 검색"
-          }
-        ]
-      },
-      "eligibility": {
-        "status": "approval_required",
-        "excluded_reason": "required_parameter_approval"
-      }
-    },
-    {
       "operation_id": "190a8c218b3faea94e00d3f90c11ed8092c9c523cc34098dc9ebe02991ca19dc",
       "protocol": "REST",
       "provenance": {
@@ -85908,6 +85844,60 @@
       }
     },
     {
+      "operation_id": "1abb773da276e08284863982b767f34eb7055ae15e1ed14beda3dd2be701fc83",
+      "protocol": "REST",
+      "provenance": {
+        "provider": "data.go.kr",
+        "dataset_id": "15034004",
+        "operation_name": "원격교육 실시 관련 시설 설비 현황 신분인식 및 인증 설비현황",
+        "source_system": "data.go.kr",
+        "source_url": "https://www.data.go.kr/catalog/15034004/openapi.json",
+        "upstream_operation_key": "75223"
+      },
+      "transport": {
+        "endpoint": "https://apis.data.go.kr/B552881/cbinfoAllimiService2/getPbanRmtInfoEqpPnsta2List2",
+        "method": "GET",
+        "action": null,
+        "method_evidence": "registry_default_get"
+      },
+      "call_readiness": {
+        "status": "approval_required",
+        "reason": "non_auth_request_parameters_require_explicit_value_approval"
+      },
+      "requirements": {
+        "auth_parameter_names": [
+          "serviceKey"
+        ],
+        "approval_parameter_names": [
+          "numOfRows",
+          "pageNo",
+          "year"
+        ],
+        "all_request_parameters": [
+          {
+            "name": "serviceKey",
+            "label": "공공데이터포털에서 받은 인증키"
+          },
+          {
+            "name": "pageNo",
+            "label": "페이지번호"
+          },
+          {
+            "name": "numOfRows",
+            "label": "한 페이지 결과 수"
+          },
+          {
+            "name": "year",
+            "label": "검색을 원하는 공시년도"
+          }
+        ]
+      },
+      "eligibility": {
+        "status": "approval_required",
+        "excluded_reason": "required_parameter_approval"
+      }
+    },
+    {
       "operation_id": "1ac19f4338a86e172823f947e5e91ae9a392e44da64b22de4461d150465f5422",
       "protocol": "REST",
       "provenance": {
@@ -87063,60 +87053,6 @@
           {
             "name": "type",
             "label": "응답유형 [xml, json] default=xml"
-          }
-        ]
-      },
-      "eligibility": {
-        "status": "approval_required",
-        "excluded_reason": "required_parameter_approval"
-      }
-    },
-    {
-      "operation_id": "1b033122e6324a0d8c665783c673970517305607c339a051eff14af70e29d15b",
-      "protocol": "REST",
-      "provenance": {
-        "provider": "data.go.kr",
-        "dataset_id": "15034004",
-        "operation_name": "직원 수",
-        "source_system": "data.go.kr",
-        "source_url": "https://www.data.go.kr/catalog/15034004/openapi.json",
-        "upstream_operation_key": "26895"
-      },
-      "transport": {
-        "endpoint": "https://apis.data.go.kr/B552881/cbinfoAllimiService1/getPbanEmpFgrList",
-        "method": "GET",
-        "action": null,
-        "method_evidence": "registry_default_get"
-      },
-      "call_readiness": {
-        "status": "approval_required",
-        "reason": "non_auth_request_parameters_require_explicit_value_approval"
-      },
-      "requirements": {
-        "auth_parameter_names": [
-          "ServiceKey"
-        ],
-        "approval_parameter_names": [
-          "numOfRows",
-          "pageNo",
-          "year"
-        ],
-        "all_request_parameters": [
-          {
-            "name": "ServiceKey",
-            "label": "공공데이터포털에서 받은 인증키"
-          },
-          {
-            "name": "pageNo",
-            "label": "페이지번호"
-          },
-          {
-            "name": "numOfRows",
-            "label": "한 페이지 결과 수"
-          },
-          {
-            "name": "year",
-            "label": "검색을 원하는 공시년도"
           }
         ]
       },
@@ -93575,6 +93511,60 @@
       }
     },
     {
+      "operation_id": "1d1772386b6e3866c0bdf4f34b7e80a30e8c9c09ef2e560791248e5e2efac56d",
+      "protocol": "REST",
+      "provenance": {
+        "provider": "data.go.kr",
+        "dataset_id": "15034004",
+        "operation_name": "위반내용 및 조치결과",
+        "source_system": "data.go.kr",
+        "source_url": "https://www.data.go.kr/catalog/15034004/openapi.json",
+        "upstream_operation_key": "75203"
+      },
+      "transport": {
+        "endpoint": "https://apis.data.go.kr/B552881/cbinfoAllimiService2/getPbanVioltCntntsMesrRsltList2",
+        "method": "GET",
+        "action": null,
+        "method_evidence": "registry_default_get"
+      },
+      "call_readiness": {
+        "status": "approval_required",
+        "reason": "non_auth_request_parameters_require_explicit_value_approval"
+      },
+      "requirements": {
+        "auth_parameter_names": [
+          "serviceKey"
+        ],
+        "approval_parameter_names": [
+          "numOfRows",
+          "pageNo",
+          "year"
+        ],
+        "all_request_parameters": [
+          {
+            "name": "serviceKey",
+            "label": "공공데이터포털에서 받은 인증키"
+          },
+          {
+            "name": "pageNo",
+            "label": "페이지번호"
+          },
+          {
+            "name": "numOfRows",
+            "label": "한 페이지 결과 수"
+          },
+          {
+            "name": "year",
+            "label": "검색을 원하는 공시년도"
+          }
+        ]
+      },
+      "eligibility": {
+        "status": "approval_required",
+        "excluded_reason": "required_parameter_approval"
+      }
+    },
+    {
       "operation_id": "1d19ae54352c57be0f3cae1e44136716df035e18ab35b214a63a5c08eae5bfce",
       "protocol": "REST",
       "provenance": {
@@ -96226,60 +96216,6 @@
           {
             "name": "resultType",
             "label": "결과값 데이터포맷 기본값은XML 이며, JSON 설정시 JSON으로 출력"
-          }
-        ]
-      },
-      "eligibility": {
-        "status": "approval_required",
-        "excluded_reason": "required_parameter_approval"
-      }
-    },
-    {
-      "operation_id": "1dcda0adf71d3177d8a02be041d290228ba0f6866d22352c70d33733d4ed10be",
-      "protocol": "REST",
-      "provenance": {
-        "provider": "data.go.kr",
-        "dataset_id": "15034004",
-        "operation_name": "예산 및 결산_예산(6월)",
-        "source_system": "data.go.kr",
-        "source_url": "https://www.data.go.kr/catalog/15034004/openapi.json",
-        "upstream_operation_key": "26898"
-      },
-      "transport": {
-        "endpoint": "https://apis.data.go.kr/B552881/cbinfoAllimiService1/getPbanBdgBbookList",
-        "method": "GET",
-        "action": null,
-        "method_evidence": "registry_default_get"
-      },
-      "call_readiness": {
-        "status": "approval_required",
-        "reason": "non_auth_request_parameters_require_explicit_value_approval"
-      },
-      "requirements": {
-        "auth_parameter_names": [
-          "ServiceKey"
-        ],
-        "approval_parameter_names": [
-          "numOfRows",
-          "pageNo",
-          "year"
-        ],
-        "all_request_parameters": [
-          {
-            "name": "ServiceKey",
-            "label": "공공데이터포털에서 받은 인증키"
-          },
-          {
-            "name": "pageNo",
-            "label": "페이지번호"
-          },
-          {
-            "name": "numOfRows",
-            "label": "한 페이지 결과 수"
-          },
-          {
-            "name": "year",
-            "label": "검색을 원하는 공시년도"
           }
         ]
       },
@@ -103275,6 +103211,60 @@
           {
             "name": "strYear",
             "label": "조회년도"
+          }
+        ]
+      },
+      "eligibility": {
+        "status": "approval_required",
+        "excluded_reason": "required_parameter_approval"
+      }
+    },
+    {
+      "operation_id": "1ff8c573db6094cf6459312c08756bb174626bb7f6b39a4872c6f3d7baafb3bb",
+      "protocol": "REST",
+      "provenance": {
+        "provider": "data.go.kr",
+        "dataset_id": "15034004",
+        "operation_name": "교수 또는 강사의 강의 담당 현황",
+        "source_system": "data.go.kr",
+        "source_url": "https://www.data.go.kr/catalog/15034004/openapi.json",
+        "upstream_operation_key": "75191"
+      },
+      "transport": {
+        "endpoint": "https://apis.data.go.kr/B552881/cbinfoAllimiService2/getPbanLectTchrPnstaList2",
+        "method": "GET",
+        "action": null,
+        "method_evidence": "registry_default_get"
+      },
+      "call_readiness": {
+        "status": "approval_required",
+        "reason": "non_auth_request_parameters_require_explicit_value_approval"
+      },
+      "requirements": {
+        "auth_parameter_names": [
+          "serviceKey"
+        ],
+        "approval_parameter_names": [
+          "numOfRows",
+          "pageNo",
+          "year"
+        ],
+        "all_request_parameters": [
+          {
+            "name": "pageNo",
+            "label": "페이지번호"
+          },
+          {
+            "name": "numOfRows",
+            "label": "한 페이지 결과 수"
+          },
+          {
+            "name": "year",
+            "label": "검색을 원하는 공시년도"
+          },
+          {
+            "name": "serviceKey",
+            "label": "공공데이터포털에서 받은 인증키"
           }
         ]
       },
@@ -112260,6 +112250,55 @@
       }
     },
     {
+      "operation_id": "22d9185f2a5249269160cfe501d072c0673c14bd1c17906a6bf515cd0b3973bd",
+      "protocol": "REST",
+      "provenance": {
+        "provider": "data.go.kr",
+        "dataset_id": "15180472",
+        "operation_name": "통제번호_CAS_번호_연계표_조회",
+        "source_system": "data.go.kr",
+        "source_url": "https://www.data.go.kr/catalog/15180472/openapi.json",
+        "upstream_operation_key": "75379"
+      },
+      "transport": {
+        "endpoint": "https://apis.data.go.kr/B555257/controlCas/mappings",
+        "method": "GET",
+        "action": null,
+        "method_evidence": "registry_default_get"
+      },
+      "call_readiness": {
+        "status": "approval_required",
+        "reason": "non_auth_request_parameters_require_explicit_value_approval"
+      },
+      "requirements": {
+        "auth_parameter_names": [
+          "serviceKey"
+        ],
+        "approval_parameter_names": [
+          "numOfRows",
+          "pageNo"
+        ],
+        "all_request_parameters": [
+          {
+            "name": "serviceKey",
+            "label": "공공데이터포털에서 받은 인증키"
+          },
+          {
+            "name": "pageNo",
+            "label": "페이지번호"
+          },
+          {
+            "name": "numOfRows",
+            "label": "한 페이지 결과 수"
+          }
+        ]
+      },
+      "eligibility": {
+        "status": "approval_required",
+        "excluded_reason": "required_parameter_approval"
+      }
+    },
+    {
       "operation_id": "22dc4011e633689457cc58de965add73480c6030433536f9bc85ff78b24ec69c",
       "protocol": "REST",
       "provenance": {
@@ -118815,6 +118854,60 @@
           {
             "name": "endschk_visit_ymd",
             "label": "종료안전점검방문일자"
+          }
+        ]
+      },
+      "eligibility": {
+        "status": "approval_required",
+        "excluded_reason": "required_parameter_approval"
+      }
+    },
+    {
+      "operation_id": "24cdbfe5cd6fe4b8e0f0671f027a224fbe05dfbbb2063d219f9cced53c6d42b8",
+      "protocol": "REST",
+      "provenance": {
+        "provider": "data.go.kr",
+        "dataset_id": "15034004",
+        "operation_name": "학습과정별 학습 수 및 학습자 수",
+        "source_system": "data.go.kr",
+        "source_url": "https://www.data.go.kr/catalog/15034004/openapi.json",
+        "upstream_operation_key": "75219"
+      },
+      "transport": {
+        "endpoint": "https://apis.data.go.kr/B552881/cbinfoAllimiService2/getPbanStudCrseInfoList2",
+        "method": "GET",
+        "action": null,
+        "method_evidence": "registry_default_get"
+      },
+      "call_readiness": {
+        "status": "approval_required",
+        "reason": "non_auth_request_parameters_require_explicit_value_approval"
+      },
+      "requirements": {
+        "auth_parameter_names": [
+          "serviceKey"
+        ],
+        "approval_parameter_names": [
+          "numOfRows",
+          "pageNo",
+          "year"
+        ],
+        "all_request_parameters": [
+          {
+            "name": "serviceKey",
+            "label": "공공데이터포털에서 받은 인증키"
+          },
+          {
+            "name": "pageNo",
+            "label": "페이지번호"
+          },
+          {
+            "name": "numOfRows",
+            "label": "한 페이지 결과 수"
+          },
+          {
+            "name": "year",
+            "label": "검색을 원하는 공시년도"
           }
         ]
       },
@@ -128405,60 +128498,6 @@
           {
             "name": "resultType",
             "label": "요청 데이터 타입(JSON, XML)"
-          }
-        ]
-      },
-      "eligibility": {
-        "status": "approval_required",
-        "excluded_reason": "required_parameter_approval"
-      }
-    },
-    {
-      "operation_id": "2817fc00636121bf235cb8381a9823cd3a546b32cc729cca7e219558ae2efe65",
-      "protocol": "REST",
-      "provenance": {
-        "provider": "data.go.kr",
-        "dataset_id": "15034004",
-        "operation_name": "원격교육 실시 관련 시설 설비 현황 신분인식 및 인증 설비현황",
-        "source_system": "data.go.kr",
-        "source_url": "https://www.data.go.kr/catalog/15034004/openapi.json",
-        "upstream_operation_key": "26904"
-      },
-      "transport": {
-        "endpoint": "https://apis.data.go.kr/B552881/cbinfoAllimiService1/getPbanRmtInfoEqpPnsta2List",
-        "method": "GET",
-        "action": null,
-        "method_evidence": "registry_default_get"
-      },
-      "call_readiness": {
-        "status": "approval_required",
-        "reason": "non_auth_request_parameters_require_explicit_value_approval"
-      },
-      "requirements": {
-        "auth_parameter_names": [
-          "ServiceKey"
-        ],
-        "approval_parameter_names": [
-          "numOfRows",
-          "pageNo",
-          "year"
-        ],
-        "all_request_parameters": [
-          {
-            "name": "ServiceKey",
-            "label": "공공데이터포털에서 받은 인증키"
-          },
-          {
-            "name": "pageNo",
-            "label": "페이지번호"
-          },
-          {
-            "name": "numOfRows",
-            "label": "한 페이지 결과 수"
-          },
-          {
-            "name": "year",
-            "label": "검색을 원하는 공시년도"
           }
         ]
       },
@@ -184034,6 +184073,60 @@
       }
     },
     {
+      "operation_id": "392425d9bc894bd276352c3b7aa0e38bf14e9c96f3cb2fe82ceb245bf8463bdc",
+      "protocol": "REST",
+      "provenance": {
+        "provider": "data.go.kr",
+        "dataset_id": "15034004",
+        "operation_name": "학습과정별 학습비",
+        "source_system": "data.go.kr",
+        "source_url": "https://www.data.go.kr/catalog/15034004/openapi.json",
+        "upstream_operation_key": "75201"
+      },
+      "transport": {
+        "endpoint": "https://apis.data.go.kr/B552881/cbinfoAllimiService2/getPbanStudCrseEdeList2",
+        "method": "GET",
+        "action": null,
+        "method_evidence": "registry_default_get"
+      },
+      "call_readiness": {
+        "status": "approval_required",
+        "reason": "non_auth_request_parameters_require_explicit_value_approval"
+      },
+      "requirements": {
+        "auth_parameter_names": [
+          "serviceKey"
+        ],
+        "approval_parameter_names": [
+          "numOfRows",
+          "pageNo",
+          "year"
+        ],
+        "all_request_parameters": [
+          {
+            "name": "serviceKey",
+            "label": "공공데이터포털에서 받은 인증키"
+          },
+          {
+            "name": "pageNo",
+            "label": "페이지번호"
+          },
+          {
+            "name": "numOfRows",
+            "label": "한 페이지 결과 수"
+          },
+          {
+            "name": "year",
+            "label": "검색을 원하는 공시년도"
+          }
+        ]
+      },
+      "eligibility": {
+        "status": "approval_required",
+        "excluded_reason": "required_parameter_approval"
+      }
+    },
+    {
       "operation_id": "392518a7080c8ac33f63dce2fd5463ea0e342a4aa2d1a23d471523295346009e",
       "protocol": "REST",
       "provenance": {
@@ -188895,6 +188988,65 @@
       }
     },
     {
+      "operation_id": "3aba046da07a6fb0875c93602f87aabe95c464de11b1c5f07bd9555d11a943dd",
+      "protocol": "REST",
+      "provenance": {
+        "provider": "data.go.kr",
+        "dataset_id": "15180476",
+        "operation_name": "품목_키워드_통제번호_연계표_조회",
+        "source_system": "data.go.kr",
+        "source_url": "https://www.data.go.kr/catalog/15180476/openapi.json",
+        "upstream_operation_key": "75383"
+      },
+      "transport": {
+        "endpoint": "https://apis.data.go.kr/B555257/itemKeyword/mappings",
+        "method": "GET",
+        "action": null,
+        "method_evidence": "registry_default_get"
+      },
+      "call_readiness": {
+        "status": "approval_required",
+        "reason": "non_auth_request_parameters_require_explicit_value_approval"
+      },
+      "requirements": {
+        "auth_parameter_names": [
+          "serviceKey"
+        ],
+        "approval_parameter_names": [
+          "itemKywdNm",
+          "numOfRows",
+          "pageNo",
+          "resultType"
+        ],
+        "all_request_parameters": [
+          {
+            "name": "pageNo",
+            "label": "페이지 번호(1 이상 정수, 기본값 1)"
+          },
+          {
+            "name": "numOfRows",
+            "label": "한 페이지 결과 수(1~1000 정수, 기본값 10)"
+          },
+          {
+            "name": "resultType",
+            "label": "결과 형식(json 또는 xml, 기본값 json)"
+          },
+          {
+            "name": "itemKywdNm",
+            "label": "품목키워드명. 일부만 입력해도 조회"
+          },
+          {
+            "name": "serviceKey",
+            "label": "공공데이터포털에서 받은 인증키"
+          }
+        ]
+      },
+      "eligibility": {
+        "status": "approval_required",
+        "excluded_reason": "required_parameter_approval"
+      }
+    },
+    {
       "operation_id": "3aba26d6cd44be5ef7027b9cb5666d127f9f7b32ba1f211588e3e855bc350350",
       "protocol": "REST",
       "provenance": {
@@ -190545,6 +190697,60 @@
           {
             "name": "REG_NO",
             "label": "가스난방공사업 현황의 등록번호"
+          }
+        ]
+      },
+      "eligibility": {
+        "status": "approval_required",
+        "excluded_reason": "required_parameter_approval"
+      }
+    },
+    {
+      "operation_id": "3b4c79dfcd03cc573c1957574e5430081756eb8e07255cd779722d90a82f6c1d",
+      "protocol": "REST",
+      "provenance": {
+        "provider": "data.go.kr",
+        "dataset_id": "15034004",
+        "operation_name": "장학금 지급 현황",
+        "source_system": "data.go.kr",
+        "source_url": "https://www.data.go.kr/catalog/15034004/openapi.json",
+        "upstream_operation_key": "75221"
+      },
+      "transport": {
+        "endpoint": "https://apis.data.go.kr/B552881/cbinfoAllimiService2/getPbanSchoPymPnstaList2",
+        "method": "GET",
+        "action": null,
+        "method_evidence": "registry_default_get"
+      },
+      "call_readiness": {
+        "status": "approval_required",
+        "reason": "non_auth_request_parameters_require_explicit_value_approval"
+      },
+      "requirements": {
+        "auth_parameter_names": [
+          "serviceKey"
+        ],
+        "approval_parameter_names": [
+          "numOfRows",
+          "pageNo",
+          "year"
+        ],
+        "all_request_parameters": [
+          {
+            "name": "serviceKey",
+            "label": "공공데이터포털에서 받은 인증키"
+          },
+          {
+            "name": "pageNo",
+            "label": "페이지번호"
+          },
+          {
+            "name": "numOfRows",
+            "label": "한 페이지 결과 수"
+          },
+          {
+            "name": "year",
+            "label": "검색을 원하는 공시년도"
           }
         ]
       },
@@ -227620,6 +227826,60 @@
       }
     },
     {
+      "operation_id": "46f82de7d3eea0d29edf05858f9066acc496ee81dd3fcb1b5ec98f20f69b18a8",
+      "protocol": "REST",
+      "provenance": {
+        "provider": "data.go.kr",
+        "dataset_id": "15034004",
+        "operation_name": "예산 및 결산_결산(8월)",
+        "source_system": "data.go.kr",
+        "source_url": "https://www.data.go.kr/catalog/15034004/openapi.json",
+        "upstream_operation_key": "75209"
+      },
+      "transport": {
+        "endpoint": "https://apis.data.go.kr/B552881/cbinfoAllimiService2/getPbanStactBbookList2",
+        "method": "GET",
+        "action": null,
+        "method_evidence": "registry_default_get"
+      },
+      "call_readiness": {
+        "status": "approval_required",
+        "reason": "non_auth_request_parameters_require_explicit_value_approval"
+      },
+      "requirements": {
+        "auth_parameter_names": [
+          "serviceKey"
+        ],
+        "approval_parameter_names": [
+          "numOfRows",
+          "pageNo",
+          "year"
+        ],
+        "all_request_parameters": [
+          {
+            "name": "serviceKey",
+            "label": "공공데이터포털에서 받은 인증키"
+          },
+          {
+            "name": "pageNo",
+            "label": "페이지번호"
+          },
+          {
+            "name": "numOfRows",
+            "label": "한 페이지 결과 수"
+          },
+          {
+            "name": "year",
+            "label": "검색을 원하는 공시년도"
+          }
+        ]
+      },
+      "eligibility": {
+        "status": "approval_required",
+        "excluded_reason": "required_parameter_approval"
+      }
+    },
+    {
       "operation_id": "46f8c6629e986efee07bec364fefa3cf2bdc365e7e480dcba0fa92b1c5b78d64",
       "protocol": "REST",
       "provenance": {
@@ -249080,60 +249340,6 @@
       }
     },
     {
-      "operation_id": "4d8616e57c498d96b867a2fb5dfb63ddc4ca600e0c374a5c008e13ff500cb094",
-      "protocol": "REST",
-      "provenance": {
-        "provider": "data.go.kr",
-        "dataset_id": "15034004",
-        "operation_name": "교수 또는 강사 강의료",
-        "source_system": "data.go.kr",
-        "source_url": "https://www.data.go.kr/catalog/15034004/openapi.json",
-        "upstream_operation_key": "26892"
-      },
-      "transport": {
-        "endpoint": "https://apis.data.go.kr/B552881/cbinfoAllimiService1/getPbanTuitInfoList",
-        "method": "GET",
-        "action": null,
-        "method_evidence": "registry_default_get"
-      },
-      "call_readiness": {
-        "status": "approval_required",
-        "reason": "non_auth_request_parameters_require_explicit_value_approval"
-      },
-      "requirements": {
-        "auth_parameter_names": [
-          "ServiceKey"
-        ],
-        "approval_parameter_names": [
-          "numOfRows",
-          "pageNo",
-          "year"
-        ],
-        "all_request_parameters": [
-          {
-            "name": "ServiceKey",
-            "label": "공공데이터포털에서 받은 인증키"
-          },
-          {
-            "name": "pageNo",
-            "label": "페이지번호"
-          },
-          {
-            "name": "numOfRows",
-            "label": "한 페이지 결과 수"
-          },
-          {
-            "name": "year",
-            "label": "검색을 원하는 공시년도"
-          }
-        ]
-      },
-      "eligibility": {
-        "status": "approval_required",
-        "excluded_reason": "required_parameter_approval"
-      }
-    },
-    {
       "operation_id": "4d86bde7e4800f40327451439f8d36a304746837f8cfc88d915994d2f0c37806",
       "protocol": "REST",
       "provenance": {
@@ -257848,6 +258054,65 @@
       }
     },
     {
+      "operation_id": "4fe6c94f3ddc3afd944d3a32d04063de3ebbd2bcd92d1d10eb484ae289294199",
+      "protocol": "REST",
+      "provenance": {
+        "provider": "data.go.kr",
+        "dataset_id": "15180488",
+        "operation_name": "비해당_HSK_코드_조회",
+        "source_system": "data.go.kr",
+        "source_url": "https://www.data.go.kr/catalog/15180488/openapi.json",
+        "upstream_operation_key": "75391"
+      },
+      "transport": {
+        "endpoint": "https://apis.data.go.kr/B555257/nonControlHs/codes",
+        "method": "GET",
+        "action": null,
+        "method_evidence": "registry_default_get"
+      },
+      "call_readiness": {
+        "status": "approval_required",
+        "reason": "non_auth_request_parameters_require_explicit_value_approval"
+      },
+      "requirements": {
+        "auth_parameter_names": [
+          "serviceKey"
+        ],
+        "approval_parameter_names": [
+          "hskCd",
+          "numOfRows",
+          "pageNo",
+          "resultType"
+        ],
+        "all_request_parameters": [
+          {
+            "name": "resultType",
+            "label": "결과 형식(json 또는 xml, 기본값 json)"
+          },
+          {
+            "name": "hskCd",
+            "label": "HSK코드(목록에 등록된 코드 그대로). 같은 값만 조회"
+          },
+          {
+            "name": "serviceKey",
+            "label": "공공데이터포털에서 받은 인증키"
+          },
+          {
+            "name": "pageNo",
+            "label": "페이지 번호(1 이상 정수, 기본값 1)"
+          },
+          {
+            "name": "numOfRows",
+            "label": "한 페이지 결과 수(1~1000 정수, 기본값 10)"
+          }
+        ]
+      },
+      "eligibility": {
+        "status": "approval_required",
+        "excluded_reason": "required_parameter_approval"
+      }
+    },
+    {
       "operation_id": "4ff1ea55eb4c3b0787aa9c0e9a687c5a65da809601642a51ce180affcee3d9f4",
       "protocol": "REST",
       "provenance": {
@@ -259976,60 +260241,6 @@
           {
             "name": "stDt",
             "label": "조회 대상 일자"
-          }
-        ]
-      },
-      "eligibility": {
-        "status": "approval_required",
-        "excluded_reason": "required_parameter_approval"
-      }
-    },
-    {
-      "operation_id": "50c2ed3cd342c18776f77cc9dbb91b33e9bb638e796f4804194675781fc5721b",
-      "protocol": "REST",
-      "provenance": {
-        "provider": "data.go.kr",
-        "dataset_id": "15034004",
-        "operation_name": "교사 등 시설 현황",
-        "source_system": "data.go.kr",
-        "source_url": "https://www.data.go.kr/catalog/15034004/openapi.json",
-        "upstream_operation_key": "26899"
-      },
-      "transport": {
-        "endpoint": "https://apis.data.go.kr/B552881/cbinfoAllimiService1/getPbanTcrFaPnstaList",
-        "method": "GET",
-        "action": null,
-        "method_evidence": "registry_default_get"
-      },
-      "call_readiness": {
-        "status": "approval_required",
-        "reason": "non_auth_request_parameters_require_explicit_value_approval"
-      },
-      "requirements": {
-        "auth_parameter_names": [
-          "serviceKey"
-        ],
-        "approval_parameter_names": [
-          "numOfRows",
-          "pageNo",
-          "year"
-        ],
-        "all_request_parameters": [
-          {
-            "name": "serviceKey",
-            "label": "공공데이터포털에서 받은 인증키"
-          },
-          {
-            "name": "pageNo",
-            "label": "페이지번호"
-          },
-          {
-            "name": "numOfRows",
-            "label": "한 페이지 결과 수"
-          },
-          {
-            "name": "year",
-            "label": "검색을 원하는 공시년도"
           }
         ]
       },
@@ -282121,60 +282332,6 @@
       }
     },
     {
-      "operation_id": "58207e114c608d720dcec9df5466c0d55d59f598a7e69d79da86da74d87b3f3c",
-      "protocol": "REST",
-      "provenance": {
-        "provider": "data.go.kr",
-        "dataset_id": "15034004",
-        "operation_name": "원격교육 실시 관련 시설 설비 현황 서버 및 네트워크 설비현황",
-        "source_system": "data.go.kr",
-        "source_url": "https://www.data.go.kr/catalog/15034004/openapi.json",
-        "upstream_operation_key": "26907"
-      },
-      "transport": {
-        "endpoint": "https://apis.data.go.kr/B552881/cbinfoAllimiService1/getPbanRmtFaEqpPnstaHwList",
-        "method": "GET",
-        "action": null,
-        "method_evidence": "registry_default_get"
-      },
-      "call_readiness": {
-        "status": "approval_required",
-        "reason": "non_auth_request_parameters_require_explicit_value_approval"
-      },
-      "requirements": {
-        "auth_parameter_names": [
-          "ServiceKey"
-        ],
-        "approval_parameter_names": [
-          "numOfRows",
-          "pageNo",
-          "year"
-        ],
-        "all_request_parameters": [
-          {
-            "name": "ServiceKey",
-            "label": "공공데이터포털에서 받은 인증키"
-          },
-          {
-            "name": "pageNo",
-            "label": "페이지번호"
-          },
-          {
-            "name": "numOfRows",
-            "label": "한 페이지 결과 수"
-          },
-          {
-            "name": "year",
-            "label": "검색을 원하는 공시년도"
-          }
-        ]
-      },
-      "eligibility": {
-        "status": "approval_required",
-        "excluded_reason": "required_parameter_approval"
-      }
-    },
-    {
       "operation_id": "5822cb971a805191a276436b925f2d6621b18484178c0a4dc884bac3e3df4c9c",
       "protocol": "REST",
       "provenance": {
@@ -287045,6 +287202,70 @@
           {
             "name": "PRDLST_NM",
             "label": "품목명"
+          }
+        ]
+      },
+      "eligibility": {
+        "status": "approval_required",
+        "excluded_reason": "required_parameter_approval"
+      }
+    },
+    {
+      "operation_id": "59f38d04afd5a34a2d7c23b6293133302fe91cdc3b2c9a5c1b64313bcb2ebc53",
+      "protocol": "REST",
+      "provenance": {
+        "provider": "data.go.kr",
+        "dataset_id": "15180468",
+        "operation_name": "HS(HSK)_통제번호_연계표_조회",
+        "source_system": "data.go.kr",
+        "source_url": "https://www.data.go.kr/catalog/15180468/openapi.json",
+        "upstream_operation_key": "75375"
+      },
+      "transport": {
+        "endpoint": "https://apis.data.go.kr/B555257/hsControl/mappings",
+        "method": "GET",
+        "action": null,
+        "method_evidence": "registry_default_get"
+      },
+      "call_readiness": {
+        "status": "approval_required",
+        "reason": "non_auth_request_parameters_require_explicit_value_approval"
+      },
+      "requirements": {
+        "auth_parameter_names": [
+          "serviceKey"
+        ],
+        "approval_parameter_names": [
+          "cntrlNo",
+          "hskCd",
+          "numOfRows",
+          "pageNo",
+          "resultType"
+        ],
+        "all_request_parameters": [
+          {
+            "name": "pageNo",
+            "label": "페이지 번호(1 이상 정수, 기본값 1)"
+          },
+          {
+            "name": "numOfRows",
+            "label": "한 페이지 결과 수(1~1000 정수, 기본값 10)"
+          },
+          {
+            "name": "serviceKey",
+            "label": "공공데이터포털에서 받은 인증키"
+          },
+          {
+            "name": "resultType",
+            "label": "결과 형식(json 또는 xml, 기본값 json)"
+          },
+          {
+            "name": "hskCd",
+            "label": "HSK코드. 앞자리부터 입력. 입력값으로 시작하는 값을 조회"
+          },
+          {
+            "name": "cntrlNo",
+            "label": "통제번호. 앞자리부터 입력. 입력값으로 시작하는 값을 조회"
           }
         ]
       },
@@ -313401,6 +313622,95 @@
       }
     },
     {
+      "operation_id": "61b3c3d00228997cc8e57853da3cd4fc9583afedc244e678074079e3efeba08a",
+      "protocol": "REST",
+      "provenance": {
+        "provider": "data.go.kr",
+        "dataset_id": "15179060",
+        "operation_name": "메타정보 조회",
+        "source_system": "data.go.kr",
+        "source_url": "https://www.data.go.kr/catalog/15179060/openapi.json",
+        "upstream_operation_key": "75825"
+      },
+      "transport": {
+        "endpoint": "https://apis.data.go.kr/1371029/documentDataset/info",
+        "method": "GET",
+        "action": null,
+        "method_evidence": "registry_default_get"
+      },
+      "call_readiness": {
+        "status": "approval_required",
+        "reason": "non_auth_request_parameters_require_explicit_value_approval"
+      },
+      "requirements": {
+        "auth_parameter_names": [
+          "serviceKey"
+        ],
+        "approval_parameter_names": [
+          "cond[data_nm::LIKE]",
+          "cond[dmst_othr_cd::EQ]",
+          "cond[doc_ctrl_no::EQ]",
+          "cond[doc_type_nm::EQ]",
+          "cond[fwk_lclsf_ary::OBJECT_EQ]",
+          "cond[ispl_nm::LIKE]",
+          "cond[pblcn_yr::EQ]",
+          "numOfRows",
+          "pageNo",
+          "returnType"
+        ],
+        "all_request_parameters": [
+          {
+            "name": "returnType",
+            "label": "API 호출에 사용되는 응답유형"
+          },
+          {
+            "name": "cond[doc_ctrl_no::EQ]",
+            "label": "입력 값과 문서제어번호가 같은 값을 검색"
+          },
+          {
+            "name": "cond[data_nm::LIKE]",
+            "label": "자료명에 입력 값이 포함된 항목을 검색"
+          },
+          {
+            "name": "cond[doc_type_nm::EQ]",
+            "label": "입력 값과 문서유형명이 같은 값을 검색"
+          },
+          {
+            "name": "cond[pblcn_yr::EQ]",
+            "label": "입력 값과 발행연도가 같은 값을 검색"
+          },
+          {
+            "name": "cond[dmst_othr_cd::EQ]",
+            "label": "입력 값과 국내외코드가 같은 값을 검색"
+          },
+          {
+            "name": "cond[fwk_lclsf_ary::OBJECT_EQ]",
+            "label": "기능대분류배열 내에 입력 값과 일치하는 값이 있는 항목을 검색"
+          },
+          {
+            "name": "cond[ispl_nm::LIKE]",
+            "label": "발행처명에 입력 값이 포함된 항목을 검색"
+          },
+          {
+            "name": "serviceKey",
+            "label": "공공데이터포털에서 받은 인증키"
+          },
+          {
+            "name": "pageNo",
+            "label": "API 호출에 사용되는 페이지번호"
+          },
+          {
+            "name": "numOfRows",
+            "label": "API 호출에 사용되는 페이지크기"
+          }
+        ]
+      },
+      "eligibility": {
+        "status": "approval_required",
+        "excluded_reason": "required_parameter_approval"
+      }
+    },
+    {
       "operation_id": "61b83a4dd31e887650f1409fe2cea7affb723df2c896ef98f4670d0610b5d9eb",
       "protocol": "REST",
       "provenance": {
@@ -321261,6 +321571,60 @@
       }
     },
     {
+      "operation_id": "64688cbd92a79c10e5231d6662a74eda57d3a3e4951d69614e7a875a5cb55774",
+      "protocol": "REST",
+      "provenance": {
+        "provider": "data.go.kr",
+        "dataset_id": "15034004",
+        "operation_name": "학습비 반환 현황",
+        "source_system": "data.go.kr",
+        "source_url": "https://www.data.go.kr/catalog/15034004/openapi.json",
+        "upstream_operation_key": "75207"
+      },
+      "transport": {
+        "endpoint": "https://apis.data.go.kr/B552881/cbinfoAllimiService2/getPbanEdeRfndPnstaList2",
+        "method": "GET",
+        "action": null,
+        "method_evidence": "registry_default_get"
+      },
+      "call_readiness": {
+        "status": "approval_required",
+        "reason": "non_auth_request_parameters_require_explicit_value_approval"
+      },
+      "requirements": {
+        "auth_parameter_names": [
+          "serviceKey"
+        ],
+        "approval_parameter_names": [
+          "numOfRows",
+          "pageNo",
+          "year"
+        ],
+        "all_request_parameters": [
+          {
+            "name": "serviceKey",
+            "label": "공공데이터포털에서 받은 인증키"
+          },
+          {
+            "name": "pageNo",
+            "label": "페이지번호"
+          },
+          {
+            "name": "numOfRows",
+            "label": "한 페이지 결과 수"
+          },
+          {
+            "name": "year",
+            "label": "검색을 원하는 공시년도"
+          }
+        ]
+      },
+      "eligibility": {
+        "status": "approval_required",
+        "excluded_reason": "required_parameter_approval"
+      }
+    },
+    {
       "operation_id": "646a0523d01a94096a37764b8aa5921f8c00baf7c0fecff76260928a6e11d7d4",
       "protocol": "REST",
       "provenance": {
@@ -321547,6 +321911,60 @@
       "eligibility": {
         "status": "excluded",
         "excluded_reason": "endpoint_missing"
+      }
+    },
+    {
+      "operation_id": "649acabd4bacefd25351d14c5a5e1c5e5cd27a7c38502da8e90483f5861cee81",
+      "protocol": "REST",
+      "provenance": {
+        "provider": "data.go.kr",
+        "dataset_id": "15034004",
+        "operation_name": "직원 수",
+        "source_system": "data.go.kr",
+        "source_url": "https://www.data.go.kr/catalog/15034004/openapi.json",
+        "upstream_operation_key": "75205"
+      },
+      "transport": {
+        "endpoint": "https://apis.data.go.kr/B552881/cbinfoAllimiService2/getPbanEmpFgrList2",
+        "method": "GET",
+        "action": null,
+        "method_evidence": "registry_default_get"
+      },
+      "call_readiness": {
+        "status": "approval_required",
+        "reason": "non_auth_request_parameters_require_explicit_value_approval"
+      },
+      "requirements": {
+        "auth_parameter_names": [
+          "serviceKey"
+        ],
+        "approval_parameter_names": [
+          "numOfRows",
+          "pageNo",
+          "year"
+        ],
+        "all_request_parameters": [
+          {
+            "name": "serviceKey",
+            "label": "공공데이터포털에서 받은 인증키"
+          },
+          {
+            "name": "pageNo",
+            "label": "페이지번호"
+          },
+          {
+            "name": "numOfRows",
+            "label": "한 페이지 결과 수"
+          },
+          {
+            "name": "year",
+            "label": "검색을 원하는 공시년도"
+          }
+        ]
+      },
+      "eligibility": {
+        "status": "approval_required",
+        "excluded_reason": "required_parameter_approval"
       }
     },
     {
@@ -331596,60 +332014,6 @@
       }
     },
     {
-      "operation_id": "67e50b637bb78e8f3bb494462e771481df2a1cb67ed6bfc678b6d944d342d52c",
-      "protocol": "REST",
-      "provenance": {
-        "provider": "data.go.kr",
-        "dataset_id": "15034004",
-        "operation_name": "장학금 지급 현황",
-        "source_system": "data.go.kr",
-        "source_url": "https://www.data.go.kr/catalog/15034004/openapi.json",
-        "upstream_operation_key": "26903"
-      },
-      "transport": {
-        "endpoint": "https://apis.data.go.kr/B552881/cbinfoAllimiService1/getPbanSchoPymPnstaList",
-        "method": "GET",
-        "action": null,
-        "method_evidence": "registry_default_get"
-      },
-      "call_readiness": {
-        "status": "approval_required",
-        "reason": "non_auth_request_parameters_require_explicit_value_approval"
-      },
-      "requirements": {
-        "auth_parameter_names": [
-          "serviceKey"
-        ],
-        "approval_parameter_names": [
-          "numOfRows",
-          "pageNo",
-          "year"
-        ],
-        "all_request_parameters": [
-          {
-            "name": "serviceKey",
-            "label": "공공데이터포털에서 받은 인증키"
-          },
-          {
-            "name": "pageNo",
-            "label": "페이지번호"
-          },
-          {
-            "name": "numOfRows",
-            "label": "한 페이지 결과 수"
-          },
-          {
-            "name": "year",
-            "label": "검색을 원하는 공시년도"
-          }
-        ]
-      },
-      "eligibility": {
-        "status": "approval_required",
-        "excluded_reason": "required_parameter_approval"
-      }
-    },
-    {
       "operation_id": "67e6a21eb41daed7a516c9a995837900b8259d4b68234f457aab105f0179f2a6",
       "protocol": "REST",
       "provenance": {
@@ -335001,6 +335365,65 @@
       }
     },
     {
+      "operation_id": "68d56f9a697d91ed6417a815a9201669396fcca9be3689019995fb2170da695c",
+      "protocol": "REST",
+      "provenance": {
+        "provider": "data.go.kr",
+        "dataset_id": "15180470",
+        "operation_name": "통제번호_국제수출통제체제_연계표_조회",
+        "source_system": "data.go.kr",
+        "source_url": "https://www.data.go.kr/catalog/15180470/openapi.json",
+        "upstream_operation_key": "75377"
+      },
+      "transport": {
+        "endpoint": "https://apis.data.go.kr/B555257/controlRegime/mappings",
+        "method": "GET",
+        "action": null,
+        "method_evidence": "registry_default_get"
+      },
+      "call_readiness": {
+        "status": "approval_required",
+        "reason": "non_auth_request_parameters_require_explicit_value_approval"
+      },
+      "requirements": {
+        "auth_parameter_names": [
+          "serviceKey"
+        ],
+        "approval_parameter_names": [
+          "cntrlNo",
+          "numOfRows",
+          "pageNo",
+          "resultType"
+        ],
+        "all_request_parameters": [
+          {
+            "name": "numOfRows",
+            "label": "한 페이지 결과 수(1~1000 정수, 기본값 10)"
+          },
+          {
+            "name": "resultType",
+            "label": "결과 형식(json 또는 xml, 기본값 json)"
+          },
+          {
+            "name": "serviceKey",
+            "label": "공공데이터포털에서 받은 인증키"
+          },
+          {
+            "name": "pageNo",
+            "label": "페이지 번호(1 이상 정수, 기본값 1)"
+          },
+          {
+            "name": "cntrlNo",
+            "label": "통제번호. 일부만 입력해도 조회"
+          }
+        ]
+      },
+      "eligibility": {
+        "status": "approval_required",
+        "excluded_reason": "required_parameter_approval"
+      }
+    },
+    {
       "operation_id": "68db9ffdd27d7c55eca018dabeeb48a6235f287adfddc1d68a87b1453b4685ef",
       "protocol": "REST",
       "provenance": {
@@ -336035,6 +336458,60 @@
           {
             "name": "type",
             "label": "JSON/XML"
+          }
+        ]
+      },
+      "eligibility": {
+        "status": "approval_required",
+        "excluded_reason": "required_parameter_approval"
+      }
+    },
+    {
+      "operation_id": "69329a09b162aea36fc6e0f877f4fbcc2496ebe4bb6817bae44183395013c63e",
+      "protocol": "REST",
+      "provenance": {
+        "provider": "data.go.kr",
+        "dataset_id": "15034004",
+        "operation_name": "예산 및 결산_예산(6월)",
+        "source_system": "data.go.kr",
+        "source_url": "https://www.data.go.kr/catalog/15034004/openapi.json",
+        "upstream_operation_key": "75211"
+      },
+      "transport": {
+        "endpoint": "https://apis.data.go.kr/B552881/cbinfoAllimiService2/getPbanBdgBbookList2",
+        "method": "GET",
+        "action": null,
+        "method_evidence": "registry_default_get"
+      },
+      "call_readiness": {
+        "status": "approval_required",
+        "reason": "non_auth_request_parameters_require_explicit_value_approval"
+      },
+      "requirements": {
+        "auth_parameter_names": [
+          "serviceKey"
+        ],
+        "approval_parameter_names": [
+          "numOfRows",
+          "pageNo",
+          "year"
+        ],
+        "all_request_parameters": [
+          {
+            "name": "serviceKey",
+            "label": "공공데이터포털에서 받은 인증키"
+          },
+          {
+            "name": "pageNo",
+            "label": "페이지번호"
+          },
+          {
+            "name": "numOfRows",
+            "label": "한 페이지 결과 수"
+          },
+          {
+            "name": "year",
+            "label": "검색을 원하는 공시년도"
           }
         ]
       },
@@ -360891,6 +361368,60 @@
           {
             "name": "numOfRows",
             "label": "한페이지 결과 수"
+          }
+        ]
+      },
+      "eligibility": {
+        "status": "approval_required",
+        "excluded_reason": "required_parameter_approval"
+      }
+    },
+    {
+      "operation_id": "70757d9226119c9f231c4bf949793649b25e724d51ff7637368f7f696eded560",
+      "protocol": "REST",
+      "provenance": {
+        "provider": "data.go.kr",
+        "dataset_id": "15034004",
+        "operation_name": "평가인정 학습과정 현황",
+        "source_system": "data.go.kr",
+        "source_url": "https://www.data.go.kr/catalog/15034004/openapi.json",
+        "upstream_operation_key": "75215"
+      },
+      "transport": {
+        "endpoint": "https://apis.data.go.kr/B552881/cbinfoAllimiService2/getPbanEvlRcognStudInfoList2",
+        "method": "GET",
+        "action": null,
+        "method_evidence": "registry_default_get"
+      },
+      "call_readiness": {
+        "status": "approval_required",
+        "reason": "non_auth_request_parameters_require_explicit_value_approval"
+      },
+      "requirements": {
+        "auth_parameter_names": [
+          "serviceKey"
+        ],
+        "approval_parameter_names": [
+          "numOfRows",
+          "pageNo",
+          "year"
+        ],
+        "all_request_parameters": [
+          {
+            "name": "serviceKey",
+            "label": "공공데이터포털에서 받은 인증키"
+          },
+          {
+            "name": "pageNo",
+            "label": "페이지번호"
+          },
+          {
+            "name": "numOfRows",
+            "label": "한 페이지 결과 수"
+          },
+          {
+            "name": "year",
+            "label": "검색을 원하는 공시년도"
           }
         ]
       },
@@ -387018,60 +387549,6 @@
           {
             "name": "crtrYrTo",
             "label": "검색할 기준연도의 끝"
-          }
-        ]
-      },
-      "eligibility": {
-        "status": "approval_required",
-        "excluded_reason": "required_parameter_approval"
-      }
-    },
-    {
-      "operation_id": "78119b2de9be8fd705c479f0e48e11e1d63ecff5ef2c10df90811e8a3c628917",
-      "protocol": "REST",
-      "provenance": {
-        "provider": "data.go.kr",
-        "dataset_id": "15034004",
-        "operation_name": "교수 또는 강사의 수",
-        "source_system": "data.go.kr",
-        "source_url": "https://www.data.go.kr/catalog/15034004/openapi.json",
-        "upstream_operation_key": "26889"
-      },
-      "transport": {
-        "endpoint": "https://apis.data.go.kr/B552881/cbinfoAllimiService1/getPbanProfLectrNumList",
-        "method": "GET",
-        "action": null,
-        "method_evidence": "registry_default_get"
-      },
-      "call_readiness": {
-        "status": "approval_required",
-        "reason": "non_auth_request_parameters_require_explicit_value_approval"
-      },
-      "requirements": {
-        "auth_parameter_names": [
-          "ServiceKey"
-        ],
-        "approval_parameter_names": [
-          "numOfRows",
-          "pageNo",
-          "year"
-        ],
-        "all_request_parameters": [
-          {
-            "name": "pageNo",
-            "label": "페이지번호"
-          },
-          {
-            "name": "ServiceKey",
-            "label": "공공데이터포털에서 받은 인증키"
-          },
-          {
-            "name": "numOfRows",
-            "label": "한 페이지 결과 수"
-          },
-          {
-            "name": "year",
-            "label": "검색을 원하는 공시년도"
           }
         ]
       },
@@ -422514,60 +422991,6 @@
           {
             "name": "srtnCd",
             "label": ""
-          }
-        ]
-      },
-      "eligibility": {
-        "status": "approval_required",
-        "excluded_reason": "required_parameter_approval"
-      }
-    },
-    {
-      "operation_id": "82534f43a88b10b879d3e1e0468a3ac983a81eed9d620607786cdceb7dab52ac",
-      "protocol": "REST",
-      "provenance": {
-        "provider": "data.go.kr",
-        "dataset_id": "15034004",
-        "operation_name": "연간 학습과정 운영 일정",
-        "source_system": "data.go.kr",
-        "source_url": "https://www.data.go.kr/catalog/15034004/openapi.json",
-        "upstream_operation_key": "26901"
-      },
-      "transport": {
-        "endpoint": "https://apis.data.go.kr/B552881/cbinfoAllimiService1/getPbanAnulStudOperInfoList",
-        "method": "GET",
-        "action": null,
-        "method_evidence": "registry_default_get"
-      },
-      "call_readiness": {
-        "status": "approval_required",
-        "reason": "non_auth_request_parameters_require_explicit_value_approval"
-      },
-      "requirements": {
-        "auth_parameter_names": [
-          "serviceKey"
-        ],
-        "approval_parameter_names": [
-          "numOfRows",
-          "pageNo",
-          "year"
-        ],
-        "all_request_parameters": [
-          {
-            "name": "serviceKey",
-            "label": "공공데이터포털에서 받은 인증키"
-          },
-          {
-            "name": "pageNo",
-            "label": "페이지번호"
-          },
-          {
-            "name": "numOfRows",
-            "label": "한 페이지 결과 수"
-          },
-          {
-            "name": "year",
-            "label": "검색을 원하는 공시년도"
           }
         ]
       },
@@ -467784,6 +468207,60 @@
       }
     },
     {
+      "operation_id": "90965f145528253fa4a9ced69715b479c13cf8eb616cc4a4c5957552d0ad0544",
+      "protocol": "REST",
+      "provenance": {
+        "provider": "data.go.kr",
+        "dataset_id": "15034004",
+        "operation_name": "교수 또는 강사 강의료",
+        "source_system": "data.go.kr",
+        "source_url": "https://www.data.go.kr/catalog/15034004/openapi.json",
+        "upstream_operation_key": "75199"
+      },
+      "transport": {
+        "endpoint": "https://apis.data.go.kr/B552881/cbinfoAllimiService2/getPbanTuitInfoList2",
+        "method": "GET",
+        "action": null,
+        "method_evidence": "registry_default_get"
+      },
+      "call_readiness": {
+        "status": "approval_required",
+        "reason": "non_auth_request_parameters_require_explicit_value_approval"
+      },
+      "requirements": {
+        "auth_parameter_names": [
+          "serviceKey"
+        ],
+        "approval_parameter_names": [
+          "numOfRows",
+          "pageNo",
+          "year"
+        ],
+        "all_request_parameters": [
+          {
+            "name": "serviceKey",
+            "label": "공공데이터포털에서 받은 인증키"
+          },
+          {
+            "name": "pageNo",
+            "label": "페이지번호"
+          },
+          {
+            "name": "numOfRows",
+            "label": "한 페이지 결과 수"
+          },
+          {
+            "name": "year",
+            "label": "검색을 원하는 공시년도"
+          }
+        ]
+      },
+      "eligibility": {
+        "status": "approval_required",
+        "excluded_reason": "required_parameter_approval"
+      }
+    },
+    {
       "operation_id": "90976b01bb220149d3ecf386eea693d8ada918684096c0c68a871b0ddb07f238",
       "protocol": "REST",
       "provenance": {
@@ -468870,60 +469347,6 @@
           {
             "name": "exclude",
             "label": "출력 제외하고자 하는 항목명 (ex: lot, lat)"
-          }
-        ]
-      },
-      "eligibility": {
-        "status": "approval_required",
-        "excluded_reason": "required_parameter_approval"
-      }
-    },
-    {
-      "operation_id": "90c50972aa93cb316cbd604f85e8c7721641d043486fa8338a254552c51b1139",
-      "protocol": "REST",
-      "provenance": {
-        "provider": "data.go.kr",
-        "dataset_id": "15034004",
-        "operation_name": "평가인정 학습과정 현황",
-        "source_system": "data.go.kr",
-        "source_url": "https://www.data.go.kr/catalog/15034004/openapi.json",
-        "upstream_operation_key": "26900"
-      },
-      "transport": {
-        "endpoint": "https://apis.data.go.kr/B552881/cbinfoAllimiService1/getPbanEvlRcognStudInfoList",
-        "method": "GET",
-        "action": null,
-        "method_evidence": "registry_default_get"
-      },
-      "call_readiness": {
-        "status": "approval_required",
-        "reason": "non_auth_request_parameters_require_explicit_value_approval"
-      },
-      "requirements": {
-        "auth_parameter_names": [
-          "serviceKey"
-        ],
-        "approval_parameter_names": [
-          "numOfRows",
-          "pageNo",
-          "year"
-        ],
-        "all_request_parameters": [
-          {
-            "name": "serviceKey",
-            "label": "공공데이터포털에서 받은 인증키"
-          },
-          {
-            "name": "pageNo",
-            "label": "페이지번호"
-          },
-          {
-            "name": "numOfRows",
-            "label": "한 페이지 결과 수"
-          },
-          {
-            "name": "year",
-            "label": "검색을 원하는 공시년도"
           }
         ]
       },
@@ -474484,60 +474907,6 @@
           {
             "name": "users_type_cd",
             "label": "이용자유형코드"
-          }
-        ]
-      },
-      "eligibility": {
-        "status": "approval_required",
-        "excluded_reason": "required_parameter_approval"
-      }
-    },
-    {
-      "operation_id": "92742a3746c5ae236167d3693ce787826061f2a42339e34adf3531e63cf4c4eb",
-      "protocol": "REST",
-      "provenance": {
-        "provider": "data.go.kr",
-        "dataset_id": "15034004",
-        "operation_name": "원격교육 실시 관련 시설 설비 현황 원격교육용 정보보호시스템 설비현황",
-        "source_system": "data.go.kr",
-        "source_url": "https://www.data.go.kr/catalog/15034004/openapi.json",
-        "upstream_operation_key": "26905"
-      },
-      "transport": {
-        "endpoint": "https://apis.data.go.kr/B552881/cbinfoAllimiService1/getPbanRmtInfoEqpPnsta1List",
-        "method": "GET",
-        "action": null,
-        "method_evidence": "registry_default_get"
-      },
-      "call_readiness": {
-        "status": "approval_required",
-        "reason": "non_auth_request_parameters_require_explicit_value_approval"
-      },
-      "requirements": {
-        "auth_parameter_names": [
-          "ServiceKey"
-        ],
-        "approval_parameter_names": [
-          "numOfRows",
-          "pageNo",
-          "year"
-        ],
-        "all_request_parameters": [
-          {
-            "name": "ServiceKey",
-            "label": "공공데이터포털에서 받은 인증키"
-          },
-          {
-            "name": "pageNo",
-            "label": "페이지번호"
-          },
-          {
-            "name": "numOfRows",
-            "label": "한 페이지 결과 수"
-          },
-          {
-            "name": "year",
-            "label": "검색을 원하는 공시년도"
           }
         ]
       },
@@ -495186,6 +495555,60 @@
       }
     },
     {
+      "operation_id": "97f822c96f33f108bff839014b2a9a57a10e97a3462fbc5db94a59326113e5fb",
+      "protocol": "REST",
+      "provenance": {
+        "provider": "data.go.kr",
+        "dataset_id": "15034004",
+        "operation_name": "교사 등 시설 현황",
+        "source_system": "data.go.kr",
+        "source_url": "https://www.data.go.kr/catalog/15034004/openapi.json",
+        "upstream_operation_key": "75213"
+      },
+      "transport": {
+        "endpoint": "https://apis.data.go.kr/B552881/cbinfoAllimiService2/getPbanTcrFaPnstaList2",
+        "method": "GET",
+        "action": null,
+        "method_evidence": "registry_default_get"
+      },
+      "call_readiness": {
+        "status": "approval_required",
+        "reason": "non_auth_request_parameters_require_explicit_value_approval"
+      },
+      "requirements": {
+        "auth_parameter_names": [
+          "serviceKey"
+        ],
+        "approval_parameter_names": [
+          "numOfRows",
+          "pageNo",
+          "year"
+        ],
+        "all_request_parameters": [
+          {
+            "name": "serviceKey",
+            "label": "공공데이터포털에서 받은 인증키"
+          },
+          {
+            "name": "pageNo",
+            "label": "페이지번호"
+          },
+          {
+            "name": "numOfRows",
+            "label": "한 페이지 결과 수"
+          },
+          {
+            "name": "year",
+            "label": "검색을 원하는 공시년도"
+          }
+        ]
+      },
+      "eligibility": {
+        "status": "approval_required",
+        "excluded_reason": "required_parameter_approval"
+      }
+    },
+    {
       "operation_id": "97fa9f3031bddaa909e49e046bdc7e610d0c6139cf821b6b1dd757bccbb3f5de",
       "protocol": "REST",
       "provenance": {
@@ -495869,6 +496292,65 @@
           {
             "name": "bizYear",
             "label": "법인에 대해 법령이 규정한 1회계기간으로서 법인세의 과세기간"
+          }
+        ]
+      },
+      "eligibility": {
+        "status": "approval_required",
+        "excluded_reason": "required_parameter_approval"
+      }
+    },
+    {
+      "operation_id": "983498df7b9b38013ce8e82571745910978a5bd30941da038aa1907d23bb403d",
+      "protocol": "REST",
+      "provenance": {
+        "provider": "data.go.kr",
+        "dataset_id": "15180474",
+        "operation_name": "전략물자_용어_조회",
+        "source_system": "data.go.kr",
+        "source_url": "https://www.data.go.kr/catalog/15180474/openapi.json",
+        "upstream_operation_key": "75381"
+      },
+      "transport": {
+        "endpoint": "https://apis.data.go.kr/B555257/strategicTerm/glossary",
+        "method": "GET",
+        "action": null,
+        "method_evidence": "registry_default_get"
+      },
+      "call_readiness": {
+        "status": "approval_required",
+        "reason": "non_auth_request_parameters_require_explicit_value_approval"
+      },
+      "requirements": {
+        "auth_parameter_names": [
+          "serviceKey"
+        ],
+        "approval_parameter_names": [
+          "cntrlNo",
+          "numOfRows",
+          "pageNo",
+          "resultType"
+        ],
+        "all_request_parameters": [
+          {
+            "name": "serviceKey",
+            "label": "공공데이터포털에서 받은 인증키"
+          },
+          {
+            "name": "pageNo",
+            "label": "페이지 번호(1 이상 정수, 기본값 1)"
+          },
+          {
+            "name": "numOfRows",
+            "label": "한 페이지 결과 수(1~1000 정수, 기본값 10)"
+          },
+          {
+            "name": "resultType",
+            "label": "결과 형식(json 또는 xml, 기본값 json)"
+          },
+          {
+            "name": "cntrlNo",
+            "label": "통제번호(끝의 점까지 입력). 같은 값만 조회"
           }
         ]
       },
@@ -515779,60 +516261,6 @@
       }
     },
     {
-      "operation_id": "9de26d4f3b326b0fa6c23b046b1a3eb97fe87153e726a1f0b7d6eca8111477b0",
-      "protocol": "REST",
-      "provenance": {
-        "provider": "data.go.kr",
-        "dataset_id": "15034004",
-        "operation_name": "학습과정별 학습 수 및 학습자 수",
-        "source_system": "data.go.kr",
-        "source_url": "https://www.data.go.kr/catalog/15034004/openapi.json",
-        "upstream_operation_key": "26902"
-      },
-      "transport": {
-        "endpoint": "https://apis.data.go.kr/B552881/cbinfoAllimiService1/getPbanStudCrseInfoList",
-        "method": "GET",
-        "action": null,
-        "method_evidence": "registry_default_get"
-      },
-      "call_readiness": {
-        "status": "approval_required",
-        "reason": "non_auth_request_parameters_require_explicit_value_approval"
-      },
-      "requirements": {
-        "auth_parameter_names": [
-          "serviceKey"
-        ],
-        "approval_parameter_names": [
-          "numOfRows",
-          "pageNo",
-          "year"
-        ],
-        "all_request_parameters": [
-          {
-            "name": "serviceKey",
-            "label": "공공데이터포털에서 받은 인증키"
-          },
-          {
-            "name": "pageNo",
-            "label": "페이지번호"
-          },
-          {
-            "name": "numOfRows",
-            "label": "한 페이지 결과 수"
-          },
-          {
-            "name": "year",
-            "label": "검색을 원하는 공시년도"
-          }
-        ]
-      },
-      "eligibility": {
-        "status": "approval_required",
-        "excluded_reason": "required_parameter_approval"
-      }
-    },
-    {
       "operation_id": "9de33587c44b3bf833afb535eea662eb2315e309760099cd689dfd60ed5025b5",
       "protocol": "REST",
       "provenance": {
@@ -528197,60 +528625,6 @@
           {
             "name": "type",
             "label": "응답유형 [xml, json] default=xml"
-          }
-        ]
-      },
-      "eligibility": {
-        "status": "approval_required",
-        "excluded_reason": "required_parameter_approval"
-      }
-    },
-    {
-      "operation_id": "a1ec20fdab007a44a01e1174b72b33cc7aff16566358a6c0bbe203c7b5a7f9ab",
-      "protocol": "REST",
-      "provenance": {
-        "provider": "data.go.kr",
-        "dataset_id": "15034004",
-        "operation_name": "교수 또는 강사의 강의 담당 현황",
-        "source_system": "data.go.kr",
-        "source_url": "https://www.data.go.kr/catalog/15034004/openapi.json",
-        "upstream_operation_key": "26891"
-      },
-      "transport": {
-        "endpoint": "https://apis.data.go.kr/B552881/cbinfoAllimiService1/getPbanLectTchrPnstaList",
-        "method": "GET",
-        "action": null,
-        "method_evidence": "registry_default_get"
-      },
-      "call_readiness": {
-        "status": "approval_required",
-        "reason": "non_auth_request_parameters_require_explicit_value_approval"
-      },
-      "requirements": {
-        "auth_parameter_names": [
-          "ServiceKey"
-        ],
-        "approval_parameter_names": [
-          "numOfRows",
-          "pageNo",
-          "year"
-        ],
-        "all_request_parameters": [
-          {
-            "name": "ServiceKey",
-            "label": "공공데이터포털에서 받은 인증키"
-          },
-          {
-            "name": "pageNo",
-            "label": "페이지번호"
-          },
-          {
-            "name": "numOfRows",
-            "label": "한 페이지 결과 수"
-          },
-          {
-            "name": "year",
-            "label": "검색을 원하는 공시년도"
           }
         ]
       },
@@ -549509,6 +549883,60 @@
           {
             "name": "ServiceKey",
             "label": "공공데이터포털에서 받은 인증키"
+          }
+        ]
+      },
+      "eligibility": {
+        "status": "approval_required",
+        "excluded_reason": "required_parameter_approval"
+      }
+    },
+    {
+      "operation_id": "a8eff542cb76babd98afadf3bbe02a73f000ab52161ca5fa9fdcf5c727455dfe",
+      "protocol": "REST",
+      "provenance": {
+        "provider": "data.go.kr",
+        "dataset_id": "15034004",
+        "operation_name": "원격교육 실시 관련 시설 설비 현황 서버 및 네트워크 설비현황",
+        "source_system": "data.go.kr",
+        "source_url": "https://www.data.go.kr/catalog/15034004/openapi.json",
+        "upstream_operation_key": "75195"
+      },
+      "transport": {
+        "endpoint": "https://apis.data.go.kr/B552881/cbinfoAllimiService2/getPbanRmtFaEqpPnstaHwList2",
+        "method": "GET",
+        "action": null,
+        "method_evidence": "registry_default_get"
+      },
+      "call_readiness": {
+        "status": "approval_required",
+        "reason": "non_auth_request_parameters_require_explicit_value_approval"
+      },
+      "requirements": {
+        "auth_parameter_names": [
+          "serviceKey"
+        ],
+        "approval_parameter_names": [
+          "numOfRows",
+          "pageNo",
+          "year"
+        ],
+        "all_request_parameters": [
+          {
+            "name": "serviceKey",
+            "label": "공공데이터포털에서 받은 인증키"
+          },
+          {
+            "name": "pageNo",
+            "label": "페이지번호"
+          },
+          {
+            "name": "numOfRows",
+            "label": "한 페이지 결과 수"
+          },
+          {
+            "name": "year",
+            "label": "검색을 원하는 공시년도"
           }
         ]
       },
@@ -595392,60 +595820,6 @@
       }
     },
     {
-      "operation_id": "b6e86a50839049d9dbe27eacfcc738058f920a50f80aec946e74b150fd66aae8",
-      "protocol": "REST",
-      "provenance": {
-        "provider": "data.go.kr",
-        "dataset_id": "15034004",
-        "operation_name": "학습비 반환 현황",
-        "source_system": "data.go.kr",
-        "source_url": "https://www.data.go.kr/catalog/15034004/openapi.json",
-        "upstream_operation_key": "26896"
-      },
-      "transport": {
-        "endpoint": "https://apis.data.go.kr/B552881/cbinfoAllimiService1/getPbanEdeRfndPnstaList",
-        "method": "GET",
-        "action": null,
-        "method_evidence": "registry_default_get"
-      },
-      "call_readiness": {
-        "status": "approval_required",
-        "reason": "non_auth_request_parameters_require_explicit_value_approval"
-      },
-      "requirements": {
-        "auth_parameter_names": [
-          "ServiceKey"
-        ],
-        "approval_parameter_names": [
-          "numOfRows",
-          "pageNo",
-          "year"
-        ],
-        "all_request_parameters": [
-          {
-            "name": "ServiceKey",
-            "label": "공공데이터포털에서 받은 인증키"
-          },
-          {
-            "name": "pageNo",
-            "label": "페이지번호"
-          },
-          {
-            "name": "numOfRows",
-            "label": "한 페이지 결과 수"
-          },
-          {
-            "name": "year",
-            "label": "검색을 원하는 공시년도"
-          }
-        ]
-      },
-      "eligibility": {
-        "status": "approval_required",
-        "excluded_reason": "required_parameter_approval"
-      }
-    },
-    {
       "operation_id": "b6ea76391b747924a42e96c141acf4b6ea1a26372376b272c584afc8a7fc55d3",
       "protocol": "REST",
       "provenance": {
@@ -628727,60 +629101,6 @@
       }
     },
     {
-      "operation_id": "c16d8c26142990e00123df487ffb73a26bcdf76f1755d91580be3736186b0088",
-      "protocol": "REST",
-      "provenance": {
-        "provider": "data.go.kr",
-        "dataset_id": "15034004",
-        "operation_name": "예산 및 결산_결산(8월)",
-        "source_system": "data.go.kr",
-        "source_url": "https://www.data.go.kr/catalog/15034004/openapi.json",
-        "upstream_operation_key": "26897"
-      },
-      "transport": {
-        "endpoint": "https://apis.data.go.kr/B552881/cbinfoAllimiService1/getPbanStactBbookList",
-        "method": "GET",
-        "action": null,
-        "method_evidence": "registry_default_get"
-      },
-      "call_readiness": {
-        "status": "approval_required",
-        "reason": "non_auth_request_parameters_require_explicit_value_approval"
-      },
-      "requirements": {
-        "auth_parameter_names": [
-          "ServiceKey"
-        ],
-        "approval_parameter_names": [
-          "numOfRows",
-          "pageNo",
-          "year"
-        ],
-        "all_request_parameters": [
-          {
-            "name": "ServiceKey",
-            "label": "공공데이터포털에서 받은 인증키"
-          },
-          {
-            "name": "pageNo",
-            "label": "페이지번호"
-          },
-          {
-            "name": "numOfRows",
-            "label": "한 페이지 결과 수"
-          },
-          {
-            "name": "year",
-            "label": "검색을 원하는 공시년도"
-          }
-        ]
-      },
-      "eligibility": {
-        "status": "approval_required",
-        "excluded_reason": "required_parameter_approval"
-      }
-    },
-    {
       "operation_id": "c1716c76de424818c500e9a7a8ce476bbc9922064daf4accc5203ed95dd9958c",
       "protocol": "REST",
       "provenance": {
@@ -661696,95 +662016,6 @@
       }
     },
     {
-      "operation_id": "cbd2fafa0323e293a0d447dfa00edb8ec0a39fcd44b2e4bff929899eefed0cd2",
-      "protocol": "REST",
-      "provenance": {
-        "provider": "data.go.kr",
-        "dataset_id": "15179060",
-        "operation_name": "메타정보 조회",
-        "source_system": "data.go.kr",
-        "source_url": "https://www.data.go.kr/catalog/15179060/openapi.json",
-        "upstream_operation_key": "73633"
-      },
-      "transport": {
-        "endpoint": "https://apis.data.go.kr/1371029/documentDataset_v1/info_v1",
-        "method": "GET",
-        "action": null,
-        "method_evidence": "registry_default_get"
-      },
-      "call_readiness": {
-        "status": "approval_required",
-        "reason": "non_auth_request_parameters_require_explicit_value_approval"
-      },
-      "requirements": {
-        "auth_parameter_names": [
-          "serviceKey"
-        ],
-        "approval_parameter_names": [
-          "cond[data_nm::LIKE]",
-          "cond[dmst_othr_cd::EQ]",
-          "cond[doc_ctrl_no::EQ]",
-          "cond[doc_type_nm::EQ]",
-          "cond[fwk_lclsf_ary::OBJECT_EQ]",
-          "cond[ispl_nm::LIKE]",
-          "cond[pblcn_yr::EQ]",
-          "numOfRows",
-          "pageNo",
-          "returnType"
-        ],
-        "all_request_parameters": [
-          {
-            "name": "serviceKey",
-            "label": "공공데이터포털에서 받은 인증키"
-          },
-          {
-            "name": "pageNo",
-            "label": "API 호출에 사용되는 페이지번호"
-          },
-          {
-            "name": "numOfRows",
-            "label": "API 호출에 사용되는 페이지크기"
-          },
-          {
-            "name": "returnType",
-            "label": "API 호출에 사용되는 응답유형"
-          },
-          {
-            "name": "cond[doc_ctrl_no::EQ]",
-            "label": "입력 값과 문서제어번호가 같은 값을 검색"
-          },
-          {
-            "name": "cond[data_nm::LIKE]",
-            "label": "자료명에 입력 값이 포함된 항목을 검색"
-          },
-          {
-            "name": "cond[doc_type_nm::EQ]",
-            "label": "입력 값과 문서유형명이 같은 값을 검색"
-          },
-          {
-            "name": "cond[pblcn_yr::EQ]",
-            "label": "입력 값과 발행연도가 같은 값을 검색"
-          },
-          {
-            "name": "cond[fwk_lclsf_ary::OBJECT_EQ]",
-            "label": "기능대분류배열 내에 입력 값과 일치하는 값이 있는 항목을 검색"
-          },
-          {
-            "name": "cond[ispl_nm::LIKE]",
-            "label": "발행처명에 입력 값이 포함된 항목을 검색"
-          },
-          {
-            "name": "cond[dmst_othr_cd::EQ]",
-            "label": "입력 값과 국내외코드가 같은 값을 검색"
-          }
-        ]
-      },
-      "eligibility": {
-        "status": "approval_required",
-        "excluded_reason": "required_parameter_approval"
-      }
-    },
-    {
       "operation_id": "cbd3816dbcee04f923da7345ce541988c0bb74a3bf4d3a001844f54f8efd8cb7",
       "protocol": "REST",
       "provenance": {
@@ -669784,60 +670015,6 @@
           {
             "name": "sweep",
             "label": "0,1,2,3 등 (활용가이드 하단 첨부 참조)"
-          }
-        ]
-      },
-      "eligibility": {
-        "status": "approval_required",
-        "excluded_reason": "required_parameter_approval"
-      }
-    },
-    {
-      "operation_id": "ce53e42a579a22d26a37a693019fd1d2dee9fa4b03907004f6e15f05577d44e0",
-      "protocol": "REST",
-      "provenance": {
-        "provider": "data.go.kr",
-        "dataset_id": "15034004",
-        "operation_name": "원격교육 실시 관련 시설 설비 현황 소프트웨어 설비현황",
-        "source_system": "data.go.kr",
-        "source_url": "https://www.data.go.kr/catalog/15034004/openapi.json",
-        "upstream_operation_key": "26906"
-      },
-      "transport": {
-        "endpoint": "https://apis.data.go.kr/B552881/cbinfoAllimiService1/getPbanRmtFaEqpPnstaSwList",
-        "method": "GET",
-        "action": null,
-        "method_evidence": "registry_default_get"
-      },
-      "call_readiness": {
-        "status": "approval_required",
-        "reason": "non_auth_request_parameters_require_explicit_value_approval"
-      },
-      "requirements": {
-        "auth_parameter_names": [
-          "ServiceKey"
-        ],
-        "approval_parameter_names": [
-          "numOfRows",
-          "pageNo",
-          "year"
-        ],
-        "all_request_parameters": [
-          {
-            "name": "ServiceKey",
-            "label": "공공데이터포털에서 받은 인증키"
-          },
-          {
-            "name": "pageNo",
-            "label": "페이지번호"
-          },
-          {
-            "name": "numOfRows",
-            "label": "한 페이지 결과 수"
-          },
-          {
-            "name": "year",
-            "label": "검색을 원하는 공시년도"
           }
         ]
       },
@@ -719519,6 +719696,65 @@
       }
     },
     {
+      "operation_id": "ddb29621111f7e56aff5eecad6c5ddc9145787bfd27a53a1084146865168bd81",
+      "protocol": "REST",
+      "provenance": {
+        "provider": "data.go.kr",
+        "dataset_id": "15180486",
+        "operation_name": "상황허가_대상품목_참조표_조회",
+        "source_system": "data.go.kr",
+        "source_url": "https://www.data.go.kr/catalog/15180486/openapi.json",
+        "upstream_operation_key": "75389"
+      },
+      "transport": {
+        "endpoint": "https://apis.data.go.kr/B555257/situationHsControl/mappings",
+        "method": "GET",
+        "action": null,
+        "method_evidence": "registry_default_get"
+      },
+      "call_readiness": {
+        "status": "approval_required",
+        "reason": "non_auth_request_parameters_require_explicit_value_approval"
+      },
+      "requirements": {
+        "auth_parameter_names": [
+          "serviceKey"
+        ],
+        "approval_parameter_names": [
+          "hskCd",
+          "numOfRows",
+          "pageNo",
+          "resultType"
+        ],
+        "all_request_parameters": [
+          {
+            "name": "serviceKey",
+            "label": "공공데이터포털에서 받은 인증키"
+          },
+          {
+            "name": "hskCd",
+            "label": "HSK코드. 10자리 입력. 앞 6자리가 같은 품목을 먼저 찾고 없으면 같은 코드를 조회"
+          },
+          {
+            "name": "resultType",
+            "label": "결과 형식(json 또는 xml, 기본값 json)"
+          },
+          {
+            "name": "pageNo",
+            "label": "페이지 번호(1 이상 정수, 기본값 1)"
+          },
+          {
+            "name": "numOfRows",
+            "label": "한 페이지 결과 수(1~1000 정수, 기본값 10)"
+          }
+        ]
+      },
+      "eligibility": {
+        "status": "approval_required",
+        "excluded_reason": "required_parameter_approval"
+      }
+    },
+    {
       "operation_id": "ddb32915933495319eca31e8db902d2195ca644a59c0c4cbc4aaa10156894483",
       "protocol": "REST",
       "provenance": {
@@ -732321,6 +732557,60 @@
       }
     },
     {
+      "operation_id": "e1bf41e2d24a1fe55d0028631e7af243a85258e3432011ad3b2969ddd1521322",
+      "protocol": "REST",
+      "provenance": {
+        "provider": "data.go.kr",
+        "dataset_id": "15034004",
+        "operation_name": "교수 또는 강사의 수",
+        "source_system": "data.go.kr",
+        "source_url": "https://www.data.go.kr/catalog/15034004/openapi.json",
+        "upstream_operation_key": "75193"
+      },
+      "transport": {
+        "endpoint": "https://apis.data.go.kr/B552881/cbinfoAllimiService2/getPbanProfLectrNumList2",
+        "method": "GET",
+        "action": null,
+        "method_evidence": "registry_default_get"
+      },
+      "call_readiness": {
+        "status": "approval_required",
+        "reason": "non_auth_request_parameters_require_explicit_value_approval"
+      },
+      "requirements": {
+        "auth_parameter_names": [
+          "serviceKey"
+        ],
+        "approval_parameter_names": [
+          "numOfRows",
+          "pageNo",
+          "year"
+        ],
+        "all_request_parameters": [
+          {
+            "name": "serviceKey",
+            "label": "공공데이터포털에서 받은 인증키"
+          },
+          {
+            "name": "pageNo",
+            "label": "페이지번호"
+          },
+          {
+            "name": "numOfRows",
+            "label": "한 페이지 결과 수"
+          },
+          {
+            "name": "year",
+            "label": "검색을 원하는 공시년도"
+          }
+        ]
+      },
+      "eligibility": {
+        "status": "approval_required",
+        "excluded_reason": "required_parameter_approval"
+      }
+    },
+    {
       "operation_id": "e1c29be8a134087bc1ff841c2fbbb6aa0bf5cc6d174982854322cfa111ca7ac3",
       "protocol": "REST",
       "provenance": {
@@ -733269,6 +733559,60 @@
           {
             "name": "baseDate",
             "label": "기준일"
+          }
+        ]
+      },
+      "eligibility": {
+        "status": "approval_required",
+        "excluded_reason": "required_parameter_approval"
+      }
+    },
+    {
+      "operation_id": "e240f1851e5817ab4a9e9f670dc55343379df23f92e89162d92db822bd53a5f4",
+      "protocol": "REST",
+      "provenance": {
+        "provider": "data.go.kr",
+        "dataset_id": "15034004",
+        "operation_name": "원격교육 실시 관련 시설 설비 현황 소프트웨어 설비현황",
+        "source_system": "data.go.kr",
+        "source_url": "https://www.data.go.kr/catalog/15034004/openapi.json",
+        "upstream_operation_key": "75227"
+      },
+      "transport": {
+        "endpoint": "https://apis.data.go.kr/B552881/cbinfoAllimiService2/getPbanRmtFaEqpPnstaSwList2",
+        "method": "GET",
+        "action": null,
+        "method_evidence": "registry_default_get"
+      },
+      "call_readiness": {
+        "status": "approval_required",
+        "reason": "non_auth_request_parameters_require_explicit_value_approval"
+      },
+      "requirements": {
+        "auth_parameter_names": [
+          "serviceKey"
+        ],
+        "approval_parameter_names": [
+          "numOfRows",
+          "pageNo",
+          "year"
+        ],
+        "all_request_parameters": [
+          {
+            "name": "serviceKey",
+            "label": "공공데이터포털에서 받은 인증키"
+          },
+          {
+            "name": "pageNo",
+            "label": "페이지번호"
+          },
+          {
+            "name": "numOfRows",
+            "label": "한 페이지 결과 수"
+          },
+          {
+            "name": "year",
+            "label": "검색을 원하는 공시년도"
           }
         ]
       },
@@ -752288,6 +752632,70 @@
       }
     },
     {
+      "operation_id": "e8da7fc0b26126cd7120eea81d38baa1f48e097fc5a6ba8fafeb117798b1fa81",
+      "protocol": "REST",
+      "provenance": {
+        "provider": "data.go.kr",
+        "dataset_id": "15179060",
+        "operation_name": "질의응답 조회",
+        "source_system": "data.go.kr",
+        "source_url": "https://www.data.go.kr/catalog/15179060/openapi.json",
+        "upstream_operation_key": "75827"
+      },
+      "transport": {
+        "endpoint": "https://apis.data.go.kr/1371029/documentDataset/qa",
+        "method": "GET",
+        "action": null,
+        "method_evidence": "registry_default_get"
+      },
+      "call_readiness": {
+        "status": "approval_required",
+        "reason": "non_auth_request_parameters_require_explicit_value_approval"
+      },
+      "requirements": {
+        "auth_parameter_names": [
+          "serviceKey"
+        ],
+        "approval_parameter_names": [
+          "cond[doc_ctrl_no::EQ]",
+          "cond[qna_type_cd::EQ]",
+          "numOfRows",
+          "pageNo",
+          "returnType"
+        ],
+        "all_request_parameters": [
+          {
+            "name": "serviceKey",
+            "label": "공공데이터포털에서 받은 인증키"
+          },
+          {
+            "name": "pageNo",
+            "label": "API 호출에 사용되는 페이지번호"
+          },
+          {
+            "name": "numOfRows",
+            "label": "API 호출에 사용되는 페이지크기"
+          },
+          {
+            "name": "returnType",
+            "label": "API 호출에 사용되는 응답유형"
+          },
+          {
+            "name": "cond[doc_ctrl_no::EQ]",
+            "label": "입력 값과 문서제어번호가 같은 값을 검색"
+          },
+          {
+            "name": "cond[qna_type_cd::EQ]",
+            "label": "입력 값과 질의응답유형코드가 같은 값을 검색"
+          }
+        ]
+      },
+      "eligibility": {
+        "status": "approval_required",
+        "excluded_reason": "required_parameter_approval"
+      }
+    },
+    {
       "operation_id": "e8eab0eaf49b38d36154d42681c5e55d40ef3d0ac108c19df1f62a555662e070",
       "protocol": "REST",
       "provenance": {
@@ -758953,6 +759361,60 @@
           {
             "name": "type",
             "label": "현재 xml형식으로만 출력함"
+          }
+        ]
+      },
+      "eligibility": {
+        "status": "approval_required",
+        "excluded_reason": "required_parameter_approval"
+      }
+    },
+    {
+      "operation_id": "eb039ff13f922f5be67d3e31e717a376a62e536fbcd40a8c05249f5b0b36826c",
+      "protocol": "REST",
+      "provenance": {
+        "provider": "data.go.kr",
+        "dataset_id": "15034004",
+        "operation_name": "원격교육 실시 관련 시설 설비 현황 원격교육용 정보보호시스템 설비현황",
+        "source_system": "data.go.kr",
+        "source_url": "https://www.data.go.kr/catalog/15034004/openapi.json",
+        "upstream_operation_key": "75225"
+      },
+      "transport": {
+        "endpoint": "https://apis.data.go.kr/B552881/cbinfoAllimiService2/getPbanRmtInfoEqpPnsta1List2",
+        "method": "GET",
+        "action": null,
+        "method_evidence": "registry_default_get"
+      },
+      "call_readiness": {
+        "status": "approval_required",
+        "reason": "non_auth_request_parameters_require_explicit_value_approval"
+      },
+      "requirements": {
+        "auth_parameter_names": [
+          "serviceKey"
+        ],
+        "approval_parameter_names": [
+          "numOfRows",
+          "pageNo",
+          "year"
+        ],
+        "all_request_parameters": [
+          {
+            "name": "serviceKey",
+            "label": "공공데이터포털에서 받은 인증키"
+          },
+          {
+            "name": "pageNo",
+            "label": "페이지번호"
+          },
+          {
+            "name": "numOfRows",
+            "label": "한 페이지 결과 수"
+          },
+          {
+            "name": "year",
+            "label": "검색을 원하는 공시년도"
           }
         ]
       },
@@ -785689,6 +786151,70 @@
       }
     },
     {
+      "operation_id": "f320f8f44df858a393dfe36fa3ab440d011e7ebbb09816435843fcd935f0cc3f",
+      "protocol": "REST",
+      "provenance": {
+        "provider": "data.go.kr",
+        "dataset_id": "15180494",
+        "operation_name": "국가별_수출통제체제_가입_여부_조회",
+        "source_system": "data.go.kr",
+        "source_url": "https://www.data.go.kr/catalog/15180494/openapi.json",
+        "upstream_operation_key": "75393"
+      },
+      "transport": {
+        "endpoint": "https://apis.data.go.kr/B555257/nationRegime/memberships",
+        "method": "GET",
+        "action": null,
+        "method_evidence": "registry_default_get"
+      },
+      "call_readiness": {
+        "status": "approval_required",
+        "reason": "non_auth_request_parameters_require_explicit_value_approval"
+      },
+      "requirements": {
+        "auth_parameter_names": [
+          "serviceKey"
+        ],
+        "approval_parameter_names": [
+          "kornNtnNm",
+          "ntnCd",
+          "numOfRows",
+          "pageNo",
+          "resultType"
+        ],
+        "all_request_parameters": [
+          {
+            "name": "kornNtnNm",
+            "label": "국가명. 일부만 입력해도 조회"
+          },
+          {
+            "name": "ntnCd",
+            "label": "국가코드(영문 2자리). 일부만 입력해도 조회"
+          },
+          {
+            "name": "serviceKey",
+            "label": "공공데이터포털에서 받은 인증키"
+          },
+          {
+            "name": "pageNo",
+            "label": "페이지 번호(1 이상 정수, 기본값 1)"
+          },
+          {
+            "name": "numOfRows",
+            "label": "한 페이지 결과 수(1~1000 정수, 기본값 10)"
+          },
+          {
+            "name": "resultType",
+            "label": "결과 형식(json 또는 xml, 기본값 json)"
+          }
+        ]
+      },
+      "eligibility": {
+        "status": "approval_required",
+        "excluded_reason": "required_parameter_approval"
+      }
+    },
+    {
       "operation_id": "f324b388cc50aee55ef55f28da66752308fa154dd88d1909ac1019b9defc484d",
       "protocol": "REST",
       "provenance": {
@@ -792797,6 +793323,60 @@
       }
     },
     {
+      "operation_id": "f5609f30ced1e05f6238d73ab9fb5de8f61e42816107de9a86cb0636bf8dc3ef",
+      "protocol": "REST",
+      "provenance": {
+        "provider": "data.go.kr",
+        "dataset_id": "15034004",
+        "operation_name": "교육훈련기관 전체 교수 또는 강사 대비 해당 교육훈련기관 소속 교수 또는 강사 현황",
+        "source_system": "data.go.kr",
+        "source_url": "https://www.data.go.kr/catalog/15034004/openapi.json",
+        "upstream_operation_key": "75197"
+      },
+      "transport": {
+        "endpoint": "https://apis.data.go.kr/B552881/cbinfoAllimiService2/getPbanProfLectrPnstaList2",
+        "method": "GET",
+        "action": null,
+        "method_evidence": "registry_default_get"
+      },
+      "call_readiness": {
+        "status": "approval_required",
+        "reason": "non_auth_request_parameters_require_explicit_value_approval"
+      },
+      "requirements": {
+        "auth_parameter_names": [
+          "serviceKey"
+        ],
+        "approval_parameter_names": [
+          "numOfRows",
+          "pageNo",
+          "year"
+        ],
+        "all_request_parameters": [
+          {
+            "name": "serviceKey",
+            "label": "공공데이터포털에서 받은 인증키"
+          },
+          {
+            "name": "pageNo",
+            "label": "페이지번호"
+          },
+          {
+            "name": "numOfRows",
+            "label": "한 페이지 결과 수"
+          },
+          {
+            "name": "year",
+            "label": "검색을 원하는 공시년도"
+          }
+        ]
+      },
+      "eligibility": {
+        "status": "approval_required",
+        "excluded_reason": "required_parameter_approval"
+      }
+    },
+    {
       "operation_id": "f5675c788037d57760af40e461caa26ee92d1551b2988bcbc1c57388f4f3200f",
       "protocol": "REST",
       "provenance": {
@@ -798391,60 +798971,6 @@
       }
     },
     {
-      "operation_id": "f74f04f9553e8bad70f7df02b39b8aa9711277c6aaa450c8eb0a0ab1f55562b9",
-      "protocol": "REST",
-      "provenance": {
-        "provider": "data.go.kr",
-        "dataset_id": "15034004",
-        "operation_name": "학습과정별 학습비",
-        "source_system": "data.go.kr",
-        "source_url": "https://www.data.go.kr/catalog/15034004/openapi.json",
-        "upstream_operation_key": "26893"
-      },
-      "transport": {
-        "endpoint": "https://apis.data.go.kr/B552881/cbinfoAllimiService1/getPbanStudCrseEdeList",
-        "method": "GET",
-        "action": null,
-        "method_evidence": "registry_default_get"
-      },
-      "call_readiness": {
-        "status": "approval_required",
-        "reason": "non_auth_request_parameters_require_explicit_value_approval"
-      },
-      "requirements": {
-        "auth_parameter_names": [
-          "ServiceKey"
-        ],
-        "approval_parameter_names": [
-          "numOfRows",
-          "pageNo",
-          "year"
-        ],
-        "all_request_parameters": [
-          {
-            "name": "ServiceKey",
-            "label": "공공데이터포털에서 받은 인증키"
-          },
-          {
-            "name": "pageNo",
-            "label": "페이지번호"
-          },
-          {
-            "name": "numOfRows",
-            "label": "한 페이지 결과 수"
-          },
-          {
-            "name": "year",
-            "label": "검색을 원하는 공시년도"
-          }
-        ]
-      },
-      "eligibility": {
-        "status": "approval_required",
-        "excluded_reason": "required_parameter_approval"
-      }
-    },
-    {
       "operation_id": "f75658a677fefbdef985854dc89865f998c38fe881a593e0e38a3deefb1a7f3f",
       "protocol": "REST",
       "provenance": {
@@ -801466,60 +801992,6 @@
           {
             "name": "serviceKey",
             "label": "인증키(서비스키)"
-          }
-        ]
-      },
-      "eligibility": {
-        "status": "approval_required",
-        "excluded_reason": "required_parameter_approval"
-      }
-    },
-    {
-      "operation_id": "f80dd336e1425f1d091170b1c9123d6d4544df5efac6d3832b97e2f30a00a3e3",
-      "protocol": "REST",
-      "provenance": {
-        "provider": "data.go.kr",
-        "dataset_id": "15034004",
-        "operation_name": "위반내용 및 조치결과",
-        "source_system": "data.go.kr",
-        "source_url": "https://www.data.go.kr/catalog/15034004/openapi.json",
-        "upstream_operation_key": "26894"
-      },
-      "transport": {
-        "endpoint": "https://apis.data.go.kr/B552881/cbinfoAllimiService1/getPbanVioltCntntsMesrRsltList",
-        "method": "GET",
-        "action": null,
-        "method_evidence": "registry_default_get"
-      },
-      "call_readiness": {
-        "status": "approval_required",
-        "reason": "non_auth_request_parameters_require_explicit_value_approval"
-      },
-      "requirements": {
-        "auth_parameter_names": [
-          "ServiceKey"
-        ],
-        "approval_parameter_names": [
-          "numOfRows",
-          "pageNo",
-          "year"
-        ],
-        "all_request_parameters": [
-          {
-            "name": "ServiceKey",
-            "label": "공공데이터포털에서 받은 인증키"
-          },
-          {
-            "name": "pageNo",
-            "label": "페이지번호"
-          },
-          {
-            "name": "numOfRows",
-            "label": "한 페이지 결과 수"
-          },
-          {
-            "name": "year",
-            "label": "검색을 원하는 공시년도"
           }
         ]
       },
@@ -811108,60 +811580,6 @@
       }
     },
     {
-      "operation_id": "fae74a57ffdf25b33f920144a014e84296cb7c9659639cf64ad9808156a815d4",
-      "protocol": "REST",
-      "provenance": {
-        "provider": "data.go.kr",
-        "dataset_id": "15034004",
-        "operation_name": "교육훈련기관 전체 교수 또는 강사 대비 해당 교육훈련기관 소속 교수 또는 강사 현황",
-        "source_system": "data.go.kr",
-        "source_url": "https://www.data.go.kr/catalog/15034004/openapi.json",
-        "upstream_operation_key": "26890"
-      },
-      "transport": {
-        "endpoint": "https://apis.data.go.kr/B552881/cbinfoAllimiService1/getPbanProfLectrPnstaList",
-        "method": "GET",
-        "action": null,
-        "method_evidence": "registry_default_get"
-      },
-      "call_readiness": {
-        "status": "approval_required",
-        "reason": "non_auth_request_parameters_require_explicit_value_approval"
-      },
-      "requirements": {
-        "auth_parameter_names": [
-          "ServiceKey"
-        ],
-        "approval_parameter_names": [
-          "numOfRows",
-          "pageNo",
-          "year"
-        ],
-        "all_request_parameters": [
-          {
-            "name": "ServiceKey",
-            "label": "공공데이터포털에서 받은 인증키"
-          },
-          {
-            "name": "pageNo",
-            "label": "페이지번호"
-          },
-          {
-            "name": "numOfRows",
-            "label": "한 페이지 결과 수"
-          },
-          {
-            "name": "year",
-            "label": "검색을 원하는 공시년도"
-          }
-        ]
-      },
-      "eligibility": {
-        "status": "approval_required",
-        "excluded_reason": "required_parameter_approval"
-      }
-    },
-    {
       "operation_id": "fae91d86ed5e39e0f038fdcfc3d2ef182ac31687204d1e0e7a35513cdbc2967c",
       "protocol": "REST",
       "provenance": {
@@ -814303,6 +814721,75 @@
           {
             "name": "_type",
             "label": "xml/json (Default : xml)"
+          }
+        ]
+      },
+      "eligibility": {
+        "status": "approval_required",
+        "excluded_reason": "required_parameter_approval"
+      }
+    },
+    {
+      "operation_id": "fbab68cae10258242913770802db3513a2a31a0dafc3ef88cf1dc0c178337d15",
+      "protocol": "REST",
+      "provenance": {
+        "provider": "data.go.kr",
+        "dataset_id": "15180482",
+        "operation_name": "통제번호_과학기술_및_산업분류_연계표_조회",
+        "source_system": "data.go.kr",
+        "source_url": "https://www.data.go.kr/catalog/15180482/openapi.json",
+        "upstream_operation_key": "75387"
+      },
+      "transport": {
+        "endpoint": "https://apis.data.go.kr/B555257/scienceIndustryClass/mappings",
+        "method": "GET",
+        "action": null,
+        "method_evidence": "registry_default_get"
+      },
+      "call_readiness": {
+        "status": "approval_required",
+        "reason": "non_auth_request_parameters_require_explicit_value_approval"
+      },
+      "requirements": {
+        "auth_parameter_names": [
+          "serviceKey"
+        ],
+        "approval_parameter_names": [
+          "cntrlNo",
+          "fstLinkSclsfCd",
+          "numOfRows",
+          "pageNo",
+          "resultType",
+          "secLinkSclsfCd"
+        ],
+        "all_request_parameters": [
+          {
+            "name": "serviceKey",
+            "label": "공공데이터포털에서 받은 인증키"
+          },
+          {
+            "name": "pageNo",
+            "label": "페이지 번호(1 이상 정수, 기본값 1)"
+          },
+          {
+            "name": "numOfRows",
+            "label": "한 페이지 결과 수(1~1000 정수, 기본값 10)"
+          },
+          {
+            "name": "resultType",
+            "label": "결과 형식(json 또는 xml, 기본값 json)"
+          },
+          {
+            "name": "cntrlNo",
+            "label": "통제번호. 앞자리부터 입력. 입력값으로 시작하는 값을 조회"
+          },
+          {
+            "name": "fstLinkSclsfCd",
+            "label": "1차연계소분류코드(응답에 나온 값 그대로). 같은 값만 조회"
+          },
+          {
+            "name": "secLinkSclsfCd",
+            "label": "2차연계소분류코드(응답에 나온 값 그대로). 같은 값만 조회"
           }
         ]
       },
@@ -828428,6 +828915,60 @@
           {
             "name": "serviceKey",
             "label": "공공데이터포털에서 받은 인증키"
+          }
+        ]
+      },
+      "eligibility": {
+        "status": "approval_required",
+        "excluded_reason": "required_parameter_approval"
+      }
+    },
+    {
+      "operation_id": "fff76efd61e571287f18ff59ca024c68e82f4de53cf01423da98a772d6bd4f8c",
+      "protocol": "REST",
+      "provenance": {
+        "provider": "data.go.kr",
+        "dataset_id": "15034004",
+        "operation_name": "연간 학습과정 운영 일정",
+        "source_system": "data.go.kr",
+        "source_url": "https://www.data.go.kr/catalog/15034004/openapi.json",
+        "upstream_operation_key": "75217"
+      },
+      "transport": {
+        "endpoint": "https://apis.data.go.kr/B552881/cbinfoAllimiService2/getPbanAnulStudOperInfoList2",
+        "method": "GET",
+        "action": null,
+        "method_evidence": "registry_default_get"
+      },
+      "call_readiness": {
+        "status": "approval_required",
+        "reason": "non_auth_request_parameters_require_explicit_value_approval"
+      },
+      "requirements": {
+        "auth_parameter_names": [
+          "serviceKey"
+        ],
+        "approval_parameter_names": [
+          "numOfRows",
+          "pageNo",
+          "year"
+        ],
+        "all_request_parameters": [
+          {
+            "name": "serviceKey",
+            "label": "공공데이터포털에서 받은 인증키"
+          },
+          {
+            "name": "pageNo",
+            "label": "페이지번호"
+          },
+          {
+            "name": "numOfRows",
+            "label": "한 페이지 결과 수"
+          },
+          {
+            "name": "year",
+            "label": "검색을 원하는 공시년도"
           }
         ]
       },

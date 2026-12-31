@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-30T12:06:01Z",
+  "generated_at": "2026-12-31T00:05:59Z",
   "provider": "data.go.kr",
   "registry": "/home/runner/work/datapan-registry/datapan-registry/data/data-go-kr.registry.json",
   "limit": 0,
@@ -4471,6 +4471,19 @@
       ]
     },
     {
+      "host": "info.cb.or.kr",
+      "kinds": [
+        "external_guide"
+      ],
+      "adapter_status": "guide_only",
+      "specs": 1,
+      "operations": 0,
+      "external_guide_specs": 1,
+      "sample_ids": [
+        "15034004"
+      ]
+    },
+    {
       "host": "info.korail.com",
       "kinds": [
         "external_guide"
@@ -4756,19 +4769,6 @@
       "external_guide_specs": 1,
       "sample_ids": [
         "15040871"
-      ]
-    },
-    {
-      "host": "www.cbinfo.or.kr",
-      "kinds": [
-        "external_guide"
-      ],
-      "adapter_status": "guide_only",
-      "specs": 1,
-      "operations": 0,
-      "external_guide_specs": 1,
-      "sample_ids": [
-        "15034004"
       ]
     },
     {
@@ -5064,8 +5064,8 @@
         "data_go_kr_gateway"
       ],
       "adapter_status": "builtin",
-      "specs": 7241,
-      "operations": 12077,
+      "specs": 7250,
+      "operations": 12086,
       "wms_operations": 7,
       "approval_required_operations": 4204,
       "sample_ids": [
