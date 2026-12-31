@@ -1,13 +1,13 @@
 {
-  "generated_at": "2026-12-31T00:05:59Z",
+  "generated_at": "2026-12-31T12:05:59Z",
   "provider": "data.go.kr",
   "registry": "/home/runner/work/datapan-registry/datapan-registry/data/data-go-kr.registry.json",
   "limit": 0,
   "truncated": false,
-  "filtered_count": 21500,
+  "filtered_count": 21501,
   "summary": {
-    "operations_total": 21500,
-    "data_go_kr_gateway_operations": 12082,
+    "operations_total": 21501,
+    "data_go_kr_gateway_operations": 12083,
     "external_endpoint_operations": 9227,
     "service_root_operations": 19,
     "no_endpoint_operations": 123,
@@ -491213,6 +491213,30 @@
       "response_params_count": 2,
       "missing_params": [
         "itemKywdNm"
+      ]
+    },
+    {
+      "dataset_id": "15180480",
+      "title": "무역안보관리원_전략기술_통제번호_연계표_조회서비스",
+      "organization": "무역안보관리원",
+      "source_category": "재정금융",
+      "operation": "전략기술_통제번호_연계표_조회",
+      "provider": "data.go.kr",
+      "endpoint": "https://apis.data.go.kr/B555257/techControl/mappings",
+      "endpoint_host": "apis.data.go.kr",
+      "dependency_class": "data_go_kr_gateway",
+      "adapter_status": "builtin",
+      "provider_family": "data.go.kr",
+      "api_type": "REST",
+      "data_format": "JSON+XML",
+      "dev_approval": "자동승인",
+      "prod_approval": "자동승인",
+      "approval_required": false,
+      "skip_reason": "missing_required_params",
+      "request_params_count": 5,
+      "response_params_count": 2,
+      "missing_params": [
+        "techCntrlNo"
       ]
     },
     {
