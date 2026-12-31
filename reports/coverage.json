@@ -1,21 +1,21 @@
 {
-  "generated_at": "2026-12-20T12:05:57Z",
+  "generated_at": "2026-12-31T12:05:59Z",
   "provider": "data.go.kr",
   "registry": "/home/runner/work/datapan-registry/datapan-registry/data/data-go-kr.registry.json",
   "source": "flag",
   "verification": "/home/runner/work/datapan-registry/datapan-registry/reports/latest-verification.json",
   "route_disposition": "/home/runner/work/datapan-registry/datapan-registry/reports/route-disposition.json",
   "summary": {
-    "specs": 12490,
-    "operations": 21458,
-    "callable_operations": 21316,
+    "specs": 12533,
+    "operations": 21501,
+    "callable_operations": 21359,
     "callable_operation_percent": 99.3,
-    "data_go_kr_gateway_operations": 12022,
-    "external_endpoint_operations": 9245,
-    "registered_adapter_operations": 9235,
+    "data_go_kr_gateway_operations": 12083,
+    "external_endpoint_operations": 9227,
+    "registered_adapter_operations": 9217,
     "missing_adapter_operations": 29,
     "external_adapter_coverage_percent": 99.7,
-    "approval_required_operations": 8121,
+    "approval_required_operations": 8147,
     "no_endpoint_operations": 123,
     "service_root_operations": 19,
     "unsupported_protocol_operations": 158,
@@ -41,14 +41,14 @@
   },
   "evidence": {
     "present": true,
-    "generated_at": "2026-12-19T23:57:31.321726Z",
-    "total": 23181,
-    "verified": 4341,
-    "failed": 1642,
-    "skipped": 17198,
+    "generated_at": "2026-12-31T01:52:18.535366Z",
+    "total": 28781,
+    "verified": 4580,
+    "failed": 1954,
+    "skipped": 22247,
     "unknown": 0,
-    "verified_percent": 18.7,
-    "evidence_operation_percent": 62.2
+    "verified_percent": 15.9,
+    "evidence_operation_percent": 71.0
   },
   "route_evidence": {
     "present": true,
@@ -259,11 +259,11 @@
         ],
         "adapter_status": "adapter",
         "specs": 203,
-        "operations": 459,
-        "external_endpoint_operations": 459,
+        "operations": 457,
+        "external_endpoint_operations": 457,
         "external_guide_specs": 23,
         "wms_operations": 4,
-        "approval_required_operations": 72,
+        "approval_required_operations": 70,
         "sample_ids": [
           "15015052",
           "15028102",
@@ -375,23 +375,6 @@
         ]
       },
       {
-        "host": "data.ex.co.kr",
-        "provider": "ex",
-        "kinds": [
-          "external_endpoint"
-        ],
-        "adapter_status": "adapter",
-        "specs": 100,
-        "operations": 279,
-        "external_endpoint_operations": 279,
-        "approval_required_operations": 271,
-        "sample_ids": [
-          "15040463",
-          "15040465",
-          "15040468"
-        ]
-      },
-      {
         "host": "open.assembly.go.kr",
         "provider": "open-assembly",
         "kinds": [
@@ -411,15 +394,32 @@
         ]
       },
       {
+        "host": "data.ex.co.kr",
+        "provider": "ex",
+        "kinds": [
+          "external_endpoint"
+        ],
+        "adapter_status": "adapter",
+        "specs": 100,
+        "operations": 277,
+        "external_endpoint_operations": 277,
+        "approval_required_operations": 269,
+        "sample_ids": [
+          "15040463",
+          "15040465",
+          "15040468"
+        ]
+      },
+      {
         "host": "opendart.fss.or.kr",
         "kinds": [
           "external_endpoint"
         ],
         "adapter_status": "adapter",
         "specs": 83,
-        "operations": 197,
-        "external_endpoint_operations": 197,
-        "approval_required_operations": 191,
+        "operations": 191,
+        "external_endpoint_operations": 191,
+        "approval_required_operations": 185,
         "sample_ids": [
           "15034604",
           "15060602",
@@ -571,24 +571,6 @@
         ]
       },
       {
-        "host": "www.work24.go.kr",
-        "kinds": [
-          "external_endpoint",
-          "external_guide"
-        ],
-        "adapter_status": "adapter",
-        "specs": 30,
-        "operations": 83,
-        "external_endpoint_operations": 83,
-        "external_guide_specs": 29,
-        "approval_required_operations": 14,
-        "sample_ids": [
-          "15003549",
-          "15026112",
-          "15027228"
-        ]
-      },
-      {
         "host": "www.garak.co.kr",
         "kinds": [
           "external_endpoint",
@@ -622,6 +604,24 @@
           "15000354",
           "15004414",
           "15004788"
+        ]
+      },
+      {
+        "host": "www.work24.go.kr",
+        "kinds": [
+          "external_endpoint",
+          "external_guide"
+        ],
+        "adapter_status": "adapter",
+        "specs": 30,
+        "operations": 79,
+        "external_endpoint_operations": 79,
+        "external_guide_specs": 29,
+        "approval_required_operations": 14,
+        "sample_ids": [
+          "15003549",
+          "15026112",
+          "15027228"
         ]
       },
       {
@@ -729,24 +729,6 @@
         ]
       },
       {
-        "host": "kopis.or.kr",
-        "kinds": [
-          "external_endpoint",
-          "external_guide"
-        ],
-        "adapter_status": "adapter",
-        "specs": 21,
-        "operations": 54,
-        "external_endpoint_operations": 54,
-        "external_guide_specs": 19,
-        "approval_required_operations": 54,
-        "sample_ids": [
-          "15097805",
-          "15097806",
-          "15097807"
-        ]
-      },
-      {
         "host": "www.nfqs.go.kr",
         "kinds": [
           "external_endpoint",
@@ -762,6 +744,24 @@
           "15001668",
           "15001702",
           "15009422"
+        ]
+      },
+      {
+        "host": "kopis.or.kr",
+        "kinds": [
+          "external_endpoint",
+          "external_guide"
+        ],
+        "adapter_status": "adapter",
+        "specs": 21,
+        "operations": 50,
+        "external_endpoint_operations": 50,
+        "external_guide_specs": 19,
+        "approval_required_operations": 50,
+        "sample_ids": [
+          "15097805",
+          "15097806",
+          "15097807"
         ]
       },
       {
@@ -2992,7 +2992,7 @@
     ]
   },
   "adapters": {
-    "generated_at": "2026-12-20T14:00:59Z",
+    "generated_at": "2026-12-31T13:13:30Z",
     "datapan_version": "0.1.0-dev",
     "adapter_count": 138,
     "host_count": 173,

@@ -31,6 +31,9 @@ from dataclasses import dataclass
 from io import BytesIO
 from typing import Any
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import atomic_output
+
 
 PUBLISHER_WORKFLOW_PATH = ".github/workflows/huggingface-distribution.yml"
 PROMOTION_WORKFLOW_PATH = ".github/workflows/catalogue-verified-promotion.yml"
@@ -128,6 +131,11 @@ def exact_positive_int(value: Any, label: str) -> int:
     if isinstance(value, bool) or not isinstance(value, int) or value < 1:
         raise RecoveryError(f"{label}_invalid")
     return value
+
+
+def diagnostic_id(value: Any) -> int | None:
+    """Preserve valid IDs in a blocked report, never coerce invalid input."""
+    return value if type(value) is int and value > 0 else None
 
 
 def exact_sha(value: Any, pattern: re.Pattern[str], label: str) -> str:
@@ -672,14 +680,15 @@ class PublicationAckRecovery:
                 continue
             if parse_time(row.get("created_at"), "publisher_run_created_at") >= cutoff:
                 successful.append(row)
-        if len(successful) > MAX_PUBLISHER_RUNS:
-            raise RecoveryError("discovery_limit_exceeded")
+
         def ordering(row: Mapping[str, Any]) -> tuple[dt.datetime, int]:
             return (
                 parse_time(row.get("created_at"), "publisher_run_created_at"),
-                exact_positive_int(row.get("id"), "publisher_run_id"),
+                (diagnostic_id(row.get("id")) or 0) if overflow
+                else exact_positive_int(row.get("id"), "publisher_run_id"),
             )
 
+        overflow = len(successful) > MAX_PUBLISHER_RUNS
         successful.sort(key=ordering)
         return successful
 
@@ -809,6 +818,7 @@ class PublicationAckRecovery:
         initial: Mapping[str, Any],
         *,
         expected_attempt: int | None,
+        prior: Mapping[str, Any] | None = None,
     ) -> dict[str, Any] | None:
         if not self.repository_id or not self.default_branch or not self.publisher_workflow_id:
             raise RecoveryError("recovery_not_initialized")
@@ -829,21 +839,30 @@ class PublicationAckRecovery:
         )
         if expected_attempt is not None and attempt != expected_attempt:
             raise RecoveryError("publisher_event_attempt_mismatch")
-        exact = self._api_payload(f"actions/runs/{run_id}/attempts/{attempt}")
-        exact_identity = validate_workflow_run(
-            exact, repository=self.repository, repository_id=self.repository_id,
-            workflow_path=PUBLISHER_WORKFLOW_PATH, workflow_id=self.publisher_workflow_id,
-            default_branch=self.default_branch, required_event="workflow_dispatch", allow_failed_dispatch=allow_failed,
-        )
-        if exact_identity != (run_id, attempt, head_sha):
-            raise RecoveryError("publisher_attempt_identity_mismatch")
-        jobs = self._list_jobs(run_id, attempt)
-        disposition, job_start, job_end = validate_job_and_steps(jobs, run_id=run_id, attempt=attempt, head_sha=head_sha)
-        if disposition == "non_publishing_validation":
-            self.summary["non_publishing_validations"] += 1
-            return None
+        if prior is not None:
+            # A completed attempt's validated job window is immutable. Keep it
+            # only for this fallback; reread mutable artifacts and latest run.
+            if (run_id, attempt, head_sha, self.publisher_workflow_id) != (
+                prior["run_id"], prior["attempt"], prior["head_sha"], prior["workflow_id"],
+            ):
+                raise RecoveryError("publisher_receipt_identity_changed")
+            attempt_start, job_start, job_end = prior["verified_window"]
+        else:
+            exact = self._api_payload(f"actions/runs/{run_id}/attempts/{attempt}")
+            exact_identity = validate_workflow_run(
+                exact, repository=self.repository, repository_id=self.repository_id,
+                workflow_path=PUBLISHER_WORKFLOW_PATH, workflow_id=self.publisher_workflow_id,
+                default_branch=self.default_branch, required_event="workflow_dispatch", allow_failed_dispatch=allow_failed,
+            )
+            if exact_identity != (run_id, attempt, head_sha):
+                raise RecoveryError("publisher_attempt_identity_mismatch")
+            jobs = self._list_jobs(run_id, attempt)
+            disposition, job_start, job_end = validate_job_and_steps(jobs, run_id=run_id, attempt=attempt, head_sha=head_sha)
+            if disposition == "non_publishing_validation":
+                self.summary["non_publishing_validations"] += 1
+                return None
+            attempt_start = parse_time(exact.get("run_started_at") or exact.get("created_at"), "publisher_attempt_started_at")
         artifacts = self._list_artifacts(run_id)
-        attempt_start = parse_time(exact.get("run_started_at") or exact.get("created_at"), "publisher_attempt_started_at")
         candidates: list[dict[str, Any]] = []
         for artifact in artifacts:
             if artifact.get("name") != RECEIPT_ARTIFACT_NAME or artifact.get("expired") is not False:
@@ -870,35 +889,45 @@ class PublicationAckRecovery:
             candidates.append(artifact)
         if len(candidates) != 1:
             raise RecoveryError("publication_receipt_artifact_missing_or_ambiguous")
-        if self.summary["receipt_downloads"] >= MAX_RECEIPT_DOWNLOADS:
-            raise RecoveryError("receipt_download_limit_exceeded")
         artifact = candidates[0]
         artifact_id = exact_positive_int(artifact.get("id"), "publication_artifact_id")
-        self.summary["receipt_downloads"] += 1
-        downloaded = self.api.request(
-            f"repos/{self.repository}/actions/artifacts/{artifact_id}/zip",
-            maximum=MAX_ARCHIVE_BYTES,
-        )
-        raw_archive = downloaded.body
-        if not raw_archive or len(raw_archive) > MAX_ARCHIVE_BYTES:
-            raise RecoveryError("publication_archive_size_invalid")
-        if len(raw_archive) != int(artifact["size_in_bytes"]):
-            raise RecoveryError("publication_archive_api_size_mismatch")
-        declared_length = downloaded.headers.get("Content-Length") or downloaded.headers.get("content-length")
-        if declared_length is not None and (not declared_length.isdigit() or int(declared_length) != len(raw_archive)):
-            raise RecoveryError("publication_archive_content_length_mismatch")
-        digest_value = artifact.get("digest")
-        if digest_value is not None:
-            expected_digest = str(digest_value)
-            if expected_digest.startswith("sha256:"):
-                expected_digest = expected_digest[len("sha256:"):]
-            if not SHA256.fullmatch(expected_digest) or hashlib.sha256(raw_archive).hexdigest() != expected_digest:
-                raise RecoveryError("publication_archive_digest_mismatch")
-        receipt_raw, binding_raw = extract_receipt_archive(raw_archive)
+        if prior is not None:
+            if artifact_id != prior["artifact_id"] or job_start.isoformat() != prior["publisher_job_started_at"]:
+                raise RecoveryError("publisher_receipt_identity_changed")
+            archive_sha = prior["archive_sha256"]
+            if (artifact["size_in_bytes"] != prior["artifact_size"]
+                    or artifact.get("digest") != prior["artifact_digest"]):
+                raise RecoveryError("publisher_receipt_metadata_changed")
+            receipt_raw, binding_raw = prior["receipt_raw"], prior["source_binding_raw"]
+        else:
+            if self.summary["receipt_downloads"] >= MAX_RECEIPT_DOWNLOADS:
+                raise RecoveryError("receipt_download_limit_exceeded")
+            self.summary["receipt_downloads"] += 1
+            downloaded = self.api.request(
+                f"repos/{self.repository}/actions/artifacts/{artifact_id}/zip",
+                maximum=MAX_ARCHIVE_BYTES,
+            )
+            raw_archive = downloaded.body
+            if not raw_archive or len(raw_archive) > MAX_ARCHIVE_BYTES:
+                raise RecoveryError("publication_archive_size_invalid")
+            if len(raw_archive) != int(artifact["size_in_bytes"]):
+                raise RecoveryError("publication_archive_api_size_mismatch")
+            declared_length = downloaded.headers.get("Content-Length") or downloaded.headers.get("content-length")
+            if declared_length is not None and (not declared_length.isdigit() or int(declared_length) != len(raw_archive)):
+                raise RecoveryError("publication_archive_content_length_mismatch")
+            archive_sha = hashlib.sha256(raw_archive).hexdigest()
+            digest_value = artifact.get("digest")
+            if digest_value is not None:
+                expected_digest = str(digest_value).removeprefix("sha256:")
+                if not SHA256.fullmatch(expected_digest) or archive_sha != expected_digest:
+                    raise RecoveryError("publication_archive_digest_mismatch")
+            receipt_raw, binding_raw = extract_receipt_archive(raw_archive)
         publication = verify_receipt(
             receipt_raw, binding_raw, repository=self.repository,
             workflow_head_sha=head_sha, root=self.root,
         )
+        if prior is not None and publication["source_sha"] != prior["publication"]["source_sha"]:
+            raise RecoveryError("publisher_receipt_identity_changed")
         after = self._api_payload(f"actions/runs/{run_id}")
         after_identity = validate_workflow_run(
             after, repository=self.repository, repository_id=self.repository_id,
@@ -915,7 +944,9 @@ class PublicationAckRecovery:
             "workflow_id": self.publisher_workflow_id,
             "artifact_id": artifact_id,
             "artifact_size": int(artifact["size_in_bytes"]),
-            "archive_sha256": hashlib.sha256(raw_archive).hexdigest(),
+            "archive_sha256": archive_sha,
+            "verified_window": (attempt_start, job_start, job_end),
+            "artifact_digest": artifact.get("digest"),
             "receipt_sha256": hashlib.sha256(receipt_raw).hexdigest(),
             "receipt_raw": receipt_raw,
             "source_binding_raw": binding_raw,
@@ -1380,7 +1411,7 @@ class PublicationAckRecovery:
             raise RecoveryError("already_acknowledged_publication_ambiguous")
         return len(matches) == 1
 
-    def acknowledge_verified_catalogue(self, verified: Mapping[str, Any], expected_source: str) -> None:
+    def acknowledge_verified_catalogue(self, verified: Mapping[str, Any], expected_source: str) -> bool:
         """Acknowledge a fast-forwarded deterministic promotion outside the legacy C journal."""
         from catalogue_verified_promotion import ACK_PREFIX
 
@@ -1399,13 +1430,18 @@ class PublicationAckRecovery:
         manifest = git_write("show", f"{source}:manifest.json")
         manifest_sha = hashlib.sha256(manifest).hexdigest()
         message = git_write("show", "-s", "--format=%B", source).decode()
-        if (publication["manifest_sha256"] != manifest_sha
-                or f"Catalogue-manifest: {manifest_sha}" not in message.splitlines()
-                or not re.search(r"^Catalogue-observation: [0-9a-f]{64}$", message, re.M)):
+        if publication["manifest_sha256"] != manifest_sha:
             raise RecoveryError("catalogue_ack_commit_binding_mismatch")
+        # A dispatcher can publish an ordinary main commit while carrying a
+        # catalogue promotion title. It is not a source this contract can
+        # acknowledge; leave it for the legacy outside-C classifier instead of
+        # blocking acknowledgement of other catalogue publications.
+        if (f"Catalogue-manifest: {manifest_sha}" not in message.splitlines()
+                or not re.search(r"^Catalogue-observation: [0-9a-f]{64}$", message, re.M)):
+            return False
         ref = ACK_PREFIX + source
         if git_write("ls-remote", "--refs", "origin", ref).strip():
-            return
+            return True
         receipt = json.dumps({"schema_version": "datapan.catalogue-publication-ack.v1",
                               "status": "read-back-confirmed", "publication": publication,
                               "receipt_sha256": verified["receipt_sha256"], "publisher_run_id": verified["run_id"],
@@ -1417,24 +1453,29 @@ class PublicationAckRecovery:
                            "user.email=41898282+github-actions[bot]@users.noreply.github.com", "commit-tree",
                            tree, "-p", source, "-m", "Acknowledge anonymous catalogue publication read-back").decode().strip()
         git_write("push", "origin", f"{commit}:{ref}")
+        return True
 
-    def handle_verified_catalogue_publisher(self, initial: Mapping[str, Any], attempt: int | None) -> bool:
+    def handle_verified_catalogue_publisher(
+        self, initial: Mapping[str, Any], attempt: int | None,
+    ) -> tuple[bool, dict[str, Any] | None]:
+        """Return whether handled and, only for legacy fallback, its verified receipt."""
         match = re.fullmatch(r"Catalogue publication ([a-f0-9]{40})", str(initial.get("display_title", "")))
         if match is None:
-            return False
+            return False, None
         from catalogue_verified_promotion import alert
 
         try:
             verified = self.authenticate_publisher(initial, expected_attempt=attempt)
             if verified is None:
                 raise RecoveryError("catalogue_publisher_did_not_publish")
-            self.acknowledge_verified_catalogue(verified, match[1])
+            if not self.acknowledge_verified_catalogue(verified, match[1]):
+                return False, verified
         except (RecoveryError, subprocess.SubprocessError, OSError) as exc:
             alert(str(exc) if isinstance(exc, RecoveryError) else "catalogue_ack_persistence_failed")
             raise
         self.summary["outcome"] = "catalogue_read_back_confirmed"
         self.summary["github_requests"] = self.api.request_count
-        return True
+        return True, None
 
     def run(
         self,
@@ -1448,22 +1489,29 @@ class PublicationAckRecovery:
             raise RecoveryError("workflow_event_unsupported")
         self.summary["mode"] = mode
         self.initialize()
-        candidates = (
-            [(row, None) for row in self.discover()]
-            if mode == "schedule"
-            else self.publisher_runs(mode, event)
-        )
+        candidates = self.publisher_runs(mode, event)
+        if len(candidates) > MAX_PUBLISHER_RUNS:
+            # A complete discovery page is bounded at 100. Report *all* unverified
+            # identities in order; never admit a prefix or write a partial ACK.
+            self.summary["unresolved_candidates"] = [
+                {"run_id": diagnostic_id(row.get("id")), "run_attempt": diagnostic_id(row.get("run_attempt")),
+                 "reason": "discovery_limit_exceeded"}
+                for row, _ in candidates
+            ]
+            self.summary.update(outcome="recovery_blocked", reason="discovery_limit_exceeded",
+                                github_requests=self.api.request_count)
+            return self.summary
         self.summary["publisher_runs_considered"] = len(candidates)
         # Remove new deterministic promotions from the legacy C reader. Its
         # journal is scoped to the older processor's ownership records only.
         legacy = []
         for initial, event_attempt in candidates:
-            if not self.handle_verified_catalogue_publisher(initial, event_attempt):
-                legacy.append((initial, event_attempt))
+            handled, prior = self.handle_verified_catalogue_publisher(initial, event_attempt)
+            if not handled:
+                legacy.append((initial, event_attempt, prior))
         if candidates and not legacy:
             return self.summary
-        candidates = legacy
-        if not candidates:
+        if not legacy:
             self.summary["outcome"] = "no_publisher_runs"
             self.summary["github_requests"] = self.api.request_count
             return self.summary
@@ -1473,12 +1521,17 @@ class PublicationAckRecovery:
             or not isinstance(snapshot[0], Mapping) or not isinstance(snapshot[1], str)
         ):
             raise RecoveryError("promotion_journal_snapshot_unavailable")
-        for initial, event_attempt in candidates:
+        for initial, event_attempt, prior in legacy:
             # Commit-associated PR rows are scoped to a single receipt source;
             # do not reuse a prior publisher's live read-back by PR number.
             self._pr_readbacks.clear()
             try:
-                verified = self.authenticate_publisher(initial, expected_attempt=event_attempt)
+                # The catalogue pass already authenticated this exact candidate.
+                # Read-only classification uses that proof; reserve live rechecks
+                # for a candidate that could actually mutate the C journal.
+                verified = prior if prior is not None else self.authenticate_publisher(
+                    initial, expected_attempt=event_attempt,
+                )
             except RecoveryError as exc:
                 if mode != "schedule":
                     raise
@@ -1510,6 +1563,10 @@ class PublicationAckRecovery:
                 disposition, association = self.classify_publication(
                     verified, snapshot[0], source_claims=source_claims,
                 )
+                if disposition == "canonical" and prior is not None:
+                    verified = self.authenticate_publisher(initial, expected_attempt=event_attempt, prior=prior)
+                    if verified is None:
+                        raise RecoveryError("publisher_disposition_changed")
             except RecoveryError as exc:
                 if mode != "schedule":
                     raise
@@ -1586,7 +1643,7 @@ def write_summary(path: pathlib.Path, summary: Mapping[str, Any]) -> None:
     encoded = json.dumps(summary, sort_keys=True, ensure_ascii=False, indent=2).encode("utf-8") + b"\n"
     if len(encoded) > 64 * 1024:
         raise RecoveryError("recovery_summary_too_large")
-    path.write_bytes(encoded)
+    atomic_output.atomic_write(path, encoded)
 
 
 def main() -> int:

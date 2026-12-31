@@ -359,7 +359,7 @@ def build_report(current_paths: dict[str, pathlib.Path] | None = None) -> dict[s
     current_health = artifact_identity(health_path, health_relative)
     with registry_path.open("rb") as handle:
         registry_prefix = handle.read(160)
-    if registry_prefix.startswith(b"version https://git-lfs.github.com/spec/v1"):
+    if registry_prefix.startswith((b"version https://huggingface.co/datasets/StatPan/datapan-registry/spec/v1", b"version https://git-lfs.github.com/spec/v1")):
         raise ValueError("current registry is an unmaterialized Git LFS pointer; materialize exact candidate bytes first")
     mismatches: list[dict[str, Any]] = []
     for path, historical in ((registry_path, HISTORICAL_REGISTRY), (health_path, HISTORICAL_HEALTH)):

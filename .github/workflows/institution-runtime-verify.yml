@@ -47,7 +47,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           path: datapan-registry
-          lfs: true
+          lfs: false
 
       - name: Checkout CLI
         uses: actions/checkout@v7
@@ -63,7 +63,11 @@ jobs:
           check-latest: true
           cache-dependency-path: datapan-cli/go.sum
 
-      - name: Confirm registry LFS file is materialized
+      - name: Materialize canonical registry from Hugging Face
+        working-directory: datapan-registry
+        run: python3 scripts/materialize-canonical-registry.py
+
+      - name: Confirm registry payload is materialized
         run: |
           bytes="$(wc -c < datapan-registry/data/data-go-kr.registry.json)"
           echo "data-go-kr.registry.json bytes=${bytes}"

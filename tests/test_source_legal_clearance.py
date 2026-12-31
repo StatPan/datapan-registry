@@ -153,6 +153,81 @@ class SourceLegalClearanceTests(unittest.TestCase):
 
         _check(_mut_extra_negative_field, "Additional properties are not allowed")
 
+    def test_copy_right_art7_and_non_kogl1_codes_stay_rejected_fail_closed(self) -> None:
+        base_policy = _load_repo_policy()
+        schema_path = ROOT / "schemas/datapan.source-legal-clearance.v1.schema.json"
+        for code in (
+            "COPYRIGHT_ART7",
+            "copyright_art7",
+            "KOGL_1",
+            "kogl_2",
+            "kogl_3",
+            "kogl_4",
+        ):
+            with self.subTest(code=code):
+                with tempfile.TemporaryDirectory() as tmp:
+                    tmp_path = pathlib.Path(tmp)
+                    sources_dir = tmp_path / "sources"
+                    _copy_sources(sources_dir)
+                    policy = copy.deepcopy(base_policy)
+                    policy["allowed_hosted_licenses"].append(code)
+                    policy_file = tmp_path / "policy.json"
+                    policy_file.write_text(json.dumps(policy), encoding="utf-8")
+                    errors = MOD.validate_clearance(
+                        policy_path=policy_file,
+                        schema_path=schema_path,
+                        sources_dir=sources_dir,
+                    )
+                    self.assertTrue(
+                        any("is not one of" in err for err in errors),
+                        msg=errors,
+                    )
+        self.assertIn("kogl_1", base_policy["allowed_hosted_licenses"])
+
+    def test_unreviewed_source_cannot_claim_any_allowed_license(self) -> None:
+        base_policy = _load_repo_policy()
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = pathlib.Path(tmp)
+            sources_dir = tmp_path / "sources"
+            _copy_sources(sources_dir)
+            policy = copy.deepcopy(base_policy)
+            unreviewed = next(
+                entry for entry in policy["sources"] if entry["clearance_status"] == "unreviewed"
+            )
+            unreviewed["allowed_rights_scope"]["allowed_licenses"] = ["kogl_1"]
+            policy_file = tmp_path / "policy.json"
+            policy_file.write_text(json.dumps(policy), encoding="utf-8")
+            errors = MOD.validate_clearance(
+                policy_path=policy_file,
+                schema_path=ROOT / "schemas/datapan.source-legal-clearance.v1.schema.json",
+                sources_dir=sources_dir,
+            )
+            self.assertTrue(
+                any("unreviewed sources must restrict allowed_licenses to []" in err for err in errors),
+                msg=errors,
+            )
+
+    def test_attribution_required_licenses_must_be_subset_of_allowed_licenses(self) -> None:
+        base_policy = _load_repo_policy()
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = pathlib.Path(tmp)
+            sources_dir = tmp_path / "sources"
+            _copy_sources(sources_dir)
+            policy = copy.deepcopy(base_policy)
+            data_go_kr = next(entry for entry in policy["sources"] if entry["source_id"] == "data_go_kr")
+            data_go_kr["allowed_rights_scope"]["allowed_licenses"] = ["unrestricted"]
+            policy_file = tmp_path / "policy.json"
+            policy_file.write_text(json.dumps(policy), encoding="utf-8")
+            errors = MOD.validate_clearance(
+                policy_path=policy_file,
+                schema_path=ROOT / "schemas/datapan.source-legal-clearance.v1.schema.json",
+                sources_dir=sources_dir,
+            )
+            self.assertTrue(
+                any("attribution_required_licenses must be a subset of allowed_licenses" in err for err in errors),
+                msg=errors,
+            )
+
     def test_data_go_kr_includes_unrestricted_and_documents_exclusions(self) -> None:
         policy = _load_repo_policy()
         self.assertIn("unrestricted", policy["allowed_hosted_licenses"])

@@ -12,18 +12,33 @@ import pathlib
 import sys
 import tarfile
 from collections import defaultdict
+from datetime import datetime
 from typing import Any
 
 import jsonschema
+
+SCRIPTS_DIR = pathlib.Path(__file__).resolve().parent
+if str(SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS_DIR))
+
+from rights_inputs import parse_unique_json
+from rights_snapshot import (
+    check_time, load_join, load_unique_json, manifest_only_operations, restrict_expiry,
+)
+from source_legal_clearance import (  # noqa: E402
+    DEFAULT_CLEARANCE_PATH,
+    UNSET as CLEARANCE_UNSET,
+    classify_distribution_policy as evaluate_distribution_policy,
+)
 
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 DEFAULT_MANIFEST = ROOT / "reports/data-go-kr/operation-manifest.json"
 DEFAULT_SCHEMA = ROOT / "schemas/datapan.dataset-resolver.v1.schema.json"
 DEFAULT_OUTPUT_DIR = ROOT / ".datapan/resolvers/v1"
+DEFAULT_CLEARANCE = DEFAULT_CLEARANCE_PATH
 INDEX_SCHEMA_VERSION = "datapan.dataset-resolver-index.v1"
 RESOLVER_SCHEMA_VERSION = "datapan.dataset-resolver.v1"
-RESTRICTED_LICENSES = frozenset({"kogl_2", "kogl_4", "cc_by_nc_sa", "non_commercial"})
 
 
 def _load_json(path: pathlib.Path) -> Any:
@@ -42,43 +57,24 @@ def _sha256_bytes(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def classify_distribution_policy(provider: str, rights: dict[str, Any] | None) -> str:
-    """Fail-closed Zone A vs Zone B classification from observed upstream rights."""
-    if provider == "portal.koreaconnect.kr" or not isinstance(rights, dict):
-        return "byo_local_only"
-    license_code = str(rights.get("license_code") or "").strip().lower()
-    if (
-        rights.get("commercial_ok") is True
-        and rights.get("third_party_rights") is False
-        and license_code not in RESTRICTED_LICENSES
-    ):
-        return "hosted_pack_ok"
-    return "byo_local_only"
-
-
-def _normalize_rights_map(source_rights_path: pathlib.Path | None) -> dict[str, dict[str, Any]]:
-    if source_rights_path is None:
-        return {}
-    payload = _load_json(source_rights_path)
-    out: dict[str, dict[str, Any]] = {}
-    if isinstance(payload, dict) and isinstance(payload.get("entries"), list):
-        for entry in payload["entries"]:
-            if not isinstance(entry, dict):
-                continue
-            ds_id = str(entry.get("spec_id") or entry.get("dataset_id") or "").strip()
-            if ds_id:
-                out[ds_id] = entry
-    elif isinstance(payload, dict) and isinstance(payload.get("datasets"), list):
-        for ds in payload["datasets"]:
-            if not isinstance(ds, dict):
-                continue
-            ds_id = str(ds.get("id") or ds.get("dataset_id") or "").strip()
-            rights = ds.get("rights")
-            if ds_id and isinstance(rights, dict):
-                out[ds_id] = {**rights, "provider": ds.get("provider")}
-    else:
-        raise ValueError(f"unsupported source-rights format: {source_rights_path}")
-    return out
+def classify_distribution_policy(
+    provider: str,
+    rights: dict[str, Any] | None,
+    *,
+    clearance_policy: dict[str, Any] | None | object = CLEARANCE_UNSET,
+    clearance_path: pathlib.Path | str | None = None,
+    now: datetime | str | None = None,
+    dataset: dict[str, Any] | None = None,
+) -> str:
+    """Fail-closed Zone A vs Zone B classification via policy/source-legal-clearance.v1.json."""
+    return evaluate_distribution_policy(
+        provider,
+        rights,
+        clearance_policy=clearance_policy,
+        clearance_path=clearance_path,
+        now=now,
+        dataset=dataset,
+    )
 
 
 def _clean_rights_block(rights: dict[str, Any] | None) -> dict[str, Any]:
@@ -91,6 +87,7 @@ def _clean_rights_block(rights: dict[str, Any] | None) -> dict[str, Any]:
             "observed_at": None,
         }
     return {
+        **({"expires_at": rights["expires_at"]} if "expires_at" in rights else {}),
         "commercial_ok": rights["commercial_ok"] if isinstance(rights.get("commercial_ok"), bool) else None,
         "derivative_ok": rights["derivative_ok"] if isinstance(rights.get("derivative_ok"), bool) else None,
         "third_party_rights": (
@@ -102,29 +99,34 @@ def _clean_rights_block(rights: dict[str, Any] | None) -> dict[str, Any]:
 
 
 def build_resolver_payloads(
-    manifest: dict[str, Any],
+    manifest: dict[str, Any] | pathlib.Path,
     *,
+    registry: pathlib.Path | bytes | None = None,
+    rights_snapshot: pathlib.Path | None = None,
     rights_by_dataset: dict[str, dict[str, Any]] | None = None,
     dataset_filter: set[str] | None = None,
     schema: dict[str, Any] | None = None,
+    clearance_policy: dict[str, Any] | None | object = CLEARANCE_UNSET,
+    clearance_path: pathlib.Path | str | None = None,
+    now: datetime | str | None = None,
 ) -> tuple[dict[str, bytes], dict[str, Any]]:
     """Build deterministic compact per-dataset JSON payloads and index metadata."""
-    source_snapshot = manifest.get("source_snapshot") or {}
-    source_sha = str(source_snapshot.get("sha256") or "")
-    if len(source_sha) != 64:
-        raise ValueError("operation-manifest lacks a 64-hex source_snapshot.sha256")
+    if rights_by_dataset is not None:
+        raise ValueError("detached rights map: original source-rights path and digest required")
+    if registry is None:
+        if rights_snapshot is not None:
+            raise ValueError("rights require a registry")
+        if isinstance(manifest, pathlib.Path):
+            manifest = load_unique_json(manifest)
+        rows, rights_map = None, {}
+        admitted = manifest_only_operations(manifest)
+    else:
+        manifest, rows, admitted, _, rights_map = load_join(manifest, registry, rights_snapshot, now)
+    source_sha = manifest["source_snapshot"]["sha256"]
 
-    rights_map = rights_by_dataset or {}
     grouped: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
 
-    for op in manifest.get("operations") or []:
-        if not isinstance(op, dict):
-            continue
-        prov = op.get("provenance") or {}
-        ds_id = str(prov.get("dataset_id") or "").strip()
-        provider = str(prov.get("provider") or "data.go.kr").strip() or "data.go.kr"
-        if not ds_id:
-            continue
+    for op, ds_id, provider, _ in admitted:
         if dataset_filter is not None and ds_id not in dataset_filter:
             continue
         transport = op.get("transport") or {}
@@ -138,7 +140,7 @@ def build_resolver_payloads(
         grouped[(ds_id, provider)].append(
             {
                 "operation_id": str(op["operation_id"]),
-                "operation_name": str(prov.get("operation_name") or ""),
+                "operation_name": op["provenance"]["operation_name"],
                 "protocol": protocol,
                 "method": transport.get("method"),
                 "endpoint": endpoint,
@@ -159,14 +161,27 @@ def build_resolver_payloads(
 
     for (ds_id, provider) in sorted(grouped):
         ops = sorted(grouped[(ds_id, provider)], key=lambda item: item["operation_id"])
+        if ds_id in index_entries:
+            raise ValueError("conflicting dataset providers")
         raw_rights = rights_map.get(ds_id)
         effective_provider = str((raw_rights or {}).get("provider") or provider)
+        policy = classify_distribution_policy(
+            provider,
+            raw_rights,
+            clearance_policy=clearance_policy,
+            clearance_path=clearance_path,
+            dataset=rows[ds_id] if rows is not None else None,
+            now=now,
+        )
+        if policy == "hosted_pack_ok":
+            # Preserve the earliest dataset, snapshot or observation deadline for archive checks.
+            raw_rights = restrict_expiry(raw_rights, rows[ds_id])
         payload = {
             "schema_version": RESOLVER_SCHEMA_VERSION,
             "dataset_id": ds_id,
             "provider": effective_provider,
             "source_registry_sha256": source_sha,
-            "distribution_policy": classify_distribution_policy(effective_provider, raw_rights),
+            "distribution_policy": policy,
             "rights": _clean_rights_block(raw_rights),
             "operations": ops,
         }
@@ -241,19 +256,38 @@ def _safe_archive_relpath(rel_path: str) -> str:
     return posix.as_posix()
 
 
+def _validate_archive_dataset(validator, ds_id: str, entry: dict[str, Any], data: bytes) -> None:
+    payload = parse_unique_json(data)
+    try:
+        validator.validate(payload)
+    except jsonschema.ValidationError as exc:
+        raise ValueError(f"invalid resolver schema for {ds_id}: {exc.message}") from exc
+    if payload["dataset_id"] != ds_id or payload["distribution_policy"] != entry.get("distribution_policy"):
+        raise ValueError(f"resolver archive index mismatch: {ds_id}")
+    if payload["distribution_policy"] == "hosted_pack_ok":
+        check_time(payload["rights"], "observed_at", None)
+        if classify_distribution_policy(payload["provider"], payload["rights"]) != "hosted_pack_ok":
+            raise ValueError(f"resolver archive lacks hosted clearance: {ds_id}")
+
+
+def _archive_validator():
+    return jsonschema.Draft202012Validator(_load_json(DEFAULT_SCHEMA), format_checker=jsonschema.FormatChecker())
+
+
 def package_resolver_archive(output_dir: pathlib.Path, archive_path: pathlib.Path) -> dict[str, Any]:
     """Package generated per-dataset resolver files into a byte-deterministic .tar.gz."""
     index_file = output_dir / "index.json"
     if not index_file.is_file():
         raise ValueError(f"resolver index.json is missing in {output_dir}")
     index_bytes = index_file.read_bytes()
-    index_payload = json.loads(index_bytes.decode("utf-8"))
+    index_payload = parse_unique_json(index_bytes)
     if not isinstance(index_payload, dict) or index_payload.get("schema_version") != INDEX_SCHEMA_VERSION:
         raise ValueError("unsupported dataset resolver index schema_version")
     datasets = index_payload.get("datasets")
     if not isinstance(datasets, dict):
         raise ValueError("resolver index.json is missing datasets map")
 
+    validator = _archive_validator()
     member_names = ["index.json"]
     expected_sha_by_member: dict[str, str] = {}
     for ds_id, entry in sorted(datasets.items()):
@@ -262,8 +296,9 @@ def package_resolver_archive(output_dir: pathlib.Path, archive_path: pathlib.Pat
             raise ValueError(f"unsafe dataset_id in resolver index: {ds_id!r}")
         rel_path = f"datasets/{safe_id}.json"
         member_names.append(rel_path)
-        if isinstance(entry, dict) and entry.get("sha256"):
-            expected_sha_by_member[rel_path] = str(entry["sha256"])
+        if not isinstance(entry, dict) or not entry.get("sha256"):
+            raise ValueError(f"resolver archive index entry missing sha256: {ds_id}")
+        expected_sha_by_member[rel_path] = str(entry["sha256"])
 
     members: list[tuple[str, bytes]] = []
     for rel_path in sorted(set(member_names)):
@@ -274,6 +309,9 @@ def package_resolver_archive(output_dir: pathlib.Path, archive_path: pathlib.Pat
         expected_sha = expected_sha_by_member.get(rel_path)
         if expected_sha and _sha256_bytes(payload) != expected_sha:
             raise ValueError(f"resolver member SHA-256 mismatch before archiving: {rel_path}")
+        if rel_path != "index.json":
+            ds_id = pathlib.PurePosixPath(rel_path).stem
+            _validate_archive_dataset(validator, ds_id, datasets[ds_id], payload)
         members.append((rel_path, payload))
 
     archive_path.parent.mkdir(parents=True, exist_ok=True)
@@ -322,13 +360,14 @@ def check_resolver_archive(archive_path: pathlib.Path) -> dict[str, Any]:
 
     if "index.json" not in contents:
         raise ValueError("resolver archive is missing index.json")
-    index_payload = json.loads(contents["index.json"].decode("utf-8"))
+    index_payload = parse_unique_json(contents["index.json"])
     if not isinstance(index_payload, dict) or index_payload.get("schema_version") != INDEX_SCHEMA_VERSION:
         raise ValueError("unsupported dataset resolver index schema_version in archive")
     datasets = index_payload.get("datasets")
     if not isinstance(datasets, dict):
         raise ValueError("resolver archive index.json is missing datasets map")
 
+    validator = _archive_validator()
     expected_paths = {"index.json"}
     for ds_id, entry in datasets.items():
         safe_id = _safe_archive_relpath(str(ds_id))
@@ -342,6 +381,8 @@ def check_resolver_archive(archive_path: pathlib.Path) -> dict[str, Any]:
             raise ValueError(f"resolver archive index entry missing sha256: {ds_id}")
         if _sha256_bytes(contents[rel_path]) != entry["sha256"]:
             raise ValueError(f"resolver archive member SHA-256 mismatch: {rel_path}")
+
+        _validate_archive_dataset(validator, ds_id, entry, contents[rel_path])
 
     extra_paths = sorted(set(contents) - expected_paths)
     if extra_paths:
@@ -357,7 +398,10 @@ def check_resolver_archive(archive_path: pathlib.Path) -> dict[str, Any]:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--operation-manifest", type=pathlib.Path, default=DEFAULT_MANIFEST)
-    parser.add_argument("--source-rights", type=pathlib.Path, default=None)
+    parser.add_argument("--registry", type=pathlib.Path, help="Materialized registry for rights joins")
+    parser.add_argument("--source-rights", type=pathlib.Path, default=None,
+                        help="Source-rights JSON with trusted adjacent .sha256 digest")
+    parser.add_argument("--clearance", type=pathlib.Path, default=DEFAULT_CLEARANCE)
     parser.add_argument("--output-dir", type=pathlib.Path, default=DEFAULT_OUTPUT_DIR)
     parser.add_argument("--schema", type=pathlib.Path, default=DEFAULT_SCHEMA)
     parser.add_argument("--dataset-id", action="append", default=[])
@@ -376,16 +420,20 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 0
 
-    manifest = _load_json(args.operation_manifest)
-    rights_map = _normalize_rights_map(args.source_rights)
+    manifest = args.operation_manifest
+    registry = args.registry
+    if args.source_rights and registry is None:
+        registry = ROOT / "data/data-go-kr.registry.json"
     dataset_filter = {item.strip() for item in args.dataset_id if item.strip()} or None
     schema = _load_json(args.schema) if args.validate else None
 
     dataset_bytes, index_payload = build_resolver_payloads(
         manifest,
-        rights_by_dataset=rights_map,
+        registry=registry,
+        rights_snapshot=args.source_rights,
         dataset_filter=dataset_filter,
         schema=schema,
+        clearance_path=args.clearance,
     )
     write_or_check(args.output_dir, dataset_bytes, index_payload, check_only=args.check)
     verb = "ok" if args.check else "wrote"

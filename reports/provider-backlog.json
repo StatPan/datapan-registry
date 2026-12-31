@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-20T12:05:57Z",
+  "generated_at": "2026-12-31T12:05:59Z",
   "provider": "data.go.kr",
   "registry": "/home/runner/work/datapan-registry/datapan-registry/data/data-go-kr.registry.json",
   "limit": 0,
@@ -17,8 +17,8 @@
     "needs_adapter_operations": 29,
     "service_root_operations": 19,
     "unsupported_protocol_operations": 158,
-    "approval_required_operations": 8121,
-    "malformed_source_url_count": 705
+    "approval_required_operations": 8147,
+    "malformed_source_url_count": 703
   },
   "providers": [
     {
@@ -214,11 +214,11 @@
       ],
       "adapter_status": "adapter",
       "specs": 203,
-      "operations": 459,
-      "external_endpoint_operations": 459,
+      "operations": 457,
+      "external_endpoint_operations": 457,
       "external_guide_specs": 23,
       "wms_operations": 4,
-      "approval_required_operations": 72,
+      "approval_required_operations": 70,
       "sample_ids": [
         "15015052",
         "15028102",
@@ -330,23 +330,6 @@
       ]
     },
     {
-      "host": "data.ex.co.kr",
-      "provider": "ex",
-      "kinds": [
-        "external_endpoint"
-      ],
-      "adapter_status": "adapter",
-      "specs": 100,
-      "operations": 279,
-      "external_endpoint_operations": 279,
-      "approval_required_operations": 271,
-      "sample_ids": [
-        "15040463",
-        "15040465",
-        "15040468"
-      ]
-    },
-    {
       "host": "open.assembly.go.kr",
       "provider": "open-assembly",
       "kinds": [
@@ -366,15 +349,32 @@
       ]
     },
     {
+      "host": "data.ex.co.kr",
+      "provider": "ex",
+      "kinds": [
+        "external_endpoint"
+      ],
+      "adapter_status": "adapter",
+      "specs": 100,
+      "operations": 277,
+      "external_endpoint_operations": 277,
+      "approval_required_operations": 269,
+      "sample_ids": [
+        "15040463",
+        "15040465",
+        "15040468"
+      ]
+    },
+    {
       "host": "opendart.fss.or.kr",
       "kinds": [
         "external_endpoint"
       ],
       "adapter_status": "adapter",
       "specs": 83,
-      "operations": 197,
-      "external_endpoint_operations": 197,
-      "approval_required_operations": 191,
+      "operations": 191,
+      "external_endpoint_operations": 191,
+      "approval_required_operations": 185,
       "sample_ids": [
         "15034604",
         "15060602",
@@ -526,24 +526,6 @@
       ]
     },
     {
-      "host": "www.work24.go.kr",
-      "kinds": [
-        "external_endpoint",
-        "external_guide"
-      ],
-      "adapter_status": "adapter",
-      "specs": 30,
-      "operations": 83,
-      "external_endpoint_operations": 83,
-      "external_guide_specs": 29,
-      "approval_required_operations": 14,
-      "sample_ids": [
-        "15003549",
-        "15026112",
-        "15027228"
-      ]
-    },
-    {
       "host": "www.garak.co.kr",
       "kinds": [
         "external_endpoint",
@@ -577,6 +559,24 @@
         "15000354",
         "15004414",
         "15004788"
+      ]
+    },
+    {
+      "host": "www.work24.go.kr",
+      "kinds": [
+        "external_endpoint",
+        "external_guide"
+      ],
+      "adapter_status": "adapter",
+      "specs": 30,
+      "operations": 79,
+      "external_endpoint_operations": 79,
+      "external_guide_specs": 29,
+      "approval_required_operations": 14,
+      "sample_ids": [
+        "15003549",
+        "15026112",
+        "15027228"
       ]
     },
     {
@@ -684,24 +684,6 @@
       ]
     },
     {
-      "host": "kopis.or.kr",
-      "kinds": [
-        "external_endpoint",
-        "external_guide"
-      ],
-      "adapter_status": "adapter",
-      "specs": 21,
-      "operations": 54,
-      "external_endpoint_operations": 54,
-      "external_guide_specs": 19,
-      "approval_required_operations": 54,
-      "sample_ids": [
-        "15097805",
-        "15097806",
-        "15097807"
-      ]
-    },
-    {
       "host": "www.nfqs.go.kr",
       "kinds": [
         "external_endpoint",
@@ -717,6 +699,24 @@
         "15001668",
         "15001702",
         "15009422"
+      ]
+    },
+    {
+      "host": "kopis.or.kr",
+      "kinds": [
+        "external_endpoint",
+        "external_guide"
+      ],
+      "adapter_status": "adapter",
+      "specs": 21,
+      "operations": 50,
+      "external_endpoint_operations": 50,
+      "external_guide_specs": 19,
+      "approval_required_operations": 50,
+      "sample_ids": [
+        "15097805",
+        "15097806",
+        "15097807"
       ]
     },
     {
@@ -3021,6 +3021,21 @@
       ]
     },
     {
+      "host": "odp.airport.kr",
+      "kinds": [
+        "external_guide"
+      ],
+      "adapter_status": "guide_only",
+      "specs": 25,
+      "operations": 0,
+      "external_guide_specs": 25,
+      "sample_ids": [
+        "15095049",
+        "15095066",
+        "15098224"
+      ]
+    },
+    {
       "host": "www.gwangyang.go.kr",
       "kinds": [
         "external_guide"
@@ -3033,21 +3048,6 @@
         "15076276",
         "15076278",
         "15076279"
-      ]
-    },
-    {
-      "host": "odp.airport.kr",
-      "kinds": [
-        "external_guide"
-      ],
-      "adapter_status": "guide_only",
-      "specs": 24,
-      "operations": 0,
-      "external_guide_specs": 24,
-      "sample_ids": [
-        "15095049",
-        "15095066",
-        "15098224"
       ]
     },
     {
@@ -3380,6 +3380,21 @@
         "15073274",
         "15078057",
         "15078194"
+      ]
+    },
+    {
+      "host": "adp.rda.go.kr",
+      "kinds": [
+        "external_guide"
+      ],
+      "adapter_status": "guide_only",
+      "specs": 7,
+      "operations": 0,
+      "external_guide_specs": 7,
+      "sample_ids": [
+        "15042594",
+        "15155785",
+        "15180248"
       ]
     },
     {
@@ -3956,20 +3971,6 @@
       ]
     },
     {
-      "host": "adp.rda.go.kr",
-      "kinds": [
-        "external_guide"
-      ],
-      "adapter_status": "guide_only",
-      "specs": 2,
-      "operations": 0,
-      "external_guide_specs": 2,
-      "sample_ids": [
-        "15042594",
-        "15155785"
-      ]
-    },
-    {
       "host": "api.ssis.go.kr",
       "kinds": [
         "external_guide"
@@ -4470,6 +4471,19 @@
       ]
     },
     {
+      "host": "info.cb.or.kr",
+      "kinds": [
+        "external_guide"
+      ],
+      "adapter_status": "guide_only",
+      "specs": 1,
+      "operations": 0,
+      "external_guide_specs": 1,
+      "sample_ids": [
+        "15034004"
+      ]
+    },
+    {
       "host": "info.korail.com",
       "kinds": [
         "external_guide"
@@ -4755,19 +4769,6 @@
       "external_guide_specs": 1,
       "sample_ids": [
         "15040871"
-      ]
-    },
-    {
-      "host": "www.cbinfo.or.kr",
-      "kinds": [
-        "external_guide"
-      ],
-      "adapter_status": "guide_only",
-      "specs": 1,
-      "operations": 0,
-      "external_guide_specs": 1,
-      "sample_ids": [
-        "15034004"
       ]
     },
     {
@@ -5063,10 +5064,10 @@
         "data_go_kr_gateway"
       ],
       "adapter_status": "builtin",
-      "specs": 7208,
-      "operations": 12026,
+      "specs": 7251,
+      "operations": 12087,
       "wms_operations": 7,
-      "approval_required_operations": 4164,
+      "approval_required_operations": 4204,
       "sample_ids": [
         "15000115",
         "15000415",

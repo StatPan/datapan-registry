@@ -4,7 +4,9 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -18,6 +20,61 @@ from replay_workspace import ReplayInterrupted, replay_child, replay_workspace
 
 ROOT = Path(__file__).resolve().parents[1]
 MAX_PASSES = 5
+REGISTRY_PATH = "data/data-go-kr.registry.json"
+MAX_REGISTRY_POINTER_BYTES = 1024
+SHA_RE = re.compile(r"[a-f0-9]{40}\Z")
+SHA256_RE = re.compile(r"[a-f0-9]{64}\Z")
+
+
+def validate_registry_git_pointer(root: Path) -> dict[str, object]:
+    """Reject materialized or LFS-filtered registry blobs in the Git index."""
+    records = []
+    for line in git(root, "ls-files", "--stage", "-z", "--", REGISTRY_PATH).split(b"\0"):
+        if not line:
+            continue
+        metadata, separator, path = line.partition(b"\t")
+        parts = metadata.decode("ascii").split()
+        if separator != b"\t" or path.decode("utf-8", errors="strict") != REGISTRY_PATH or len(parts) != 3:
+            raise ValueError("registry Git index entry is malformed")
+        mode, blob, stage = parts
+        if mode != "100644" or stage != "0" or not SHA_RE.fullmatch(blob):
+            raise ValueError("registry Git index entry must be one regular stage-0 blob")
+        records.append(blob)
+    if len(records) != 1:
+        raise ValueError("registry Git index entry must be present exactly once")
+    size = int(git(root, "cat-file", "-s", records[0]).decode("ascii").strip())
+    if size <= 0 or size > MAX_REGISTRY_POINTER_BYTES:
+        raise ValueError(f"registry Git blob must be a pointer no larger than {MAX_REGISTRY_POINTER_BYTES} bytes, got {size}")
+    attributes = git(root, "check-attr", "--cached", "filter", "--", REGISTRY_PATH).decode("utf-8", errors="strict").strip()
+    if attributes.endswith("filter: lfs"):
+        raise ValueError("registry path must not use the Git LFS filter")
+    pointer = git(root, "cat-file", "blob", records[0])
+    try:
+        lines = pointer.decode("ascii").splitlines()
+    except UnicodeDecodeError as exc:
+        raise ValueError("registry Git blob is not an ASCII pointer") from exc
+    if (
+        len(lines) != 3
+        or lines[0] != "version https://huggingface.co/datasets/StatPan/datapan-registry/spec/v1"
+        or not re.fullmatch(r"oid sha256:[a-f0-9]{64}", lines[1])
+        or not re.fullmatch(r"size [1-9][0-9]*", lines[2])
+    ):
+        raise ValueError("registry Git blob is not a well-formed Hugging Face pointer (legacy Git LFS pointer is rejected)")
+    pointer_sha = lines[1].removeprefix("oid sha256:")
+    pointer_bytes = int(lines[2].removeprefix("size "))
+    try:
+        manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise ValueError("manifest.json is required for registry pointer validation") from exc
+    matches = [
+        row for row in manifest.get("artifacts", [])
+        if isinstance(row, dict) and row.get("path") == REGISTRY_PATH and row.get("kind") == "registry"
+    ]
+    if len(matches) != 1 or matches[0].get("sha256") != pointer_sha or matches[0].get("bytes") != pointer_bytes:
+        raise ValueError("registry pointer does not match the release manifest artifact")
+    return {"blob": records[0], "bytes": pointer_bytes, "sha256": pointer_sha}
+
+
 BOUNDED_UNITS = (
     "tests/test_verify_fast.py",
     "tests/test_replay_workspace.py",
@@ -31,6 +88,7 @@ BOUNDED_UNITS = (
     "tests/test_catalogue_absence_snapshot.py",
     "tests/test_catalogue_verified_promotion.py",
     "tests/test_build_health_live_admission.py",
+    "tests/test_dataset_reuse.py",
     "tests/test_local_reviewer.py",
     "tests/test_request_astra_review.py",
     "tests/test_generate_health_coverage_inventory.py",
@@ -38,6 +96,7 @@ BOUNDED_UNITS = (
     "tests/test_validate_registry_endpoint_urls.py",
     "tests/test_check_scheduled_workflow_health.py",
     "tests/test_check_stale_base_policy.py",
+    "tests/test_validate_release_report_artifacts.py",
 )
 
 
@@ -167,6 +226,7 @@ def main() -> int:
     mode.add_argument("--check", action="store_true")
     args = parser.parse_args()
     try:
+        validate_registry_git_pointer(ROOT)
         result = verify_derived(ROOT, write=args.write)
         if args.check and result == 0:
             print("ok generated artifacts match byte-for-byte", flush=True)

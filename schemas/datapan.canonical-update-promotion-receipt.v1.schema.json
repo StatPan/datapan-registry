@@ -388,7 +388,6 @@
         "status",
         "provider",
         "repository",
-        "remote",
         "source_sha",
         "manifest_sha256",
         "policy_path",
@@ -397,7 +396,6 @@
         "path",
         "bytes",
         "sha256",
-        "lfs_oid",
         "upload_attempted",
         "readback",
         "observed_at"
@@ -407,7 +405,13 @@
           "const": "verified"
         },
         "provider": {
-          "const": "github-git-lfs"
+          "enum": [
+            "github-git-lfs",
+            "huggingface-dataset"
+          ]
+        },
+        "revision": {
+          "$ref": "#/$defs/sha1"
         },
         "repository": {
           "type": "string",
@@ -451,13 +455,57 @@
           "type": "boolean"
         },
         "readback": {
-          "const": "isolated_lfs_storage_verified"
+          "enum": [
+            "isolated_lfs_storage_verified",
+            "anonymous_hf_resolve_sha256_verified"
+          ]
         },
         "observed_at": {
           "type": "string",
           "format": "date-time"
         }
-      }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "provider": {
+                "const": "github-git-lfs"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "remote",
+              "lfs_oid"
+            ],
+            "properties": {
+              "readback": {
+                "const": "isolated_lfs_storage_verified"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "provider": {
+                "const": "huggingface-dataset"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "revision"
+            ],
+            "properties": {
+              "readback": {
+                "const": "anonymous_hf_resolve_sha256_verified"
+              }
+            }
+          }
+        }
+      ]
     },
     "ownership": {
       "type": "object",

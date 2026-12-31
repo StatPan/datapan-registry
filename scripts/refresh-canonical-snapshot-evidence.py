@@ -44,7 +44,7 @@ def read_registry(path: pathlib.Path) -> tuple[int, str]:
         data = path.read_bytes()
     except OSError as exc:
         raise SourceRefreshError(f"candidate registry cannot be read: {path}") from exc
-    if data.startswith(b"version https://git-lfs.github.com/spec/v1"):
+    if data.startswith((b"version https://huggingface.co/datasets/StatPan/datapan-registry/spec/v1\n", b"version https://git-lfs.github.com/spec/v1\n")):
         raise SourceRefreshError("candidate registry is an unmaterialized Git LFS pointer")
     try:
         parsed = json.loads(data)
