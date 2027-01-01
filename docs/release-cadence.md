@@ -483,12 +483,75 @@ The import workflow writes an immutable content proof under
 `reports/runtime-freshness-import-proofs/<run_id>.json` in the same commit as
 its admission and recovery receipt. It binds the exact producer attempt,
 artifact digest, receipt/admission bytes, and candidate parent. The workflow
-checks this binding, explicitly verifies the exact candidate SHA, then pushes
-that SHA to `main` without force. If `main` advances, it rebuilds the import
-against the new tip and verifies the new candidate. No import or attestation
-PR is created. A byte-identical replay of an admitted run is a no-op; reusing
-its run ID with different bytes fails. Historical PR attestations remain
-readable under their original contract.
+never pushes `main`, never calls the legacy direct lander, and never deletes the
+candidate branch. It pushes the candidate commit to the content-addressed
+`automation/runtime-freshness-verified/<head>` branch, retains that immutable
+candidate, and opens at most one linked tracking issue and one candidate PR
+whose body carries `Closes #<issue>`. The tracking issue and PR carry a durable
+sanitized observation receipt (admission, proof, and import receipt digests and
+metadata) with the candidate diff SHA-256 and changed-file numstat. Unchanged
+or byte-identical already-admitted inputs create no request; a closed-unmerged
+(denied) request fails closed without a `main` write.
+
+Retries reuse an existing open request only after strict validation: the PR and
+tracking issue must be owned by the trusted `github-actions[bot]` bot, the PR
+must explicitly bind the same repository on both head and base sides, the
+tracking issue must be a genuine open issue rather than a PR with the managed
+`type:task` and `status:in-review` labels and a Gira-ready body, the PR
+head/base branch and SHAs must equal the exact prepared candidate, the
+candidate branch must actually resolve to that head on the remote, the PR must
+have exactly one closing link to that bot-owned issue, and both bodies must
+carry the matching receipt/diff records. The generated tracking issue includes
+Gira's structured sections — `Goal`, `Scope`, `Acceptance Criteria`, `Expected
+Delivery`, `Expected Evidence`, and `Doctor Impact` — with concrete acceptance
+items so Gira reports ready instead of `needs_refinement`/`refine_ticket`, and
+its review guidance includes the executable `gira ticket review --repo
+StatPan/datapan-registry --ticket <TICKET> --json` `request_review` command. A
+legitimate but stale or mismatched open request is never silently reused or
+dispatched. The importer fails closed with an actionable recovery path: review
+and close the stale PR (and optionally its tracking issue), then start a NEW
+`Runtime freshness verification` producer run with a different run ID and run
+the import for that new run ID against current main. The same run ID must not
+be retried: a closed-unmerged request remains rejected and is never silently
+overridden. Tracking-issue lookup is keyed by run ID, so the old issue does not
+block a new producer run. PR and issue history is read through bounded complete
+pagination (100 per page, up to 50 pages or 5,000 rows), requesting increasing
+page numbers until a short page so older closed, open, stale, and
+partial-retry requests are found even when more than 100 newer records exist.
+Every row must carry a positive numeric `number`, and duplicate row numbers
+across pages are rejected as `freshness_list_row_duplicate` to detect shifting
+pages. Malformed pages, invalid row numbers, or exceeding the page cap fail
+closed instead of treating the newest 100 rows as complete. The importer
+rechecks the remote `main` tip before exact-check dispatch and after candidate
+branch, issue, and PR writes; partial failures resume on retry without
+duplicating requests or dispatching against stale or tampered state.
+
+The candidate branch is handed to exact verification once: the workflow
+explicitly dispatches `verify-release.yml` for the exact candidate head (using
+workflow dispatch because `GITHUB_TOKEN` pushes and PRs suppress normal trigger
+workflows) and observes one exact verification state without polling. Pending
+verification keeps the immutable candidate available and reports
+`pending-review`; failed verification fails closed. Request review through Gira's
+reviewer handoff, whose `request_review` next action renders the linked PR
+review packet, before the independent merge gate. Independent review and
+`gira ticket finish` are required before merge; the import workflow never
+enables auto-merge or merges the PR. A native approval alone is insufficient:
+run the repository-local recorded-review gate with pinned inputs before the
+pinned Gira finish apply, in this order:
+
+```bash
+gira ticket review --repo StatPan/datapan-registry --ticket <TICKET> --json
+uv run --no-project --python 3.12 --with jsonschema --with 'PyYAML==6.0.2' python scripts/local-reviewer.py verify-merge --repo StatPan/datapan-registry --pr <PR> --head-sha <head>
+gira ticket finish <TICKET> --repo StatPan/datapan-registry --expect-head <head> --dry-run
+gira ticket finish <TICKET> --repo StatPan/datapan-registry --expect-head <head> --apply
+```
+
+Pin `--repo`, `--pr`, and `--head-sha` for `verify-merge` (and `--evidence
+<reviewer-evidence.json>` when retained) to the reviewed head; do not proceed to
+`--apply` unless `verify-merge` reports `APPROVED`. A denied, stale, unreviewed,
+or failed candidate cannot land. A byte-identical replay of an admitted run is
+a no-op; reusing its run ID with different bytes fails. Historical PR
+attestations remain readable under their original contract.
 
 To replay a successful `main` producer run with a retained consolidated artifact:
 
