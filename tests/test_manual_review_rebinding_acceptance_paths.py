@@ -81,6 +81,7 @@ class ManualReviewRebindingAcceptancePathsTest(unittest.TestCase):
                 handoff_path=handoff_path,
                 compatibility_path=compatibility_path,
                 technical_rebinding_path=rebinding_path,
+                as_of=dt.datetime(2026, 8, 1, tzinfo=dt.timezone.utc),
             )
             self.assertFalse(scope["effective_accepted"])
             self.assertEqual(scope["scope_status"], "unproven")

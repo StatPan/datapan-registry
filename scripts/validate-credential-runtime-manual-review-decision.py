@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import datetime as dt
 import hashlib
 import json
 import pathlib
@@ -102,6 +103,7 @@ def validate_decision(
     manifest_path: pathlib.Path = DEFAULT_MANIFEST,
     health_plan_path: pathlib.Path = DEFAULT_HEALTH_PLAN,
     health_selection_path: pathlib.Path = DEFAULT_HEALTH_SELECTION,
+    as_of: dt.datetime | None = None,
 ) -> dict[str, Any]:
     summary = as_dict(record.get("summary"), "summary")
     decision = as_dict(record.get("decision"), "decision")
@@ -148,6 +150,7 @@ def validate_decision(
             manifest=load_json(manifest_path),
             health_plan=load_json(health_plan_path),
             health_selection=load_json(health_selection_path),
+            as_of=as_of,
         )
 
     if accepted is not True:
@@ -170,6 +173,7 @@ def validate_decision(
         manifest=load_json(manifest_path),
         health_plan=load_json(health_plan_path),
         health_selection=load_json(health_selection_path),
+        as_of=as_of,
     )
 
 
