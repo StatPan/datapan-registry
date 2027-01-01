@@ -228,8 +228,8 @@
         },
         {
           "path": "reports/source-report-inventory.json",
-          "bytes": 59021,
-          "sha256": "e763d5c9d050f71b2bdb8e31726a423547c2f83ccd02f3b677ac165b4e5b4ed4",
+          "bytes": 59028,
+          "sha256": "7cc384d286ee23b5c215c612e28bf65f5a8684d5e1bebeaadc01d05e6f658b60",
           "manifest_bound": true,
           "kind": "source_report_inventory",
           "schema": "https://schemas.datapan.dev/datapan.source-report-inventory.v1.schema.json"
@@ -285,7 +285,7 @@
         {
           "path": "reports/registry-impact-plan.json",
           "bytes": 11519,
-          "sha256": "bc933178b4ac327fe404eda8b5399a7a553191d21d895a9f342b3713468fc924",
+          "sha256": "ac8177ac5d6be37edd5eeb67ec7d673cd39df033ac1a612ce3959824f42982be",
           "manifest_bound": true,
           "kind": "registry_impact_plan",
           "schema": "https://schemas.datapan.dev/datapan.registry-impact-plan.v1.schema.json"
@@ -318,7 +318,7 @@
         {
           "path": "reports/source-runtime-remediation-map.json",
           "bytes": 8075,
-          "sha256": "266750543c19ca030b88c46fc2739aa4511a20214aef6d931cccca251424c9b6",
+          "sha256": "fac4e5a1e8afcaf23ee07f724691bb125d8e1481372fcffa3beb6c648c571023",
           "manifest_bound": true,
           "kind": "source_runtime_remediation_map",
           "schema": "https://schemas.datapan.dev/datapan.source-runtime-remediation-map.v1.schema.json"
@@ -561,7 +561,7 @@
         {
           "path": "reports/release-distribution-footprint.json",
           "bytes": 2201,
-          "sha256": "98aa4590f2e320b77b57ead5f2621c566a34200d6777182677b08157e4086470",
+          "sha256": "97bebefe251e487eb9f9e317308790bdd6d69e780d0fb4f49c980bbb1c6533d3",
           "manifest_bound": true,
           "kind": "release_distribution_footprint",
           "schema": "https://schemas.datapan.dev/datapan.release-distribution-footprint.v1.schema.json"
@@ -569,7 +569,7 @@
         {
           "path": "reports/release-consumer-compatibility.json",
           "bytes": 26719,
-          "sha256": "2548d545f5e048fa6e8cb3715c31ee70024d1fc681f8b5a5e823ce58a0477219",
+          "sha256": "b3f9ea0d0d9682281e5e1971f8b2d1e95b742a312a7319a202ddd2ea3502d9b3",
           "manifest_bound": true,
           "kind": "consumer_compatibility",
           "schema": "https://schemas.datapan.dev/datapan.release-consumer-compatibility.v1.schema.json"
@@ -764,7 +764,7 @@
         {
           "path": "docs/release-ledger-goal-completion-audit.json",
           "bytes": 25642,
-          "sha256": "6bf3bda7b3d43ca7089e3aa65c62927dc7596e89f80ab75b80aeb8bacdd904d0",
+          "sha256": "cbc4dfdff748d23333e9a55ddf44c5747737275dae84923760a3c68527bb8ebf",
           "manifest_bound": false
         },
         {

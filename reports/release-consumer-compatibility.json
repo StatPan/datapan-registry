@@ -104,7 +104,7 @@
       "kind": "source_runtime_remediation_map",
       "schema": "https://schemas.datapan.dev/datapan.source-runtime-remediation-map.v1.schema.json",
       "bytes": 8075,
-      "sha256": "266750543c19ca030b88c46fc2739aa4511a20214aef6d931cccca251424c9b6",
+      "sha256": "fac4e5a1e8afcaf23ee07f724691bb125d8e1481372fcffa3beb6c648c571023",
       "required": true
     },
     {
@@ -194,7 +194,7 @@
       "kind": "registry_impact_plan",
       "schema": "https://schemas.datapan.dev/datapan.registry-impact-plan.v1.schema.json",
       "bytes": 11519,
-      "sha256": "bc933178b4ac327fe404eda8b5399a7a553191d21d895a9f342b3713468fc924",
+      "sha256": "ac8177ac5d6be37edd5eeb67ec7d673cd39df033ac1a612ce3959824f42982be",
       "required": true
     },
     {
@@ -211,8 +211,8 @@
       "path": "reports/source-report-inventory.json",
       "kind": "source_report_inventory",
       "schema": "https://schemas.datapan.dev/datapan.source-report-inventory.v1.schema.json",
-      "bytes": 59021,
-      "sha256": "e763d5c9d050f71b2bdb8e31726a423547c2f83ccd02f3b677ac165b4e5b4ed4",
+      "bytes": 59028,
+      "sha256": "7cc384d286ee23b5c215c612e28bf65f5a8684d5e1bebeaadc01d05e6f658b60",
       "required": true
     },
     {
@@ -221,7 +221,7 @@
       "kind": "release_distribution_footprint",
       "schema": "https://schemas.datapan.dev/datapan.release-distribution-footprint.v1.schema.json",
       "bytes": 2201,
-      "sha256": "98aa4590f2e320b77b57ead5f2621c566a34200d6777182677b08157e4086470",
+      "sha256": "97bebefe251e487eb9f9e317308790bdd6d69e780d0fb4f49c980bbb1c6533d3",
       "required": true
     },
     {
@@ -476,7 +476,7 @@
     ],
     "release_distribution_footprint": "reports/release-distribution-footprint.json",
     "canonical_registry_bytes": 142073569,
-    "manifest_bound_bytes_excluding_self": 388794272,
+    "manifest_bound_bytes_excluding_self": 391227900,
     "large_monolith_threshold_bytes": 100000000,
     "registry_footprint_status": "large_monolith_shard_additive",
     "canonical_registry_required": true,
