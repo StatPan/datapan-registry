@@ -921,6 +921,36 @@ class TestPublicCatalogIndexBuilder(unittest.TestCase):
                 ("byo_local_only", ["zone_a_byo"]),
             )
 
+    def test_public_reasons_follow_observations_not_dataset_ids(self) -> None:
+        stamp = "2026-12-27T00:00:00Z"
+        entries = []
+        for suffix, code, derivative in [(1, "kogl_0", True), (2, "kogl_3", False), (3, "kogl_0", True)]:
+            key = f"1500000{suffix}"
+            entries.append({
+                "spec_id": key, "provider": "data.go.kr", "observed_at": stamp,
+                "source_url": f"https://www.data.go.kr/catalog/{key}/openapi.json",
+                "fetch_status": "ok", "license_code": code, "license_raw": code,
+                "license_url": "", "third_party_rights": suffix == 3,
+                "commercial_ok": True, "derivative_ok": derivative, "is_free": True,
+                "update_cycle": None, "modified_at": None,
+            })
+        manifest, registry, rights = bound_inputs(self, _sample_registry_specs(), snapshot(entries, stamp))
+        doc = INDEX_BUILDER.build_public_catalog_index(
+            registry, rights, operation_manifest_path=manifest, now=stamp, generated_at=stamp,
+        )
+        rows = {row["id"]: row for row in doc["datasets"]}
+        for key, message in [("15000001", "자유이용 자료. 현재 직접 조회만 제공"),
+                             ("15000002", "원자료 변경이 금지되어 정제본 제공 제외")]:
+            row = rows[key]
+            self.assertEqual(row["distribution_policy"], "byo_local_only")
+            self.assertEqual(row["available_zones"], ["zone_a_byo"])
+            self.assertEqual(row["distribution_reason"], "license_not_whitelisted")
+            self.assertEqual(row["distribution_reason_ko"], message)
+        self.assertEqual(rows["15000003"]["distribution_reason"], "third_party_rights")
+        self.assertIsNone(rows["15000003"]["distribution_reason_ko"])
+        deleted = INDEX_BUILDER.derive_distribution_decision({"fetch_status": "not_found"})
+        self.assertEqual(deleted, ("upstream_deleted", [], "not_found", None))
+
     def test_registry_rights_decision_cases_are_exact(self) -> None:
         specs = _sample_registry_specs()
         rights_entries = [
@@ -979,6 +1009,11 @@ class TestPublicCatalogIndexBuilder(unittest.TestCase):
             registry, rights, operation_manifest_path=manifest, now=stamp, generated_at=stamp,
         )
         by_id = {row["id"]: row for row in index_doc["datasets"]}
+        self.assertEqual(by_id["15000001"]["distribution_reason"], "cleared")
+        self.assertEqual(by_id["15000002"]["distribution_reason"], "license_unknown")
+        self.assertEqual(by_id["15000003"]["distribution_reason"], "commercial_not_ok")
+        self.assertEqual(by_id["15000004"]["distribution_reason"], "rights_unobserved")
+        self.assertTrue(all(row["distribution_reason_ko"] is None for row in by_id.values()))
         self.assertEqual(
             (
                 by_id["15000001"]["distribution_policy"],
