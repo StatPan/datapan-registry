@@ -98,25 +98,16 @@ class ManualReviewScopeTest(unittest.TestCase):
             decision,
             ROOT / "schemas/datapan.credential-runtime-manual-review-decision.v1.schema.json",
         )
-        evaluate_review_scope = decision_validator.evaluate_review_scope
-
-        def evaluate_at_test_clock(**kwargs):
-            return evaluate_review_scope(**kwargs, as_of=as_of)
-
-        with mock.patch.object(
-            decision_validator,
-            "evaluate_review_scope",
-            side_effect=evaluate_at_test_clock,
-        ):
-            return decision_validator.validate_decision(
-                decision,
-                decision_path=raw,
-                handoff_path=pathlib.Path("reports/credential-runtime-review-handoff.json"),
-                compatibility_path=pathlib.Path("reports/release-consumer-compatibility.json"),
-                manifest_path=ROOT / "manifest.json",
-                health_plan_path=ROOT / "reports/health-runtime-observation-plan.v1.json",
-                health_selection_path=ROOT / "policy/health-runtime-observation-selection.json",
-            )
+        return decision_validator.validate_decision(
+            decision,
+            decision_path=raw,
+            handoff_path=pathlib.Path("reports/credential-runtime-review-handoff.json"),
+            compatibility_path=pathlib.Path("reports/release-consumer-compatibility.json"),
+            manifest_path=ROOT / "manifest.json",
+            health_plan_path=ROOT / "reports/health-runtime-observation-plan.v1.json",
+            health_selection_path=ROOT / "policy/health-runtime-observation-selection.json",
+            as_of=as_of,
+        )
 
     def evaluate(
         self,
@@ -403,6 +394,7 @@ class ManualReviewScopeTest(unittest.TestCase):
                 manifest_path=ROOT / "manifest.json",
                 health_plan_path=ROOT / "reports/health-runtime-observation-plan.v1.json",
                 health_selection_path=ROOT / "policy/health-runtime-observation-selection.json",
+                as_of=dt.datetime(2026, 10, 1, tzinfo=dt.timezone.utc),
             )
             self.assertEqual(validated_scope["scope_status"], "explicitly_revalidated")
             report = acceptance_generator.build_report(
