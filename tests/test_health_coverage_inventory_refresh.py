@@ -1681,6 +1681,7 @@ class HealthCoverageInventoryPublisherTests(unittest.TestCase):
         self.assertIn("actions/setup-python@v6", text)
         self.assertIn("astral-sh/setup-uv@v7", text)
         self.assertIn("uv venv --python 3.12 .venv", text)
+        self.assertIn("uv pip install --python .venv/bin/python jsonschema", text)
         self.assertIn(".venv/bin/python", text)
         self.assertNotIn("python3", text)
         job = document["jobs"]["refresh-inventory"]
@@ -1688,6 +1689,13 @@ class HealthCoverageInventoryPublisherTests(unittest.TestCase):
         self.assertNotIn("OBSERVATION_DIR", job_env)
         self.assertFalse(any("runner.temp" in str(value) for value in job_env.values()))
         steps_by_id = {step.get("id"): step for step in job["steps"] if step.get("id")}
+        setup_venv_lines = [line.strip() for line in steps_by_id["setup_venv"]["run"].splitlines() if line.strip()]
+        self.assertEqual(
+            setup_venv_lines,
+            ["uv venv --python 3.12 .venv", "uv pip install --python .venv/bin/python jsonschema"],
+        )
+        step_ids = [step.get("id") for step in job["steps"] if step.get("id")]
+        self.assertLess(step_ids.index("setup_venv"), step_ids.index("regenerate"))
         self.assertEqual(steps_by_id["regenerate"]["run"].lstrip().splitlines()[0], "set +e")
         self.assertIn("OBSERVATION_DIR", steps_by_id["prepare"]["env"])
         self.assertIn("runner.temp", steps_by_id["prepare"]["env"]["OBSERVATION_DIR"])
