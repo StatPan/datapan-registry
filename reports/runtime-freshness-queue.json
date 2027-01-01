@@ -1,6 +1,6 @@
 {
   "schema_version": "datapan.runtime-freshness-queue.v1",
-  "generated_at": "2026-12-31T01:52:18.535366Z",
+  "generated_at": "2027-01-01T02:00:49.567453Z",
   "inputs": {
     "canonical_registry": "data/data-go-kr.registry.json",
     "operation_denominator_rollup": "reports/operation-denominator-rollup.json",
@@ -9,23 +9,23 @@
     "coverage_policy": "policy/sustainable-coverage.json"
   },
   "freshness": {
-    "as_of": "2026-12-31T01:52:18.535366Z",
+    "as_of": "2027-01-01T02:00:49.567453Z",
     "fresh_days": 30,
     "expire_days": 90
   },
   "summary": {
     "supported_operations": 21505,
-    "fresh_verified": 393,
-    "queued": 21112,
+    "fresh_verified": 433,
+    "queued": 21072,
     "ambiguous_evidence_records": 3,
     "historical_evidence_records": 239,
     "never_evidenced": 1987,
-    "unknown_timestamp": 8685,
-    "stale": 724,
+    "unknown_timestamp": 8689,
+    "stale": 619,
     "expired": 0,
-    "recent_non_verified": 513,
+    "recent_non_verified": 578,
     "unbound": 79,
-    "contract_changed": 483,
+    "contract_changed": 479,
     "unsupported_current_binding": 8641
   },
   "queue": [
@@ -9683,9 +9683,9 @@
       "operation": "성능점검 통계 조회",
       "operation_seq": "75189",
       "identity_key": "data_go_kr:15057532:75189",
-      "classification": "contract_changed",
+      "classification": "unknown_timestamp",
       "priority": 1,
-      "action": "collect_current_contract_evidence",
+      "action": "repair_evidence_timestamp",
       "last_status": "skipped",
       "last_verified_at": null
     },
@@ -10835,9 +10835,9 @@
       "operation": "관리사업자 통계조회",
       "operation_seq": "75187",
       "identity_key": "data_go_kr:15057939:75187",
-      "classification": "contract_changed",
+      "classification": "unknown_timestamp",
       "priority": 1,
-      "action": "collect_current_contract_evidence",
+      "action": "repair_evidence_timestamp",
       "last_status": "skipped",
       "last_verified_at": null
     },
@@ -11008,30 +11008,6 @@
       "action": "repair_evidence_timestamp",
       "last_status": "skipped",
       "last_verified_at": null
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15057997",
-      "operation": "임대료기본 정보 조회",
-      "operation_seq": "22653",
-      "identity_key": "data_go_kr:15057997:22653",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "verified",
-      "last_verified_at": "2026-11-16T00:59:15Z"
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15057997",
-      "operation": "임대단지 정보 조회",
-      "operation_seq": "22654",
-      "identity_key": "data_go_kr:15057997:22654",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "verified",
-      "last_verified_at": "2026-11-16T00:59:15Z"
     },
     {
       "source_id": "data_go_kr",
@@ -11383,18 +11359,6 @@
     },
     {
       "source_id": "data_go_kr",
-      "dataset_id": "15058084",
-      "operation": "동물병원 정보 조회",
-      "operation_seq": "17890",
-      "identity_key": "data_go_kr:15058084:17890",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "skipped",
-      "last_verified_at": "2026-11-16T00:59:15Z"
-    },
-    {
-      "source_id": "data_go_kr",
       "dataset_id": "15058087",
       "operation": "법규위반별사고 다발지역정보 Rest 조회",
       "operation_seq": "21415",
@@ -11611,42 +11575,6 @@
     },
     {
       "source_id": "data_go_kr",
-      "dataset_id": "15058133",
-      "operation": "거제시 추천관광 목록정보",
-      "operation_seq": "7498",
-      "identity_key": "data_go_kr:15058133:7498",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "verified",
-      "last_verified_at": "2026-11-16T00:59:15Z"
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15058133",
-      "operation": "거제시 추천관광 상세정보",
-      "operation_seq": "7499",
-      "identity_key": "data_go_kr:15058133:7499",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "skipped",
-      "last_verified_at": "2026-11-16T00:59:15Z"
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15058133",
-      "operation": "거제시 추천관광 이미지정보",
-      "operation_seq": "7500",
-      "identity_key": "data_go_kr:15058133:7500",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "skipped",
-      "last_verified_at": "2026-11-16T00:59:15Z"
-    },
-    {
-      "source_id": "data_go_kr",
       "dataset_id": "15058135",
       "operation": "결빙사고다발지역정보 Rest 조회",
       "operation_seq": "22751",
@@ -11812,18 +11740,6 @@
       "action": "repair_evidence_timestamp",
       "last_status": "skipped",
       "last_verified_at": null
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15058184",
-      "operation": "동물등록제 대행업소 정보 조회",
-      "operation_seq": "17910",
-      "identity_key": "data_go_kr:15058184:17910",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "skipped",
-      "last_verified_at": "2026-11-16T00:59:15Z"
     },
     {
       "source_id": "data_go_kr",
@@ -12031,18 +11947,6 @@
     },
     {
       "source_id": "data_go_kr",
-      "dataset_id": "15058242",
-      "operation": "주요경영분석지표 조회",
-      "operation_seq": "68056",
-      "identity_key": "data_go_kr:15058242:68056",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "verified",
-      "last_verified_at": "2026-11-16T00:59:15Z"
-    },
-    {
-      "source_id": "data_go_kr",
       "dataset_id": "15058257",
       "operation": "고속도로구간별 도로위험도지수정보 Rest 조회",
       "operation_seq": "21443",
@@ -12064,18 +11968,6 @@
       "action": "repair_evidence_timestamp",
       "last_status": "skipped",
       "last_verified_at": null
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15058260",
-      "operation": "재해위험지구 목록",
-      "operation_seq": "26491",
-      "identity_key": "data_go_kr:15058260:26491",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "skipped",
-      "last_verified_at": "2026-11-16T00:59:15Z"
     },
     {
       "source_id": "data_go_kr",
@@ -12271,18 +12163,6 @@
     },
     {
       "source_id": "data_go_kr",
-      "dataset_id": "15058276",
-      "operation": "소아청소년암 레지스트리 메타 정보조회",
-      "operation_seq": "32154",
-      "identity_key": "data_go_kr:15058276:32154",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "verified",
-      "last_verified_at": "2026-11-16T00:59:21Z"
-    },
-    {
-      "source_id": "data_go_kr",
       "dataset_id": "15058295",
       "operation": "전국 승마장 정보",
       "operation_seq": "25232",
@@ -12463,30 +12343,6 @@
     },
     {
       "source_id": "data_go_kr",
-      "dataset_id": "15058350",
-      "operation": "코드정보(기구별/분야별) 목록조회",
-      "operation_seq": "11446",
-      "identity_key": "data_go_kr:15058350:11446",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "verified",
-      "last_verified_at": "2026-11-16T00:59:21Z"
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15058351",
-      "operation": "일반정규직 평균임금 조회",
-      "operation_seq": "68055",
-      "identity_key": "data_go_kr:15058351:68055",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "verified",
-      "last_verified_at": "2026-11-16T00:59:21Z"
-    },
-    {
-      "source_id": "data_go_kr",
       "dataset_id": "15058353",
       "operation": "포입말 정보",
       "operation_seq": "44614",
@@ -12508,18 +12364,6 @@
       "action": "repair_evidence_timestamp",
       "last_status": "skipped",
       "last_verified_at": null
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15058365",
-      "operation": "부산시 강우량 정보 조회",
-      "operation_seq": "22914",
-      "identity_key": "data_go_kr:15058365:22914",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "verified",
-      "last_verified_at": "2026-11-16T00:59:21Z"
     },
     {
       "source_id": "data_go_kr",
@@ -12592,42 +12436,6 @@
       "action": "repair_evidence_timestamp",
       "last_status": "skipped",
       "last_verified_at": null
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15058426",
-      "operation": "거제시 시민자치대학 목록정보",
-      "operation_seq": "7510",
-      "identity_key": "data_go_kr:15058426:7510",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "verified",
-      "last_verified_at": "2026-11-16T00:59:21Z"
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15058426",
-      "operation": "거제시 시민자치대학 상세정보",
-      "operation_seq": "7511",
-      "identity_key": "data_go_kr:15058426:7511",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "skipped",
-      "last_verified_at": "2026-11-16T00:59:21Z"
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15058426",
-      "operation": "거제시 시민자치대학 이미지정보",
-      "operation_seq": "7512",
-      "identity_key": "data_go_kr:15058426:7512",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "skipped",
-      "last_verified_at": "2026-11-16T00:59:21Z"
     },
     {
       "source_id": "data_go_kr",
@@ -12799,18 +12607,6 @@
     },
     {
       "source_id": "data_go_kr",
-      "dataset_id": "15058433",
-      "operation": "연령별 화장이용 현황 정보",
-      "operation_seq": "10343",
-      "identity_key": "data_go_kr:15058433:10343",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "skipped",
-      "last_verified_at": "2026-11-16T00:59:21Z"
-    },
-    {
-      "source_id": "data_go_kr",
       "dataset_id": "15058447",
       "operation": "생동성인정품목조회",
       "operation_seq": "36783",
@@ -12839,9 +12635,9 @@
       "operation": "국토교통부_공동주택 기본 정보조회",
       "operation_seq": "74721",
       "identity_key": "data_go_kr:15058453:74721",
-      "classification": "contract_changed",
+      "classification": "unknown_timestamp",
       "priority": 1,
-      "action": "collect_current_contract_evidence",
+      "action": "repair_evidence_timestamp",
       "last_status": "skipped",
       "last_verified_at": null
     },
@@ -12851,9 +12647,9 @@
       "operation": "국토교통부_공동주택 상세 정보조회",
       "operation_seq": "74723",
       "identity_key": "data_go_kr:15058453:74723",
-      "classification": "contract_changed",
+      "classification": "unknown_timestamp",
       "priority": 1,
-      "action": "collect_current_contract_evidence",
+      "action": "repair_evidence_timestamp",
       "last_status": "skipped",
       "last_verified_at": null
     },
@@ -12916,18 +12712,6 @@
       "action": "repair_evidence_timestamp",
       "last_status": "skipped",
       "last_verified_at": null
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15058476",
-      "operation": "임대주택목록 조회",
-      "operation_seq": "16881",
-      "identity_key": "data_go_kr:15058476:16881",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "failed",
-      "last_verified_at": "2026-11-16T00:59:21Z"
     },
     {
       "source_id": "data_go_kr",
@@ -13063,54 +12847,6 @@
     },
     {
       "source_id": "data_go_kr",
-      "dataset_id": "15058560",
-      "operation": "동물약국정보 조회",
-      "operation_seq": "17891",
-      "identity_key": "data_go_kr:15058560:17891",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "skipped",
-      "last_verified_at": "2026-11-16T00:59:21Z"
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15058567",
-      "operation": "거제시 정보화교육 목록 정보",
-      "operation_seq": "7507",
-      "identity_key": "data_go_kr:15058567:7507",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "verified",
-      "last_verified_at": "2026-11-16T00:59:21Z"
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15058567",
-      "operation": "거제시 정보화 교육 상세 정보",
-      "operation_seq": "7508",
-      "identity_key": "data_go_kr:15058567:7508",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "skipped",
-      "last_verified_at": "2026-11-16T00:59:21Z"
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15058567",
-      "operation": "거제시 정보화 교육 첨부파일 정보",
-      "operation_seq": "7509",
-      "identity_key": "data_go_kr:15058567:7509",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "skipped",
-      "last_verified_at": "2026-11-16T00:59:21Z"
-    },
-    {
-      "source_id": "data_go_kr",
       "dataset_id": "15058570",
       "operation": "부산 우리동네 수질 정보 조회",
       "operation_seq": "24865",
@@ -13120,54 +12856,6 @@
       "action": "repair_evidence_timestamp",
       "last_status": "skipped",
       "last_verified_at": null
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15058570",
-      "operation": "부산 구,군,동 코드 조회",
-      "operation_seq": "24866",
-      "identity_key": "data_go_kr:15058570:24866",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "verified",
-      "last_verified_at": "2026-11-16T00:59:21Z"
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15058579",
-      "operation": "문화재 목록",
-      "operation_seq": "14323",
-      "identity_key": "data_go_kr:15058579:14323",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "failed",
-      "last_verified_at": "2026-11-16T00:59:21Z"
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15058579",
-      "operation": "문화재 상세정보",
-      "operation_seq": "14324",
-      "identity_key": "data_go_kr:15058579:14324",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "skipped",
-      "last_verified_at": "2026-11-16T00:59:21Z"
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15058579",
-      "operation": "문화재 사진",
-      "operation_seq": "14325",
-      "identity_key": "data_go_kr:15058579:14325",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "skipped",
-      "last_verified_at": "2026-11-16T00:59:21Z"
     },
     {
       "source_id": "data_go_kr",
@@ -13328,42 +13016,6 @@
     {
       "source_id": "data_go_kr",
       "dataset_id": "15058644",
-      "operation": "연도별 환자진료 현황 조회",
-      "operation_seq": "10501",
-      "identity_key": "data_go_kr:15058644:10501",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "verified",
-      "last_verified_at": "2026-11-16T00:59:21Z"
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15058644",
-      "operation": "연도별 재정별 환자진료 현황 조회",
-      "operation_seq": "10502",
-      "identity_key": "data_go_kr:15058644:10502",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "verified",
-      "last_verified_at": "2026-11-16T00:59:21Z"
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15058644",
-      "operation": "산재병원 협력병원 현황 조회",
-      "operation_seq": "10503",
-      "identity_key": "data_go_kr:15058644:10503",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "verified",
-      "last_verified_at": "2026-11-16T00:59:21Z"
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15058644",
       "operation": "산재지정 의료기관 찾기 조회",
       "operation_seq": "10504",
       "identity_key": "data_go_kr:15058644:10504",
@@ -13384,18 +13036,6 @@
       "action": "repair_evidence_timestamp",
       "last_status": "skipped",
       "last_verified_at": null
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15058644",
-      "operation": "산재지정 재활인증의료기관 현황 조회",
-      "operation_seq": "10506",
-      "identity_key": "data_go_kr:15058644:10506",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "verified",
-      "last_verified_at": "2026-11-16T00:59:21Z"
     },
     {
       "source_id": "data_go_kr",
@@ -13432,18 +13072,6 @@
       "action": "repair_evidence_timestamp",
       "last_status": "skipped",
       "last_verified_at": null
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15058659",
-      "operation": "월드컵보조경기장 사용정보 조회 서비스",
-      "operation_seq": "6346",
-      "identity_key": "data_go_kr:15058659:6346",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "skipped",
-      "last_verified_at": "2026-11-16T01:00:15Z"
     },
     {
       "source_id": "data_go_kr",
@@ -13567,30 +13195,6 @@
     },
     {
       "source_id": "data_go_kr",
-      "dataset_id": "15058733",
-      "operation": "성평등가족부 정책뉴스 목록조회",
-      "operation_seq": "18931",
-      "identity_key": "data_go_kr:15058733:18931",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "verified",
-      "last_verified_at": "2026-11-16T01:00:15Z"
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15058733",
-      "operation": "성평등가족부 보도자료 목록조회",
-      "operation_seq": "18932",
-      "identity_key": "data_go_kr:15058733:18932",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "verified",
-      "last_verified_at": "2026-11-16T01:00:15Z"
-    },
-    {
-      "source_id": "data_go_kr",
       "dataset_id": "15058734",
       "operation": "BIS기준 자기자본비율 조회",
       "operation_seq": "21772",
@@ -13651,18 +13255,6 @@
     },
     {
       "source_id": "data_go_kr",
-      "dataset_id": "15058739",
-      "operation": "공공조형물 정보 조회",
-      "operation_seq": "22863",
-      "identity_key": "data_go_kr:15058739:22863",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "verified",
-      "last_verified_at": "2026-11-16T01:00:15Z"
-    },
-    {
-      "source_id": "data_go_kr",
       "dataset_id": "15058741",
       "operation": "수익성 지표 조회",
       "operation_seq": "21751",
@@ -13711,18 +13303,6 @@
     },
     {
       "source_id": "data_go_kr",
-      "dataset_id": "15058756",
-      "operation": "하수처리시설 일일수질 현황 조회",
-      "operation_seq": "21141",
-      "identity_key": "data_go_kr:15058756:21141",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "verified",
-      "last_verified_at": "2026-11-16T01:00:15Z"
-    },
-    {
-      "source_id": "data_go_kr",
       "dataset_id": "15058759",
       "operation": "연휴기간별사고 다발지역정보 Rest 조회",
       "operation_seq": "21417",
@@ -13744,18 +13324,6 @@
       "action": "repair_evidence_timestamp",
       "last_status": "skipped",
       "last_verified_at": null
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15058764",
-      "operation": "용지 보상 개요 정보 조회",
-      "operation_seq": "22655",
-      "identity_key": "data_go_kr:15058764:22655",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "verified",
-      "last_verified_at": "2026-11-16T01:00:15Z"
     },
     {
       "source_id": "data_go_kr",
@@ -13891,306 +13459,6 @@
     },
     {
       "source_id": "data_go_kr",
-      "dataset_id": "15058822",
-      "operation": "축산물 도매시장 소도체 등급별 경락가격정보",
-      "operation_seq": "65956",
-      "identity_key": "data_go_kr:15058822:65956",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "skipped",
-      "last_verified_at": "2026-11-16T01:00:15Z"
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15058822",
-      "operation": "축산물 도매시장 소도체 1++등급 세부경락가격정보",
-      "operation_seq": "65957",
-      "identity_key": "data_go_kr:15058822:65957",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "skipped",
-      "last_verified_at": "2026-11-16T01:00:15Z"
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15058822",
-      "operation": "축산물 소도체 육질육량 등급별 경락가격정보",
-      "operation_seq": "65958",
-      "identity_key": "data_go_kr:15058822:65958",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "skipped",
-      "last_verified_at": "2026-11-16T01:00:15Z"
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15058822",
-      "operation": "돈육대표가격 현황",
-      "operation_seq": "65960",
-      "identity_key": "data_go_kr:15058822:65960",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "verified",
-      "last_verified_at": "2026-11-16T01:00:15Z"
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15058822",
-      "operation": "돼지 등급판정결과(확인서) 정보",
-      "operation_seq": "65961",
-      "identity_key": "data_go_kr:15058822:65961",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "verified",
-      "last_verified_at": "2026-11-16T01:00:15Z"
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15058822",
-      "operation": "소도체 1++ 등급 세부경락가격 상세정보",
-      "operation_seq": "65962",
-      "identity_key": "data_go_kr:15058822:65962",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "skipped",
-      "last_verified_at": "2026-11-16T01:00:15Z"
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15058822",
-      "operation": "계란 등급판정결과(확인서)정보",
-      "operation_seq": "65963",
-      "identity_key": "data_go_kr:15058822:65963",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "verified",
-      "last_verified_at": "2026-11-16T01:00:15Z"
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15058822",
-      "operation": "오리 등급판정결과(확인서)정보",
-      "operation_seq": "65964",
-      "identity_key": "data_go_kr:15058822:65964",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "verified",
-      "last_verified_at": "2026-11-16T01:00:15Z"
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15058822",
-      "operation": "말 등급판정결과(확인서)정보",
-      "operation_seq": "65965",
-      "identity_key": "data_go_kr:15058822:65965",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "verified",
-      "last_verified_at": "2026-11-16T01:00:15Z"
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15058822",
-      "operation": "닭 등급판정결과(확인서)정보",
-      "operation_seq": "65966",
-      "identity_key": "data_go_kr:15058822:65966",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "verified",
-      "last_verified_at": "2026-11-16T01:00:15Z"
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15058822",
-      "operation": "소 등급판정결과(확인서)정보",
-      "operation_seq": "65967",
-      "identity_key": "data_go_kr:15058822:65967",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "verified",
-      "last_verified_at": "2026-11-16T01:00:15Z"
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15058822",
-      "operation": "소 등급판정(확인서) 부위별고기및 부산물 정보",
-      "operation_seq": "65968",
-      "identity_key": "data_go_kr:15058822:65968",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "skipped",
-      "last_verified_at": "2026-11-16T01:00:15Z"
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15058822",
-      "operation": "돼지 등급판정 부위별고기및부산물 정보",
-      "operation_seq": "65969",
-      "identity_key": "data_go_kr:15058822:65969",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "verified",
-      "last_verified_at": "2026-11-16T01:00:15Z"
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15058822",
-      "operation": "축산물 돼지도체 경락가격 상세정보",
-      "operation_seq": "65970",
-      "identity_key": "data_go_kr:15058822:65970",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "skipped",
-      "last_verified_at": "2026-11-16T01:00:15Z"
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15058822",
-      "operation": "소 권역별 경락가격현황",
-      "operation_seq": "65971",
-      "identity_key": "data_go_kr:15058822:65971",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "skipped",
-      "last_verified_at": "2026-11-16T01:00:15Z"
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15058822",
-      "operation": "돼지 권역별 경락가격 현황",
-      "operation_seq": "65972",
-      "identity_key": "data_go_kr:15058822:65972",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "skipped",
-      "last_verified_at": "2026-11-16T01:00:15Z"
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15058822",
-      "operation": "축산물 실시간 경매시황중계정보",
-      "operation_seq": "65973",
-      "identity_key": "data_go_kr:15058822:65973",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "skipped",
-      "last_verified_at": "2026-11-16T01:00:15Z"
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15058822",
-      "operation": "실시간 소도체 경매현황 조회",
-      "operation_seq": "65974",
-      "identity_key": "data_go_kr:15058822:65974",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "skipped",
-      "last_verified_at": "2026-11-16T01:00:15Z"
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15058822",
-      "operation": "축산물 실시간 돼지도체 경매세부현황정보",
-      "operation_seq": "65975",
-      "identity_key": "data_go_kr:15058822:65975",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "skipped",
-      "last_verified_at": "2026-11-16T01:00:15Z"
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15058822",
-      "operation": "축산물 실시간 돼지도체 등급별경매현황정보",
-      "operation_seq": "65976",
-      "identity_key": "data_go_kr:15058822:65976",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "skipped",
-      "last_verified_at": "2026-11-16T01:00:15Z"
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15058822",
-      "operation": "축산물 소도체 경락상세정보",
-      "operation_seq": "65977",
-      "identity_key": "data_go_kr:15058822:65977",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "skipped",
-      "last_verified_at": "2026-11-16T01:00:15Z"
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15058822",
-      "operation": "돼지도체 등급별 경락가격정보",
-      "operation_seq": "65978",
-      "identity_key": "data_go_kr:15058822:65978",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "skipped",
-      "last_verified_at": "2026-11-16T01:00:15Z"
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15058822",
-      "operation": "소 도매시장 정보",
-      "operation_seq": "65979",
-      "identity_key": "data_go_kr:15058822:65979",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "skipped",
-      "last_verified_at": "2026-11-16T01:00:15Z"
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15058822",
-      "operation": "축산물 실시간 소도체 등급별경매현황정보",
-      "operation_seq": "65980",
-      "identity_key": "data_go_kr:15058822:65980",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "skipped",
-      "last_verified_at": "2026-11-16T01:00:15Z"
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15058826",
-      "operation": "개찰결과정보",
-      "operation_seq": "23963",
-      "identity_key": "data_go_kr:15058826:23963",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "failed",
-      "last_verified_at": "2026-11-16T01:00:15Z"
-    },
-    {
-      "source_id": "data_go_kr",
       "dataset_id": "15058844",
       "operation": "모바일 ID별 정류소 정보 조회",
       "operation_seq": "54130",
@@ -14212,30 +13480,6 @@
       "action": "repair_evidence_timestamp",
       "last_status": "skipped",
       "last_verified_at": null
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15058845",
-      "operation": "일러두기조회",
-      "operation_seq": "23523",
-      "identity_key": "data_go_kr:15058845:23523",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "verified",
-      "last_verified_at": "2026-11-16T01:00:15Z"
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15058845",
-      "operation": "지상관측지점일람표조회",
-      "operation_seq": "23524",
-      "identity_key": "data_go_kr:15058845:23524",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "verified",
-      "last_verified_at": "2026-11-16T01:00:15Z"
     },
     {
       "source_id": "data_go_kr",
@@ -14276,66 +13520,6 @@
     {
       "source_id": "data_go_kr",
       "dataset_id": "15058845",
-      "operation": "항공기상관측지점일람표조회",
-      "operation_seq": "23528",
-      "identity_key": "data_go_kr:15058845:23528",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "verified",
-      "last_verified_at": "2026-11-16T01:00:15Z"
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15058845",
-      "operation": "연요약자료조회",
-      "operation_seq": "23529",
-      "identity_key": "data_go_kr:15058845:23529",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "verified",
-      "last_verified_at": "2026-11-16T01:00:15Z"
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15058845",
-      "operation": "연요약자료(2)조회",
-      "operation_seq": "23530",
-      "identity_key": "data_go_kr:15058845:23530",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "verified",
-      "last_verified_at": "2026-11-16T01:00:15Z"
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15058845",
-      "operation": "평균기온평년차조회",
-      "operation_seq": "23531",
-      "identity_key": "data_go_kr:15058845:23531",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "verified",
-      "last_verified_at": "2026-11-16T01:00:15Z"
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15058845",
-      "operation": "강수량평년차",
-      "operation_seq": "23532",
-      "identity_key": "data_go_kr:15058845:23532",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "verified",
-      "last_verified_at": "2026-11-16T01:00:15Z"
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15058845",
       "operation": "지점별현상데이터조회",
       "operation_seq": "23533",
       "identity_key": "data_go_kr:15058845:23533",
@@ -14368,18 +13552,6 @@
       "action": "repair_evidence_timestamp",
       "last_status": "skipped",
       "last_verified_at": null
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15058845",
-      "operation": "우리나라에영향을미친태풍조회",
-      "operation_seq": "23536",
-      "identity_key": "data_go_kr:15058845:23536",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "verified",
-      "last_verified_at": "2026-11-16T01:00:15Z"
     },
     {
       "source_id": "data_go_kr",
@@ -14683,30 +13855,6 @@
     },
     {
       "source_id": "data_go_kr",
-      "dataset_id": "15058885",
-      "operation": "과정평가형 종목 목록 조회",
-      "operation_seq": "20547",
-      "identity_key": "data_go_kr:15058885:20547",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "skipped",
-      "last_verified_at": "2026-11-16T01:01:20Z"
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15058885",
-      "operation": "과정평가형 종목별 NCS능력단위 상세 조회",
-      "operation_seq": "20548",
-      "identity_key": "data_go_kr:15058885:20548",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "skipped",
-      "last_verified_at": "2026-11-16T01:01:20Z"
-    },
-    {
-      "source_id": "data_go_kr",
       "dataset_id": "15058887",
       "operation": "운영 정보 조회 서비스",
       "operation_seq": "24720",
@@ -14716,18 +13864,6 @@
       "action": "repair_evidence_timestamp",
       "last_status": "skipped",
       "last_verified_at": null
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15058920",
-      "operation": "오늘제주계통운영정보",
-      "operation_seq": "23086",
-      "identity_key": "data_go_kr:15058920:23086",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "skipped",
-      "last_verified_at": "2026-11-16T01:01:20Z"
     },
     {
       "source_id": "data_go_kr",
@@ -14752,18 +13888,6 @@
       "action": "repair_evidence_timestamp",
       "last_status": "skipped",
       "last_verified_at": null
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15058926",
-      "operation": "세차장 목록",
-      "operation_seq": "17931",
-      "identity_key": "data_go_kr:15058926:17931",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "failed",
-      "last_verified_at": "2026-11-16T01:01:20Z"
     },
     {
       "source_id": "data_go_kr",
@@ -14848,18 +13972,6 @@
       "action": "repair_evidence_timestamp",
       "last_status": "skipped",
       "last_verified_at": null
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15058979",
-      "operation": "갈맷길 코스 정보",
-      "operation_seq": "22849",
-      "identity_key": "data_go_kr:15058979:22849",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "verified",
-      "last_verified_at": "2026-11-16T01:01:20Z"
     },
     {
       "source_id": "data_go_kr",
@@ -15115,102 +14227,6 @@
     },
     {
       "source_id": "data_go_kr",
-      "dataset_id": "15059038",
-      "operation": "광역시/도 조회",
-      "operation_seq": "8399",
-      "identity_key": "data_go_kr:15059038:8399",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "skipped",
-      "last_verified_at": "2026-11-16T01:01:20Z"
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15059038",
-      "operation": "시/군/구 조회",
-      "operation_seq": "8400",
-      "identity_key": "data_go_kr:15059038:8400",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "skipped",
-      "last_verified_at": "2026-11-16T01:01:20Z"
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15059038",
-      "operation": "도로명첫자조회",
-      "operation_seq": "8401",
-      "identity_key": "data_go_kr:15059038:8401",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "skipped",
-      "last_verified_at": "2026-11-16T01:01:20Z"
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15059038",
-      "operation": "도로명목록조회",
-      "operation_seq": "8402",
-      "identity_key": "data_go_kr:15059038:8402",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "skipped",
-      "last_verified_at": "2026-11-16T01:01:20Z"
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15059038",
-      "operation": "도로명주소검색",
-      "operation_seq": "8403",
-      "identity_key": "data_go_kr:15059038:8403",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "skipped",
-      "last_verified_at": "2026-11-16T01:01:20Z"
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15059038",
-      "operation": "읍면동첫자조회",
-      "operation_seq": "8404",
-      "identity_key": "data_go_kr:15059038:8404",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "skipped",
-      "last_verified_at": "2026-11-16T01:01:20Z"
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15059038",
-      "operation": "읍면동목록조회",
-      "operation_seq": "8405",
-      "identity_key": "data_go_kr:15059038:8405",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "skipped",
-      "last_verified_at": "2026-11-16T01:01:20Z"
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15059038",
-      "operation": "지번주소검색",
-      "operation_seq": "8406",
-      "identity_key": "data_go_kr:15059038:8406",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "skipped",
-      "last_verified_at": "2026-11-16T01:01:20Z"
-    },
-    {
-      "source_id": "data_go_kr",
       "dataset_id": "15059043",
       "operation": "출발훈련 현황",
       "operation_seq": "44573",
@@ -15319,18 +14335,6 @@
     },
     {
       "source_id": "data_go_kr",
-      "dataset_id": "15059065",
-      "operation": "구강암 레지스트리 메타 정보조회",
-      "operation_seq": "31892",
-      "identity_key": "data_go_kr:15059065:31892",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "verified",
-      "last_verified_at": "2026-11-16T01:01:20Z"
-    },
-    {
-      "source_id": "data_go_kr",
       "dataset_id": "15059077",
       "operation": "수협 산지조합 정보",
       "operation_seq": "36682",
@@ -15340,18 +14344,6 @@
       "action": "repair_evidence_timestamp",
       "last_status": "skipped",
       "last_verified_at": null
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15059081",
-      "operation": "우편접수용 우편번호조회",
-      "operation_seq": "10945",
-      "identity_key": "data_go_kr:15059081:10945",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "skipped",
-      "last_verified_at": "2026-11-16T01:01:20Z"
     },
     {
       "source_id": "data_go_kr",
@@ -15496,18 +14488,6 @@
       "action": "repair_evidence_timestamp",
       "last_status": "skipped",
       "last_verified_at": null
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15059090",
-      "operation": "사회복지시설현황 목록 조회",
-      "operation_seq": "23038",
-      "identity_key": "data_go_kr:15059090:23038",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "failed",
-      "last_verified_at": "2026-11-16T01:01:20Z"
     },
     {
       "source_id": "data_go_kr",
@@ -15751,18 +14731,6 @@
     },
     {
       "source_id": "data_go_kr",
-      "dataset_id": "15059112",
-      "operation": "월드컵경기장 부속시설물 사용정보 조회 서비스",
-      "operation_seq": "6347",
-      "identity_key": "data_go_kr:15059112:6347",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "skipped",
-      "last_verified_at": "2026-11-16T01:01:20Z"
-    },
-    {
-      "source_id": "data_go_kr",
       "dataset_id": "15059114",
       "operation": "의약품 회수•판매중지 상세조회",
       "operation_seq": "70795",
@@ -15835,18 +14803,6 @@
     },
     {
       "source_id": "data_go_kr",
-      "dataset_id": "15059128",
-      "operation": "안동시 에너지공급업체현황 목록 조회",
-      "operation_seq": "23070",
-      "identity_key": "data_go_kr:15059128:23070",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "failed",
-      "last_verified_at": "2026-11-16T01:01:34Z"
-    },
-    {
-      "source_id": "data_go_kr",
       "dataset_id": "15059131",
       "operation": "수출입 컨테이너 처리실적 통계정보 (연월)",
       "operation_seq": "20605",
@@ -15883,18 +14839,6 @@
     },
     {
       "source_id": "data_go_kr",
-      "dataset_id": "15059143",
-      "operation": "자궁암 레지스트리 메타 정보",
-      "operation_seq": "31891",
-      "identity_key": "data_go_kr:15059143:31891",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "verified",
-      "last_verified_at": "2026-11-16T01:01:34Z"
-    },
-    {
-      "source_id": "data_go_kr",
       "dataset_id": "15059144",
       "operation": "경주개요, 상금, 승식별 매출 정보",
       "operation_seq": "45028",
@@ -15916,30 +14860,6 @@
       "action": "repair_evidence_timestamp",
       "last_status": "skipped",
       "last_verified_at": null
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15059155",
-      "operation": "시설물 시도별 통계",
-      "operation_seq": "19265",
-      "identity_key": "data_go_kr:15059155:19265",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "verified",
-      "last_verified_at": "2026-11-16T01:01:34Z"
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15059155",
-      "operation": "시설물 민간 공공 부문별 통계",
-      "operation_seq": "19266",
-      "identity_key": "data_go_kr:15059155:19266",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "verified",
-      "last_verified_at": "2026-11-16T01:01:34Z"
     },
     {
       "source_id": "data_go_kr",
@@ -16135,18 +15055,6 @@
     },
     {
       "source_id": "data_go_kr",
-      "dataset_id": "15059189",
-      "operation": "부채규모 조회",
-      "operation_seq": "69951",
-      "identity_key": "data_go_kr:15059189:69951",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "verified",
-      "last_verified_at": "2026-11-16T01:01:34Z"
-    },
-    {
-      "source_id": "data_go_kr",
       "dataset_id": "15059195",
       "operation": "국가별 여행경보 히스토리 목록조회",
       "operation_seq": "11443",
@@ -16276,30 +15184,6 @@
       "action": "repair_evidence_timestamp",
       "last_status": "skipped",
       "last_verified_at": null
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15059231",
-      "operation": "설치 지원한 직장어린이집 및 공단운영어린이집 현황 조회",
-      "operation_seq": "10402",
-      "identity_key": "data_go_kr:15059231:10402",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "verified",
-      "last_verified_at": "2026-11-16T01:01:34Z"
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15059231",
-      "operation": "산재심사 결정사례집 제공",
-      "operation_seq": "10403",
-      "identity_key": "data_go_kr:15059231:10403",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "verified",
-      "last_verified_at": "2026-11-16T01:01:34Z"
     },
     {
       "source_id": "data_go_kr",
@@ -16459,30 +15343,6 @@
     },
     {
       "source_id": "data_go_kr",
-      "dataset_id": "15059251",
-      "operation": "계란등급판정결과조회",
-      "operation_seq": "35418",
-      "identity_key": "data_go_kr:15059251:35418",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "skipped",
-      "last_verified_at": "2026-11-16T01:01:34Z"
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15059252",
-      "operation": "하수처리시설 월별 평균 수질현황 조회",
-      "operation_seq": "21135",
-      "identity_key": "data_go_kr:15059252:21135",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "verified",
-      "last_verified_at": "2026-11-16T01:01:34Z"
-    },
-    {
-      "source_id": "data_go_kr",
       "dataset_id": "15059256",
       "operation": "고용⦁산재보험 가입 사업장 상세정보 조회",
       "operation_seq": "33237",
@@ -16556,18 +15416,6 @@
     {
       "source_id": "data_go_kr",
       "dataset_id": "15059256",
-      "operation": "업종별 산재보험요율표 조회",
-      "operation_seq": "33243",
-      "identity_key": "data_go_kr:15059256:33243",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "verified",
-      "last_verified_at": "2026-11-16T01:01:34Z"
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15059256",
       "operation": "보험사무대행기관 인가 현황 조회",
       "operation_seq": "33244",
       "identity_key": "data_go_kr:15059256:33244",
@@ -16576,18 +15424,6 @@
       "action": "repair_evidence_timestamp",
       "last_status": "skipped",
       "last_verified_at": null
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15059256",
-      "operation": "최초요양급여 신청승인 현황 조회",
-      "operation_seq": "33245",
-      "identity_key": "data_go_kr:15059256:33245",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "verified",
-      "last_verified_at": "2026-11-16T01:01:34Z"
     },
     {
       "source_id": "data_go_kr",
@@ -16747,54 +15583,6 @@
     },
     {
       "source_id": "data_go_kr",
-      "dataset_id": "15059373",
-      "operation": "교육과정 코드 정보",
-      "operation_seq": "11402",
-      "identity_key": "data_go_kr:15059373:11402",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "verified",
-      "last_verified_at": "2026-11-16T01:01:34Z"
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15059383",
-      "operation": "일학습병행제 종목 목록 조회",
-      "operation_seq": "19611",
-      "identity_key": "data_go_kr:15059383:19611",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "skipped",
-      "last_verified_at": "2026-11-16T01:01:34Z"
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15059383",
-      "operation": "일학습병행제 종목별 상세 조회",
-      "operation_seq": "19612",
-      "identity_key": "data_go_kr:15059383:19612",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "skipped",
-      "last_verified_at": "2026-11-16T01:01:34Z"
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15059383",
-      "operation": "일학습병행제 외부평가 일정정보 조회",
-      "operation_seq": "19613",
-      "identity_key": "data_go_kr:15059383:19613",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "skipped",
-      "last_verified_at": "2026-11-16T01:01:34Z"
-    },
-    {
-      "source_id": "data_go_kr",
       "dataset_id": "15059401",
       "operation": "신규등록 통계조회",
       "operation_seq": "65835",
@@ -16879,18 +15667,6 @@
     },
     {
       "source_id": "data_go_kr",
-      "dataset_id": "15059437",
-      "operation": "대전광역시 주차장정보 조회",
-      "operation_seq": "20869",
-      "identity_key": "data_go_kr:15059437:20869",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "verified",
-      "last_verified_at": "2026-11-16T01:01:34Z"
-    },
-    {
-      "source_id": "data_go_kr",
       "dataset_id": "15059444",
       "operation": "수협 산지조합 창고 품목별 입출고 현황 조회",
       "operation_seq": "36698",
@@ -16900,18 +15676,6 @@
       "action": "repair_evidence_timestamp",
       "last_status": "skipped",
       "last_verified_at": null
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15059450",
-      "operation": "지역별 화장이용 현황 정보",
-      "operation_seq": "10342",
-      "identity_key": "data_go_kr:15059450:10342",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "skipped",
-      "last_verified_at": "2026-11-16T01:01:34Z"
     },
     {
       "source_id": "data_go_kr",
@@ -16948,18 +15712,6 @@
       "action": "repair_evidence_timestamp",
       "last_status": "skipped",
       "last_verified_at": null
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15059466",
-      "operation": "일러두기조회",
-      "operation_seq": "23541",
-      "identity_key": "data_go_kr:15059466:23541",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "verified",
-      "last_verified_at": "2026-11-16T01:02:58Z"
     },
     {
       "source_id": "data_go_kr",
@@ -17404,18 +16156,6 @@
       "action": "repair_evidence_timestamp",
       "last_status": "skipped",
       "last_verified_at": null
-    },
-    {
-      "source_id": "data_go_kr",
-      "dataset_id": "15059516",
-      "operation": "간암 병기 정보조회1",
-      "operation_seq": "41867",
-      "identity_key": "data_go_kr:15059516:41867",
-      "classification": "stale",
-      "priority": 1,
-      "action": "reverify_stale_operation",
-      "last_status": "verified",
-      "last_verified_at": "2026-11-16T01:02:58Z"
     },
     {
       "source_id": "data_go_kr",
@@ -162240,6 +160980,18 @@
     },
     {
       "source_id": "data_go_kr",
+      "dataset_id": "15058084",
+      "operation": "동물병원 정보 조회",
+      "operation_seq": "17890",
+      "identity_key": "data_go_kr:15058084:17890",
+      "classification": "recent_non_verified",
+      "priority": 2,
+      "action": "retry_or_route_failure",
+      "last_status": "skipped",
+      "last_verified_at": "2027-01-01T01:53:58Z"
+    },
+    {
+      "source_id": "data_go_kr",
       "dataset_id": "15058085",
       "operation": "인천광역시_문화재정보_20210610 외부 링크 1",
       "operation_seq": null,
@@ -163017,6 +161769,42 @@
       "reason": "incomplete_current_operation_contract: missing_upstream_operation_key, missing_exact_endpoint, missing_operation_manifest_identity",
       "last_status": null,
       "last_verified_at": null
+    },
+    {
+      "source_id": "data_go_kr",
+      "dataset_id": "15058133",
+      "operation": "거제시 추천관광 목록정보",
+      "operation_seq": "7498",
+      "identity_key": "data_go_kr:15058133:7498",
+      "classification": "recent_non_verified",
+      "priority": 2,
+      "action": "retry_or_route_failure",
+      "last_status": "failed",
+      "last_verified_at": "2027-01-01T01:55:13Z"
+    },
+    {
+      "source_id": "data_go_kr",
+      "dataset_id": "15058133",
+      "operation": "거제시 추천관광 상세정보",
+      "operation_seq": "7499",
+      "identity_key": "data_go_kr:15058133:7499",
+      "classification": "recent_non_verified",
+      "priority": 2,
+      "action": "retry_or_route_failure",
+      "last_status": "skipped",
+      "last_verified_at": "2027-01-01T01:55:13Z"
+    },
+    {
+      "source_id": "data_go_kr",
+      "dataset_id": "15058133",
+      "operation": "거제시 추천관광 이미지정보",
+      "operation_seq": "7500",
+      "identity_key": "data_go_kr:15058133:7500",
+      "classification": "recent_non_verified",
+      "priority": 2,
+      "action": "retry_or_route_failure",
+      "last_status": "skipped",
+      "last_verified_at": "2027-01-01T01:55:13Z"
     },
     {
       "source_id": "data_go_kr",
@@ -163901,6 +162689,18 @@
       "reason": "incomplete_current_operation_contract: missing_upstream_operation_key, missing_exact_endpoint, missing_operation_manifest_identity",
       "last_status": null,
       "last_verified_at": null
+    },
+    {
+      "source_id": "data_go_kr",
+      "dataset_id": "15058184",
+      "operation": "동물등록제 대행업소 정보 조회",
+      "operation_seq": "17910",
+      "identity_key": "data_go_kr:15058184:17910",
+      "classification": "recent_non_verified",
+      "priority": 2,
+      "action": "retry_or_route_failure",
+      "last_status": "skipped",
+      "last_verified_at": "2027-01-01T01:55:13Z"
     },
     {
       "source_id": "data_go_kr",
@@ -164957,6 +163757,18 @@
     },
     {
       "source_id": "data_go_kr",
+      "dataset_id": "15058242",
+      "operation": "주요경영분석지표 조회",
+      "operation_seq": "68056",
+      "identity_key": "data_go_kr:15058242:68056",
+      "classification": "recent_non_verified",
+      "priority": 2,
+      "action": "retry_or_route_failure",
+      "last_status": "failed",
+      "last_verified_at": "2027-01-01T01:55:13Z"
+    },
+    {
+      "source_id": "data_go_kr",
       "dataset_id": "15058244",
       "operation": "대기총량 관리사업장 집계 현황 외부 링크 1",
       "operation_seq": null,
@@ -165217,6 +164029,18 @@
     },
     {
       "source_id": "data_go_kr",
+      "dataset_id": "15058260",
+      "operation": "재해위험지구 목록",
+      "operation_seq": "26491",
+      "identity_key": "data_go_kr:15058260:26491",
+      "classification": "recent_non_verified",
+      "priority": 2,
+      "action": "retry_or_route_failure",
+      "last_status": "skipped",
+      "last_verified_at": "2027-01-01T01:55:13Z"
+    },
+    {
+      "source_id": "data_go_kr",
       "dataset_id": "15058261",
       "operation": "재적 학생 현황 외부 링크 1",
       "operation_seq": null,
@@ -165422,6 +164246,18 @@
       "reason": "incomplete_current_operation_contract: missing_upstream_operation_key, missing_exact_endpoint, missing_operation_manifest_identity",
       "last_status": null,
       "last_verified_at": null
+    },
+    {
+      "source_id": "data_go_kr",
+      "dataset_id": "15058276",
+      "operation": "소아청소년암 레지스트리 메타 정보조회",
+      "operation_seq": "32154",
+      "identity_key": "data_go_kr:15058276:32154",
+      "classification": "recent_non_verified",
+      "priority": 2,
+      "action": "retry_or_route_failure",
+      "last_status": "failed",
+      "last_verified_at": "2027-01-01T01:55:13Z"
     },
     {
       "source_id": "data_go_kr",
@@ -166569,6 +165405,30 @@
     },
     {
       "source_id": "data_go_kr",
+      "dataset_id": "15058350",
+      "operation": "코드정보(기구별/분야별) 목록조회",
+      "operation_seq": "11446",
+      "identity_key": "data_go_kr:15058350:11446",
+      "classification": "recent_non_verified",
+      "priority": 2,
+      "action": "retry_or_route_failure",
+      "last_status": "failed",
+      "last_verified_at": "2027-01-01T01:55:13Z"
+    },
+    {
+      "source_id": "data_go_kr",
+      "dataset_id": "15058351",
+      "operation": "일반정규직 평균임금 조회",
+      "operation_seq": "68055",
+      "identity_key": "data_go_kr:15058351:68055",
+      "classification": "recent_non_verified",
+      "priority": 2,
+      "action": "retry_or_route_failure",
+      "last_status": "failed",
+      "last_verified_at": "2027-01-01T01:55:13Z"
+    },
+    {
+      "source_id": "data_go_kr",
       "dataset_id": "15058354",
       "operation": "국토교통부_도시계획(공공문화체육시설)_20240601 외부 링크 1",
       "operation_seq": null,
@@ -166826,6 +165686,18 @@
       "reason": "incomplete_current_operation_contract: missing_upstream_operation_key, missing_exact_endpoint, missing_operation_manifest_identity",
       "last_status": null,
       "last_verified_at": null
+    },
+    {
+      "source_id": "data_go_kr",
+      "dataset_id": "15058365",
+      "operation": "부산시 강우량 정보 조회",
+      "operation_seq": "22914",
+      "identity_key": "data_go_kr:15058365:22914",
+      "classification": "recent_non_verified",
+      "priority": 2,
+      "action": "retry_or_route_failure",
+      "last_status": "failed",
+      "last_verified_at": "2027-01-01T01:55:13Z"
     },
     {
       "source_id": "data_go_kr",
@@ -167934,6 +166806,42 @@
     },
     {
       "source_id": "data_go_kr",
+      "dataset_id": "15058426",
+      "operation": "거제시 시민자치대학 목록정보",
+      "operation_seq": "7510",
+      "identity_key": "data_go_kr:15058426:7510",
+      "classification": "recent_non_verified",
+      "priority": 2,
+      "action": "retry_or_route_failure",
+      "last_status": "failed",
+      "last_verified_at": "2027-01-01T01:55:13Z"
+    },
+    {
+      "source_id": "data_go_kr",
+      "dataset_id": "15058426",
+      "operation": "거제시 시민자치대학 상세정보",
+      "operation_seq": "7511",
+      "identity_key": "data_go_kr:15058426:7511",
+      "classification": "recent_non_verified",
+      "priority": 2,
+      "action": "retry_or_route_failure",
+      "last_status": "skipped",
+      "last_verified_at": "2027-01-01T01:54:47Z"
+    },
+    {
+      "source_id": "data_go_kr",
+      "dataset_id": "15058426",
+      "operation": "거제시 시민자치대학 이미지정보",
+      "operation_seq": "7512",
+      "identity_key": "data_go_kr:15058426:7512",
+      "classification": "recent_non_verified",
+      "priority": 2,
+      "action": "retry_or_route_failure",
+      "last_status": "skipped",
+      "last_verified_at": "2027-01-01T01:54:47Z"
+    },
+    {
+      "source_id": "data_go_kr",
       "dataset_id": "15058429",
       "operation": "식품의약품안전처_행정처분결과(식품접객업) 외부 링크 1",
       "operation_seq": null,
@@ -168035,6 +166943,18 @@
       "reason": "incomplete_current_operation_contract: missing_upstream_operation_key, missing_exact_endpoint, missing_operation_manifest_identity",
       "last_status": null,
       "last_verified_at": null
+    },
+    {
+      "source_id": "data_go_kr",
+      "dataset_id": "15058433",
+      "operation": "연령별 화장이용 현황 정보",
+      "operation_seq": "10343",
+      "identity_key": "data_go_kr:15058433:10343",
+      "classification": "recent_non_verified",
+      "priority": 2,
+      "action": "retry_or_route_failure",
+      "last_status": "skipped",
+      "last_verified_at": "2027-01-01T01:54:47Z"
     },
     {
       "source_id": "data_go_kr",
@@ -168828,6 +167748,18 @@
       "reason": "incomplete_current_operation_contract: missing_upstream_operation_key, missing_exact_endpoint, missing_operation_manifest_identity",
       "last_status": null,
       "last_verified_at": null
+    },
+    {
+      "source_id": "data_go_kr",
+      "dataset_id": "15058476",
+      "operation": "임대주택목록 조회",
+      "operation_seq": "16881",
+      "identity_key": "data_go_kr:15058476:16881",
+      "classification": "recent_non_verified",
+      "priority": 2,
+      "action": "retry_or_route_failure",
+      "last_status": "failed",
+      "last_verified_at": "2027-01-01T01:54:47Z"
     },
     {
       "source_id": "data_go_kr",
@@ -170131,6 +169063,18 @@
     },
     {
       "source_id": "data_go_kr",
+      "dataset_id": "15058560",
+      "operation": "동물약국정보 조회",
+      "operation_seq": "17891",
+      "identity_key": "data_go_kr:15058560:17891",
+      "classification": "recent_non_verified",
+      "priority": 2,
+      "action": "retry_or_route_failure",
+      "last_status": "skipped",
+      "last_verified_at": "2027-01-01T01:54:47Z"
+    },
+    {
+      "source_id": "data_go_kr",
       "dataset_id": "15058561",
       "operation": "전문도서관 현황 외부 링크 1",
       "operation_seq": null,
@@ -170313,6 +169257,42 @@
     },
     {
       "source_id": "data_go_kr",
+      "dataset_id": "15058567",
+      "operation": "거제시 정보화교육 목록 정보",
+      "operation_seq": "7507",
+      "identity_key": "data_go_kr:15058567:7507",
+      "classification": "recent_non_verified",
+      "priority": 2,
+      "action": "retry_or_route_failure",
+      "last_status": "failed",
+      "last_verified_at": "2027-01-01T01:54:47Z"
+    },
+    {
+      "source_id": "data_go_kr",
+      "dataset_id": "15058567",
+      "operation": "거제시 정보화 교육 상세 정보",
+      "operation_seq": "7508",
+      "identity_key": "data_go_kr:15058567:7508",
+      "classification": "recent_non_verified",
+      "priority": 2,
+      "action": "retry_or_route_failure",
+      "last_status": "skipped",
+      "last_verified_at": "2027-01-01T01:54:47Z"
+    },
+    {
+      "source_id": "data_go_kr",
+      "dataset_id": "15058567",
+      "operation": "거제시 정보화 교육 첨부파일 정보",
+      "operation_seq": "7509",
+      "identity_key": "data_go_kr:15058567:7509",
+      "classification": "recent_non_verified",
+      "priority": 2,
+      "action": "retry_or_route_failure",
+      "last_status": "skipped",
+      "last_verified_at": "2027-01-01T01:54:47Z"
+    },
+    {
+      "source_id": "data_go_kr",
       "dataset_id": "15058568",
       "operation": "농림축산식품부 농림축산검역본부_도축장별 축종별 도축실적_20231109 외부 링크 1",
       "operation_seq": null,
@@ -170479,6 +169459,42 @@
       "reason": "incomplete_current_operation_contract: missing_upstream_operation_key, missing_exact_endpoint, missing_operation_manifest_identity",
       "last_status": null,
       "last_verified_at": null
+    },
+    {
+      "source_id": "data_go_kr",
+      "dataset_id": "15058579",
+      "operation": "문화재 목록",
+      "operation_seq": "14323",
+      "identity_key": "data_go_kr:15058579:14323",
+      "classification": "recent_non_verified",
+      "priority": 2,
+      "action": "retry_or_route_failure",
+      "last_status": "failed",
+      "last_verified_at": "2027-01-01T01:54:47Z"
+    },
+    {
+      "source_id": "data_go_kr",
+      "dataset_id": "15058579",
+      "operation": "문화재 상세정보",
+      "operation_seq": "14324",
+      "identity_key": "data_go_kr:15058579:14324",
+      "classification": "recent_non_verified",
+      "priority": 2,
+      "action": "retry_or_route_failure",
+      "last_status": "skipped",
+      "last_verified_at": "2027-01-01T01:54:47Z"
+    },
+    {
+      "source_id": "data_go_kr",
+      "dataset_id": "15058579",
+      "operation": "문화재 사진",
+      "operation_seq": "14325",
+      "identity_key": "data_go_kr:15058579:14325",
+      "classification": "recent_non_verified",
+      "priority": 2,
+      "action": "retry_or_route_failure",
+      "last_status": "skipped",
+      "last_verified_at": "2027-01-01T01:54:47Z"
     },
     {
       "source_id": "data_go_kr",
@@ -171883,6 +170899,18 @@
       "reason": "incomplete_current_operation_contract: missing_upstream_operation_key, missing_exact_endpoint, missing_operation_manifest_identity",
       "last_status": null,
       "last_verified_at": null
+    },
+    {
+      "source_id": "data_go_kr",
+      "dataset_id": "15058659",
+      "operation": "월드컵보조경기장 사용정보 조회 서비스",
+      "operation_seq": "6346",
+      "identity_key": "data_go_kr:15058659:6346",
+      "classification": "recent_non_verified",
+      "priority": 2,
+      "action": "retry_or_route_failure",
+      "last_status": "skipped",
+      "last_verified_at": "2027-01-01T01:54:47Z"
     },
     {
       "source_id": "data_go_kr",
@@ -174341,6 +173369,198 @@
     },
     {
       "source_id": "data_go_kr",
+      "dataset_id": "15058822",
+      "operation": "축산물 도매시장 소도체 등급별 경락가격정보",
+      "operation_seq": "65956",
+      "identity_key": "data_go_kr:15058822:65956",
+      "classification": "recent_non_verified",
+      "priority": 2,
+      "action": "retry_or_route_failure",
+      "last_status": "skipped",
+      "last_verified_at": "2027-01-01T01:56:34Z"
+    },
+    {
+      "source_id": "data_go_kr",
+      "dataset_id": "15058822",
+      "operation": "축산물 도매시장 소도체 1++등급 세부경락가격정보",
+      "operation_seq": "65957",
+      "identity_key": "data_go_kr:15058822:65957",
+      "classification": "recent_non_verified",
+      "priority": 2,
+      "action": "retry_or_route_failure",
+      "last_status": "skipped",
+      "last_verified_at": "2027-01-01T01:56:34Z"
+    },
+    {
+      "source_id": "data_go_kr",
+      "dataset_id": "15058822",
+      "operation": "축산물 소도체 육질육량 등급별 경락가격정보",
+      "operation_seq": "65958",
+      "identity_key": "data_go_kr:15058822:65958",
+      "classification": "recent_non_verified",
+      "priority": 2,
+      "action": "retry_or_route_failure",
+      "last_status": "skipped",
+      "last_verified_at": "2027-01-01T01:56:34Z"
+    },
+    {
+      "source_id": "data_go_kr",
+      "dataset_id": "15058822",
+      "operation": "소도체 1++ 등급 세부경락가격 상세정보",
+      "operation_seq": "65962",
+      "identity_key": "data_go_kr:15058822:65962",
+      "classification": "recent_non_verified",
+      "priority": 2,
+      "action": "retry_or_route_failure",
+      "last_status": "skipped",
+      "last_verified_at": "2027-01-01T01:56:34Z"
+    },
+    {
+      "source_id": "data_go_kr",
+      "dataset_id": "15058822",
+      "operation": "소 등급판정(확인서) 부위별고기및 부산물 정보",
+      "operation_seq": "65968",
+      "identity_key": "data_go_kr:15058822:65968",
+      "classification": "recent_non_verified",
+      "priority": 2,
+      "action": "retry_or_route_failure",
+      "last_status": "skipped",
+      "last_verified_at": "2027-01-01T01:56:34Z"
+    },
+    {
+      "source_id": "data_go_kr",
+      "dataset_id": "15058822",
+      "operation": "축산물 돼지도체 경락가격 상세정보",
+      "operation_seq": "65970",
+      "identity_key": "data_go_kr:15058822:65970",
+      "classification": "recent_non_verified",
+      "priority": 2,
+      "action": "retry_or_route_failure",
+      "last_status": "skipped",
+      "last_verified_at": "2027-01-01T01:56:34Z"
+    },
+    {
+      "source_id": "data_go_kr",
+      "dataset_id": "15058822",
+      "operation": "소 권역별 경락가격현황",
+      "operation_seq": "65971",
+      "identity_key": "data_go_kr:15058822:65971",
+      "classification": "recent_non_verified",
+      "priority": 2,
+      "action": "retry_or_route_failure",
+      "last_status": "skipped",
+      "last_verified_at": "2027-01-01T01:56:34Z"
+    },
+    {
+      "source_id": "data_go_kr",
+      "dataset_id": "15058822",
+      "operation": "돼지 권역별 경락가격 현황",
+      "operation_seq": "65972",
+      "identity_key": "data_go_kr:15058822:65972",
+      "classification": "recent_non_verified",
+      "priority": 2,
+      "action": "retry_or_route_failure",
+      "last_status": "skipped",
+      "last_verified_at": "2027-01-01T01:56:34Z"
+    },
+    {
+      "source_id": "data_go_kr",
+      "dataset_id": "15058822",
+      "operation": "축산물 실시간 경매시황중계정보",
+      "operation_seq": "65973",
+      "identity_key": "data_go_kr:15058822:65973",
+      "classification": "recent_non_verified",
+      "priority": 2,
+      "action": "retry_or_route_failure",
+      "last_status": "skipped",
+      "last_verified_at": "2027-01-01T01:56:34Z"
+    },
+    {
+      "source_id": "data_go_kr",
+      "dataset_id": "15058822",
+      "operation": "실시간 소도체 경매현황 조회",
+      "operation_seq": "65974",
+      "identity_key": "data_go_kr:15058822:65974",
+      "classification": "recent_non_verified",
+      "priority": 2,
+      "action": "retry_or_route_failure",
+      "last_status": "skipped",
+      "last_verified_at": "2027-01-01T01:56:34Z"
+    },
+    {
+      "source_id": "data_go_kr",
+      "dataset_id": "15058822",
+      "operation": "축산물 실시간 돼지도체 경매세부현황정보",
+      "operation_seq": "65975",
+      "identity_key": "data_go_kr:15058822:65975",
+      "classification": "recent_non_verified",
+      "priority": 2,
+      "action": "retry_or_route_failure",
+      "last_status": "skipped",
+      "last_verified_at": "2027-01-01T01:56:34Z"
+    },
+    {
+      "source_id": "data_go_kr",
+      "dataset_id": "15058822",
+      "operation": "축산물 실시간 돼지도체 등급별경매현황정보",
+      "operation_seq": "65976",
+      "identity_key": "data_go_kr:15058822:65976",
+      "classification": "recent_non_verified",
+      "priority": 2,
+      "action": "retry_or_route_failure",
+      "last_status": "skipped",
+      "last_verified_at": "2027-01-01T01:56:34Z"
+    },
+    {
+      "source_id": "data_go_kr",
+      "dataset_id": "15058822",
+      "operation": "축산물 소도체 경락상세정보",
+      "operation_seq": "65977",
+      "identity_key": "data_go_kr:15058822:65977",
+      "classification": "recent_non_verified",
+      "priority": 2,
+      "action": "retry_or_route_failure",
+      "last_status": "skipped",
+      "last_verified_at": "2027-01-01T01:56:34Z"
+    },
+    {
+      "source_id": "data_go_kr",
+      "dataset_id": "15058822",
+      "operation": "돼지도체 등급별 경락가격정보",
+      "operation_seq": "65978",
+      "identity_key": "data_go_kr:15058822:65978",
+      "classification": "recent_non_verified",
+      "priority": 2,
+      "action": "retry_or_route_failure",
+      "last_status": "skipped",
+      "last_verified_at": "2027-01-01T01:56:34Z"
+    },
+    {
+      "source_id": "data_go_kr",
+      "dataset_id": "15058822",
+      "operation": "소 도매시장 정보",
+      "operation_seq": "65979",
+      "identity_key": "data_go_kr:15058822:65979",
+      "classification": "recent_non_verified",
+      "priority": 2,
+      "action": "retry_or_route_failure",
+      "last_status": "skipped",
+      "last_verified_at": "2027-01-01T01:56:34Z"
+    },
+    {
+      "source_id": "data_go_kr",
+      "dataset_id": "15058822",
+      "operation": "축산물 실시간 소도체 등급별경매현황정보",
+      "operation_seq": "65980",
+      "identity_key": "data_go_kr:15058822:65980",
+      "classification": "recent_non_verified",
+      "priority": 2,
+      "action": "retry_or_route_failure",
+      "last_status": "skipped",
+      "last_verified_at": "2027-01-01T01:56:34Z"
+    },
+    {
+      "source_id": "data_go_kr",
       "dataset_id": "15058825",
       "operation": "국토교통부_하천망_20230609 외부 링크 1",
       "operation_seq": null,
@@ -174377,6 +173597,18 @@
       "reason": "incomplete_current_operation_contract: missing_upstream_operation_key, missing_exact_endpoint, missing_operation_manifest_identity",
       "last_status": null,
       "last_verified_at": null
+    },
+    {
+      "source_id": "data_go_kr",
+      "dataset_id": "15058826",
+      "operation": "개찰결과정보",
+      "operation_seq": "23963",
+      "identity_key": "data_go_kr:15058826:23963",
+      "classification": "recent_non_verified",
+      "priority": 2,
+      "action": "retry_or_route_failure",
+      "last_status": "failed",
+      "last_verified_at": "2027-01-01T01:56:34Z"
     },
     {
       "source_id": "data_go_kr",
@@ -175160,6 +174392,30 @@
     },
     {
       "source_id": "data_go_kr",
+      "dataset_id": "15058885",
+      "operation": "과정평가형 종목 목록 조회",
+      "operation_seq": "20547",
+      "identity_key": "data_go_kr:15058885:20547",
+      "classification": "recent_non_verified",
+      "priority": 2,
+      "action": "retry_or_route_failure",
+      "last_status": "skipped",
+      "last_verified_at": "2027-01-01T01:56:34Z"
+    },
+    {
+      "source_id": "data_go_kr",
+      "dataset_id": "15058885",
+      "operation": "과정평가형 종목별 NCS능력단위 상세 조회",
+      "operation_seq": "20548",
+      "identity_key": "data_go_kr:15058885:20548",
+      "classification": "recent_non_verified",
+      "priority": 2,
+      "action": "retry_or_route_failure",
+      "last_status": "skipped",
+      "last_verified_at": "2027-01-01T01:56:34Z"
+    },
+    {
+      "source_id": "data_go_kr",
       "dataset_id": "15058886",
       "operation": "품목별 농작물 보험가입 통계정보 외부 링크 1",
       "operation_seq": null,
@@ -175784,6 +175040,18 @@
     },
     {
       "source_id": "data_go_kr",
+      "dataset_id": "15058920",
+      "operation": "오늘제주계통운영정보",
+      "operation_seq": "23086",
+      "identity_key": "data_go_kr:15058920:23086",
+      "classification": "recent_non_verified",
+      "priority": 2,
+      "action": "retry_or_route_failure",
+      "last_status": "skipped",
+      "last_verified_at": "2027-01-01T01:56:34Z"
+    },
+    {
+      "source_id": "data_go_kr",
       "dataset_id": "15058923",
       "operation": "축산물이력정보조회",
       "operation_seq": "66097",
@@ -175833,6 +175101,18 @@
       "reason": "incomplete_current_operation_contract: missing_upstream_operation_key, missing_exact_endpoint, missing_operation_manifest_identity",
       "last_status": null,
       "last_verified_at": null
+    },
+    {
+      "source_id": "data_go_kr",
+      "dataset_id": "15058926",
+      "operation": "세차장 목록",
+      "operation_seq": "17931",
+      "identity_key": "data_go_kr:15058926:17931",
+      "classification": "recent_non_verified",
+      "priority": 2,
+      "action": "retry_or_route_failure",
+      "last_status": "failed",
+      "last_verified_at": "2027-01-01T01:56:34Z"
     },
     {
       "source_id": "data_go_kr",
@@ -177552,6 +176832,102 @@
     },
     {
       "source_id": "data_go_kr",
+      "dataset_id": "15059038",
+      "operation": "광역시/도 조회",
+      "operation_seq": "8399",
+      "identity_key": "data_go_kr:15059038:8399",
+      "classification": "recent_non_verified",
+      "priority": 2,
+      "action": "retry_or_route_failure",
+      "last_status": "skipped",
+      "last_verified_at": "2027-01-01T01:58:10Z"
+    },
+    {
+      "source_id": "data_go_kr",
+      "dataset_id": "15059038",
+      "operation": "시/군/구 조회",
+      "operation_seq": "8400",
+      "identity_key": "data_go_kr:15059038:8400",
+      "classification": "recent_non_verified",
+      "priority": 2,
+      "action": "retry_or_route_failure",
+      "last_status": "skipped",
+      "last_verified_at": "2027-01-01T01:58:10Z"
+    },
+    {
+      "source_id": "data_go_kr",
+      "dataset_id": "15059038",
+      "operation": "도로명첫자조회",
+      "operation_seq": "8401",
+      "identity_key": "data_go_kr:15059038:8401",
+      "classification": "recent_non_verified",
+      "priority": 2,
+      "action": "retry_or_route_failure",
+      "last_status": "skipped",
+      "last_verified_at": "2027-01-01T01:58:10Z"
+    },
+    {
+      "source_id": "data_go_kr",
+      "dataset_id": "15059038",
+      "operation": "도로명목록조회",
+      "operation_seq": "8402",
+      "identity_key": "data_go_kr:15059038:8402",
+      "classification": "recent_non_verified",
+      "priority": 2,
+      "action": "retry_or_route_failure",
+      "last_status": "skipped",
+      "last_verified_at": "2027-01-01T01:58:10Z"
+    },
+    {
+      "source_id": "data_go_kr",
+      "dataset_id": "15059038",
+      "operation": "도로명주소검색",
+      "operation_seq": "8403",
+      "identity_key": "data_go_kr:15059038:8403",
+      "classification": "recent_non_verified",
+      "priority": 2,
+      "action": "retry_or_route_failure",
+      "last_status": "skipped",
+      "last_verified_at": "2027-01-01T01:58:10Z"
+    },
+    {
+      "source_id": "data_go_kr",
+      "dataset_id": "15059038",
+      "operation": "읍면동첫자조회",
+      "operation_seq": "8404",
+      "identity_key": "data_go_kr:15059038:8404",
+      "classification": "recent_non_verified",
+      "priority": 2,
+      "action": "retry_or_route_failure",
+      "last_status": "skipped",
+      "last_verified_at": "2027-01-01T01:58:10Z"
+    },
+    {
+      "source_id": "data_go_kr",
+      "dataset_id": "15059038",
+      "operation": "읍면동목록조회",
+      "operation_seq": "8405",
+      "identity_key": "data_go_kr:15059038:8405",
+      "classification": "recent_non_verified",
+      "priority": 2,
+      "action": "retry_or_route_failure",
+      "last_status": "skipped",
+      "last_verified_at": "2027-01-01T01:58:10Z"
+    },
+    {
+      "source_id": "data_go_kr",
+      "dataset_id": "15059038",
+      "operation": "지번주소검색",
+      "operation_seq": "8406",
+      "identity_key": "data_go_kr:15059038:8406",
+      "classification": "recent_non_verified",
+      "priority": 2,
+      "action": "retry_or_route_failure",
+      "last_status": "skipped",
+      "last_verified_at": "2027-01-01T01:58:10Z"
+    },
+    {
+      "source_id": "data_go_kr",
       "dataset_id": "15059039",
       "operation": "국가데이터처_KOSIS 공유서비스_20231231",
       "operation_seq": null,
@@ -177903,6 +177279,18 @@
     },
     {
       "source_id": "data_go_kr",
+      "dataset_id": "15059065",
+      "operation": "구강암 레지스트리 메타 정보조회",
+      "operation_seq": "31892",
+      "identity_key": "data_go_kr:15059065:31892",
+      "classification": "recent_non_verified",
+      "priority": 2,
+      "action": "retry_or_route_failure",
+      "last_status": "failed",
+      "last_verified_at": "2027-01-01T01:58:10Z"
+    },
+    {
+      "source_id": "data_go_kr",
       "dataset_id": "15059066",
       "operation": "행정안전부_지방재정365_구조별 기능별 세출결산_20160626 외부 링크 1",
       "operation_seq": null,
@@ -178163,6 +177551,18 @@
     },
     {
       "source_id": "data_go_kr",
+      "dataset_id": "15059081",
+      "operation": "우편접수용 우편번호조회",
+      "operation_seq": "10945",
+      "identity_key": "data_go_kr:15059081:10945",
+      "classification": "recent_non_verified",
+      "priority": 2,
+      "action": "retry_or_route_failure",
+      "last_status": "skipped",
+      "last_verified_at": "2027-01-01T01:58:10Z"
+    },
+    {
+      "source_id": "data_go_kr",
       "dataset_id": "15059086",
       "operation": "성별 학생수(특) 현황 외부 링크 1",
       "operation_seq": null,
@@ -178238,6 +177638,18 @@
       "reason": "incomplete_current_operation_contract: missing_upstream_operation_key, missing_exact_endpoint, missing_operation_manifest_identity",
       "last_status": null,
       "last_verified_at": null
+    },
+    {
+      "source_id": "data_go_kr",
+      "dataset_id": "15059090",
+      "operation": "사회복지시설현황 목록 조회",
+      "operation_seq": "23038",
+      "identity_key": "data_go_kr:15059090:23038",
+      "classification": "recent_non_verified",
+      "priority": 2,
+      "action": "retry_or_route_failure",
+      "last_status": "failed",
+      "last_verified_at": "2027-01-01T01:58:10Z"
     },
     {
       "source_id": "data_go_kr",
@@ -178368,6 +177780,18 @@
       "reason": "incomplete_current_operation_contract: missing_upstream_operation_key, missing_exact_endpoint, missing_operation_manifest_identity",
       "last_status": null,
       "last_verified_at": null
+    },
+    {
+      "source_id": "data_go_kr",
+      "dataset_id": "15059112",
+      "operation": "월드컵경기장 부속시설물 사용정보 조회 서비스",
+      "operation_seq": "6347",
+      "identity_key": "data_go_kr:15059112:6347",
+      "classification": "recent_non_verified",
+      "priority": 2,
+      "action": "retry_or_route_failure",
+      "last_status": "skipped",
+      "last_verified_at": "2027-01-01T01:58:10Z"
     },
     {
       "source_id": "data_go_kr",
@@ -178576,6 +178000,18 @@
       "reason": "incomplete_current_operation_contract: missing_upstream_operation_key, missing_exact_endpoint, missing_operation_manifest_identity",
       "last_status": null,
       "last_verified_at": null
+    },
+    {
+      "source_id": "data_go_kr",
+      "dataset_id": "15059128",
+      "operation": "안동시 에너지공급업체현황 목록 조회",
+      "operation_seq": "23070",
+      "identity_key": "data_go_kr:15059128:23070",
+      "classification": "recent_non_verified",
+      "priority": 2,
+      "action": "retry_or_route_failure",
+      "last_status": "failed",
+      "last_verified_at": "2027-01-01T01:58:10Z"
     },
     {
       "source_id": "data_go_kr",
@@ -178849,6 +178285,18 @@
       "reason": "incomplete_current_operation_contract: missing_upstream_operation_key, missing_exact_endpoint, missing_operation_manifest_identity",
       "last_status": null,
       "last_verified_at": null
+    },
+    {
+      "source_id": "data_go_kr",
+      "dataset_id": "15059143",
+      "operation": "자궁암 레지스트리 메타 정보",
+      "operation_seq": "31891",
+      "identity_key": "data_go_kr:15059143:31891",
+      "classification": "recent_non_verified",
+      "priority": 2,
+      "action": "retry_or_route_failure",
+      "last_status": "failed",
+      "last_verified_at": "2027-01-01T01:58:10Z"
     },
     {
       "source_id": "data_go_kr",
@@ -180279,6 +179727,18 @@
       "reason": "incomplete_current_operation_contract: missing_upstream_operation_key, missing_exact_endpoint, missing_operation_manifest_identity",
       "last_status": null,
       "last_verified_at": null
+    },
+    {
+      "source_id": "data_go_kr",
+      "dataset_id": "15059251",
+      "operation": "계란등급판정결과조회",
+      "operation_seq": "35418",
+      "identity_key": "data_go_kr:15059251:35418",
+      "classification": "recent_non_verified",
+      "priority": 2,
+      "action": "retry_or_route_failure",
+      "last_status": "skipped",
+      "last_verified_at": "2027-01-01T01:58:32Z"
     },
     {
       "source_id": "data_go_kr",
@@ -182453,6 +181913,42 @@
     },
     {
       "source_id": "data_go_kr",
+      "dataset_id": "15059383",
+      "operation": "일학습병행제 종목 목록 조회",
+      "operation_seq": "19611",
+      "identity_key": "data_go_kr:15059383:19611",
+      "classification": "recent_non_verified",
+      "priority": 2,
+      "action": "retry_or_route_failure",
+      "last_status": "skipped",
+      "last_verified_at": "2027-01-01T01:58:32Z"
+    },
+    {
+      "source_id": "data_go_kr",
+      "dataset_id": "15059383",
+      "operation": "일학습병행제 종목별 상세 조회",
+      "operation_seq": "19612",
+      "identity_key": "data_go_kr:15059383:19612",
+      "classification": "recent_non_verified",
+      "priority": 2,
+      "action": "retry_or_route_failure",
+      "last_status": "skipped",
+      "last_verified_at": "2027-01-01T01:58:32Z"
+    },
+    {
+      "source_id": "data_go_kr",
+      "dataset_id": "15059383",
+      "operation": "일학습병행제 외부평가 일정정보 조회",
+      "operation_seq": "19613",
+      "identity_key": "data_go_kr:15059383:19613",
+      "classification": "recent_non_verified",
+      "priority": 2,
+      "action": "retry_or_route_failure",
+      "last_status": "skipped",
+      "last_verified_at": "2027-01-01T01:58:32Z"
+    },
+    {
+      "source_id": "data_go_kr",
       "dataset_id": "15059385",
       "operation": "영화 상영업체 현황 외부 링크 1",
       "operation_seq": null,
@@ -183519,6 +183015,18 @@
     },
     {
       "source_id": "data_go_kr",
+      "dataset_id": "15059450",
+      "operation": "지역별 화장이용 현황 정보",
+      "operation_seq": "10342",
+      "identity_key": "data_go_kr:15059450:10342",
+      "classification": "recent_non_verified",
+      "priority": 2,
+      "action": "retry_or_route_failure",
+      "last_status": "skipped",
+      "last_verified_at": "2027-01-01T01:58:32Z"
+    },
+    {
+      "source_id": "data_go_kr",
       "dataset_id": "15059451",
       "operation": "낚시어선업 현황 외부 링크 1",
       "operation_seq": null,
@@ -184556,6 +184064,18 @@
       "reason": "incomplete_current_operation_contract: missing_upstream_operation_key, missing_exact_endpoint, missing_operation_manifest_identity",
       "last_status": null,
       "last_verified_at": null
+    },
+    {
+      "source_id": "data_go_kr",
+      "dataset_id": "15059516",
+      "operation": "간암 병기 정보조회1",
+      "operation_seq": "41867",
+      "identity_key": "data_go_kr:15059516:41867",
+      "classification": "recent_non_verified",
+      "priority": 2,
+      "action": "retry_or_route_failure",
+      "last_status": "failed",
+      "last_verified_at": "2027-01-01T01:59:32Z"
     },
     {
       "source_id": "data_go_kr",
