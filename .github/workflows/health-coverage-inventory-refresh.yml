@@ -59,7 +59,9 @@ jobs:
 
       - name: Create uv virtual environment
         id: setup_venv
-        run: uv venv --python 3.12 .venv
+        run: |
+          uv venv --python 3.12 .venv
+          uv pip install --python .venv/bin/python jsonschema
 
       - name: Materialize manifest-bound canonical registry
         id: materialize
