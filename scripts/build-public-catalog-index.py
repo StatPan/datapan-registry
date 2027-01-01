@@ -25,7 +25,7 @@ import re
 import sys
 from collections import Counter
 from datetime import datetime
-from typing import Any
+from typing import Any, NamedTuple
 
 SCRIPTS_DIR = pathlib.Path(__file__).resolve().parent
 if str(SCRIPTS_DIR) not in sys.path:
@@ -35,7 +35,7 @@ from rights_snapshot import load_join, load_unique_json
 from source_legal_clearance import (  # noqa: E402
     DEFAULT_CLEARANCE_PATH,
     UNSET as CLEARANCE_UNSET,
-    classify_distribution_policy,
+    evaluate_hosted_clearance,
 )
 
 DEFAULT_MANIFEST = SCRIPTS_DIR.parent / "reports/data-go-kr/operation-manifest.json"
@@ -76,6 +76,13 @@ def _normalize_approval(raw_value: Any) -> str:
     return "unknown"
 
 
+class DistributionDecision(NamedTuple):
+    policy: str
+    zones: list[str]
+    reason: str
+    message: str | None = None
+
+
 def derive_distribution_policy(
     rights: dict[str, Any] | None,
     *,
@@ -85,36 +92,58 @@ def derive_distribution_policy(
     now: datetime | str | None = None,
     dataset: dict[str, Any] | None = None,
 ) -> tuple[str, list[str]]:
+    """Preserve the policy/zones API for existing callers."""
+    decision = derive_distribution_decision(
+        rights, provider=provider, clearance_policy=clearance_policy,
+        clearance_path=clearance_path, now=now, dataset=dataset,
+    )
+    return decision.policy, decision.zones
+
+
+def derive_distribution_decision(
+    rights: dict[str, Any] | None,
+    *,
+    provider: str = "data.go.kr",
+    clearance_policy: dict[str, Any] | None | object = CLEARANCE_UNSET,
+    clearance_path: pathlib.Path | str | None = None,
+    now: datetime | str | None = None,
+    dataset: dict[str, Any] | None = None,
+) -> DistributionDecision:
     """Fail-closed Zone A (BYO) vs Zone B (Hosted eligible) policy derivation.
 
     Keep incomplete observations distinct from known BYO-only rights.
     Only canonical clearance can admit a dataset to Zone B.
     """
     if not isinstance(rights, dict):
-        return "manual_review", ["zone_a_byo"]
+        return DistributionDecision("manual_review", ["zone_a_byo"], "rights_unobserved")
     fetch_status = str(rights.get("fetch_status") or "").strip()
     if fetch_status == "not_found":
-        return "upstream_deleted", []
+        return DistributionDecision("upstream_deleted", [], "not_found")
     license_code = rights.get("license_code")
     known_codes = (
         "unrestricted", "kogl_0", "kogl_1", "kogl_2", "kogl_3", "kogl_4",
         "cc_by_nc_sa", "cc_by_4_0", "cc0_1_0", "public_domain",
     )
-    if fetch_status != "ok" or license_code not in known_codes or rights.get("is_free") is not True:
-        return "manual_review", ["zone_a_byo"]
+    if fetch_status != "ok":
+        return DistributionDecision("manual_review", ["zone_a_byo"], "fetch_not_ok")
+    if license_code not in known_codes:
+        return DistributionDecision("manual_review", ["zone_a_byo"], "license_unknown")
+    if rights.get("is_free") is not True:
+        return DistributionDecision("manual_review", ["zone_a_byo"], "free_use_unconfirmed")
 
     # Explicit restrictions still take precedence over incomplete evidence.
     commercial = rights.get("commercial_ok")
     third_party = rights.get("third_party_rights")
     if commercial is False or third_party is True:
-        return "byo_local_only", ["zone_a_byo"]
+        reason = "commercial_not_ok" if commercial is False else "third_party_rights"
+        return DistributionDecision("byo_local_only", ["zone_a_byo"], reason)
     derivative = rights.get("derivative_ok")
     if commercial is not True or not isinstance(derivative, bool):
-        return "manual_review", ["zone_a_byo"]
+        return DistributionDecision("manual_review", ["zone_a_byo"], "permissions_incomplete")
     if third_party is not False:
-        return "manual_review", ["zone_a_byo"]
+        return DistributionDecision("manual_review", ["zone_a_byo"], "third_party_unknown")
 
-    policy = classify_distribution_policy(
+    clearance = evaluate_hosted_clearance(
         provider,
         rights,
         clearance_policy=clearance_policy,
@@ -124,9 +153,19 @@ def derive_distribution_policy(
         require_is_free=True,
         dataset=dataset,
     )
-    if policy == "hosted_pack_ok":
-        return "hosted_pack_ok", ["zone_a_byo", "zone_b_hosted_eligible"]
-    return "byo_local_only", ["zone_a_byo"]
+    if clearance.distribution_policy == "hosted_pack_ok":
+        return DistributionDecision(
+            "hosted_pack_ok", ["zone_a_byo", "zone_b_hosted_eligible"], clearance.reason,
+        )
+
+    # Explain the observed terms without replacing the first actual denial reason.
+    message = None
+    if clearance.source_id == "data_go_kr" and clearance.reason == "license_not_whitelisted":
+        if license_code == "kogl_0" and derivative:
+            message = "자유이용 자료. 현재 직접 조회만 제공"
+        elif license_code == "kogl_3" and not derivative:
+            message = "원자료 변경이 금지되어 정제본 제공 제외"
+    return DistributionDecision("byo_local_only", ["zone_a_byo"], clearance.reason, message)
 
 
 def _build_primary_route(
@@ -213,7 +252,7 @@ def build_public_catalog_index(
                 break
 
         rights = rights_by_id.get(spec_id)
-        policy, zones = derive_distribution_policy(
+        decision = derive_distribution_decision(
             rights,
             provider=spec["provider"],
             clearance_policy=clearance_policy,
@@ -257,8 +296,10 @@ def build_public_catalog_index(
                 "operation_count": len(operations),
                 "operation_names": op_names,
                 "updated_at": updated_at,
-                "distribution_policy": policy,
-                "available_zones": zones,
+                "distribution_policy": decision.policy,
+                "distribution_reason": decision.reason,
+                "distribution_reason_ko": decision.message,
+                "available_zones": decision.zones,
                 "rights": rights_summary,
                 "routes": routes,
             }
